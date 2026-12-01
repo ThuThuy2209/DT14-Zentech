@@ -1,6 +1,6 @@
 // src/pages/settings/SettingsPage.tsx
 import React, { useState } from 'react';
-import { SettingsContent } from '../../components/settings/SettingsContent';
+import { SettingsContent } from '../../components/web/settings/SettingsContent';
 
 export const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'profile' | 'rules' | 'sandbox'>('rules');

@@ -1,7 +1,7 @@
 // src/pages/profile/ProfilePage.tsx
 import React, { useState, useEffect } from 'react';
 import { logout, getCompany, updateCompany, changePassword, getProfile } from '../../services/authService';
-import { ProfileContent } from '../../components/profile/ProfileContent';
+import { ProfileContent } from '../../components/web/profile/ProfileContent';
 
 interface ProfilePageProps {
   onNavigate?: (tab: string) => void;

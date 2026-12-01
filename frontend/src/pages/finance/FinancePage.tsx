@@ -31,17 +31,16 @@ import type {
   ReconcileFilterType,
   ReconcileRecord,
 } from './finance.types';
-import { FinanceHeader } from '../../components/finance/FinanceHeader';
-import { DebtTab } from '../../components/finance/DebtTab';
-import { ReconcileTab } from '../../components/finance/ReconcileTab';
-import { ExpensesTab } from '../../components/finance/ExpensesTab';
-import { BankTab } from '../../components/finance/BankTab';
+import { FinanceHeader } from '../../components/web/finance/FinanceHeader';
+import { DebtTab } from '../../components/web/finance/DebtTab';
+import { ReconcileTab } from '../../components/web/finance/ReconcileTab';
+import { ExpensesTab } from '../../components/web/finance/ExpensesTab';
+import { BankTab } from '../../components/web/finance/BankTab';
+import { formatVND } from '../../utils/format';
 
 export const FinancePage: React.FC = () => {
   const [mainTab, setMainTab] = useState<MainTabType>('debt');
   const [apiNotice, setApiNotice] = useState<ApiNoticeState | null>(null);
-
-  const formatVND = (num: number) => `${(num || 0).toLocaleString('vi-VN')} đ`;
 
   // ================= 1. State Quản lý Công nợ =================
   const [debtTab, setDebtTab] = useState<DebtTabType>('all');

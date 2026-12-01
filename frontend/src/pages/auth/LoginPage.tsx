@@ -1,7 +1,7 @@
 // src/pages/auth/LoginPage.tsx
 import React, { useState } from 'react';
 import { login } from '../../services/authService';
-import { LoginForm } from '../../components/auth/LoginForm';
+import { LoginForm } from '../../components/web/auth/LoginForm';
 
 interface LoginPageProps {
   onLoginSuccess?: () => void;

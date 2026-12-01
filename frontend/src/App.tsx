@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { LoginPage } from './pages/auth/LoginPage';
-import { AppLayout } from './components/layout/AppLayout/AppLayout';
+import { AppLayout } from './layout/AppLayout/AppLayout';
 import { AppRoutes } from './routes/AppRoutes';
 
 export default function App() {
