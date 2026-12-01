@@ -1,11 +1,58 @@
 // src/components/web/settings/SettingsContent.tsx
 import React from 'react';
+import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
+import type {
+  ServiceFormState,
+  ServiceStatusFilter,
+  SettingsTab,
+} from '../../../pages/settings/settings.types';
 import { Toast } from '../../common/Toast/Toast';
+import { ServicesManagerTab } from './ServicesManagerTab';
 import './SettingsContent.css';
 
+interface SettingsServicesTabProps {
+  services: CatalogServiceItem[];
+  isLoading: boolean;
+  errorMessage: string | null;
+  search: string;
+  onChangeSearch: (v: string) => void;
+  statusFilter: ServiceStatusFilter;
+  onChangeStatusFilter: (v: ServiceStatusFilter) => void;
+  unitFilter: string;
+  onChangeUnitFilter: (v: string) => void;
+  availableUnits: string[];
+  page: number;
+  total: number;
+  totalPages: number;
+  onChangePage: (p: number) => void;
+  onRefresh: () => void;
+  isFormOpen: boolean;
+  editingService: CatalogServiceItem | null;
+  serviceForm: ServiceFormState;
+  onChangeServiceForm: (next: ServiceFormState) => void;
+  onOpenCreate: () => void;
+  onOpenEdit: (item: CatalogServiceItem) => void;
+  onCloseForm: () => void;
+  onSubmitForm: (e: React.FormEvent) => void;
+  isSubmittingForm: boolean;
+  priceEditTarget: CatalogServiceItem | null;
+  quickPriceValue: string;
+  onChangeQuickPriceValue: (v: string) => void;
+  onOpenQuickPrice: (item: CatalogServiceItem) => void;
+  onCloseQuickPrice: () => void;
+  onSubmitQuickPrice: (e: React.FormEvent) => void;
+  isSubmittingPrice: boolean;
+  onToggleStatus: (item: CatalogServiceItem) => void;
+  deleteTarget: CatalogServiceItem | null;
+  onOpenDelete: (item: CatalogServiceItem) => void;
+  onCloseDelete: () => void;
+  onConfirmDelete: () => void;
+  isDeleting: boolean;
+}
+
 interface SettingsContentProps {
-  activeTab: 'profile' | 'rules' | 'sandbox';
-  setActiveTab: (v: 'profile' | 'rules' | 'sandbox') => void;
+  activeTab: SettingsTab;
+  setActiveTab: (v: SettingsTab) => void;
   hitlEnabled: boolean;
   setHitlEnabled: (v: boolean) => void;
   debtThreshold: number;
@@ -31,6 +78,7 @@ interface SettingsContentProps {
   toastMessage: string | null;
   onShowToast: (msg: string) => void;
   onCopyToClipboard: (text: string) => void;
+  servicesTabProps: SettingsServicesTabProps;
 }
 
 export const SettingsContent: React.FC<SettingsContentProps> = ({
@@ -47,6 +95,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   email, setEmail,
   bankAccount, setBankAccount,
   toastMessage, onShowToast, onCopyToClipboard,
+  servicesTabProps,
 }) => {
   // taxCode is read-only, kept as const
   const taxCode = '0319002001';
@@ -96,7 +145,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
       </div>
 
       {/* 2. Thanh Tabs Điều Hướng */}
-      <div className="bg-slate-100/80 p-1 rounded-lg flex items-center space-x-1 w-fit border border-slate-200">
+      <div className="bg-slate-100/80 p-1 rounded-lg flex flex-wrap items-center gap-1 w-fit border border-slate-200">
         <button
           type="button"
           onClick={() => setActiveTab('profile')}
@@ -118,6 +167,17 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           <span>✨</span>
           <span>Quy tắc Trợ lý AI &amp; Tự động hóa</span>
           <span className="bg-violet-100 text-violet-700 text-[10px] px-1.5 py-0.5 rounded-md font-semibold">Mới</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('services')}
+          className={`flex items-center space-x-2 px-5 py-2 rounded-lg text-xs font-bold transition-all ${
+            activeTab === 'services' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <span>💼</span>
+          <span>Quản lý Dịch vụ &amp; Đơn giá</span>
         </button>
 
         <button
@@ -355,7 +415,10 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
         </div>
       )}
 
-      {/* TAB 3: KẾT NỐI CỔNG SANDBOX */}
+      {/* TAB 3: QUẢN LÝ DỊCH VỤ & ĐƠN GIÁ */}
+      {activeTab === 'services' && <ServicesManagerTab {...servicesTabProps} />}
+
+      {/* TAB 4: KẾT NỐI CỔNG SANDBOX */}
       {activeTab === 'sandbox' && (
         <div className="space-y-6">
           <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
