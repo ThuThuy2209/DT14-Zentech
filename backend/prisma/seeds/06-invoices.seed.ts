@@ -67,6 +67,8 @@
         buyerTaxCode: buyerTaxCodeMinhSoftware,
         invoiceDate: new Date('2026-10-01'),
         dueDate: new Date('2026-10-20'),
+        subtotal: 5000000,
+        taxAmount: 500000,
         totalAmount: 5500000,
         paidAmount: 0,
         outstandingAmount: 5500000,
@@ -83,6 +85,8 @@
         buyerTaxCode: buyerTaxCodeMinhSoftware,
         invoiceDate: new Date('2026-10-01'),
         dueDate: new Date('2026-10-20'),
+        subtotal: 5000000,
+        taxAmount: 500000,
         totalAmount: 5500000,
         paidAmount: 0,
         outstandingAmount: 5500000,
@@ -99,6 +103,8 @@
         buyerTaxCode: '9999999999', // SAI MST DOANH NGHIỆP
         invoiceDate: new Date('2026-10-02'),
         dueDate: new Date('2026-10-22'),
+        subtotal: 3000000,
+        taxAmount: 300000,
         totalAmount: 3300000,
         paidAmount: 0,
         outstandingAmount: 3300000,
@@ -126,6 +132,8 @@
 
     for (let i = 4; i <= 25; i++) {
       const sup = suppliers[(i - 4) % suppliers.length];
+      const subtotal = Math.round(sup.amount / 1.1);
+      const taxAmount = sup.amount - subtotal;
       purchaseInvoicesData.push({
         supplierName: sup.name,
         invoiceNumber: `INV-2026-${String(i).padStart(3, '0')}`,
@@ -133,6 +141,8 @@
         buyerTaxCode: buyerTaxCodeMinhSoftware,
         invoiceDate: new Date(`2026-10-${String((i % 25) + 1).padStart(2, '0')}`),
         dueDate: new Date('2026-11-10'),
+        subtotal,
+        taxAmount,
         totalAmount: sup.amount,
         paidAmount: 0,
         outstandingAmount: sup.amount,
