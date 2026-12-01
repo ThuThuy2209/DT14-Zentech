@@ -12,6 +12,7 @@ import { InvoicesModule } from './modules/invoices/invoices.module.js';
 import { ReceivablesModule } from './modules/receivables/receivables.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
 import { BankModule } from './modules/bank/bank.module.js';
+import { TaxDeclarationsModule } from './modules/tax-declarations/tax-declarations.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ConfigModule } from '@nestjs/config';
 
@@ -40,6 +41,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ReceivablesModule,
     ExpensesModule,
     BankModule,
+    TaxDeclarationsModule,
     PrismaModule,
   ],
   controllers: [AppController],
