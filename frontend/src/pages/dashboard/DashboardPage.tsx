@@ -9,6 +9,12 @@ import {
 import { getPurchaseInvoices, type PurchaseInvoiceItem } from '../../services/invoiceService';
 import { getContracts } from '../../services/contractService';
 import { getCustomers } from '../../services/customerService';
+import {
+  getDaysInMonth,
+  getMondayStartOffset,
+  getQuarter,
+  stepMonth,
+} from '../../utils/calendar';
 import { DashboardContent } from '../../components/web/dashboard/DashboardContent';
 
 interface DashboardPageProps {
@@ -16,10 +22,24 @@ interface DashboardPageProps {
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const currentDay = now.getDate();
+
   const [showCalendar, setShowCalendar] = useState(false);
-  const [selectedPeriod, setSelectedPeriod] = useState('Tháng này (Tháng 11/2026)');
-  const [selectedDay, setSelectedDay] = useState(17);
-  const daysInMonth = Array.from({ length: 30 }, (_, i) => i + 1);
+  const [viewYear, setViewYear] = useState<number>(currentYear);
+  const [viewMonth, setViewMonth] = useState<number>(currentMonth);
+  const [selectedPeriod, setSelectedPeriod] = useState(
+    `Tháng này (Tháng ${currentMonth}/${currentYear})`
+  );
+  const [selectedDay, setSelectedDay] = useState<number>(currentDay);
+
+  const daysInMonth = Array.from(
+    { length: getDaysInMonth(viewYear, viewMonth) },
+    (_, i) => i + 1
+  );
+  const leadingEmptyDays = getMondayStartOffset(viewYear, viewMonth);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [bankAccounts, setBankAccounts] = useState<BankAccountItem[]>([]);
@@ -31,7 +51,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [totalContractsCount, setTotalContractsCount] = useState<number>(6);
   const [totalCustomersCount, setTotalCustomersCount] = useState<number>(24);
 
-  const companyUser = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('company') || '{}') : {};
+  const companyUser =
+    typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('company') || '{}') : {};
   const representativeName = companyUser.representative || 'Anh Minh';
 
   const fetchDashboardData = useCallback(async () => {
@@ -81,6 +102,35 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
+  const handleChangeMonth = (delta: -1 | 1) => {
+    const next = stepMonth(viewYear, viewMonth, delta);
+    setViewYear(next.year);
+    setViewMonth(next.month);
+    const maxDay = getDaysInMonth(next.year, next.month);
+    if (selectedDay > maxDay) setSelectedDay(maxDay);
+  };
+
+  const handleSelectToday = () => {
+    setViewYear(currentYear);
+    setViewMonth(currentMonth);
+    setSelectedDay(currentDay);
+    setSelectedPeriod(`Hôm nay (${String(currentDay).padStart(2, '0')}/${String(currentMonth).padStart(2, '0')}/${currentYear})`);
+    setShowCalendar(false);
+  };
+
+  const handleSelectCurrentMonth = () => {
+    setViewYear(currentYear);
+    setViewMonth(currentMonth);
+    setSelectedPeriod(`Tháng ${currentMonth}/${currentYear}`);
+    setShowCalendar(false);
+  };
+
+  const handleSelectCurrentQuarter = () => {
+    const q = getQuarter(viewMonth);
+    setSelectedPeriod(`Quý ${q}/${viewYear}`);
+    setShowCalendar(false);
+  };
+
   return (
     <DashboardContent
       onNavigate={onNavigate}
@@ -91,9 +141,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       onToggleCalendar={setShowCalendar}
       selectedPeriod={selectedPeriod}
       onChangePeriod={setSelectedPeriod}
+      viewYear={viewYear}
+      viewMonth={viewMonth}
+      currentYear={currentYear}
+      currentMonth={currentMonth}
+      currentDay={currentDay}
+      onPrevMonth={() => handleChangeMonth(-1)}
+      onNextMonth={() => handleChangeMonth(1)}
+      onSelectToday={handleSelectToday}
+      onSelectCurrentMonth={handleSelectCurrentMonth}
+      onSelectCurrentQuarter={handleSelectCurrentQuarter}
       selectedDay={selectedDay}
       onSelectDay={setSelectedDay}
       daysInMonth={daysInMonth}
+      leadingEmptyDays={leadingEmptyDays}
       totalRevenue={totalRevenue}
       totalContractsCount={totalContractsCount}
       totalBankBalance={totalBankBalance}

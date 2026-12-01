@@ -27,12 +27,21 @@ import type {
   InsuranceConfig,
   InsuranceHistoryItem,
 } from '../../../pages/tax-calendar/tax.types';
+import { getDaysRemainingText } from '../../../utils/calendar';
 import { TaxCalendarModals } from './TaxCalendarModals';
 import './TaxCalendarContent.css';
 
 interface TaxCalendarContentProps {
   onNavigate?: (tab: string) => void;
   currentMonth: string;
+  viewYear: number;
+  viewMonth: number;
+  currentQuarter: number;
+  todayDay: number;
+  todayMonth: number;
+  todayYear: number;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
   selectedDay: number;
   onSelectDay: (day: number) => void;
   calendarDays: CalendarDayCell[];
@@ -62,6 +71,14 @@ interface TaxCalendarContentProps {
 export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   onNavigate,
   currentMonth,
+  viewYear,
+  viewMonth,
+  currentQuarter,
+  todayDay,
+  todayMonth,
+  todayYear,
+  onPrevMonth,
+  onNextMonth,
   selectedDay,
   onSelectDay,
   calendarDays,
@@ -93,7 +110,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-              KỲ KÊ KHAI QUÝ 4/2026 • Chuẩn mẫu biểu eTax (TCT)
+              KỲ KÊ KHAI QUÝ {currentQuarter}/{viewYear} • Chuẩn mẫu biểu eTax (TCT)
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
               <HeartPulse className="w-3 h-3 text-amber-600" />
@@ -162,14 +179,14 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   </span>
                   <span className="text-[11px] font-extrabold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    Còn {daysUntilInsurance} ngày nữa (Hạn chót: {insuranceConfig.deadlineDay}/11/2026)
+                    Còn {daysUntilInsurance} ngày nữa (Hạn chót: {insuranceConfig.deadlineDay}/{viewMonth}/{viewYear})
                   </span>
                   <span className="text-[10px] text-amber-800 bg-amber-100/60 px-2 py-0.5 rounded-md">
                     Kích hoạt chu kỳ nhắc: Trước hạn {insuranceConfig.remindDaysBefore} ngày → Ngày hạn
                   </span>
                 </div>
                 <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                  Nhắc đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN) Tháng 11/2026
+                  Nhắc đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN) Tháng {viewMonth}/{viewYear}
                 </h2>
                 <p className="text-xs text-slate-600 max-w-3xl leading-relaxed">
                   Đã bước vào khung giờ nhắc nhở trước hạn 3 ngày. Doanh nghiệp cần hoàn tất nộp tiền bảo hiểm bắt buộc số tiền <strong className="text-slate-900 font-extrabold">{totalInsuranceAmount.toLocaleString('vi-VN')} đ</strong> (cho {insuranceConfig.employeesCount} nhân sự/chủ OPC) về tài khoản <strong className="text-slate-800">{insuranceConfig.agencyName}</strong> để không bị phạt lãi chậm đóng theo quy định.
@@ -251,13 +268,27 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">Lịch Thuế &amp; Nghĩa vụ Bảo hiểm</h2>
-                  <p className="text-[11px] text-slate-400">Tháng 11 Năm 2026 • Giờ Hà Nội (GMT+7)</p>
+                  <p className="text-[11px] text-slate-400">Tháng {viewMonth} Năm {viewYear} • Giờ Hà Nội (GMT+7)</p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
-                <ChevronLeft className="w-3.5 h-3.5 cursor-pointer text-slate-400 hover:text-slate-700" />
-                <span>{currentMonth}</span>
-                <ChevronRight className="w-3.5 h-3.5 cursor-pointer text-slate-400 hover:text-slate-700" />
+                <button
+                  type="button"
+                  onClick={onPrevMonth}
+                  className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                  title="Tháng trước"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="min-w-[95px] text-center">{currentMonth}</span>
+                <button
+                  type="button"
+                  onClick={onNextMonth}
+                  className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                  title="Tháng sau"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
 
@@ -306,7 +337,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
             <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-rose-500" />
-                <span>Thuế GTGT, TNCN (20/11)</span>
+                <span>Thuế GTGT, TNCN (20/{viewMonth})</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
@@ -314,11 +345,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-purple-600" />
-                <span>Tạm nộp TNDN (30/11)</span>
+                <span>Tạm nộp TNDN (30/{viewMonth})</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-blue-600" />
-                <span>Hôm nay (17/11)</span>
+                <span>Hôm nay ({todayDay}/{todayMonth}/{todayYear})</span>
               </div>
             </div>
           </div>
@@ -343,7 +374,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
                           <h3 className="text-xs font-bold text-slate-900">
-                            Ngày 20/11/2026: Hạn đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN)
+                            Ngày 20/{viewMonth}/{viewYear}: Hạn đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN)
                           </h3>
                           <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-md">
                             Mã ĐV: {insuranceConfig.unitCode}
@@ -354,7 +385,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                             insuranceConfig.isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
                           }`}
                         >
-                          {insuranceConfig.isPaid ? '✔ Đã hoàn thành' : `Còn ${daysUntilInsurance} ngày (Đang kích hoạt nhắc nhở)`}
+                          {insuranceConfig.isPaid ? '✔ Đã hoàn thành' : getDaysRemainingText(viewYear, viewMonth, 20)}
                         </span>
                       </div>
 
@@ -425,9 +456,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="text-xs font-bold text-slate-900">
-                        Ngày 20/11/2026: Hạn nộp tờ khai &amp; tiền thuế GTGT, TNCN tháng 10
+                        Ngày 20/{viewMonth}/{viewYear}: Hạn nộp tờ khai &amp; tiền thuế GTGT, TNCN kỳ trước
                       </h3>
-                      <span className="px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] font-bold rounded-md shrink-0">Còn 3 ngày</span>
+                      <span className="px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] font-bold rounded-md shrink-0">
+                        {getDaysRemainingText(viewYear, viewMonth, 20)}
+                      </span>
                     </div>
                     <p className="text-[11px] text-slate-600 mt-1">
                       Áp dụng cho kỳ khai thuế định kỳ tháng. Hệ thống tự động tạo mã nộp tiền điện tử vào Kho bạc Nhà nước.
@@ -444,8 +477,12 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-900">Ngày 30/11/2026: Hạn tạm nộp thuế TNDN tạm tính Quý 4</h3>
-                    <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-md shrink-0">Còn 13 ngày</span>
+                    <h3 className="text-xs font-bold text-slate-900">
+                      Ngày 30/{viewMonth}/{viewYear}: Hạn tạm nộp thuế TNDN tạm tính Quý {currentQuarter}
+                    </h3>
+                    <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-md shrink-0">
+                      {getDaysRemainingText(viewYear, viewMonth, 30)}
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-600 mt-1">
                     Mức tạm nộp không được thấp hơn 80% tổng số thuế TNDN phải nộp cả năm quyết toán theo Nghị định 91/2022/NĐ-CP.
@@ -459,11 +496,13 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 text-xs mt-0.5">📅</div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-900">Ngày 15/11/2026: Đối soát định kỳ sao kê ngân hàng &amp; công nợ đối tác</h3>
-                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-md shrink-0">Đã hoàn thành</span>
+                    <h3 className="text-xs font-bold text-slate-900">
+                      Ngày 15/{viewMonth}/{viewYear}: Đối soát định kỳ sao kê ngân hàng &amp; công nợ đối tác
+                    </h3>
+                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-md shrink-0">Định kỳ tháng</span>
                   </div>
                   <p className="text-[11px] text-slate-600 mt-1">
-                    Đã hoàn tất đối soát 24/24 hóa đơn đầu ra và sao kê tài khoản ngân hàng Vietcombank của Minh Software.
+                    Kiểm tra đối soát hóa đơn đầu ra và sao kê tài khoản ngân hàng Vietcombank của Minh Software.
                   </p>
                 </div>
               </div>
@@ -474,7 +513,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div className="w-7 h-7 rounded-lg bg-emerald-500 text-white flex items-center justify-center shrink-0 text-xs mt-0.5">✔</div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-900">Ngày {selectedDay}/11/2026: Không có nghĩa vụ thuế &amp; bảo hiểm đến hạn</h3>
+                    <h3 className="text-xs font-bold text-slate-900">
+                      Ngày {selectedDay}/{viewMonth}/{viewYear}: Không có nghĩa vụ thuế &amp; bảo hiểm đến hạn
+                    </h3>
                     <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-md shrink-0">An toàn</span>
                   </div>
                   <p className="text-[11px] text-slate-600 mt-1">

@@ -1,11 +1,16 @@
 // src/pages/tax-calendar/TaxCalendarPage.tsx
 import React, { useState } from 'react';
 import type {
-  CalendarDayCell,
   FilingHistoryItem,
   InsuranceConfig,
   InsuranceHistoryItem,
 } from './tax.types';
+import {
+  buildMonthGridCells,
+  getDaysInMonth,
+  getQuarter,
+  stepMonth,
+} from '../../utils/calendar';
 import { TaxCalendarContent } from '../../components/web/tax-calendar/TaxCalendarContent';
 
 interface TaxCalendarPageProps {
@@ -25,54 +30,20 @@ const FILING_HISTORY: FilingHistoryItem[] = [
   { id: 'TK-04', formName: 'Báo cáo tình hình sử dụng hóa đơn (BC26/AC)', period: 'Kỳ Quý 2/2026', submitDate: '20/07/2026 10:12:15', txnCode: '20260720101215550', payableAmount: '0 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
 ];
 
-const CALENDAR_DAYS_NOV_2026: CalendarDayCell[] = [
-  { day: 26, isCurrentMonth: false },
-  { day: 27, isCurrentMonth: false },
-  { day: 28, isCurrentMonth: false },
-  { day: 29, isCurrentMonth: false },
-  { day: 30, isCurrentMonth: false },
-  { day: 31, isCurrentMonth: false },
-  { day: 1, isCurrentMonth: true },
-  { day: 2, isCurrentMonth: true },
-  { day: 3, isCurrentMonth: true },
-  { day: 4, isCurrentMonth: true },
-  { day: 5, isCurrentMonth: true },
-  { day: 6, isCurrentMonth: true },
-  { day: 7, isCurrentMonth: true },
-  { day: 8, isCurrentMonth: true },
-  { day: 9, isCurrentMonth: true },
-  { day: 10, isCurrentMonth: true },
-  { day: 11, isCurrentMonth: true },
-  { day: 12, isCurrentMonth: true },
-  { day: 13, isCurrentMonth: true },
-  { day: 14, isCurrentMonth: true },
-  { day: 15, isCurrentMonth: true, isInfo: true },
-  { day: 16, isCurrentMonth: true },
-  { day: 17, isCurrentMonth: true, isToday: true },
-  { day: 18, isCurrentMonth: true },
-  { day: 19, isCurrentMonth: true },
-  { day: 20, isCurrentMonth: true, isUrgent: true, hasInsurance: true },
-  { day: 21, isCurrentMonth: true },
-  { day: 22, isCurrentMonth: true },
-  { day: 23, isCurrentMonth: true },
-  { day: 24, isCurrentMonth: true },
-  { day: 25, isCurrentMonth: true },
-  { day: 26, isCurrentMonth: true },
-  { day: 27, isCurrentMonth: true },
-  { day: 28, isCurrentMonth: true },
-  { day: 29, isCurrentMonth: true },
-  { day: 30, isCurrentMonth: true, isDue: true },
-];
-
 export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) => {
-  const [currentMonth] = useState('Tháng 11, 2026');
+  const now = new Date();
+  const [viewYear, setViewYear] = useState<number>(now.getFullYear());
+  const [viewMonth, setViewMonth] = useState<number>(now.getMonth() + 1);
   const [selectedDay, setSelectedDay] = useState<number>(20);
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
   const [showInsuranceModal, setShowInsuranceModal] = useState<boolean>(false);
   const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
   const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string>('');
 
-  const systemToday = 17;
+  const calendarDays = buildMonthGridCells(viewYear, viewMonth, now);
+  const currentMonthLabel = `Tháng ${viewMonth}, ${viewYear}`;
+  const currentQuarter = getQuarter(viewMonth);
+
   const [insuranceConfig, setInsuranceConfig] = useState<InsuranceConfig>({
     deadlineDay: 20,
     remindDaysBefore: 3,
@@ -91,7 +62,12 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) 
   const totalInsuranceAmount = Math.round(insuranceConfig.baseSalary * 0.32 * insuranceConfig.employeesCount);
   const employerAmount = Math.round(insuranceConfig.baseSalary * 0.215 * insuranceConfig.employeesCount);
   const employeeAmount = Math.round(insuranceConfig.baseSalary * 0.105 * insuranceConfig.employeesCount);
-  const daysUntilInsurance = insuranceConfig.deadlineDay - systemToday;
+
+  const deadlineDate = new Date(viewYear, viewMonth - 1, insuranceConfig.deadlineDay);
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysUntilInsurance = Math.round(
+    (deadlineDate.getTime() - startToday.getTime()) / (1000 * 60 * 60 * 24)
+  );
 
   const isInsuranceReminderActive =
     !insuranceConfig.isPaid &&
@@ -99,24 +75,43 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) 
     daysUntilInsurance >= 0 &&
     daysUntilInsurance <= insuranceConfig.remindDaysBefore;
 
+  const handleChangeMonth = (delta: -1 | 1) => {
+    const next = stepMonth(viewYear, viewMonth, delta);
+    setViewYear(next.year);
+    setViewMonth(next.month);
+    const maxDay = getDaysInMonth(next.year, next.month);
+    if (selectedDay > maxDay) setSelectedDay(maxDay);
+  };
+
   const handleMarkAsPaid = () => {
+    const d = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()} 10:30`;
     setInsuranceConfig((prev) => ({
       ...prev,
       isPaid: true,
-      paidDate: '17/11/2026 10:30',
+      paidDate: d,
     }));
     setShowPaymentModal(false);
-    setPaymentSuccessNotice('Đã xác nhận nộp thành công 1.920.000 đ tiền BHXH Tháng 11/2026!');
+    setPaymentSuccessNotice(
+      `Đã xác nhận nộp thành công ${totalInsuranceAmount.toLocaleString('vi-VN')} đ tiền BHXH Tháng ${viewMonth}/${viewYear}!`
+    );
     setTimeout(() => setPaymentSuccessNotice(''), 6000);
   };
 
   return (
     <TaxCalendarContent
       onNavigate={onNavigate}
-      currentMonth={currentMonth}
+      currentMonth={currentMonthLabel}
+      viewYear={viewYear}
+      viewMonth={viewMonth}
+      currentQuarter={currentQuarter}
+      todayDay={now.getDate()}
+      todayMonth={now.getMonth() + 1}
+      todayYear={now.getFullYear()}
+      onPrevMonth={() => handleChangeMonth(-1)}
+      onNextMonth={() => handleChangeMonth(1)}
       selectedDay={selectedDay}
       onSelectDay={setSelectedDay}
-      calendarDays={CALENDAR_DAYS_NOV_2026}
+      calendarDays={calendarDays}
       insuranceConfig={insuranceConfig}
       onChangeInsuranceConfig={setInsuranceConfig}
       totalInsuranceAmount={totalInsuranceAmount}

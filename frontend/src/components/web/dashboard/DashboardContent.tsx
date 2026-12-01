@@ -15,11 +15,14 @@ import {
   CheckCircle2,
   PieChart,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   RefreshCw,
 } from 'lucide-react';
 import type { BankAccountItem, ExpenseStatistics } from '../../../services/financeService';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import { formatVND } from '../../../utils/format';
+import { getDaysRemainingText, getQuarter } from '../../../utils/calendar';
 import { MobileDashboardView } from '../../mobile/MobileDashboardView/MobileDashboardView';
 import './DashboardContent.css';
 
@@ -32,9 +35,20 @@ interface DashboardContentProps {
   onToggleCalendar: (value: boolean) => void;
   selectedPeriod: string;
   onChangePeriod: (period: string) => void;
+  viewYear: number;
+  viewMonth: number;
+  currentYear: number;
+  currentMonth: number;
+  currentDay: number;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  onSelectToday: () => void;
+  onSelectCurrentMonth: () => void;
+  onSelectCurrentQuarter: () => void;
   selectedDay: number;
   onSelectDay: (day: number) => void;
   daysInMonth: number[];
+  leadingEmptyDays: number;
   totalRevenue: number;
   totalContractsCount: number;
   totalBankBalance: number;
@@ -54,9 +68,20 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   onToggleCalendar,
   selectedPeriod,
   onChangePeriod,
+  viewYear,
+  viewMonth,
+  currentYear,
+  currentMonth,
+  currentDay,
+  onPrevMonth,
+  onNextMonth,
+  onSelectToday,
+  onSelectCurrentMonth,
+  onSelectCurrentQuarter,
   selectedDay,
   onSelectDay,
   daysInMonth,
+  leadingEmptyDays,
   totalRevenue,
   totalContractsCount,
   totalBankBalance,
@@ -120,40 +145,55 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                     <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg text-[11px] font-semibold text-slate-600 text-center">
                       <button
                         type="button"
-                        onClick={() => {
-                          onChangePeriod('Hôm nay (17/11/2026)');
-                          onToggleCalendar(false);
-                        }}
-                        className="py-1 px-2 rounded-lg hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all"
+                        onClick={onSelectToday}
+                        className="py-1 px-2 rounded-lg hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all cursor-pointer"
                       >
                         Hôm nay
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          onChangePeriod('Tháng 11/2026');
-                          onToggleCalendar(false);
-                        }}
-                        className="py-1 px-2 rounded-lg bg-white text-blue-600 shadow-2xs font-bold"
+                        onClick={onSelectCurrentMonth}
+                        className={`py-1 px-2 rounded-lg transition-all cursor-pointer ${
+                          viewMonth === currentMonth && viewYear === currentYear
+                            ? 'bg-white text-blue-600 shadow-2xs font-bold'
+                            : 'hover:bg-white hover:text-blue-600'
+                        }`}
                       >
-                        Tháng 11
+                        Tháng {currentMonth}
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          onChangePeriod('Quý 4/2026');
-                          onToggleCalendar(false);
-                        }}
-                        className="py-1 px-2 rounded-lg hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all"
+                        onClick={onSelectCurrentQuarter}
+                        className="py-1 px-2 rounded-lg hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all cursor-pointer"
                       >
-                        Quý 4
+                        Quý {getQuarter(viewMonth)}
                       </button>
                     </div>
 
                     <div className="flex items-center justify-between px-1">
-                      <span className="text-sm font-bold text-slate-900">Tháng 11, 2026</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={onPrevMonth}
+                          className="p-1 rounded-md border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                          title="Tháng trước"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-sm font-bold text-slate-900 min-w-[105px] text-center">
+                          Tháng {viewMonth}, {viewYear}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={onNextMonth}
+                          className="p-1 rounded-md border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                          title="Tháng sau"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                       <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                        Tài khóa Q4
+                        Tài khóa Q{getQuarter(viewMonth)}
                       </span>
                     </div>
 
@@ -169,14 +209,16 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                       </div>
 
                       <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                        {Array.from({ length: 6 }).map((_, i) => (
+                        {Array.from({ length: leadingEmptyDays }).map((_, i) => (
                           <div key={`empty-${i}`} className="h-8" />
                         ))}
 
                         {daysInMonth.map((day) => {
-                          const isToday = day === 17;
+                          const isToday =
+                            viewYear === currentYear && viewMonth === currentMonth && day === currentDay;
                           const isTaxDeadline = day === 20;
-                          const isTNDNDeadline = day === 30;
+                          const isTNDNDeadline =
+                            (viewMonth === 11 || [1, 4, 7, 10].includes(viewMonth)) && day === 30;
                           const isSelected = selectedDay === day;
 
                           return (
@@ -185,10 +227,10 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                               type="button"
                               onClick={() => {
                                 onSelectDay(day);
-                                onChangePeriod(`Ngày ${day}/11/2026`);
+                                onChangePeriod(`Ngày ${day}/${viewMonth}/${viewYear}`);
                                 onToggleCalendar(false);
                               }}
-                              className={`h-8 w-8 mx-auto rounded-lg flex flex-col items-center justify-center font-semibold relative transition-all ${
+                              className={`h-8 w-8 mx-auto rounded-lg flex flex-col items-center justify-center font-semibold relative transition-all cursor-pointer ${
                                 isSelected
                                   ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30 font-bold scale-105'
                                   : isToday
@@ -206,7 +248,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                               {isTNDNDeadline && !isSelected && (
                                 <span
                                   className="absolute bottom-1 w-1.5 h-1.5 bg-amber-500 rounded-full"
-                                  title="Hạn tạm nộp thuế TNDN Q4"
+                                  title={`Hạn tạm nộp thuế TNDN Q${getQuarter(viewMonth)}`}
                                 />
                               )}
                             </button>
@@ -219,18 +261,24 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                       <div className="flex items-center justify-between text-slate-600">
                         <div className="flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-rose-500" />
-                          <span>20/11: Hạn nộp thuế &amp; Đóng BHXH</span>
+                          <span>20/{viewMonth}: Hạn nộp thuế &amp; Đóng BHXH</span>
                         </div>
-                        <span className="text-rose-600 font-bold">Còn 3 ngày</span>
+                        <span className="text-rose-600 font-bold">
+                          {getDaysRemainingText(viewYear, viewMonth, 20)}
+                        </span>
                       </div>
 
-                      <div className="flex items-center justify-between text-slate-600">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-500" />
-                          <span>30/11: Hạn tạm nộp TNDN Quý 4</span>
+                      {(viewMonth === 11 || [1, 4, 7, 10].includes(viewMonth)) && (
+                        <div className="flex items-center justify-between text-slate-600">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-amber-500" />
+                            <span>30/{viewMonth}: Hạn tạm nộp TNDN</span>
+                          </div>
+                          <span className="text-slate-500">
+                            {getDaysRemainingText(viewYear, viewMonth, 30)}
+                          </span>
                         </div>
-                        <span className="text-slate-500">Còn 13 ngày</span>
-                      </div>
+                      )}
                     </div>
 
                     <button
