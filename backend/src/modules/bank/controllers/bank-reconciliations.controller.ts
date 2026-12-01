@@ -66,8 +66,11 @@ export class BankReconciliationsController {
   // 4. Hủy kết quả đối chiếu (Rollback số tiền công nợ)
   @ApiOperation({ summary: 'Hủy kết quả đối chiếu (rollback)' })
   @Delete(':id')
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.service.remove(id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.remove(id, user?.id);
     return {
       success: true,
       message: data.message,

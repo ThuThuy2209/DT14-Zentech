@@ -379,6 +379,17 @@ export class BankReconciliationsService {
         data: { reconciliationStatus },
       });
 
+      // 6. Ghi nhật ký hoạt động (Audit log - KPI07 & AC-46)
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'CONFIRM_BANK_RECONCILIATION',
+          entityType: 'BANK_RECONCILIATION',
+          entityId: reconciliation.id,
+          description: `Xác nhận đối chiếu giao dịch #${dto.transactionId} với số tiền ${dto.matchedAmount.toLocaleString('vi-VN')} đ`,
+        },
+      });
+
       return {
         message: 'Xác nhận đối chiếu và cập nhật công nợ thành công',
         reconciliation,
@@ -387,7 +398,7 @@ export class BankReconciliationsService {
   }
 
   // 4. Hủy kết quả đối chiếu (Rollback công nợ về trạng thái cũ)
-  async remove(id: number) {
+  async remove(id: number, userId?: number) {
     // tìm bảng ghi đối chiếu
     const reconciliation = await this.prisma.bankReconciliation.findUnique({
       where: { id },
@@ -521,6 +532,17 @@ export class BankReconciliationsService {
       await tx.bankTransaction.update({
         where: { id: reconciliation.transactionId },
         data: { reconciliationStatus },
+      });
+
+      // 6. Ghi nhật ký hủy đối chiếu (Audit log - KPI07 & AC-46)
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'REMOVE_BANK_RECONCILIATION',
+          entityType: 'BANK_RECONCILIATION',
+          entityId: id,
+          description: `Hủy đối chiếu bản ghi #${id} của giao dịch #${reconciliation.transactionId}, hoàn trả ${matchedAmount.toLocaleString('vi-VN')} đ công nợ`,
+        },
       });
 
       return {
