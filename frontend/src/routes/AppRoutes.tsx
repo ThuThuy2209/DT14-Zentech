@@ -39,7 +39,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
       return <ProfilePage onNavigate={onNavigate} onLogout={onLogout} />;
     default:
       return (
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center">
+        <div className="bg-white p-8 rounded-lg border border-slate-200 text-center">
           <h2 className="text-lg font-bold text-slate-800">Mô-đun đang phát triển</h2>
         </div>
       );

@@ -9,7 +9,7 @@ import {
 import { getPurchaseInvoices, type PurchaseInvoiceItem } from '../../services/invoiceService';
 import { getContracts } from '../../services/contractService';
 import { getCustomers } from '../../services/customerService';
-import { DashboardContent } from '../../components/dashboard/DashboardContent';
+import { DashboardContent } from '../../components/web/dashboard/DashboardContent';
 
 interface DashboardPageProps {
   onNavigate?: (tab: string) => void;

@@ -1,8 +1,5 @@
-/* src/styles/antd-override.css */
-/* Ghi đè & chuẩn hóa style mặc định cho Ant Design (antd) và các thư viện UI bên ngoài */
-
 .ant-btn {
-  border-radius: 0.75rem;
+  border-radius: 8px;
   font-weight: 600;
   box-shadow: none;
 }
@@ -10,11 +7,11 @@
 .ant-input,
 .ant-select-selector,
 .ant-picker {
-  border-radius: 0.75rem !important;
+  border-radius: 8px !important;
 }
 
 .ant-modal-content {
-  border-radius: 1rem !important;
+  border-radius: 8px !important;
   overflow: hidden;
 }
 

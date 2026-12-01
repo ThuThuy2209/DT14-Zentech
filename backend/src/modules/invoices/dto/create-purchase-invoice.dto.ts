@@ -70,6 +70,18 @@ export class CreatePurchaseInvoiceDto {
   @IsDateString({}, { message: 'Hạn thanh toán không đúng định dạng YYYY-MM-DD' })
   dueDate?: string;
 
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Tiền hàng chưa thuế phải là số' })
+  @Min(0, { message: 'Tiền hàng chưa thuế không được âm' })
+  subtotal?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Tiền thuế GTGT phải là số' })
+  @Min(0, { message: 'Tiền thuế GTGT không được âm' })
+  taxAmount?: number;
+
   @IsNotEmpty({ message: 'Tổng tiền thanh toán không được để trống' })
   @Type(() => Number)
   @IsNumber({}, { message: 'Tổng tiền thanh toán phải là số' })
