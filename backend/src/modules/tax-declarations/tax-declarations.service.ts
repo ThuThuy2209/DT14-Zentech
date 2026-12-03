@@ -15,6 +15,7 @@ import {
   TaxDeclarationCalculationResult,
 } from './utils/tax-calculator.util.js';
 import { TaxExcelUtil } from './utils/tax-excel.util.js';
+import { getTodayVnDateUtc } from '../../common/utils/date-vn.util.js';
 
 @Injectable()
 export class TaxDeclarationsService {
@@ -397,7 +398,7 @@ export class TaxDeclarationsService {
           where: { id: draft.referenceId },
           data: {
             status: 'COMPLETED',
-            completedDate: new Date(),
+            completedDate: getTodayVnDateUtc(),
             note: `Đã hoàn thành nộp tờ khai thuế (Duyệt bản nháp ID #${id})`,
           },
         });
