@@ -24,6 +24,15 @@ import {
   type TaxDeclarationStatus,
   type TaxDeclarationSummary,
 } from '../../services/taxService';
+import {
+  completeLegalObligationPeriod,
+  createLegalObligation,
+  getLegalObligationPeriods,
+  getLegalObligationTypes,
+  type CreateLegalObligationPayload,
+  type LegalObligationPeriodData,
+  type LegalObligationTypeItem,
+} from '../../services/legalService';
 
 interface TaxCalendarPageProps {
   onNavigate?: (tab: string) => void;
@@ -72,9 +81,94 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) 
   const [taxSubmitting, setTaxSubmitting] = useState<boolean>(false);
   const [taxError, setTaxError] = useState<string>('');
 
+  const [legalPeriods, setLegalPeriods] = useState<LegalObligationPeriodData[]>([]);
+  const [legalTypes, setLegalTypes] = useState<LegalObligationTypeItem[]>([]);
+  const [legalFilterStatus, setLegalFilterStatus] = useState<string>('');
+  const [legalLoading, setLegalLoading] = useState<boolean>(false);
+  const [legalSubmitting, setLegalSubmitting] = useState<boolean>(false);
+  const [showCreateLegalModal, setShowCreateLegalModal] = useState<boolean>(false);
+  const [createLegalForm, setCreateLegalForm] = useState<CreateLegalObligationPayload>({
+    obligationName: '',
+    frequencyType: 'MONTHLY',
+    periodName: '',
+    dueDate: '',
+    legalBasis: '',
+  });
+
   const notifyTaxError = (message: string) => {
     setTaxError(message);
     setTimeout(() => setTaxError(''), 5000);
+  };
+
+  const loadLegalData = useCallback(async () => {
+    setLegalLoading(true);
+    try {
+      const [periodsRes, typesRes] = await Promise.all([
+        getLegalObligationPeriods({
+          month: viewMonth,
+          year: viewYear,
+          status: legalFilterStatus || undefined,
+        }),
+        getLegalObligationTypes(),
+      ]);
+      if (periodsRes.success && Array.isArray(periodsRes.data)) {
+        setLegalPeriods(periodsRes.data);
+      }
+      if (typesRes.success && Array.isArray(typesRes.data)) {
+        setLegalTypes(typesRes.data);
+      }
+    } finally {
+      setLegalLoading(false);
+    }
+  }, [viewMonth, viewYear, legalFilterStatus]);
+
+  useEffect(() => {
+    void loadLegalData();
+  }, [loadLegalData]);
+
+  const handleCompleteLegalPeriod = async (periodId: number) => {
+    setLegalSubmitting(true);
+    try {
+      const res = await completeLegalObligationPeriod(periodId);
+      if (res.success) {
+        setPaymentSuccessNotice('Đã đánh dấu hoàn thành kỳ nghĩa vụ pháp lý!');
+        setTimeout(() => setPaymentSuccessNotice(''), 5000);
+        await loadLegalData();
+      } else {
+        notifyTaxError(res.message || 'Không thể cập nhật kỳ nghĩa vụ');
+      }
+    } finally {
+      setLegalSubmitting(false);
+    }
+  };
+
+  const handleCreateLegalObligation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!createLegalForm.obligationName.trim()) {
+      notifyTaxError('Vui lòng nhập tên nghĩa vụ pháp lý');
+      return;
+    }
+    setLegalSubmitting(true);
+    try {
+      const res = await createLegalObligation(createLegalForm);
+      if (res.success) {
+        setShowCreateLegalModal(false);
+        setCreateLegalForm({
+          obligationName: '',
+          frequencyType: 'MONTHLY',
+          periodName: '',
+          dueDate: '',
+          legalBasis: '',
+        });
+        setPaymentSuccessNotice('Đã thêm nghĩa vụ pháp lý mới!');
+        setTimeout(() => setPaymentSuccessNotice(''), 5000);
+        await loadLegalData();
+      } else {
+        notifyTaxError(res.message || 'Không thể tạo nghĩa vụ pháp lý');
+      }
+    } finally {
+      setLegalSubmitting(false);
+    }
   };
 
   const loadTaxDrafts = useCallback(async (year: number) => {
@@ -316,6 +410,19 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) 
       showHistoryModal={showHistoryModal}
       onOpenHistoryModal={() => setShowHistoryModal(true)}
       onCloseHistoryModal={() => setShowHistoryModal(false)}
+      legalPeriods={legalPeriods}
+      legalTypes={legalTypes}
+      legalFilterStatus={legalFilterStatus}
+      onChangeLegalFilterStatus={setLegalFilterStatus}
+      legalLoading={legalLoading}
+      legalSubmitting={legalSubmitting}
+      showCreateLegalModal={showCreateLegalModal}
+      onOpenCreateLegalModal={() => setShowCreateLegalModal(true)}
+      onCloseCreateLegalModal={() => setShowCreateLegalModal(false)}
+      createLegalForm={createLegalForm}
+      onChangeCreateLegalForm={setCreateLegalForm}
+      onSubmitCreateLegal={handleCreateLegalObligation}
+      onCompleteLegalPeriod={handleCompleteLegalPeriod}
       insuranceHistory={INSURANCE_HISTORY}
       filingHistory={FILING_HISTORY}
       taxCalculation={taxCalculation}

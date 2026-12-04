@@ -1,0 +1,260 @@
+/* src/components/web/tax-calendar/LegalObligationsSection.css */
+
+.legal-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.legal-header {
+  padding: 20px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .legal-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.legal-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.legal-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background-color: #fffbeb;
+  color: #d97706;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.legal-icon-box svg {
+  width: 18px;
+  height: 18px;
+}
+
+.legal-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.legal-subtitle {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.legal-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.legal-controls svg {
+  width: 14px;
+  height: 14px;
+}
+
+.legal-select {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #334155;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+}
+
+.legal-select:focus {
+  border-color: #3b82f6;
+}
+
+.legal-list {
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .legal-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.legal-item {
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.legal-item--overdue {
+  border-color: #fecdd3;
+  background-color: rgba(255, 241, 242, 0.55);
+}
+
+.legal-item--upcoming {
+  border-color: #fde68a;
+  background-color: rgba(255, 251, 235, 0.7);
+}
+
+.legal-item--completed {
+  border-color: #a7f3d0;
+  background-color: rgba(236, 253, 245, 0.55);
+}
+
+.legal-item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.legal-item-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.legal-item-type {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.legal-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+}
+
+.legal-badge--overdue {
+  background-color: #ffe4e6;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+
+.legal-badge--upcoming {
+  background-color: #fef3c7;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.legal-badge--pending {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.legal-badge--completed {
+  background-color: #d1fae5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.legal-item-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.legal-item-meta {
+  font-size: 11px;
+  color: #475569;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.legal-item-due {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.legal-empty {
+  padding: 28px 20px;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+}
+
+/* Form trong Modal tạo mới */
+.legal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.legal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.legal-field-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 640px) {
+  .legal-field-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.legal-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.legal-input {
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #0f172a;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+}
+
+.legal-input:focus {
+  border-color: #3b82f6;
+}
+
+.legal-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}

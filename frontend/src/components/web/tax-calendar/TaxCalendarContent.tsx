@@ -1,5 +1,11 @@
 // src/components/web/tax-calendar/TaxCalendarContent.tsx
 import React from 'react';
+import { LegalObligationsSection } from './LegalObligationsSection';
+import type {
+  CreateLegalObligationPayload,
+  LegalObligationPeriodData,
+  LegalObligationTypeItem,
+} from '../../../services/legalService';
 import {
   Calendar as CalendarIcon,
   Download,
@@ -81,6 +87,19 @@ interface TaxCalendarContentProps {
   showHistoryModal: boolean;
   onOpenHistoryModal: () => void;
   onCloseHistoryModal: () => void;
+  legalPeriods: LegalObligationPeriodData[];
+  legalTypes: LegalObligationTypeItem[];
+  legalFilterStatus: string;
+  onChangeLegalFilterStatus: (status: string) => void;
+  legalLoading: boolean;
+  legalSubmitting: boolean;
+  showCreateLegalModal: boolean;
+  onOpenCreateLegalModal: () => void;
+  onCloseCreateLegalModal: () => void;
+  createLegalForm: CreateLegalObligationPayload;
+  onChangeCreateLegalForm: (next: CreateLegalObligationPayload) => void;
+  onSubmitCreateLegal: (e: React.FormEvent) => void;
+  onCompleteLegalPeriod: (periodId: number) => void;
   insuranceHistory: InsuranceHistoryItem[];
   filingHistory: FilingHistoryItem[];
   taxCalculation: TaxDeclarationCalculationResult | null;
@@ -146,6 +165,19 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   showHistoryModal,
   onOpenHistoryModal,
   onCloseHistoryModal,
+  legalPeriods,
+  legalTypes,
+  legalFilterStatus,
+  onChangeLegalFilterStatus,
+  legalLoading,
+  legalSubmitting,
+  showCreateLegalModal,
+  onOpenCreateLegalModal,
+  onCloseCreateLegalModal,
+  createLegalForm,
+  onChangeCreateLegalForm,
+  onSubmitCreateLegal,
+  onCompleteLegalPeriod,
   insuranceHistory,
   filingHistory,
   taxCalculation,
@@ -621,6 +653,25 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Danh sách nghĩa vụ pháp lý từ API /legal-obligations */}
+      <LegalObligationsSection
+        viewMonth={viewMonth}
+        viewYear={viewYear}
+        periods={legalPeriods}
+        obligationTypes={legalTypes}
+        filterStatus={legalFilterStatus}
+        onChangeFilterStatus={onChangeLegalFilterStatus}
+        isLoading={legalLoading}
+        isSubmitting={legalSubmitting}
+        showCreateModal={showCreateLegalModal}
+        onOpenCreateModal={onOpenCreateLegalModal}
+        onCloseCreateModal={onCloseCreateLegalModal}
+        createForm={createLegalForm}
+        onChangeCreateForm={onChangeCreateLegalForm}
+        onSubmitCreate={onSubmitCreateLegal}
+        onCompletePeriod={onCompleteLegalPeriod}
+      />
 
       {/* Bản nháp Tờ khai Mẫu 01/GTGT */}
       <div className="tax-card-flush">
