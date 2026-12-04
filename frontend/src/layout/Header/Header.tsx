@@ -1,20 +1,26 @@
+// src/layout/Header/Header.tsx
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Search, Bell, Plus, Cpu, FileText, Mail,
-  X, ArrowRight, ShieldCheck, Users, Landmark, Zap, Sparkles, Command,
+  Search,
+  Bell,
+  Plus,
+  Cpu,
+  FileText,
+  Mail,
+  AlertTriangle,
+  RefreshCw,
+  Trash2,
+  X,
+  ArrowRight,
+  ShieldCheck,
+  Users,
+  Landmark,
+  Zap,
+  Sparkles,
+  Command,
 } from 'lucide-react';
+import type { NotificationItemData } from '../../services/notificationService';
 import './Header.css';
-
-interface NotificationItem {
-  id: string;
-  type: 'invoice_duplicate' | 'invoice_tax' | 'debt_overdue' | 'contract_sign';
-  title: string;
-  description: string;
-  time: string;
-  isRead: boolean;
-  targetTab: string;
-  priority: 'high' | 'medium' | 'info';
-}
 
 interface SearchItem {
   id: string;
@@ -29,9 +35,28 @@ interface SearchItem {
 interface HeaderProps {
   onUploadInvoiceClick: () => void;
   onNavigate?: (tab: string) => void;
+  notifications: NotificationItemData[];
+  unreadCount: number;
+  notifLoading: boolean;
+  notifSyncing: boolean;
+  onSyncNotifications: () => void;
+  onMarkAllNotificationsRead: () => void;
+  onMarkNotificationRead: (item: NotificationItemData) => void;
+  onDeleteNotification: (id: number) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onUploadInvoiceClick, onNavigate }) => {
+export const Header: React.FC<HeaderProps> = ({
+  onUploadInvoiceClick,
+  onNavigate,
+  notifications,
+  unreadCount,
+  notifLoading,
+  notifSyncing,
+  onSyncNotifications,
+  onMarkAllNotificationsRead,
+  onMarkNotificationRead,
+  onDeleteNotification,
+}) => {
   const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false);
   const notificationRef = useRef<HTMLDivElement | null>(null);
 
@@ -158,7 +183,7 @@ export const Header: React.FC<HeaderProps> = ({ onUploadInvoiceClick, onNavigate
 
   const filteredResults = searchQuery.trim() === ''
     ? searchDatabase.slice(0, 5)
-    : searchDatabase.filter(item =>
+    : searchDatabase.filter((item) =>
         item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.subtitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
         item.categoryLabel.toLowerCase().includes(searchQuery.toLowerCase())
@@ -192,61 +217,6 @@ export const Header: React.FC<HeaderProps> = ({ onUploadInvoiceClick, onNavigate
     };
   }, [isSearchOpen]);
 
-  const handleSelectSearchItem = (item: SearchItem) => {
-    setIsSearchOpen(false);
-    setSearchQuery('');
-    if (item.isAction && item.id === 'act-upload') {
-      onUploadInvoiceClick();
-    } else if (onNavigate) {
-      onNavigate(item.targetTab);
-    }
-  };
-
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: 'notif-1',
-      type: 'invoice_duplicate',
-      title: 'Hóa đơn #000024 bị trùng lặp',
-      description: 'Phát hiện số hóa đơn trùng lặp từ Công ty TNHH TM Hoàng Gia.',
-      time: '10 phút trước',
-      isRead: false,
-      targetTab: 'invoices',
-      priority: 'high',
-    },
-    {
-      id: 'notif-2',
-      type: 'invoice_tax',
-      title: 'Hóa đơn #000025 sai MST người mua',
-      description: 'MST 9999999999 không khớp với danh mục khách hàng đã xác minh.',
-      time: '45 phút trước',
-      isRead: false,
-      targetTab: 'invoices',
-      priority: 'high',
-    },
-    {
-      id: 'notif-3',
-      type: 'debt_overdue',
-      title: 'Công nợ quá hạn 30 ngày',
-      description: 'Cty CP Phát triển Hoàng Phúc chưa thanh toán đợt 2 (18.700.000 đ).',
-      time: '2 giờ trước',
-      isRead: false,
-      targetTab: 'finance',
-      priority: 'medium',
-    },
-    {
-      id: 'notif-4',
-      type: 'contract_sign',
-      title: 'Hợp đồng HĐ-22/2026 chờ ký số',
-      description: 'Biên bản nghiệm thu đợt 1 đã sẵn sàng ký đối soát VNPT SmartCA.',
-      time: 'Hôm nay',
-      isRead: true,
-      targetTab: 'customers',
-      priority: 'info',
-    },
-  ]);
-
-  const unreadCount = notifications.filter(n => !n.isRead).length;
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
@@ -261,23 +231,32 @@ export const Header: React.FC<HeaderProps> = ({ onUploadInvoiceClick, onNavigate
     };
   }, [isNotificationOpen]);
 
-  const handleMarkAllAsRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-  };
-
-  const handleNotificationClick = (notif: NotificationItem) => {
-    setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, isRead: true } : n));
-    setIsNotificationOpen(false);
-    if (onNavigate) {
-      onNavigate(notif.targetTab);
+  const handleSelectSearchItem = (item: SearchItem) => {
+    setIsSearchOpen(false);
+    setSearchQuery('');
+    if (item.isAction && item.id === 'act-upload') {
+      onUploadInvoiceClick();
+    } else if (onNavigate) {
+      onNavigate(item.targetTab);
     }
   };
 
+  const formatNotifTime = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+    });
+  };
+
   return (
-    <header className="layout-header hidden md:flex h-16 bg-white/90 backdrop-blur-md border-b border-slate-200 sticky top-0 z-20 px-8 items-center justify-between">
-      <div className="relative w-96" ref={searchRef}>
-        <div className="relative flex items-center">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+    <header className="layout-header">
+      <div className="header-search-wrap" ref={searchRef}>
+        <div className="header-search-input-box">
+          <Search className="header-icon-16 header-search-icon" />
           <input
             ref={searchInputRef}
             type="text"
@@ -285,9 +264,9 @@ export const Header: React.FC<HeaderProps> = ({ onUploadInvoiceClick, onNavigate
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={() => setIsSearchOpen(true)}
             placeholder="Tìm kiếm hóa đơn, hợp đồng, khách hàng... (Ctrl+K)"
-            className="w-full pl-10 pr-16 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all"
+            className="header-search-input"
           />
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div className="header-search-right">
             {searchQuery ? (
               <button
                 type="button"
@@ -295,216 +274,230 @@ export const Header: React.FC<HeaderProps> = ({ onUploadInvoiceClick, onNavigate
                   setSearchQuery('');
                   searchInputRef.current?.focus();
                 }}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-md transition-colors cursor-pointer"
+                className="header-search-clear"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="header-icon-14" />
               </button>
             ) : (
-              <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 bg-slate-100 border border-slate-200 rounded">
-                <Command className="w-2.5 h-2.5" /> K
+              <kbd className="header-search-kbd">
+                <Command className="header-icon-10" /> K
               </kbd>
             )}
           </div>
         </div>
 
         {isSearchOpen && (
-          <div className="absolute left-0 top-full mt-2 w-[460px] bg-white border border-slate-200 rounded-lg shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden">
-            <div className="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-              <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+          <div className="header-search-dropdown">
+            <div className="header-search-head">
+              <span className="header-search-head-title">
+                <Sparkles className="header-icon-14 header-search-head-icon" />
                 {searchQuery.trim() === '' ? 'Gợi ý truy cập nhanh' : `Kết quả tìm kiếm (${filteredResults.length})`}
               </span>
-              <span className="text-[10px] text-slate-400">Nhấn Esc để đóng</span>
+              <span className="header-search-esc">Nhấn Esc để đóng</span>
             </div>
 
-            <div className="max-h-80 overflow-y-auto divide-y divide-slate-50 p-1.5">
+            <div className="header-search-list">
               {filteredResults.length > 0 ? (
                 filteredResults.map((item) => (
                   <div
                     key={item.id}
                     onClick={() => handleSelectSearchItem(item)}
-                    className="p-2.5 hover:bg-blue-50/50 rounded-lg transition-all cursor-pointer flex items-center justify-between group"
+                    className="header-search-item"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                          item.category === 'action'
-                            ? 'bg-amber-50 text-amber-600 group-hover:bg-amber-100'
-                            : item.category === 'invoice'
-                              ? 'bg-rose-50 text-rose-600 group-hover:bg-rose-100'
-                              : item.category === 'customer'
-                                ? 'bg-blue-50 text-blue-600 group-hover:bg-blue-100'
-                                : item.category === 'contract'
-                                  ? 'bg-purple-50 text-purple-600 group-hover:bg-purple-100'
-                                  : 'bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100'
-                        }`}
-                      >
+                    <div className="header-search-item-left">
+                      <div className={`header-search-cat-icon header-search-cat-icon--${item.category}`}>
                         {item.category === 'action' ? (
-                          <Zap className="w-4 h-4" />
+                          <Zap className="header-icon-16" />
                         ) : item.category === 'invoice' ? (
-                          <FileText className="w-4 h-4" />
+                          <FileText className="header-icon-16" />
                         ) : item.category === 'customer' ? (
-                          <Users className="w-4 h-4" />
+                          <Users className="header-icon-16" />
                         ) : item.category === 'contract' ? (
-                          <ShieldCheck className="w-4 h-4" />
+                          <ShieldCheck className="header-icon-16" />
                         ) : (
-                          <Landmark className="w-4 h-4" />
+                          <Landmark className="header-icon-16" />
                         )}
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-semibold text-slate-800 group-hover:text-blue-600 truncate transition-colors">
-                            {item.title}
-                          </p>
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-500 shrink-0">
-                            {item.categoryLabel}
-                          </span>
+                      <div className="header-search-item-body">
+                        <div className="header-search-item-top">
+                          <p className="header-search-item-title">{item.title}</p>
+                          <span className="header-search-item-badge">{item.categoryLabel}</span>
                         </div>
-                        <p className="text-[11px] text-slate-400 truncate mt-0.5">{item.subtitle}</p>
+                        <p className="header-search-item-sub">{item.subtitle}</p>
                       </div>
                     </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+                    <ArrowRight className="header-icon-14 header-search-arrow" />
                   </div>
                 ))
               ) : (
-                <div className="p-8 text-center">
-                  <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2">
-                    <Search className="w-5 h-5" />
+                <div className="header-search-empty">
+                  <div className="header-search-empty-icon">
+                    <Search className="header-icon-20" />
                   </div>
-                  <p className="text-xs font-semibold text-slate-700">Không tìm thấy kết quả nào</p>
-                  <p className="text-[11px] text-slate-400 mt-1">
+                  <p className="header-search-empty-title">Không tìm thấy kết quả nào</p>
+                  <p className="header-search-empty-sub">
                     Thử tìm theo mã hóa đơn (#000024), tên khách hàng (ZEN, Hoàng Gia) hoặc hợp đồng.
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="p-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 px-3">
-              <div className="flex items-center gap-3">
-                <span><kbd className="font-semibold text-slate-600">Enter</kbd> Chọn</span>
-                <span><kbd className="font-semibold text-slate-600">Esc</kbd> Đóng</span>
+            <div className="header-search-footer">
+              <div className="header-search-hints">
+                <span><kbd className="header-search-kbd-text">Enter</kbd> Chọn</span>
+                <span><kbd className="header-search-kbd-text">Esc</kbd> Đóng</span>
               </div>
-              <span className="text-slate-400 text-[10px]">OPC Universal Search</span>
+              <span className="header-search-esc">OPC Universal Search</span>
             </div>
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-600 font-medium">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <Cpu className="w-3.5 h-3.5 text-slate-500" />
+      <div className="header-actions">
+        <div className="header-ai-status">
+          <span className="header-ai-dot" />
+          <Cpu className="header-icon-14 header-ai-icon" />
           <span>Hệ thống AI: Hoạt động</span>
         </div>
 
-        <div className="relative" ref={notificationRef}>
+        <div className="header-notif-wrap" ref={notificationRef}>
           <button
             type="button"
             onClick={() => setIsNotificationOpen(!isNotificationOpen)}
-            className={`relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-all cursor-pointer ${
-              isNotificationOpen ? 'bg-blue-50 text-blue-600 ring-2 ring-blue-500/20' : ''
-            }`}
+            className={`header-bell-btn ${isNotificationOpen ? 'header-bell-btn--open' : ''}`}
             title="Xem danh sách thông báo & cảnh báo"
           >
-            <Bell className="w-5 h-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 w-4 h-4 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs animate-in zoom-in-75">
-                {unreadCount}
-              </span>
-            )}
+            <Bell className="header-icon-20" />
+            {unreadCount > 0 && <span className="header-bell-badge">{unreadCount}</span>}
           </button>
 
           {isNotificationOpen && (
-            <div className="absolute right-0 top-full mt-2 w-96 bg-white border border-slate-200 rounded-lg shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150 overflow-hidden">
-              <div className="p-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-bold text-slate-900">Thông báo & Cảnh báo</h3>
-                  {unreadCount > 0 ? (
-                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-700">
-                      {unreadCount} mới
-                    </span>
-                  ) : (
-                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-700">
-                      Đã đọc hết
-                    </span>
-                  )}
+            <div className="header-notif-dropdown">
+              <div className="header-notif-head">
+                <div className="header-notif-title-group">
+                  <h3 className="header-notif-heading">Thông báo &amp; Cảnh báo</h3>
+                  <span
+                    className={`header-notif-count ${
+                      unreadCount > 0 ? 'header-notif-count--unread' : 'header-notif-count--done'
+                    }`}
+                  >
+                    {unreadCount > 0 ? `${unreadCount} mới` : 'Đã đọc hết'}
+                  </span>
                 </div>
-                {unreadCount > 0 && (
+
+                <div className="header-notif-head-actions">
                   <button
                     type="button"
-                    onClick={handleMarkAllAsRead}
-                    className="text-[11px] text-blue-600 hover:text-blue-700 font-semibold cursor-pointer"
+                    disabled={notifSyncing}
+                    onClick={onSyncNotifications}
+                    className="header-notif-action-btn"
+                    title="Quét và đồng bộ cảnh báo mới"
                   >
-                    Đánh dấu đã đọc
+                    <RefreshCw className={`header-icon-12 ${notifSyncing ? 'header-spin' : ''}`} />
+                    <span>Đồng bộ</span>
                   </button>
+
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={onMarkAllNotificationsRead}
+                      className="header-notif-action-btn"
+                    >
+                      Đọc hết
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="header-notif-list">
+                {notifLoading ? (
+                  <div className="header-notif-empty">Đang tải thông báo...</div>
+                ) : notifications.length === 0 ? (
+                  <div className="header-notif-empty">
+                    Chưa có thông báo nào. Nhấn <strong>Đồng bộ</strong> để quét cảnh báo hạn thuế &amp; công nợ.
+                  </div>
+                ) : (
+                  notifications.map((notif) => {
+                    const iconVariant =
+                      notif.notificationType === 'INVOICE_WARNING'
+                        ? 'header-notif-icon--rose'
+                        : notif.notificationType === 'OVERDUE_RECEIVABLE'
+                          ? 'header-notif-icon--amber'
+                          : 'header-notif-icon--blue';
+
+                    return (
+                      <div
+                        key={notif.id}
+                        onClick={() => {
+                          setIsNotificationOpen(false);
+                          onMarkNotificationRead(notif);
+                        }}
+                        className={`header-notif-item ${!notif.isRead ? 'header-notif-item--unread' : ''}`}
+                      >
+                        <div className={`header-notif-icon ${iconVariant}`}>
+                          {notif.notificationType === 'INVOICE_WARNING' ? (
+                            <AlertTriangle className="header-icon-16" />
+                          ) : notif.notificationType === 'OVERDUE_RECEIVABLE' ? (
+                            <Mail className="header-icon-16" />
+                          ) : (
+                            <ShieldCheck className="header-icon-16" />
+                          )}
+                        </div>
+
+                        <div className="header-notif-body">
+                          <div className="header-notif-row">
+                            <p
+                              className={`header-notif-item-title ${
+                                !notif.isRead ? 'header-notif-item-title--unread' : ''
+                              }`}
+                            >
+                              {notif.title}
+                            </p>
+                            {!notif.isRead && <span className="header-notif-dot" />}
+                          </div>
+
+                          {notif.content && <p className="header-notif-desc">{notif.content}</p>}
+
+                          <div className="header-notif-meta">
+                            <span>{formatNotifTime(notif.createdAt)}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDeleteNotification(notif.id);
+                              }}
+                              className="header-notif-del-btn"
+                              title="Xóa thông báo"
+                            >
+                              <Trash2 className="header-icon-12" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
                 )}
               </div>
 
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-                {notifications.map((notif) => (
-                  <div
-                    key={notif.id}
-                    onClick={() => handleNotificationClick(notif)}
-                    className={`p-3.5 hover:bg-slate-50 transition-colors cursor-pointer flex items-start gap-3 ${
-                      !notif.isRead ? 'bg-blue-50/20' : ''
-                    }`}
-                  >
-                    <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                        notif.priority === 'high'
-                          ? 'bg-rose-50 text-rose-600'
-                          : notif.priority === 'medium'
-                            ? 'bg-amber-50 text-amber-600'
-                            : 'bg-blue-50 text-blue-600'
-                      }`}
-                    >
-                      {notif.type === 'invoice_duplicate' || notif.type === 'invoice_tax' ? (
-                        <FileText className="w-4 h-4" />
-                      ) : notif.type === 'debt_overdue' ? (
-                        <Mail className="w-4 h-4" />
-                      ) : (
-                        <ShieldCheck className="w-4 h-4" />
-                      )}
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <p className={`text-xs truncate ${!notif.isRead ? 'font-bold text-slate-900' : 'font-medium text-slate-700'}`}>
-                          {notif.title}
-                        </p>
-                        {!notif.isRead && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0"></span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{notif.description}</p>
-                      <span className="text-[10px] text-slate-400 mt-1 block">{notif.time}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
+              <div className="header-notif-footer">
                 <button
                   type="button"
                   onClick={() => {
                     setIsNotificationOpen(false);
                     if (onNavigate) onNavigate('dashboard');
                   }}
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer"
+                  className="header-notif-action-btn"
                 >
                   <span>Xem tất cả cảnh báo trên Tổng quan</span>
-                  <ArrowRight className="w-3 h-3" />
+                  <ArrowRight className="header-icon-12" />
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        <button
-          onClick={onUploadInvoiceClick}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold rounded-lg shadow-sm shadow-blue-600/30 transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
+        <button type="button" onClick={onUploadInvoiceClick} className="header-upload-btn">
+          <Plus className="header-icon-16" />
           <span>Tải lên hóa đơn</span>
         </button>
       </div>

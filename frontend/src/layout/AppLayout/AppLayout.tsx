@@ -1,9 +1,18 @@
+// src/layout/AppLayout/AppLayout.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Sidebar } from '../Sidebar/Sidebar';
 import { Header } from '../Header/Header';
 import { MobileTopBar } from '../../components/mobile/MobileTopBar/MobileTopBar';
 import { MobileBottomNav } from '../../components/mobile/MobileBottomNav/MobileBottomNav';
 import { VALID_TABS } from '../../routes/routeConfig';
+import {
+  deleteNotification,
+  getNotifications,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  syncNotificationAlerts,
+  type NotificationItemData,
+} from '../../services/notificationService';
 import './AppLayout.css';
 
 const getInitialTab = (): string => {
@@ -25,6 +34,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const mainRef = useRef<HTMLElement | null>(null);
 
+  const [notifications, setNotifications] = useState<NotificationItemData[]>([]);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [notifLoading, setNotifLoading] = useState<boolean>(false);
+  const [notifSyncing, setNotifSyncing] = useState<boolean>(false);
+
   const setActiveTab = useCallback((tab: string) => {
     setActiveTabState(tab);
     if (typeof window !== 'undefined' && window.location.pathname !== `/${tab}`) {
@@ -34,6 +48,23 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
       mainRef.current.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, []);
+
+  const loadNotifications = useCallback(async () => {
+    setNotifLoading(true);
+    try {
+      const res = await getNotifications({ limit: 20 });
+      if (res.success && res.data) {
+        setNotifications(res.data.items || []);
+        setUnreadCount(res.data.unreadCount || 0);
+      }
+    } finally {
+      setNotifLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
 
   useEffect(() => {
     const currentPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
@@ -56,6 +87,54 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     };
   }, [activeTab]);
 
+  const handleSyncNotifications = async () => {
+    setNotifSyncing(true);
+    try {
+      await syncNotificationAlerts();
+      await loadNotifications();
+    } finally {
+      setNotifSyncing(false);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    const res = await markAllNotificationsAsRead();
+    if (res.success) {
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+    }
+  };
+
+  const handleMarkNotificationRead = async (item: NotificationItemData) => {
+    if (!item.isRead) {
+      const res = await markNotificationAsRead(item.id);
+      if (res.success) {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n))
+        );
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
+    }
+
+    const tabMap: Record<string, string> = {
+      LEGAL_OBLIGATION: 'tax-calendar',
+      OVERDUE_RECEIVABLE: 'finance',
+      INVOICE_WARNING: 'invoices',
+    };
+    setActiveTab(tabMap[item.notificationType] || 'dashboard');
+  };
+
+  const handleDeleteNotification = async (id: number) => {
+    const target = notifications.find((n) => n.id === id);
+    const res = await deleteNotification(id);
+    if (res.success) {
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+      if (target && !target.isRead) {
+        setUnreadCount((prev) => Math.max(0, prev - 1));
+      }
+    }
+  };
+
   return (
     <div className="app-layout-shell flex min-h-screen bg-[#F8FAFC]">
       <Sidebar
@@ -76,6 +155,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
         <Header
           onUploadInvoiceClick={() => setActiveTab('invoices')}
           onNavigate={setActiveTab}
+          notifications={notifications}
+          unreadCount={unreadCount}
+          notifLoading={notifLoading}
+          notifSyncing={notifSyncing}
+          onSyncNotifications={handleSyncNotifications}
+          onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+          onMarkNotificationRead={handleMarkNotificationRead}
+          onDeleteNotification={handleDeleteNotification}
         />
 
         <main ref={mainRef} className="flex-1 p-4 md:p-8 pb-24 md:pb-8 overflow-y-auto">
