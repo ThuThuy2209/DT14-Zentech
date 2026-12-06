@@ -18,6 +18,8 @@ import {
 } from './dto/create-legal-obligation.dto.js';
 import { FilterLegalObligationDto } from './dto/filter-legal-obligation.dto.js';
 import { CompleteObligationPeriodDto } from './dto/complete-obligation-period.dto.js';
+import { UpdateLegalObligationDto } from './dto/update-legal-obligation.dto.js';
+import { UpdateObligationPeriodDto } from './dto/update-obligation-period.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Legal Obligations')
@@ -78,6 +80,23 @@ export class LegalsController {
     };
   }
 
+  @ApiOperation({
+    summary: 'Cập nhật nghĩa vụ pháp lý (căn cứ pháp lý, tính áp dụng, trạng thái)',
+  })
+  @Patch(':id')
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateLegalObligationDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.update(id, dto, user?.id);
+    return {
+      success: true,
+      message: 'Cập nhật nghĩa vụ pháp lý thành công',
+      data,
+    };
+  }
+
   @ApiOperation({ summary: 'Thêm kỳ thực hiện mới cho một nghĩa vụ pháp lý' })
   @Post(':id/periods')
   @HttpCode(HttpStatus.CREATED)
@@ -90,6 +109,24 @@ export class LegalsController {
     return {
       success: true,
       message: 'Thêm kỳ nghĩa vụ pháp lý thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary:
+      'Cập nhật kỳ thực hiện (thay đổi hạn, lưu trạng thái đang thực hiện/không áp dụng)',
+  })
+  @Patch('periods/:periodId')
+  async updatePeriod(
+    @Param('periodId', ParseIntPipe) periodId: number,
+    @Body() dto: UpdateObligationPeriodDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.updatePeriod(periodId, dto, user?.id);
+    return {
+      success: true,
+      message: 'Cập nhật kỳ nghĩa vụ pháp lý thành công',
       data,
     };
   }

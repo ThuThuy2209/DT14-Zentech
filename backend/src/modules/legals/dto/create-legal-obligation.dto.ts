@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -53,11 +54,17 @@ export class CreateLegalObligationDto {
   periodName?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString({ strict: true }, { message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   startDate?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString({ strict: true }, { message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   dueDate?: string;
 
   @IsOptional()
@@ -72,11 +79,17 @@ export class CreateObligationPeriodDto {
   periodName!: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString({ strict: true }, { message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   startDate?: string;
 
   @IsNotEmpty({ message: 'Hạn hoàn thành không được để trống' })
-  @IsDateString({}, { message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString({ strict: true }, { message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   dueDate!: string;
 
   @IsOptional()
