@@ -34,7 +34,7 @@
     // 2. Tạo nghĩa vụ cụ thể kèm kỳ thực hiện
     await prisma.legalObligation.create({
       data: {
-        obligationName: 'Kê khai & nộp thuế GTGT Quý 3/2026',
+        obligationName: 'Kê khai & nộp thuế GTGT (Mẫu 01/GTGT)',
         obligationTypeId: taxType.id,
         frequencyType: 'QUARTERLY',
         description: 'Tờ khai thuế GTGT Mẫu 01/GTGT theo Thông tư 80/2021/TT-BTC',
@@ -50,6 +50,13 @@
               status: 'PENDING',
               note: 'Hạn cuối ngày 31/10/2026',
             },
+            {
+              periodName: 'Quý 4/2026',
+              startDate: new Date('2026-10-01'),
+              dueDate: new Date('2027-01-31'),
+              status: 'PENDING',
+              note: 'Hạn cuối ngày 31/01/2027 (chậm nhất ngày cuối cùng của tháng đầu quý sau)',
+            },
           ],
         },
       },
@@ -57,7 +64,7 @@
 
     await prisma.legalObligation.create({
       data: {
-        obligationName: 'Tạm nộp thuế TNDN Quý 3/2026',
+        obligationName: 'Tạm nộp thuế TNDN theo Quý',
         obligationTypeId: taxType.id,
         frequencyType: 'QUARTERLY',
         description: 'Tạm nộp thuế Thu nhập doanh nghiệp tối thiểu 80% số thuế phải nộp cả năm',
@@ -71,6 +78,13 @@
               startDate: new Date('2026-07-01'),
               dueDate: new Date('2026-10-30'),
               status: 'PENDING',
+            },
+            {
+              periodName: 'Quý 4/2026',
+              startDate: new Date('2026-10-01'),
+              dueDate: new Date('2027-01-30'),
+              status: 'PENDING',
+              note: 'Hạn cuối tạm nộp TNDN Quý 4/2026 ngày 30/01/2027',
             },
           ],
         },
