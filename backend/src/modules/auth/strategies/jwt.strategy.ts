@@ -1,7 +1,9 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { RecordStatus } from '../../../common/constants/status.constant.js';
 
 export interface JwtPayload {
   sub: number;
@@ -11,11 +13,18 @@ export interface JwtPayload {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    configService: ConfigService,
+  ) {
+    const secret = configService.get<string>('JWT_SECRET');
+    if (!secret) {
+      throw new Error('JWT_SECRET is not defined in environment variables');
+    }
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET || 'DT14_OPC_SECRET_KEY_2026',
+      secretOrKey: secret,
     });
   }
 
@@ -31,8 +40,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       },
     });
 
-    if (!user || user.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa!');
+    if (!user || user.status !== RecordStatus.ACTIVE) {
+      throw new UnauthorizedException(
+        'Tài khoản không tồn tại hoặc đã bị khóa!',
+      );
     }
 
     return user;

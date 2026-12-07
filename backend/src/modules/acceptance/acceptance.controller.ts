@@ -9,14 +9,18 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AcceptanceService } from './acceptance.service.js';
 import { CreateAcceptanceDto } from './dto/create-acceptance.dto.js';
 import { UpdateAcceptanceDto } from './dto/update-acceptance.dto.js';
 import { FilterAcceptanceDto } from './dto/filter-acceptance.dto.js';
 import { AttachEvidenceDto } from './dto/attach-evidence.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { docMulterOptions } from '../documents/multer.config.js';
 
 @ApiTags('Acceptance')
 @Controller('acceptances')
@@ -61,7 +65,10 @@ export class AcceptanceController {
     @Body() createAcceptanceDto: CreateAcceptanceDto,
     @CurrentUser() user: { id: number },
   ) {
-    const data = await this.acceptanceService.create(createAcceptanceDto, user?.id);
+    const data = await this.acceptanceService.create(
+      createAcceptanceDto,
+      user?.id,
+    );
     return {
       success: true,
       message: 'Tạo hồ sơ nghiệm thu thành công',
@@ -93,18 +100,37 @@ export class AcceptanceController {
 
   /**
    * Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu
+   * (hỗ trợ cả upload file FormData hoặc truyền documentId JSON)
    */
-  @ApiOperation({ summary: 'Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu' })
+  @ApiOperation({
+    summary: 'Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu',
+  })
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        documentId: { type: 'number' },
+        documentName: { type: 'string' },
+        filePath: { type: 'string' },
+        fileType: { type: 'string' },
+      },
+    },
+  })
   @Post(':id/evidence')
+  @UseInterceptors(FileInterceptor('file', docMulterOptions()))
   async attachEvidence(
     @Param('id', ParseIntPipe) id: number,
     @Body() attachEvidenceDto: AttachEvidenceDto,
     @CurrentUser() user: { id: number },
+    @UploadedFile() file?: Express.Multer.File,
   ) {
     const data = await this.acceptanceService.attachEvidence(
       id,
       attachEvidenceDto,
       user?.id,
+      file,
     );
     return {
       success: true,

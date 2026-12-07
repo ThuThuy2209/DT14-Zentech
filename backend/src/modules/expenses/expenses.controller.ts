@@ -1,4 +1,5 @@
 ﻿import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -16,6 +17,7 @@ import { ExpensesService } from './expenses.service.js';
 import { CreateExpenseDto } from './dto/create-expense.dto.js';
 import { UpdateExpenseDto } from './dto/update-expense.dto.js';
 import { FilterExpenseDto } from './dto/filter-expense.dto.js';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Expenses')
 @Controller('expenses')
@@ -25,8 +27,11 @@ export class ExpensesController {
   @ApiOperation({ summary: 'Ghi nhận khoản chi phí mới' })
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createExpenseDto: CreateExpenseDto) {
-    const data = await this.expensesService.create(createExpenseDto);
+  async create(
+    @Body() createExpenseDto: CreateExpenseDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.expensesService.create(createExpenseDto, user?.id);
     return {
       success: true,
       message: 'Ghi nhận khoản chi phí thành công',
@@ -37,7 +42,19 @@ export class ExpensesController {
   @ApiOperation({ summary: 'Lấy thống kê chi phí' })
   @Get('statistics')
   async getStatistics(@Query('year') year?: string) {
-    const parsedYear = year ? parseInt(year, 10) : undefined;
+    let parsedYear: number | undefined;
+    if (year !== undefined && year.trim() !== '') {
+      parsedYear = Number(year);
+      if (
+        !Number.isInteger(parsedYear) ||
+        parsedYear < 2000 ||
+        parsedYear > 2100
+      ) {
+        throw new BadRequestException(
+          'Tham số year phải là số nguyên từ 2000 đến 2100',
+        );
+      }
+    }
     const data = await this.expensesService.getStatistics(parsedYear);
     return {
       success: true,
@@ -73,8 +90,13 @@ export class ExpensesController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateExpenseDto: UpdateExpenseDto,
+    @CurrentUser() user: { id: number },
   ) {
-    const data = await this.expensesService.update(id, updateExpenseDto);
+    const data = await this.expensesService.update(
+      id,
+      updateExpenseDto,
+      user?.id,
+    );
     return {
       success: true,
       message: 'Cập nhật khoản chi phí thành công',
@@ -84,11 +106,15 @@ export class ExpensesController {
 
   @ApiOperation({ summary: 'Xóa khoản chi phí' })
   @Delete(':id')
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.expensesService.remove(id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.expensesService.remove(id, user?.id);
     return {
       success: true,
       message: data.message,
+      data: null,
     };
   }
 }

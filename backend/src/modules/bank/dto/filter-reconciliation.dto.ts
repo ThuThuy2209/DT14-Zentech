@@ -1,9 +1,12 @@
-import { IsIn, IsNumberString, IsOptional } from 'class-validator';
-import { MatchStatus } from '../constants/bank.constant.js';
+import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { MatchStatus } from '../../../common/constants/status.constant.js';
 
 export class FilterReconciliationDto {
   @IsOptional()
-  @IsNumberString({}, { message: 'ID giao dịch phải là dạng số' })
+  @Type(() => Number)
+  @IsInt({ message: 'ID giao dịch phải là số nguyên' })
+  @Min(1, { message: 'ID giao dịch không hợp lệ' })
   transactionId?: number;
 
   @IsOptional()
@@ -13,10 +16,15 @@ export class FilterReconciliationDto {
   matchStatus?: string;
 
   @IsOptional()
-  @IsNumberString({}, { message: 'Trang phải là dạng số' })
-  page?: number;
+  @Type(() => Number)
+  @IsInt({ message: 'page phải là số nguyên' })
+  @Min(1, { message: 'page tối thiểu là 1' })
+  page?: number = 1;
 
   @IsOptional()
-  @IsNumberString({}, { message: 'Số lượng phải là dạng số' })
-  limit?: number;
+  @Type(() => Number)
+  @IsInt({ message: 'limit phải là số nguyên' })
+  @Min(1, { message: 'limit tối thiểu là 1' })
+  @Max(100, { message: 'limit tối đa là 100' })
+  limit?: number = 20;
 }

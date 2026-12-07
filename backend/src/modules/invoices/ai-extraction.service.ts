@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
+import { formatVnDate } from '../../common/utils/date-vn.util.js';
 
 export interface ExtractedInvoiceResult {
   supplierName: string;
@@ -14,6 +15,8 @@ export interface ExtractedInvoiceResult {
   ocrStatus: 'COMPLETED' | 'FAILED' | 'PENDING';
   confidenceScore?: number;
   extractedTextPreview?: string;
+  suggestedAccount?: string;
+  flags?: string[];
 }
 
 @Injectable()
@@ -73,10 +76,9 @@ export class AiExtractionService {
               sellerTaxCode:
                 d.supplier_tax_id || d.sellerTaxCode || '9900000001',
               buyerTaxCode: d.buyer_tax_id || d.buyerTaxCode || '0319002001',
-              invoiceDate:
-                d.invoice_date ||
-                d.invoiceDate ||
-                new Date().toISOString().split('T')[0],
+              invoiceDate: this.normalizeExtractedDate(
+                d.invoice_date || d.invoiceDate,
+              ),
               subtotal: d.subtotal != null ? Number(d.subtotal) : undefined,
               taxAmount:
                 d.vat_amount != null
@@ -91,6 +93,8 @@ export class AiExtractionService {
               confidenceScore: 0.95,
               extractedTextPreview:
                 d.accounting_reason || 'Bóc tách thành công bởi Gemini AI',
+              suggestedAccount: d.suggested_account || undefined,
+              flags: Array.isArray(d.flags) ? d.flags : undefined,
             };
           }
 
@@ -116,34 +120,48 @@ export class AiExtractionService {
   }
 
   /**
+   * Chuẩn hóa ngày OCR (YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY) sang YYYY-MM-DD an toàn
+   */
+  private normalizeExtractedDate(rawDate?: string): string {
+    if (rawDate) {
+      try {
+        return formatVnDate(rawDate, 'iso');
+      } catch {
+        // Bỏ qua chuỗi ngày OCR lỗi và dùng ngày hiện tại theo giờ VN
+      }
+    }
+    return formatVnDate(new Date(), 'iso');
+  }
+
+  /**
    * Trích xuất thông tin từ văn bản thô OCR
    */
   private parseRawInvoiceText(rawText: string): ExtractedInvoiceResult | null {
     if (!rawText || !rawText.trim()) return null;
 
     const sellerMatch = rawText.match(
-      /(?:DON VI BAN HANG|NGUOI BAN)[\s\:\(NGUOI BAN\)]*:\s*([^\n\r]+)/i,
+      /(?:DON VI BAN HANG|NGUOI BAN)[\s:(NGUOI BAN)]*:\s*([^\n\r]+)/i,
     );
     const sellerTaxMatch = rawText.match(
-      /(?:Ma so thue ben ban|MST ben ban|Ma so thue nguoi ban|Ma so thue)[\s\:]*([0-9]{10,14})/i,
+      /(?:Ma so thue ben ban|MST ben ban|Ma so thue nguoi ban|Ma so thue)[\s:]*([0-9]{10,14})/i,
     );
     const buyerTaxMatch = rawText.match(
       /(?:DON VI MUA HANG[\s\S]*?)(?:Ma so thue|MST)[\s\w]*:\s*([0-9]{10,14})/i,
     );
     const invNumMatch = rawText.match(
-      /(?:So hoa don|Số hóa đơn)[\s\:]*([0-9]{6,8})/i,
+      /(?:So hoa don|Số hóa đơn)[\s:]*([0-9]{6,8})/i,
     );
     const dateMatch = rawText.match(
-      /(?:Ngay|Ngày)[\s\:]*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}\/[0-9]{2}\/[0-9]{4})/i,
+      /(?:Ngay|Ngày)[\s:]*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}\/[0-9]{2}\/[0-9]{4})/i,
     );
     const subtotalMatch = rawText.match(
-      /(?:CONG TIEN HANG|Cộng tiền hàng|Tiền hàng chưa thuế)[\s\:]*([0-9\.\,]+)/i,
+      /(?:CONG TIEN HANG|Cộng tiền hàng|Tiền hàng chưa thuế)[\s:]*([0-9.,]+)/i,
     );
     const vatMatch = rawText.match(
-      /(?:TIEN THUE GTGT|Tiền thuế GTGT|Thuế GTGT)[\s\:]*([0-9\.\,]+)/i,
+      /(?:TIEN THUE GTGT|Tiền thuế GTGT|Thuế GTGT)[\s:]*([0-9.,]+)/i,
     );
     const totalMatch = rawText.match(
-      /(?:TONG CONG TIEN THANH TOAN|Tổng thanh toán|Tổng cộng)[\s\:]*([0-9\.\,]+)/i,
+      /(?:TONG CONG TIEN THANH TOAN|Tổng thanh toán|Tổng cộng)[\s:]*([0-9.,]+)/i,
     );
 
     const parseMoney = (val?: string) =>
@@ -161,9 +179,7 @@ export class AiExtractionService {
         invoiceNumber: invNumMatch ? invNumMatch[1].trim() : '000002',
         sellerTaxCode: sellerTaxMatch ? sellerTaxMatch[1].trim() : '9900000002',
         buyerTaxCode: buyerTaxMatch ? buyerTaxMatch[1].trim() : '0319002001',
-        invoiceDate: dateMatch
-          ? dateMatch[1].replace(/\//g, '-')
-          : new Date().toISOString().split('T')[0],
+        invoiceDate: this.normalizeExtractedDate(dateMatch?.[1]),
         subtotal,
         taxAmount,
         totalAmount,
@@ -229,7 +245,7 @@ export class AiExtractionService {
       invoiceNumber: `HD-UPLOAD-${randomSuffix}`,
       sellerTaxCode: '9900009999',
       buyerTaxCode: '0319002001',
-      invoiceDate: new Date().toISOString().split('T')[0],
+      invoiceDate: formatVnDate(new Date(), 'iso'),
       subtotal: 5000000,
       taxAmount: 500000,
       totalAmount: 5500000,

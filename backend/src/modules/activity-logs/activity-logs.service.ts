@@ -1,10 +1,32 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { FilterActivityLogDto } from './dto/filter-activity-log.dto.js';
+import { getVnDayRange } from '../../common/utils/date-vn.util.js';
 
 @Injectable()
 export class ActivityLogsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Hàm dùng chung để ghi activity-log
+   */
+  async recordLog(params: {
+    userId?: number | null;
+    action: string;
+    entityType: string;
+    entityId: number;
+    description?: string;
+  }) {
+    return this.prisma.activityLog.create({
+      data: {
+        userId: params.userId ?? null,
+        action: params.action,
+        entityType: params.entityType,
+        entityId: params.entityId,
+        description: params.description,
+      },
+    });
+  }
 
   /**
    * Tra cứu danh sách nhật ký hoạt động (lọc theo hành động, đối tượng, thời gian, từ khóa)
@@ -46,16 +68,9 @@ export class ActivityLogsService {
     }
 
     // lọc theo khoảng thời gian theo múi giờ Việt Nam (GMT+7)
-    if (query.fromDate || query.toDate) {
-      where.createdAt = {};
-      // nếu có ngày bắt đầu
-      if (query.fromDate) {
-        where.createdAt.gte = new Date(`${query.fromDate}T00:00:00.000+07:00`);
-      }
-      // nếu có ngày kết thúc
-      if (query.toDate) {
-        where.createdAt.lte = new Date(`${query.toDate}T23:59:59.999+07:00`);
-      }
+    const createdAtRange = getVnDayRange(query.fromDate, query.toDate);
+    if (createdAtRange) {
+      where.createdAt = createdAtRange;
     }
 
     // items: danh sách nhật ký hoạt động,

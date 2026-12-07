@@ -14,19 +14,11 @@ import {
 } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import * as path from 'path';
-import * as fs from 'fs';
 import { PurchaseInvoicesService } from './purchase-invoices.service.js';
 import { UpdatePurchaseInvoiceDto } from './dto/update-purchase-invoice.dto.js';
 import { FilterPurchaseInvoiceDto } from './dto/filter-purchase-invoice.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-
-// Đảm bảo thư mục lưu trữ file upload luôn tồn tại
-const uploadDir = path.resolve(process.cwd(), 'uploads/documents');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+import { docMulterOptions } from '../documents/multer.config.js';
 
 @ApiTags('Purchase Invoices')
 @Controller('purchase-invoices')
@@ -53,7 +45,9 @@ export class PurchaseInvoicesController {
   /**
    * TẢI LÊN FILE HÓA ĐƠN (PDF / ẢNH) VÀ AI TỰ ĐỘNG BÓC TÁCH (OCR)
    */
-  @ApiOperation({ summary: 'Tải lên file hóa đơn (PDF/Ảnh) để AI bóc tách OCR' })
+  @ApiOperation({
+    summary: 'Tải lên file hóa đơn (PDF/Ảnh) để AI bóc tách OCR',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -69,26 +63,7 @@ export class PurchaseInvoicesController {
     },
   })
   @Post('upload')
-  @UseInterceptors(
-    FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (req: any, file: any, cb: any) => {
-          cb(null, uploadDir);
-        },
-        filename: (req: any, file: any, cb: any) => {
-          const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-          const ext = path.extname(file.originalname);
-          const baseName = path
-            .basename(file.originalname, ext)
-            .replace(/[^a-zA-Z0-9_-]/g, '_');
-          cb(null, `${baseName}-${uniqueSuffix}${ext}`);
-        },
-      }),
-      limits: {
-        fileSize: 15 * 1024 * 1024, // 15MB
-      },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('file', docMulterOptions()))
   async uploadInvoice(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: { id: number },

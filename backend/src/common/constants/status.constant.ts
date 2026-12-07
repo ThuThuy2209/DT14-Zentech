@@ -1,3 +1,6 @@
+/**
+ * Trạng thái hoạt động chung cho các danh mục (users, customers, services, contract_templates, legal_obligations, bank_accounts)
+ */
 export const RecordStatus = {
   ACTIVE: 'ACTIVE',
   INACTIVE: 'INACTIVE',
@@ -153,4 +156,30 @@ export const LegalApplicability = {
   APPLICABLE: 'APPLICABLE',
   NOT_APPLICABLE: 'NOT_APPLICABLE',
   NEEDS_VERIFICATION: 'NEEDS_VERIFICATION',
+} as const;
+
+/**
+ * Trạng thái kiểm tra trùng lặp của Giao dịch ngân hàng
+ */
+export const BankDuplicateStatus = {
+  UNIQUE: 'UNIQUE',
+  DUPLICATE: 'DUPLICATE',
+} as const;
+
+/**
+ * Trạng thái đối chiếu của Giao dịch ngân hàng
+ */
+export const ReconciliationStatus = {
+  UNRECONCILED: 'UNRECONCILED',
+  PARTIALLY_RECONCILED: 'PARTIALLY_RECONCILED',
+  RECONCILED: 'RECONCILED',
+} as const;
+
+/**
+ * Trạng thái bản ghi kết quả đối chiếu ngân hàng
+ */
+export const MatchStatus = {
+  CONFIRMED: 'CONFIRMED',
+  PENDING: 'PENDING',
+  REJECTED: 'REJECTED',
 } as const;

@@ -5,21 +5,46 @@
   NotFoundException,
 } from '@nestjs/common';
 import { createHash } from 'crypto'; // Node.js built-in
-import dayjs from 'dayjs';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import {
+  formatVnDate,
+  getVnDayRange,
+  toVnDate,
+} from '../../../common/utils/date-vn.util.js';
 import { FilterStatementDto } from '../dto/filter-statement.dto.js';
 import {
   ExpressMulterFile,
   StatementParserUtil,
 } from '../utils/statement-parser.util.js';
 import {
+  BankDuplicateStatus,
   ReconciliationStatus,
   MatchStatus,
-} from '../constants/bank.constant.js';
+  RecordStatus,
+} from '../../../common/constants/status.constant.js';
 
 @Injectable()
 export class BankStatementsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /*
+   * @example
+   * "Sao kê Vietcombank.xlsx" -> "Sao kê Vietcombank.xlsx"
+   * "Sao kÃª Vietcombank.xlsx" -> "Sao kê Vietcombank.xlsx"
+   * "" -> statement
+   */
+  private normalizeFileName(originalname: string): string {
+    if (!originalname) return 'statement';
+    if (
+      /[\u0080-\u00ff]/.test(originalname) &&
+      !/[\u0100-\uffff]/.test(originalname)
+    ) {
+      const decoded = Buffer.from(originalname, 'latin1').toString('utf8');
+      if (!decoded.includes('\ufffd')) return decoded;
+    }
+    return originalname;
+  }
+
   // 1. upload file dựa vào: accountId -> bank-account, userId (importedBy) -> user
   async uploadStatement(
     file: ExpressMulterFile,
@@ -43,6 +68,14 @@ export class BankStatementsService {
       );
     }
 
+    if (account.status !== RecordStatus.ACTIVE) {
+      throw new BadRequestException(
+        `Tài khoản ngân hàng "${account.bankName} - ${account.accountNumber}" đang ngừng sử dụng, không thể nhập sao kê!`,
+      );
+    }
+
+    const safeFileName = this.normalizeFileName(file.originalname);
+
     // createHash : tạo đối tượng hash từ thuật toán truyền vào
     // update(file.buffer) : nạp nội dung file vào hash
     // digest : xuất ra hash dạng hex
@@ -54,7 +87,7 @@ export class BankStatementsService {
 
     if (existed) {
       throw new ConflictException(
-        `Tệp đã được tải lên ngày ${dayjs(existed.importedAt).format('DD/MM/YYYY')} cho tài khoản ${existed.bankAccount.bankName}. Vui lòng không tải lại tệp trùng lặp.`,
+        `Tệp đã được tải lên ngày ${formatVnDate(existed.importedAt, 'vn')} cho tài khoản ${existed.bankAccount.bankName}. Vui lòng không tải lại tệp trùng lặp.`,
       );
     }
 
@@ -68,39 +101,75 @@ export class BankStatementsService {
       );
     }
 
-    // Xác định kỳ sao kê
+    // Xác định kỳ sao kê theo ngày lịch chuẩn
     const timestamps = rows.map((r) => r.transactionDate.getTime());
-    const periodStart = new Date(Math.min(...timestamps));
-    const periodEnd = new Date(Math.max(...timestamps));
+    const periodStart = toVnDate(new Date(Math.min(...timestamps)));
+    const periodEnd = toVnDate(new Date(Math.max(...timestamps)));
+    const periodVnRange = getVnDayRange(
+      formatVnDate(periodStart, 'iso'),
+      formatVnDate(periodEnd, 'iso'),
+    );
 
-    // Lấy giao dịch cũ trong database để so sánh trùng lặp
-    // existingTxns so với rows(giao dịch mới)
+    // Lấy giao dịch cũ trong database để so sánh trùng lặp (quét trọn ngày theo giờ VN)
     const existingTxns = await this.prisma.bankTransaction.findMany({
       where: {
         statement: {
           accountId: accountId,
-        }, // bankTransaction - bankStatement - bankAccount
-        transactionDate: { gte: periodStart, lte: periodEnd },
+        },
+        transactionDate: periodVnRange,
       },
       select: {
         transactionDate: true,
         creditAmount: true,
         debitAmount: true,
         description: true,
+        referenceCode: true,
       },
     });
+
+    // Hàm tạo khóa nhận diện giao dịch để bắt trùng cả với DB lẫn ngay trong cùng 1 file sao kê
+    const buildTxnKey = (item: {
+      transactionDate: Date;
+      creditAmount: number;
+      debitAmount: number;
+      description?: string | null;
+      referenceCode?: string | null;
+    }) => {
+      const day = formatVnDate(item.transactionDate, 'iso');
+      const ref = item.referenceCode?.trim().toLowerCase();
+      if (ref) {
+        return `ref:${day}|${ref}|${item.creditAmount}|${item.debitAmount}`;
+      }
+      const desc = (item.description || '').trim().toLowerCase();
+      return `desc:${day}|${item.creditAmount}|${item.debitAmount}|${desc}`;
+    };
+
+    // map qua từng giao dịch cũ ra mảng mới
+    // chứa các key => vd ["ref:2026-12-01|ft111|500|0", "ref:2026-12-02|ft222|0|200"]
+    // đối tướng Set là 1 tập hợp chứa các key trên, vd Set(2)
+    const seenKeys = new Set<string>(
+      existingTxns.map((e) =>
+        buildTxnKey({
+          transactionDate: e.transactionDate,
+          creditAmount: Number(e.creditAmount),
+          debitAmount: Number(e.debitAmount),
+          description: e.description,
+          referenceCode: e.referenceCode,
+        }),
+      ),
+    );
 
     return this.prisma.$transaction(async (tx) => {
       // 1. lưu file sao kê vào bảng bankStatement
       const statement = await tx.bankStatement.create({
         data: {
           accountId: accountId,
-          fileName: file.originalname,
+          fileName: safeFileName,
           periodStart: periodStart,
           periodEnd: periodEnd,
           fileHash: fileHash,
           importStatus: 'SUCCESS',
-          importedBy: userId,
+          importedBy: userId || null,
         },
       });
 
@@ -113,15 +182,14 @@ export class BankStatementsService {
         totalIn += row.creditAmount;
         totalOut += row.debitAmount;
 
-        const isDup = existingTxns.some(
-          (e) =>
-            dayjs(e.transactionDate).isSame(row.transactionDate, 'day') &&
-            Number(e.creditAmount) === row.creditAmount &&
-            Number(e.debitAmount) === row.debitAmount &&
-            e.description?.trim().toLowerCase() ===
-              row.description.trim().toLowerCase(),
-        );
-        if (isDup) dupCount++;
+        // kt xem cái key giao dịch mới này có trong tập hợp key cũ ko(seenKey)
+        const key = buildTxnKey(row);
+        const isDup = seenKeys.has(key);
+        if (isDup) {
+          dupCount++;
+        } else {
+          seenKeys.add(key);
+        }
 
         return {
           statementId: statement.id,
@@ -132,12 +200,24 @@ export class BankStatementsService {
           creditAmount: row.creditAmount,
           balanceAfter: row.balanceAfter,
           referenceCode: row.referenceCode,
-          duplicateStatus: isDup ? 'DUPLICATE' : 'UNIQUE',
+          duplicateStatus: isDup
+            ? BankDuplicateStatus.DUPLICATE
+            : BankDuplicateStatus.UNIQUE,
           reconciliationStatus: ReconciliationStatus.UNRECONCILED,
         };
       });
 
       await tx.bankTransaction.createMany({ data: txnData });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'UPLOAD_BANK_STATEMENT',
+          entityType: 'BANK_STATEMENT',
+          entityId: statement.id,
+          description: `Nhập sao kê "${safeFileName}" cho tài khoản ${account.bankName} (${rows.length} giao dịch, ${dupCount} trùng lặp)`,
+        },
+      });
 
       return {
         statement: {
@@ -212,7 +292,7 @@ export class BankStatementsService {
   }
 
   // 4. Xóa đợt sao kê (không cho xóa nếu đã đối chiếu)
-  async removeStatement(id: number) {
+  async removeStatement(id: number, userId?: number) {
     return this.prisma.$transaction(async (tx) => {
       const item = await tx.bankStatement.findUnique({
         where: { id },
@@ -224,8 +304,10 @@ export class BankStatementsService {
 
       const hasReconciled = item.transactions.some(
         (t) =>
-          t.reconciliationStatus === ReconciliationStatus.RECONCILED ||
-          t.reconciliations.some((r) => r.matchStatus === MatchStatus.CONFIRMED),
+          t.reconciliationStatus !== ReconciliationStatus.UNRECONCILED ||
+          t.reconciliations.some(
+            (r) => r.matchStatus === MatchStatus.CONFIRMED,
+          ),
       );
       if (hasReconciled) {
         throw new BadRequestException(
@@ -234,6 +316,17 @@ export class BankStatementsService {
       }
 
       await tx.bankStatement.delete({ where: { id } });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'DELETE_BANK_STATEMENT',
+          entityType: 'BANK_STATEMENT',
+          entityId: id,
+          description: `Xóa đợt sao kê "${item.fileName}" (${item.transactions.length} giao dịch)`,
+        },
+      });
+
       return {
         message: `Đã xóa đợt sao kê "${item.fileName}" và ${item.transactions.length} giao dịch`,
       };

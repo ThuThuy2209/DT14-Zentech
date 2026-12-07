@@ -27,7 +27,7 @@ export class CreatePurchaseInvoiceDto {
   @IsString({ message: 'Tên nhà cung cấp phải là chuỗi' })
   @MinLength(3, { message: 'Tên nhà cung cấp phải có ít nhất 3 ký tự' })
   @MaxLength(200, { message: 'Tên nhà cung cấp tối đa 200 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-\/]+$/u, {
+  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/]+$/u, {
     message:
       'Tên nhà cung cấp không hợp lệ (phải có chữ cái, không chứa dấu phẩy hoặc ký tự đặc biệt lạ)',
   })

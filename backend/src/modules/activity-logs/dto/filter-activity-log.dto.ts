@@ -1,4 +1,12 @@
-import { IsDateString, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class FilterActivityLogDto {
@@ -21,11 +29,17 @@ export class FilterActivityLogDto {
   search?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'fromDate phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString({ strict: true }, { message: 'fromDate phải đúng định dạng YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'fromDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   fromDate?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'toDate phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString({ strict: true }, { message: 'toDate phải đúng định dạng YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'toDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   toDate?: string;
 
   @IsOptional()

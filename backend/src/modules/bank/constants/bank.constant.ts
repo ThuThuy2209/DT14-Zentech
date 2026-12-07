@@ -1,31 +1,11 @@
-// 1. Trạng thái đối chiếu của giao dịch ngân hàng (bảng BANK_TRANSACTIONS)
-export enum ReconciliationStatus {
-  UNRECONCILED = 'UNRECONCILED',
-  PARTIALLY_RECONCILED = 'PARTIALLY_RECONCILED',
-  RECONCILED = 'RECONCILED',
-}
-
-// 2. Trạng thái bản ghi đối chiếu (bảng BANK_RECONCILIATIONS)
-export enum MatchStatus {
-  CONFIRMED = 'CONFIRMED',
-  PENDING = 'PENDING',
-  REJECTED = 'REJECTED',
-}
-
-// 3. Trạng thái tài khoản ngân hàng (bảng BANK_ACCOUNTS)
-export enum BankAccountStatus {
-  ACTIVE = 'ACTIVE',
-  INACTIVE = 'INACTIVE',
-}
-
-// 4. Chiều dòng tiền giao dịch
+// Kiểu giao dịch
 export enum TransactionType {
   IN = 'IN',
   OUT = 'OUT',
   ALL = 'ALL',
 }
 
-// 5. Độ tin cậy của thuật toán gợi ý đối chiếu
+// Mức độ tin cậy khi đối chiếu
 export type ReconciliationConfidence = 'HIGH' | 'MEDIUM' | 'LOW';
 
 // Danh sách từ dừng phổ biến trong mô tả chi phí / giao dịch chuyển khoản
@@ -50,7 +30,6 @@ export const EXPENSE_STOP_WORDS = new Set([
   'ung',
   'tam',
   'ho',
-  'khoan',
 ]);
 
 // Danh sách từ dừng phổ biến trong tên doanh nghiệp / loại hình pháp lý tại Việt Nam
@@ -78,11 +57,9 @@ export const BUSINESS_STOP_WORDS = new Set([
   'tu',
   'nhan',
   'xnk',
-  'xuat',
   'nhap',
   'khau',
   'dau',
-  'tu',
   'phat',
   'trien',
   'tm',

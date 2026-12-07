@@ -9,14 +9,14 @@ import { CreateBankAccountDto } from '../dto/create-bank-account.dto.js';
 import { UpdateBankAccountDto } from '../dto/update-bank-account.dto.js';
 import { FilterBankAccountDto } from '../dto/filter-bank-account.dto.js';
 import { UpdateBankAccountStatusDto } from '../dto/update-status.dto.js';
-import { BankAccountStatus } from '../constants/bank.constant.js';
+import { RecordStatus } from '../../../common/constants/status.constant.js';
 
 @Injectable()
 export class BankAccountsService {
   constructor(private readonly prisma: PrismaService) {}
 
   // 1. Thêm tài khoản ngân hàng mới
-  async create(createDto: CreateBankAccountDto) {
+  async create(createDto: CreateBankAccountDto, userId?: number) {
     return this.prisma.$transaction(async (tx) => {
       // KT sự tồn tại của số tài khoản ngân hàng trước khi thêm mới
       const existing = await tx.bankAccount.findUnique({
@@ -30,15 +30,27 @@ export class BankAccountsService {
       }
 
       // Thêm mới tài khoản ngân hàng
-      return tx.bankAccount.create({
+      const created = await tx.bankAccount.create({
         data: {
           bankName: createDto.bankName.trim(),
           accountNumber: createDto.accountNumber.trim(),
           accountHolder: createDto.accountHolder.trim(),
           currency: createDto.currency?.trim() || 'VND',
-          status: createDto.status ?? BankAccountStatus.ACTIVE,
+          status: createDto.status ?? RecordStatus.ACTIVE,
         },
       });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'CREATE_BANK_ACCOUNT',
+          entityType: 'BANK_ACCOUNT',
+          entityId: created.id,
+          description: `Thêm tài khoản ngân hàng ${created.bankName} - ${created.accountNumber}`,
+        },
+      });
+
+      return created;
     });
   }
 
@@ -111,7 +123,7 @@ export class BankAccountsService {
   }
 
   // 4. Cập nhật thông tin tài khoản ngân hàng
-  async update(id: number, updateDto: UpdateBankAccountDto) {
+  async update(id: number, updateDto: UpdateBankAccountDto, userId?: number) {
     return this.prisma.$transaction(async (tx) => {
       // Kiểm tra tồn tại tài khoản ngân hàng trước khi cập nhật
       const account = await tx.bankAccount.findUnique({
@@ -150,15 +162,31 @@ export class BankAccountsService {
       if (updateDto.status !== undefined) data.status = updateDto.status;
 
       // Cập nhật thông tin tài khoản ngân hàng dựa trên ID tài khoản
-      return tx.bankAccount.update({
+      const updated = await tx.bankAccount.update({
         where: { id },
         data,
       });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'UPDATE_BANK_ACCOUNT',
+          entityType: 'BANK_ACCOUNT',
+          entityId: id,
+          description: `Cập nhật tài khoản ngân hàng ${updated.bankName} - ${updated.accountNumber}`,
+        },
+      });
+
+      return updated;
     });
   }
 
   // 5. Cập nhật trạng thái (Ngừng sử dụng / Kích hoạt lại - AC-47)
-  async updateStatus(id: number, statusDto: UpdateBankAccountStatusDto) {
+  async updateStatus(
+    id: number,
+    statusDto: UpdateBankAccountStatusDto,
+    userId?: number,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       // Kiểm tra tồn tại tài khoản ngân hàng trước khi cập nhật trạng thái
       const account = await tx.bankAccount.findUnique({
@@ -171,15 +199,27 @@ export class BankAccountsService {
         );
       }
 
-      return tx.bankAccount.update({
+      const updated = await tx.bankAccount.update({
         where: { id },
         data: { status: statusDto.status },
       });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'UPDATE_BANK_ACCOUNT_STATUS',
+          entityType: 'BANK_ACCOUNT',
+          entityId: id,
+          description: `Chuyển trạng thái tài khoản ${updated.bankName} - ${updated.accountNumber} sang ${statusDto.status}`,
+        },
+      });
+
+      return updated;
     });
   }
 
   // 6. Xóa tài khoản ngân hàng (Dùng transaction cô lập kiểm tra và xóa)
-  async remove(id: number) {
+  async remove(id: number, userId?: number) {
     return this.prisma.$transaction(async (tx) => {
       // Kiểm tra tồn tại tài khoản ngân hàng trước khi xóa
       const account = await tx.bankAccount.findUnique({
@@ -207,6 +247,16 @@ export class BankAccountsService {
 
       await tx.bankAccount.delete({
         where: { id },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'DELETE_BANK_ACCOUNT',
+          entityType: 'BANK_ACCOUNT',
+          entityId: id,
+          description: `Xóa tài khoản ngân hàng ${account.bankName} - ${account.accountNumber}`,
+        },
       });
 
       return {
