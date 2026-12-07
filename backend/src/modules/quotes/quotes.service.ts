@@ -9,6 +9,21 @@ import { CreateQuoteDto } from './dto/create-quote.dto.js';
 import { UpdateQuoteDto } from './dto/update-quote.dto.js';
 import { FilterQuoteDto } from './dto/filter-quote.dto.js';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto.js';
+import {
+  buildNextMonthlyCode,
+  formatVnDate,
+  getTodayVnDate,
+  getVnYearMonth,
+  toVnDate,
+} from '../../common/utils/date-vn.util.js';
+import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import {
+  ContractStatus,
+  EmailSendStatus,
+  QuoteStatus,
+  RecordStatus,
+  SigningStatus,
+} from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class QuotesService {
@@ -19,7 +34,7 @@ export class QuotesService {
    */
   async getServices() {
     return this.prisma.service.findMany({
-      where: { status: 'ACTIVE' },
+      where: { status: RecordStatus.ACTIVE },
       orderBy: { id: 'asc' },
     });
   }
@@ -42,14 +57,15 @@ export class QuotesService {
     // b. Tự động sinh mã báo giá nếu chưa nhập (dạng: BG-YYYYMM-XXXX)
     let quotationCode = createQuoteDto.quotationCode?.trim();
     if (!quotationCode) {
-      const now = new Date();
-      const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const countThisMonth = await this.prisma.quotation.count({
-        where: {
-          quotationCode: { startsWith: `BG-${yearMonth}` },
-        },
+      const prefix = `BG-${getVnYearMonth()}-`;
+      const existingCodes = await this.prisma.quotation.findMany({
+        where: { quotationCode: { startsWith: prefix } },
+        select: { quotationCode: true },
       });
-      quotationCode = `BG-${yearMonth}-${String(countThisMonth + 1).padStart(4, '0')}`;
+      quotationCode = buildNextMonthlyCode(
+        'BG',
+        existingCodes.map((q) => q.quotationCode),
+      );
     } else {
       const existing = await this.prisma.quotation.findUnique({
         where: { quotationCode },
@@ -101,16 +117,16 @@ export class QuotesService {
           quotationCode,
           customerId: createQuoteDto.customerId,
           createdDate: createQuoteDto.createdDate
-            ? new Date(createQuoteDto.createdDate)
-            : new Date(),
+            ? toVnDate(createQuoteDto.createdDate)
+            : getTodayVnDate(),
           validUntil: createQuoteDto.validUntil
-            ? new Date(createQuoteDto.validUntil)
+            ? toVnDate(createQuoteDto.validUntil)
             : null,
           subtotal: Math.round(subtotal * 100) / 100,
           discountAmount: Math.round(totalDiscount * 100) / 100,
           taxAmount: Math.round(totalTax * 100) / 100,
           totalAmount: Math.round(totalAmount * 100) / 100,
-          status: createQuoteDto.status ?? 'DRAFT',
+          status: createQuoteDto.status ?? QuoteStatus.DRAFT,
           note: createQuoteDto.note?.trim() || null,
           items: {
             create: itemsData,
@@ -254,7 +270,7 @@ export class QuotesService {
     const quote = await this.findOne(id);
 
     // Không cho chỉnh sửa khi báo giá đã duyệt và đã tạo Hợp đồng
-    if (quote.status === 'ACCEPTED' && quote.contract) {
+    if (quote.status === QuoteStatus.ACCEPTED && quote.contract) {
       throw new BadRequestException(
         `Báo giá đã được phê duyệt và tạo Hợp đồng (${quote.contract.contractCode}), không thể chỉnh sửa!`,
       );
@@ -315,11 +331,11 @@ export class QuotesService {
           data: {
             ...(updateQuoteDto.customerId && { customerId: updateQuoteDto.customerId }),
             ...(updateQuoteDto.createdDate && {
-              createdDate: new Date(updateQuoteDto.createdDate),
+              createdDate: toVnDate(updateQuoteDto.createdDate),
             }),
             ...(updateQuoteDto.validUntil !== undefined && {
               validUntil: updateQuoteDto.validUntil
-                ? new Date(updateQuoteDto.validUntil)
+                ? toVnDate(updateQuoteDto.validUntil)
                 : null,
             }),
             ...(updateQuoteDto.note !== undefined && {
@@ -363,11 +379,11 @@ export class QuotesService {
       data: {
         ...(updateQuoteDto.customerId && { customerId: updateQuoteDto.customerId }),
         ...(updateQuoteDto.createdDate && {
-          createdDate: new Date(updateQuoteDto.createdDate),
+          createdDate: toVnDate(updateQuoteDto.createdDate),
         }),
         ...(updateQuoteDto.validUntil !== undefined && {
           validUntil: updateQuoteDto.validUntil
-            ? new Date(updateQuoteDto.validUntil)
+            ? toVnDate(updateQuoteDto.validUntil)
             : null,
         }),
         ...(updateQuoteDto.note !== undefined && {
@@ -439,24 +455,25 @@ export class QuotesService {
     return this.prisma.$transaction(async (tx) => {
       // Chuyển trạng thái sang SENT nếu đang là DRAFT
       let updatedStatus = quote.status;
-      if (quote.status === 'DRAFT') {
-        updatedStatus = 'SENT';
+      if (quote.status === QuoteStatus.DRAFT) {
+        updatedStatus = QuoteStatus.SENT;
         await tx.quotation.update({
           where: { id },
-          data: { status: 'SENT' },
+          data: { status: QuoteStatus.SENT },
         });
       }
 
       // Ghi nhận vào email_logs
-      const emailContent = `Kính gửi ${quote.customer.contactPerson || quote.customer.customerName},\n\nCông ty TNHH Một thành viên Minh Software trân trọng gửi đến Quý khách bảng báo giá dịch vụ số ${quote.quotationCode}.\nTổng giá trị thanh toán: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.\nThời hạn hiệu lực: ${quote.validUntil ? new Date(quote.validUntil).toLocaleDateString('vi-VN') : 'Không giới hạn'}.\n\nTrân trọng!`;
+      const company = await getPrimaryCompanyInfo(this.prisma);
+      const emailContent = `Kính gửi ${quote.customer.contactPerson || quote.customer.customerName},\n\n${company.companyName} trân trọng gửi đến Quý khách bảng báo giá dịch vụ số ${quote.quotationCode}.\nTổng giá trị thanh toán: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.\nThời hạn hiệu lực: ${quote.validUntil ? formatVnDate(quote.validUntil, 'vn') : 'Không giới hạn'}.\n\nTrân trọng!`;
 
       await tx.emailLog.create({
         data: {
           recipient: quote.customer.email as string,
-          subject: `[Minh Software] Báo giá dịch vụ ${quote.quotationCode}`,
+          subject: `[${company.companyName}] Báo giá dịch vụ ${quote.quotationCode}`,
           content: emailContent,
           sentAt: new Date(),
-          sendStatus: 'SENT',
+          sendStatus: EmailSendStatus.SENT,
         },
       });
 
@@ -487,7 +504,7 @@ export class QuotesService {
     const quote = await this.findOne(id);
 
     // BR-08: Báo giá chỉ được chuyển thành hợp đồng khi có trạng thái ACCEPTED
-    if (quote.status !== 'ACCEPTED') {
+    if (quote.status !== QuoteStatus.ACCEPTED) {
       throw new BadRequestException(
         `Theo quy tắc BR-08: Báo giá chỉ được chuyển thành hợp đồng khi ở trạng thái "ACCEPTED" (Khách hàng chấp nhận)! Trạng thái hiện tại: "${quote.status}".`,
       );
@@ -501,12 +518,15 @@ export class QuotesService {
     }
 
     // Tự sinh mã hợp đồng chuẩn: HD-YYYYMM-XXXX
-    const now = new Date();
-    const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const contractCount = await this.prisma.contract.count({
-      where: { contractCode: { startsWith: `HD-${yearMonth}` } },
+    const contractPrefix = `HD-${getVnYearMonth()}-`;
+    const existingContracts = await this.prisma.contract.findMany({
+      where: { contractCode: { startsWith: contractPrefix } },
+      select: { contractCode: true },
     });
-    const contractCode = `HD-${yearMonth}-${String(contractCount + 1).padStart(4, '0')}`;
+    const contractCode = buildNextMonthlyCode(
+      'HD',
+      existingContracts.map((c) => c.contractCode),
+    );
 
     return this.prisma.$transaction(async (tx) => {
       // Tạo bản ghi hợp đồng
@@ -517,9 +537,9 @@ export class QuotesService {
           customerId: quote.customerId,
           contractName: `Hợp đồng dịch vụ theo báo giá ${quote.quotationCode}`,
           contractValue: quote.totalAmount,
-          startDate: new Date(),
-          status: 'DRAFT',
-          contractContent: `Hợp đồng cung cấp dịch vụ phần mềm được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${new Date(quote.createdDate).toLocaleDateString('vi-VN')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.`,
+          startDate: getTodayVnDate(),
+          status: ContractStatus.DRAFT,
+          contractContent: `Hợp đồng cung cấp dịch vụ phần mềm được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${formatVnDate(quote.createdDate, 'vn')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.`,
         },
       });
 
@@ -532,7 +552,7 @@ export class QuotesService {
             signerEmail: quote.customer.email,
             signerRole: 'Đại diện Khách hàng',
             signingOrder: 1,
-            signingStatus: 'PENDING',
+            signingStatus: SigningStatus.PENDING,
           },
         });
       }

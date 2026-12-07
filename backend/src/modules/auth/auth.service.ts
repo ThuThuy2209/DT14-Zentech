@@ -10,6 +10,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateCompanyDto } from './dto/update-company.dto.js';
+import { getVnYear } from '../../common/utils/date-vn.util.js';
+import { RecordStatus } from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class AuthService {
@@ -38,7 +40,7 @@ export class AuthService {
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác!');
     }
 
-    if (user.status !== 'ACTIVE') {
+    if (user.status !== RecordStatus.ACTIVE) {
       throw new UnauthorizedException('Tài khoản của bạn hiện đang bị khóa!');
     }
 
@@ -196,7 +198,7 @@ export class AuthService {
       version: '1.0.0',
       description: 'Hệ thống Quản lý Doanh nghiệp Một thành viên (One-Person Company)',
       currency: 'VND',
-      fiscalYear: new Date().getFullYear(),
+      fiscalYear: getVnYear(),
       modules: {
         customers: 'ACTIVE',
         quotes: 'ACTIVE',

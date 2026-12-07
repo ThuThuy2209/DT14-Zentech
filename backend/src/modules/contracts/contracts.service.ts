@@ -10,6 +10,19 @@ import { UpdateContractDto } from './dto/update-contract.dto.js';
 import { FilterContractDto } from './dto/filter-contract.dto.js';
 import { CreateTemplateDto } from './dto/create-template.dto.js';
 import { AddSignerDto } from './dto/add-signer.dto.js';
+import {
+  buildNextMonthlyCode,
+  formatVnDate,
+  getTodayVnDate,
+  getVnYearMonth,
+  toVnDate,
+} from '../../common/utils/date-vn.util.js';
+import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import {
+  ContractStatus,
+  RecordStatus,
+  SigningStatus,
+} from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class ContractsService {
@@ -23,7 +36,7 @@ export class ContractsService {
   async getTemplates() {
     await this.seedDefaultTemplateIfEmpty();
     return this.prisma.contractTemplate.findMany({
-      where: { status: 'ACTIVE' },
+      where: { status: RecordStatus.ACTIVE },
       include: {
         versions: {
           orderBy: { versionNumber: 'desc' },
@@ -41,7 +54,7 @@ export class ContractsService {
       data: {
         templateName: dto.templateName.trim(),
         description: dto.description?.trim() || null,
-        status: 'ACTIVE',
+        status: RecordStatus.ACTIVE,
         versions: {
           create: {
             versionNumber: 1,
@@ -73,15 +86,16 @@ export class ContractsService {
     try {
       const count = await this.prisma.contractTemplate.count();
       if (count === 0) {
+        const company = await getPrimaryCompanyInfo(this.prisma);
         await this.prisma.contractTemplate.create({
           data: {
             templateName: 'Hợp đồng Dịch vụ Phát triển Phần mềm & Vận hành',
             description: 'Mẫu hợp đồng kinh tế chuẩn dành cho dịch vụ CNTT và bảo trì hệ thống',
-            status: 'ACTIVE',
+            status: RecordStatus.ACTIVE,
             versions: {
               create: {
                 versionNumber: 1,
-                content: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n-----------------------------\n\nHỢP ĐỒNG DỊCH VỤ PHẦN MỀM\nSố: {{contract_code}}\n\nHôm nay, ngày {{date}}, tại TP. Hồ Chí Minh, chúng tôi gồm có:\n\nBÊN A (BÊN CUNG CẤP DỊCH VỤ):\n- Tên công ty: Công ty TNHH Một thành viên Minh Software\n- Mã số thuế: 0312345678\n- Đại diện: Ông Nguyễn Văn Minh - Chức vụ: Giám đốc\n\nBÊN B (BÊN SỬ DỤNG DỊCH VỤ):\n- Tên khách hàng: {{customer_name}}\n- Mã số thuế: {{tax_code}}\n- Địa chỉ: {{customer_address}}\n- Đại diện: {{representative}}\n\nHai bên cùng thống nhất ký kết hợp đồng dịch vụ với tổng giá trị: {{contract_value}} VNĐ.\nThời hạn và tiến độ thanh toán theo các mốc nghiệm thu thỏa thuận.`,
+                content: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n-----------------------------\n\nHỢP ĐỒNG DỊCH VỤ PHẦN MỀM\nSố: {{contract_code}}\n\nHôm nay, ngày {{date}}, tại TP. Hồ Chí Minh, chúng tôi gồm có:\n\nBÊN A (BÊN CUNG CẤP DỊCH VỤ):\n- Tên công ty: ${company.companyName}\n- Mã số thuế: ${company.taxCode}\n- Đại diện: Ông/Bà ${company.representative} - Chức vụ: Giám đốc\n\nBÊN B (BÊN SỬ DỤNG DỊCH VỤ):\n- Tên khách hàng: {{customer_name}}\n- Mã số thuế: {{tax_code}}\n- Địa chỉ: {{customer_address}}\n- Đại diện: {{representative}}\n\nHai bên cùng thống nhất ký kết hợp đồng dịch vụ với tổng giá trị: {{contract_value}} VNĐ.\nThời hạn và tiến độ thanh toán theo các mốc nghiệm thu thỏa thuận.`,
                 placeholderConfig: {
                   placeholders: [
                     '{{customer_name}}',
@@ -121,12 +135,15 @@ export class ContractsService {
     // 2. Tự sinh mã hợp đồng chuẩn: HD-YYYYMM-XXXX
     let contractCode = createContractDto.contractCode?.trim();
     if (!contractCode) {
-      const now = new Date();
-      const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const count = await this.prisma.contract.count({
-        where: { contractCode: { startsWith: `HD-${yearMonth}` } },
+      const prefix = `HD-${getVnYearMonth()}-`;
+      const existingCodes = await this.prisma.contract.findMany({
+        where: { contractCode: { startsWith: prefix } },
+        select: { contractCode: true },
       });
-      contractCode = `HD-${yearMonth}-${String(count + 1).padStart(4, '0')}`;
+      contractCode = buildNextMonthlyCode(
+        'HD',
+        existingCodes.map((c) => c.contractCode),
+      );
     } else {
       const existing = await this.prisma.contract.findUnique({
         where: { contractCode },
@@ -155,12 +172,26 @@ export class ContractsService {
             /{{contract_value}}/g,
             Number(createContractDto.contractValue).toLocaleString('vi-VN'),
           )
-          .replace(/{{date}}/g, new Date().toLocaleDateString('vi-VN'));
+          .replace(/{{date}}/g, formatVnDate(new Date(), 'vn'));
       }
     }
 
+    const company = await getPrimaryCompanyInfo(this.prisma);
+
     if (!contractContent) {
-      contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa Công ty TNHH MTV Minh Software và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.`;
+      contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa ${company.companyName} và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.`;
+    }
+    const startDate = createContractDto.startDate
+      ? toVnDate(createContractDto.startDate)
+      : getTodayVnDate();
+    const endDate = createContractDto.endDate
+      ? toVnDate(createContractDto.endDate)
+      : null;
+
+    if (endDate && endDate < startDate) {
+      throw new BadRequestException(
+        'Ngày kết thúc hợp đồng không được nhỏ hơn ngày bắt đầu!',
+      );
     }
 
     // 4. Lưu hợp đồng trong Transaction & tự động tạo người ký mặc định
@@ -173,14 +204,10 @@ export class ContractsService {
           quotationId: createContractDto.quotationId || null,
           templateVersionId: createContractDto.templateVersionId || null,
           contractValue: createContractDto.contractValue,
-          startDate: createContractDto.startDate
-            ? new Date(createContractDto.startDate)
-            : new Date(),
-          endDate: createContractDto.endDate
-            ? new Date(createContractDto.endDate)
-            : null,
+          startDate,
+          endDate,
           contractContent,
-          status: createContractDto.status ?? 'DRAFT',
+          status: createContractDto.status ?? ContractStatus.DRAFT,
         },
         include: {
           customer: true,
@@ -190,16 +217,16 @@ export class ContractsService {
         },
       });
 
-      // Tự động thêm 2 bên ký mặc định (ông Minh và đại diện khách hàng)
+      // Tự động thêm 2 bên ký mặc định (đại diện doanh nghiệp từ DB và đại diện khách hàng)
       await tx.contractSigner.createMany({
         data: [
           {
             contractId: contract.id,
-            signerName: 'Nguyễn Văn Minh',
-            signerEmail: 'minh.software@example.com',
+            signerName: company.representative,
+            signerEmail: company.email,
             signerRole: 'Đại diện Bên A (Giám đốc)',
             signingOrder: 1,
-            signingStatus: 'PENDING',
+            signingStatus: SigningStatus.PENDING,
           },
           ...(customer.email
             ? [
@@ -209,7 +236,7 @@ export class ContractsService {
                   signerEmail: customer.email,
                   signerRole: 'Đại diện Bên B (Khách hàng)',
                   signingOrder: 2,
-                  signingStatus: 'PENDING',
+                  signingStatus: SigningStatus.PENDING,
                 },
               ]
             : []),
@@ -339,7 +366,10 @@ export class ContractsService {
     const contract = await this.findOne(id);
 
     // Hợp đồng đã gửi ký hoặc đã ký không được sửa nội dung trực tiếp
-    if (contract.status === 'SIGNED' || contract.status === 'SIGNING') {
+    if (
+      contract.status === ContractStatus.SIGNED ||
+      contract.status === ContractStatus.SIGNING
+    ) {
       throw new BadRequestException(
         `Theo quy tắc BR-11: Hợp đồng đang ở trạng thái "${contract.status}", không thể chỉnh sửa trực tiếp nội dung!`,
       );
@@ -355,11 +385,11 @@ export class ContractsService {
           contractValue: updateContractDto.contractValue,
         }),
         ...(updateContractDto.startDate && {
-          startDate: new Date(updateContractDto.startDate),
+          startDate: toVnDate(updateContractDto.startDate),
         }),
         ...(updateContractDto.endDate !== undefined && {
           endDate: updateContractDto.endDate
-            ? new Date(updateContractDto.endDate)
+            ? toVnDate(updateContractDto.endDate)
             : null,
         }),
         ...(updateContractDto.contractContent && {
@@ -426,7 +456,7 @@ export class ContractsService {
   async addSigner(contractId: number, dto: AddSignerDto) {
     const contract = await this.findOne(contractId);
 
-    if (contract.status === 'SIGNED') {
+    if (contract.status === ContractStatus.SIGNED) {
       throw new BadRequestException(
         'Hợp đồng đã hoàn tất ký kết, không thể thêm người ký mới!',
       );
@@ -439,7 +469,7 @@ export class ContractsService {
         signerEmail: dto.signerEmail.trim(),
         signerRole: dto.signerRole || 'Đại diện Khách hàng',
         signingOrder: dto.signingOrder || 1,
-        signingStatus: 'PENDING',
+        signingStatus: SigningStatus.PENDING,
       },
     });
   }
@@ -464,7 +494,7 @@ export class ContractsService {
     const contract = await this.findOne(contractId);
 
     //Kiểm tra điều kiện ký
-    if (contract.status === 'SIGNED') {
+    if (contract.status === ContractStatus.SIGNED) {
       throw new BadRequestException('Hợp đồng này đã được ký số thành công trước đó!');
     }
 
@@ -476,7 +506,7 @@ export class ContractsService {
 
     // Sinh mã giao dịch Sandbox ngẫu nhiên chuẩn: SBX-TXN-YYYYMMDD-XXXXXX
     const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const dateStr = formatVnDate(now, 'compact');
     const randStr = Math.random().toString(36).substring(2, 8).toUpperCase();
     const transactionId = `SBX-TXN-${dateStr}-${randStr}`;
 
@@ -522,13 +552,13 @@ export class ContractsService {
       // 3. Cập nhật trạng thái tất cả người ký sang SIGNED
       await tx.contractSigner.updateMany({
         where: { contractId },
-        data: { signingStatus: 'SIGNED' },
+        data: { signingStatus: SigningStatus.SIGNED },
       });
 
       // 4. Cập nhật trạng thái hợp đồng sang SIGNED
       const updatedContract = await tx.contract.update({
         where: { id: contractId },
-        data: { status: 'SIGNED' },
+        data: { status: ContractStatus.SIGNED },
         include: {
           signers: true,
           signatureRequests: {
@@ -552,7 +582,7 @@ export class ContractsService {
         message: 'Ký số hợp đồng qua cổng Sandbox thành công!',
         transactionId,
         contractStatus: updatedContract.status,
-        signedAt: new Date(),
+        signedAt: sigRequest.completedAt ?? now,
         contract: updatedContract,
       };
     });

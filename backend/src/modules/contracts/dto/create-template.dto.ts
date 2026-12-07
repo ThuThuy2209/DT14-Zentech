@@ -17,7 +17,7 @@ export class CreateTemplateDto {
   @IsString({ message: 'Tên mẫu hợp đồng phải là chuỗi' })
   @MinLength(5, { message: 'Tên mẫu hợp đồng phải có ít nhất 5 ký tự' })
   @MaxLength(255, { message: 'Tên mẫu tối đa 255 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-\/,:_]+$/u, {
+  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/,:_]+$/u, {
     message: 'Tên mẫu hợp đồng phải chứa chữ cái và không có ký tự đặc biệt lạ',
   })
   templateName: string;

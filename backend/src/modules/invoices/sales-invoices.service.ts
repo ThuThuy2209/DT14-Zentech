@@ -9,6 +9,18 @@ import { CreateSalesInvoiceDto } from './dto/create-sales-invoice.dto.js';
 import { UpdateSalesInvoiceDto } from './dto/update-sales-invoice.dto.js';
 import { FilterSalesInvoiceDto } from './dto/filter-sales-invoice.dto.js';
 import { CreateFromAcceptanceDto } from './dto/create-from-acceptance.dto.js';
+import {
+  addDaysToVnDate,
+  buildNextMonthlyCode,
+  getTodayVnDate,
+  getVnYearMonth,
+  toVnDate,
+} from '../../common/utils/date-vn.util.js';
+import {
+  AcceptanceResult,
+  SalesInvoiceStatus,
+  SalesPaymentStatus,
+} from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class SalesInvoicesService {
@@ -18,12 +30,15 @@ export class SalesInvoicesService {
    * TỰ SINH SỐ HÓA ĐƠN BÁN RA: HD-YYYYMM-XXXX
    */
   private async generateInvoiceNumber(): Promise<string> {
-    const now = new Date();
-    const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const count = await this.prisma.salesInvoice.count({
-      where: { invoiceNumber: { startsWith: `HD-${yearMonth}` } },
+    const prefix = `HD-${getVnYearMonth()}-`;
+    const existingCodes = await this.prisma.salesInvoice.findMany({
+      where: { invoiceNumber: { startsWith: prefix } },
+      select: { invoiceNumber: true },
     });
-    return `HD-${yearMonth}-${String(count + 1).padStart(4, '0')}`;
+    return buildNextMonthlyCode(
+      'HD',
+      existingCodes.map((inv) => inv.invoiceNumber),
+    );
   }
 
   /**
@@ -56,7 +71,7 @@ export class SalesInvoicesService {
       if (!acceptance) {
         throw new NotFoundException(`Không tìm thấy hồ sơ nghiệm thu với ID #${dto.acceptanceId}`);
       }
-      if (acceptance.result !== 'PASSED') {
+      if (acceptance.result !== AcceptanceResult.PASSED) {
         throw new BadRequestException('Chỉ hồ sơ nghiệm thu đạt (PASSED) mới có thể xuất hóa đơn bán ra');
       }
     }
@@ -77,8 +92,12 @@ export class SalesInvoicesService {
     const totalAmount = dto.totalAmount !== undefined ? Number(dto.totalAmount) : subtotal + taxAmount;
     const outstandingAmount = totalAmount;
 
-    const invoiceDate = dto.invoiceDate ? new Date(dto.invoiceDate) : new Date();
-    const dueDate = dto.dueDate ? new Date(dto.dueDate) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // mặc định 30 ngày
+    const invoiceDate = dto.invoiceDate
+      ? toVnDate(dto.invoiceDate)
+      : getTodayVnDate();
+    const dueDate = dto.dueDate
+      ? toVnDate(dto.dueDate)
+      : addDaysToVnDate(invoiceDate, 30); // mặc định 30 ngày
 
     // 6. Lưu vào DB
     const invoice = await this.prisma.salesInvoice.create({
@@ -94,8 +113,8 @@ export class SalesInvoicesService {
         totalAmount,
         outstandingAmount,
         paidAmount: 0,
-        invoiceStatus: 'DRAFT',
-        paymentStatus: 'UNPAID',
+        invoiceStatus: SalesInvoiceStatus.DRAFT,
+        paymentStatus: SalesPaymentStatus.UNPAID,
         documentId: dto.documentId || null,
       },
       include: {
@@ -154,7 +173,7 @@ export class SalesInvoicesService {
       throw new NotFoundException(`Không tìm thấy hồ sơ nghiệm thu với ID #${acceptanceId}`);
     }
 
-    if (acceptance.result !== 'PASSED') {
+    if (acceptance.result !== AcceptanceResult.PASSED) {
       throw new BadRequestException(
         `Hồ sơ nghiệm thu ${acceptance.acceptanceCode} có kết quả là ${acceptance.result}. Chỉ hồ sơ ĐẠT (PASSED) mới được xuất hóa đơn.`,
       );
@@ -168,8 +187,10 @@ export class SalesInvoicesService {
     const outstandingAmount = totalAmount;
 
     const invoiceNumber = await this.generateInvoiceNumber();
-    const invoiceDate = new Date();
-    const dueDate = dto.dueDate ? new Date(dto.dueDate) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const invoiceDate = getTodayVnDate();
+    const dueDate = dto.dueDate
+      ? toVnDate(dto.dueDate)
+      : addDaysToVnDate(invoiceDate, 30);
 
     const invoice = await this.prisma.salesInvoice.create({
       data: {
@@ -184,8 +205,8 @@ export class SalesInvoicesService {
         totalAmount,
         outstandingAmount,
         paidAmount: 0,
-        invoiceStatus: 'DRAFT',
-        paymentStatus: 'UNPAID',
+        invoiceStatus: SalesInvoiceStatus.DRAFT,
+        paymentStatus: SalesPaymentStatus.UNPAID,
       },
       include: {
         customer: true,
@@ -338,7 +359,7 @@ export class SalesInvoicesService {
   async update(id: number, dto: UpdateSalesInvoiceDto, userId?: number) {
     const invoice = await this.findOne(id);
 
-    if (invoice.invoiceStatus !== 'DRAFT') {
+    if (invoice.invoiceStatus !== SalesInvoiceStatus.DRAFT) {
       throw new BadRequestException('Chỉ có thể chỉnh sửa hóa đơn khi còn ở trạng thái Nháp (DRAFT)');
     }
 
@@ -354,8 +375,8 @@ export class SalesInvoicesService {
     const updated = await this.prisma.salesInvoice.update({
       where: { id },
       data: {
-        invoiceDate: dto.invoiceDate ? new Date(dto.invoiceDate) : undefined,
-        dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
+        invoiceDate: dto.invoiceDate ? toVnDate(dto.invoiceDate) : undefined,
+        dueDate: dto.dueDate ? toVnDate(dto.dueDate) : undefined,
         subtotal: numSubtotal,
         taxAmount: numTaxAmount,
         totalAmount: numTotal,
@@ -386,18 +407,23 @@ export class SalesInvoicesService {
   async issue(id: number, userId?: number) {
     const invoice = await this.findOne(id);
 
-    if (invoice.invoiceStatus === 'ISSUED') {
+    if (invoice.invoiceStatus === SalesInvoiceStatus.ISSUED) {
       throw new BadRequestException('Hóa đơn này đã được phát hành trước đó');
     }
-    if (invoice.invoiceStatus === 'CANCELLED') {
+    if (invoice.invoiceStatus === SalesInvoiceStatus.CANCELLED) {
       throw new BadRequestException('Không thể phát hành hóa đơn đã bị hủy');
+    }
+    if (invoice.invoiceStatus !== SalesInvoiceStatus.DRAFT) {
+      throw new BadRequestException(
+        `Hóa đơn đang ở trạng thái ${invoice.invoiceStatus}, không thể phát hành lại`,
+      );
     }
 
     const updated = await this.prisma.salesInvoice.update({
       where: { id },
       data: {
-        invoiceStatus: 'ISSUED',
-        issueDate: new Date(),
+        invoiceStatus: SalesInvoiceStatus.ISSUED,
+        issueDate: getTodayVnDate(),
       },
       include: {
         customer: true,
@@ -426,14 +452,14 @@ export class SalesInvoicesService {
     if (Number(invoice.paidAmount) > 0) {
       throw new BadRequestException('Không thể hủy hóa đơn đã có khoản thanh toán');
     }
-    if (invoice.invoiceStatus === 'CANCELLED') {
+    if (invoice.invoiceStatus === SalesInvoiceStatus.CANCELLED) {
       throw new BadRequestException('Hóa đơn này đã bị hủy trước đó');
     }
 
     const updated = await this.prisma.salesInvoice.update({
       where: { id },
       data: {
-        invoiceStatus: 'CANCELLED',
+        invoiceStatus: SalesInvoiceStatus.CANCELLED,
       },
       include: {
         customer: true,

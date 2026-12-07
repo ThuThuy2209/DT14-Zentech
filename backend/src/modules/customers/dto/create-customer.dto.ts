@@ -25,7 +25,7 @@ export class CreateCustomerDto {
   @IsString({ message: 'Tên khách hàng phải là chuỗi ký tự' })
   @MinLength(3, { message: 'Tên khách hàng phải có ít nhất 3 ký tự' })
   @MaxLength(255, { message: 'Tên khách hàng tối đa 255 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-\/]+$/u, {
+  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/]+$/u, {
     message:
       'Tên khách hàng không hợp lệ (phải có chữ cái, không chứa dấu phẩy hoặc ký tự đặc biệt lạ)',
   })
