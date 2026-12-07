@@ -7,13 +7,27 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateExpenseDto } from './dto/create-expense.dto.js';
 import { UpdateExpenseDto } from './dto/update-expense.dto.js';
 import { FilterExpenseDto } from './dto/filter-expense.dto.js';
+import {
+  assertValidDateRange,
+  getVnYear,
+  toVnDate,
+} from '../../common/utils/date-vn.util.js';
+import { ExpenseStatus } from '../../common/constants/status.constant.js';
+import { MatchStatus } from '../bank/constants/bank.constant.js';
 
 @Injectable()
 export class ExpensesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  //  Tạo khoản chi phí mới
-  async create(createExpenseDto: CreateExpenseDto) {
+  // Tạo khoản chi phí mới
+  async create(createExpenseDto: CreateExpenseDto, userId?: number) {
+    assertValidDateRange(
+      createExpenseDto.expenseDate,
+      createExpenseDto.dueDate,
+      'Ngày phát sinh chi phí',
+      'Hạn thanh toán',
+    );
+
     // 1. Kiểm tra tài liệu chứng từ đính kèm (nếu có truyền)
     if (createExpenseDto.documentId) {
       const doc = await this.prisma.document.findUnique({
@@ -26,31 +40,51 @@ export class ExpensesService {
       }
     }
 
-    // Tạo bản ghi chi phí
-    return this.prisma.expense.create({
-      data: {
-        category: createExpenseDto.category.trim(),
-        description: createExpenseDto.description?.trim() || null,
-        amount: createExpenseDto.amount,
-        expenseDate: new Date(createExpenseDto.expenseDate),
-        dueDate: createExpenseDto.dueDate
-          ? new Date(createExpenseDto.dueDate)
-          : null,
-        status: createExpenseDto.status ?? 'PAID',
-        documentId: createExpenseDto.documentId || null,
-      },
-      include: {
-        document: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.expense.create({
+        data: {
+          category: createExpenseDto.category.trim(),
+          description: createExpenseDto.description?.trim() || null,
+          amount: createExpenseDto.amount,
+          expenseDate: toVnDate(createExpenseDto.expenseDate),
+          dueDate: createExpenseDto.dueDate
+            ? toVnDate(createExpenseDto.dueDate)
+            : null,
+          status: createExpenseDto.status ?? ExpenseStatus.PAID,
+          documentId: createExpenseDto.documentId || null,
+        },
+        include: {
+          document: true,
+        },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'CREATE_EXPENSE',
+          entityType: 'EXPENSE',
+          entityId: created.id,
+          description: `Ghi nhận khoản chi "${created.category}" số tiền ${Number(created.amount).toLocaleString('vi-VN')} đ`,
+        },
+      });
+
+      return created;
     });
   }
 
-  //  Lấy danh sách chi phí có phân trang, lọc theo danh mục, trạng thái, khoảng ngày
+  // Lấy danh sách chi phí có phân trang, lọc theo danh mục, trạng thái, khoảng ngày
   async findAll(query: FilterExpenseDto) {
     const page = query.page && Number(query.page) > 0 ? Number(query.page) : 1;
     const limit =
       query.limit && Number(query.limit) > 0 ? Number(query.limit) : 10;
     const skip = (page - 1) * limit;
+
+    assertValidDateRange(
+      query.fromDate,
+      query.toDate,
+      'Từ ngày (fromDate)',
+      'Đến ngày (toDate)',
+    );
 
     const where: any = {};
 
@@ -66,10 +100,10 @@ export class ExpensesService {
     if (query.fromDate || query.toDate) {
       where.expenseDate = {};
       if (query.fromDate) {
-        where.expenseDate.gte = new Date(query.fromDate);
+        where.expenseDate.gte = toVnDate(query.fromDate);
       }
       if (query.toDate) {
-        where.expenseDate.lte = new Date(query.toDate);
+        where.expenseDate.lte = toVnDate(query.toDate);
       }
     }
 
@@ -148,11 +182,57 @@ export class ExpensesService {
   }
 
   // Cập nhật thông tin khoản chi
-  async update(id: number, updateExpenseDto: UpdateExpenseDto) {
-    // 1. Kiểm tra tồn tại
-    await this.findOne(id);
+  async update(
+    id: number,
+    updateExpenseDto: UpdateExpenseDto,
+    userId?: number,
+  ) {
+    const existing = await this.findOne(id);
 
-    // 2. Kiểm tra tài liệu chứng từ mới nếu có truyền
+    // xđ ngày phát sinh
+    const nextExpenseDate = updateExpenseDto.expenseDate
+      ? toVnDate(updateExpenseDto.expenseDate)
+      : existing.expenseDate;
+
+    // xđ hạn thanh toán
+    const nextDueDate =
+      updateExpenseDto.dueDate !== undefined
+        ? updateExpenseDto.dueDate
+          ? toVnDate(updateExpenseDto.dueDate)
+          : null
+        : existing.dueDate;
+
+    // kt ngày phát sinh < ngày thanh toán ?
+    assertValidDateRange(
+      nextExpenseDate,
+      nextDueDate,
+      'Ngày phát sinh chi phí',
+      'Hạn thanh toán',
+    );
+
+    // Kiểm tra nếu khoản chi đã đối chiếu với sao kê ngân hàng
+    const confirmedMatched = existing.bankReconciliations
+      .filter((r) => r.matchStatus === MatchStatus.CONFIRMED)
+      .reduce((sum, r) => sum + Number(r.matchedAmount), 0);
+
+    if (confirmedMatched > 0) {
+      if (updateExpenseDto.status === ExpenseStatus.CANCELLED) {
+        throw new BadRequestException(
+          'Không thể hủy khoản chi phí đã được đối chiếu với giao dịch sao kê ngân hàng!',
+        );
+      }
+      // k thể sửa số tiền tổng 1 hóa đơn mà nhỏ hơn
+      // số tiền thực tế đã ck cho người ta
+      if (
+        updateExpenseDto.amount !== undefined &&
+        Number(updateExpenseDto.amount) < confirmedMatched - 0.005
+      ) {
+        throw new BadRequestException(
+          `Số tiền chi phí mới không được nhỏ hơn tổng số tiền đã đối chiếu ngân hàng (${confirmedMatched.toLocaleString('vi-VN')} đ)!`,
+        );
+      }
+    }
+
     if (updateExpenseDto.documentId) {
       const doc = await this.prisma.document.findUnique({
         where: { id: updateExpenseDto.documentId },
@@ -164,39 +244,53 @@ export class ExpensesService {
       }
     }
 
-    return this.prisma.expense.update({
-      where: { id },
-      data: {
-        ...(updateExpenseDto.category && {
-          category: updateExpenseDto.category.trim(),
-        }),
-        ...(updateExpenseDto.description !== undefined && {
-          description: updateExpenseDto.description?.trim() || null,
-        }),
-        ...(updateExpenseDto.amount !== undefined && {
-          amount: updateExpenseDto.amount,
-        }),
-        ...(updateExpenseDto.expenseDate && {
-          expenseDate: new Date(updateExpenseDto.expenseDate),
-        }),
-        ...(updateExpenseDto.dueDate !== undefined && {
-          dueDate: updateExpenseDto.dueDate
-            ? new Date(updateExpenseDto.dueDate)
-            : null,
-        }),
-        ...(updateExpenseDto.status && { status: updateExpenseDto.status }),
-        ...(updateExpenseDto.documentId !== undefined && {
-          documentId: updateExpenseDto.documentId || null,
-        }),
-      },
-      include: {
-        document: true,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.expense.update({
+        where: { id },
+        data: {
+          ...(updateExpenseDto.category && {
+            category: updateExpenseDto.category.trim(),
+          }),
+          ...(updateExpenseDto.description !== undefined && {
+            description: updateExpenseDto.description?.trim() || null,
+          }),
+          ...(updateExpenseDto.amount !== undefined && {
+            amount: updateExpenseDto.amount,
+          }),
+          ...(updateExpenseDto.expenseDate && {
+            expenseDate: toVnDate(updateExpenseDto.expenseDate),
+          }),
+          ...(updateExpenseDto.dueDate !== undefined && {
+            dueDate: updateExpenseDto.dueDate
+              ? toVnDate(updateExpenseDto.dueDate)
+              : null,
+          }),
+          ...(updateExpenseDto.status && { status: updateExpenseDto.status }),
+          ...(updateExpenseDto.documentId !== undefined && {
+            documentId: updateExpenseDto.documentId || null,
+          }),
+        },
+        include: {
+          document: true,
+        },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'UPDATE_EXPENSE',
+          entityType: 'EXPENSE',
+          entityId: id,
+          description: `Cập nhật khoản chi #${id} (${updated.category} - ${Number(updated.amount).toLocaleString('vi-VN')} đ)`,
+        },
+      });
+
+      return updated;
     });
   }
 
   // Xóa một khoản chi phí
-  async remove(id: number) {
+  async remove(id: number, userId?: number) {
     const expense = await this.findOne(id);
 
     // Kiểm tra xem khoản chi đã được đối soát ngân hàng chưa
@@ -210,7 +304,18 @@ export class ExpensesService {
       );
     }
 
-    await this.prisma.expense.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.expense.delete({ where: { id } });
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: 'DELETE_EXPENSE',
+          entityType: 'EXPENSE',
+          entityId: id,
+          description: `Xóa khoản chi #${id} (${expense.category} - ${Number(expense.amount).toLocaleString('vi-VN')} đ)`,
+        },
+      });
+    });
 
     return {
       message: `Đã xóa thành công khoản chi phí ID #${id} (${expense.category} - ${Number(expense.amount).toLocaleString('vi-VN')} VND)`,
@@ -219,15 +324,18 @@ export class ExpensesService {
 
   // Thống kê chi phí theo danh mục (phục vụ Báo cáo & Dashboard FR-114)
   async getStatistics(year?: number) {
-    const currentYear = year || new Date().getFullYear();
-    const startDate = new Date(`${currentYear}-01-01`);
-    const endDate = new Date(`${currentYear}-12-31T23:59:59.999Z`);
+    const currentYear = year || getVnYear();
+    const startDate = toVnDate(`${currentYear}-01-01`);
+    const endDate = toVnDate(`${currentYear}-12-31`);
 
     const expenses = await this.prisma.expense.findMany({
       where: {
         expenseDate: {
           gte: startDate,
           lte: endDate,
+        },
+        status: {
+          not: ExpenseStatus.CANCELLED,
         },
       },
       select: {
