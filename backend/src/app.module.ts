@@ -16,22 +16,32 @@ import { TaxDeclarationsModule } from './modules/tax-declarations/tax-declaratio
 import { LegalsModule } from './modules/legals/legals.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module.js';
+import { DocumentsModule } from './modules/documents/documents.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'backend',
-    }),
-
-    // config module for environment variables
+    // ConfigModule for environment variables
     ConfigModule.forRoot({
       isGlobal: true,
+    }),
+
+    ObserveModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const appKey = configService.get<string>('OBSERVE_APP_KEY');
+        const appSecret = configService.get<string>('OBSERVE_APP_SECRET');
+
+        return {
+          enabled: Boolean(appKey && appSecret),
+          appKey,
+          appSecret,
+          serviceId: 'backend',
+        };
+      },
     }),
 
     AuthModule,
@@ -48,6 +58,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     LegalsModule,
     NotificationsModule,
     ActivityLogsModule,
+    DocumentsModule,
     PrismaModule,
   ],
   controllers: [AppController],

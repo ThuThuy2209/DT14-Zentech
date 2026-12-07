@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import { TaxDeclarationCalculationResult } from './tax-calculator.util.js';
+import { formatVnDate } from '../../../common/utils/date-vn.util.js';
 
 export class TaxExcelUtil {
   /**
@@ -251,7 +252,7 @@ export class TaxExcelUtil {
           inv.invoiceNumber,
           inv.supplierName,
           inv.sellerTaxCode,
-          inv.invoiceDate ? String(inv.invoiceDate).split('T')[0] : '',
+          inv.invoiceDate ? formatVnDate(inv.invoiceDate, 'iso') : '',
           inv.preTaxAmount,
           inv.taxAmount,
           inv.totalAmount,

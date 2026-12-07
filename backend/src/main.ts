@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { ConfigService } from '@nestjs/config';
 
 // Fix serialization lỗi: "Do not know how to serialize a BigInt" cho toàn ứng dụng
 (BigInt.prototype as any).toJSON = function () {
@@ -18,13 +19,17 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
 
+  const configService = app.get(ConfigService);
+  const rawOrigins = configService.get<string>('CORS_ORIGINS');
+  const port = configService.get<number>('PORT', 8080);
+
   // 1. Enable CORS for web and mobile client
   app.enableCors({
-    origin: true,
+    origin: rawOrigins ? rawOrigins.split(',').map((o) => o.trim()) : true,
     credentials: true,
   });
 
-  // 2. Phục vụ tệp tĩnh (PDF, ảnh hóa đơn) cho Frontend xem trực tiếp
+  // 2. configure static assets for uploaded files (documents, images, etc.)
   app.useStaticAssets(join(process.cwd(), 'uploads'), {
     prefix: '/uploads/',
   });
@@ -74,7 +79,7 @@ async function bootstrap() {
     },
   });
 
-  const port = process.env.PORT ?? 8080;
+  // 8. Start server
   await app.listen(port);
   console.log(
     `[OPC SmartOffice Backend] Đang chạy tại http://localhost:${port}/api/v1`,

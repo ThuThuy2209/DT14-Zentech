@@ -13,7 +13,10 @@ import { seedLegalObligations } from './seeds/08-legal-obligations.seed.js';
 
 const connectionString = process.env.DATABASE_URL;
 
-const pool = new Pool({ connectionString });
+const pool = new Pool({
+  connectionString,
+  options: '-c timezone=UTC',
+});
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 

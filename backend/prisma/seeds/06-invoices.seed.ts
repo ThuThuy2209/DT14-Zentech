@@ -72,8 +72,8 @@
         totalAmount: 5500000,
         paidAmount: 0,
         outstandingAmount: 5500000,
-        duplicateStatus: 'UNIQUE',
-        buyerTaxStatus: 'VALID',
+        duplicateStatus: 'VALID',
+        buyerTaxStatus: 'MATCHED',
         ocrStatus: 'COMPLETED',
         paymentStatus: 'UNPAID',
       },
@@ -91,7 +91,7 @@
         paidAmount: 0,
         outstandingAmount: 5500000,
         duplicateStatus: 'DUPLICATE', // CẢNH BÁO TRÙNG
-        buyerTaxStatus: 'VALID',
+        buyerTaxStatus: 'MATCHED',
         ocrStatus: 'COMPLETED',
         paymentStatus: 'UNPAID',
       },
@@ -108,8 +108,8 @@
         totalAmount: 3300000,
         paidAmount: 0,
         outstandingAmount: 3300000,
-        duplicateStatus: 'UNIQUE',
-        buyerTaxStatus: 'INVALID', // CẢNH BÁO SAI MST
+        duplicateStatus: 'VALID',
+        buyerTaxStatus: 'MISMATCHED', // CẢNH BÁO SAI MST
         ocrStatus: 'COMPLETED',
         paymentStatus: 'UNPAID',
       },
@@ -146,8 +146,8 @@
         totalAmount: sup.amount,
         paidAmount: 0,
         outstandingAmount: sup.amount,
-        duplicateStatus: 'UNIQUE',
-        buyerTaxStatus: 'VALID',
+        duplicateStatus: 'VALID',
+        buyerTaxStatus: 'MATCHED',
         ocrStatus: 'COMPLETED',
         paymentStatus: 'UNPAID',
       });

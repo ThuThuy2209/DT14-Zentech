@@ -1,5 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
 import { TaxPeriodType } from '../dto/generate-tax-declaration.dto.js';
+import {
+  BuyerTaxStatus,
+  PurchaseDuplicateStatus,
+  PurchaseOcrStatus,
+  PurchasePaymentStatus,
+} from '../../../common/constants/status.constant.js';
+import { formatVnDate } from '../../../common/utils/date-vn.util.js';
 
 export interface TaxDeclarationCalculationResult {
   periodName: string;
@@ -78,9 +85,9 @@ export class TaxCalculatorUtil {
       }
       periodName = `Quý ${periodValue}/${year}`;
       const startMonth = (periodValue - 1) * 3; // 0, 3, 6, 9
-      startDate = new Date(Date.UTC(year, startMonth, 1, 0, 0, 0, 0));
+      startDate = new Date(Date.UTC(year, startMonth, 1));
       const endMonth = startMonth + 3;
-      endDate = new Date(Date.UTC(year, endMonth, 0, 23, 59, 59, 999));
+      endDate = new Date(Date.UTC(year, endMonth, 0));
     } else if (periodType === TaxPeriodType.MONTH) {
       if (periodValue < 1 || periodValue > 12) {
         throw new BadRequestException(
@@ -88,12 +95,12 @@ export class TaxCalculatorUtil {
         );
       }
       periodName = `Tháng ${periodValue}/${year}`;
-      startDate = new Date(Date.UTC(year, periodValue - 1, 1, 0, 0, 0, 0));
-      endDate = new Date(Date.UTC(year, periodValue, 0, 23, 59, 59, 999));
+      startDate = new Date(Date.UTC(year, periodValue - 1, 1));
+      endDate = new Date(Date.UTC(year, periodValue, 0));
     } else {
       periodName = `Năm ${year}`;
-      startDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
-      endDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+      startDate = new Date(Date.UTC(year, 0, 1));
+      endDate = new Date(Date.UTC(year, 11, 31));
     }
 
     return { startDate, endDate, periodName };
@@ -121,12 +128,19 @@ export class TaxCalculatorUtil {
     const invalidInvoices: any[] = [];
 
     for (const inv of purchaseInvoices) {
-      const isDuplicate = inv.duplicateStatus === 'DUPLICATE';
+      const isDuplicate =
+        inv.duplicateStatus === PurchaseDuplicateStatus.DUPLICATE;
       const isInvalidTaxCode =
-        inv.buyerTaxStatus === 'INVALID' || inv.buyerTaxStatus === 'MISMATCHED'; // KQ đối chiếu mã số thuế (seed dùng INVALID, SV02 dùng MISMATCHED)
-      const isRejected = inv.paymentStatus === 'REJECTED'; // trạng thái thanh toán
+        inv.buyerTaxStatus === 'INVALID' ||
+        inv.buyerTaxStatus === BuyerTaxStatus.MISMATCHED; // KQ đối chiếu mã số thuế (seed cũ dùng INVALID, chuẩn dùng MISMATCHED)
+      const isRejected = inv.paymentStatus === PurchasePaymentStatus.REJECTED;
+      // AC04: Không tự ý đưa hóa đơn chưa hoàn tất OCR / chưa sẵn sàng xác nhận vào tờ khai
+      const isIncompleteOcr =
+        inv.ocrStatus !== null &&
+        inv.ocrStatus !== undefined &&
+        inv.ocrStatus !== PurchaseOcrStatus.COMPLETED;
 
-      if (isDuplicate || isInvalidTaxCode || isRejected) {
+      if (isDuplicate || isInvalidTaxCode || isRejected || isIncompleteOcr) {
         const warnings: string[] = [];
         if (isDuplicate) {
           warnings.push('Hóa đơn trùng lặp (trùng số hóa đơn và nhà cung cấp)');
@@ -138,6 +152,11 @@ export class TaxCalculatorUtil {
         }
         if (isRejected) {
           warnings.push('Hóa đơn bị từ chối thanh toán');
+        }
+        if (isIncompleteOcr) {
+          warnings.push(
+            `Hóa đơn chưa hoàn tất trích xuất OCR (trạng thái: ${inv.ocrStatus})`,
+          );
         }
 
         invalidInvoices.push({
@@ -324,8 +343,8 @@ export class TaxCalculatorUtil {
 
     return {
       periodName,
-      startDate: startDate.toISOString().split('T')[0],
-      endDate: endDate.toISOString().split('T')[0],
+      startDate: formatVnDate(startDate, 'iso'),
+      endDate: formatVnDate(endDate, 'iso'),
       company: companyInfo,
       indicators: {
         item21_noTransactions: item21,

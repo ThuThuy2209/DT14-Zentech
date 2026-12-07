@@ -7,6 +7,14 @@ export class FilterLegalObligationDto {
   status?: string;
 
   @IsOptional()
+  @IsString({ message: 'Tính áp dụng phải là chuỗi' })
+  applicability?: string;
+
+  @IsOptional()
+  @IsString({ message: 'Tần suất phải là chuỗi' })
+  frequencyType?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'Mã loại nghĩa vụ phải là số nguyên' })
   @Min(1)

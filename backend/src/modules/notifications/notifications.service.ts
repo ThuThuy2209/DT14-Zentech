@@ -3,9 +3,20 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateNotificationDto } from './dto/create-notification.dto.js';
 import { FilterNotificationDto } from './dto/filter-notification.dto.js';
 import {
-  diffDaysFromTodayVn,
-  getTodayVnDateUtc,
+  addDaysToVnDate,
+  diffVnDaysFromToday,
+  formatVnDate,
+  getTodayVnDate,
 } from '../../common/utils/date-vn.util.js';
+import {
+  BuyerTaxStatus,
+  LegalApplicability,
+  LegalPeriodStatus,
+  PurchaseDuplicateStatus,
+  PurchasePaymentStatus,
+  RecordStatus,
+  SalesInvoiceStatus,
+} from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class NotificationsService {
@@ -50,78 +61,150 @@ export class NotificationsService {
    */
   async syncAlerts(currentUserId?: number) {
     const targetUserId = await this.resolveUserId(currentUserId);
-    const todayVn = getTodayVnDateUtc();
+    const todayVn = getTodayVnDate();
     // ngày hiện tại (GMT+7) + 7 ngày
-    const upcomingDate = new Date(todayVn.getTime() + 7 * 24 * 60 * 60 * 1000);
-    let createdCount = 0;
+    const upcomingDate = addDaysToVnDate(todayVn, 7);
 
-    // tạo thông báo nếu chưa tồn tại (dựa trên userId + notificationType + referenceId)
-    const createIfNotExists = async (
+    // Đọc song song toàn bộ nguồn cảnh báo + danh sách thông báo đã tạo để tránh N+1 query
+    const [
+      existingNotifications,
+      duePeriods,
+      overdueInvoices,
+      warningInvoices,
+    ] = await Promise.all([
+      // lấy thông báo
+      // nghĩa vụ pháp lý, công nợ quá hạn, hóa đơn bất thường
+      this.prisma.notification.findMany({
+        where: {
+          userId: targetUserId,
+          notificationType: {
+            in: ['LEGAL_OBLIGATION', 'OVERDUE_RECEIVABLE', 'INVOICE_WARNING'],
+          },
+        },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          notificationType: true,
+          referenceId: true,
+          title: true,
+        },
+      }),
+      // 1. Nghĩa vụ pháp lý sắp đến hạn (<= 7 ngày) hoặc đã quá hạn (chỉ quét nghĩa vụ đang áp dụng)
+      this.prisma.legalObligationPeriod.findMany({
+        where: {
+          status: {
+            notIn: [
+              LegalPeriodStatus.COMPLETED,
+              LegalPeriodStatus.NOT_APPLICABLE,
+            ],
+          },
+          dueDate: { lte: upcomingDate },
+          obligation: {
+            applicability: LegalApplicability.APPLICABLE,
+            status: RecordStatus.ACTIVE,
+          },
+        },
+        include: { obligation: true },
+      }),
+      // 2. Hóa đơn bán ra có công nợ quá hạn
+      this.prisma.salesInvoice.findMany({
+        where: {
+          outstandingAmount: { gt: 0 },
+          dueDate: { lt: todayVn },
+          invoiceStatus: {
+            notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
+          },
+        },
+        include: { customer: true },
+      }),
+      // 3. Hóa đơn mua vào bất thường (trùng lặp hoặc sai MST, loại trừ hóa đơn đã từ chối)
+      this.prisma.purchaseInvoice.findMany({
+        where: {
+          paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+          OR: [
+            { duplicateStatus: PurchaseDuplicateStatus.DUPLICATE },
+            {
+              buyerTaxStatus: { in: ['INVALID', BuyerTaxStatus.MISMATCHED] },
+            },
+          ],
+        },
+      }),
+    ]);
+
+    //[
+    //   [ 'key',   { value } ],
+    //   [ 'key2',  { value } ],
+    // ]
+    // nhờ có new Map:
+    // khi dùng existingMap.get('key') sẽ trả về { value } hoặc undefined nếu không tồn tại
+    const existingMap = new Map(
+      existingNotifications.map((n) => [
+        `${n.notificationType}:${n.referenceId ?? ''}`,
+        { id: n.id, title: n.title },
+      ]),
+    );
+
+    // để tránh tạo trùng lặp thông báo,
+    // gom các thông báo cần tạo mới vào mảng toCreate,
+    const toCreate: Array<{
+      userId: number;
+      notificationType: string;
+      referenceId: number;
+      title: string;
+      content: string;
+    }> = [];
+
+    // gom các thông báo cần nâng cấp sắp tới hạn -> quá hạn vào mảng toEscalate.
+    const toEscalate: Array<{ id: number; title: string; content: string }> =
+      [];
+
+    const queueIfNotExists = (
       notificationType: string,
       referenceId: number,
       title: string,
       content: string,
     ) => {
-      // kiểm tra xem thông báo đã tồn tại chưa
-      const existing = await this.prisma.notification.findFirst({
-        where: {
-          userId: targetUserId,
-          notificationType,
-          referenceId,
-        },
+      // xem trong thông báo cũ lẫn mới
+      // đã có rồi thì return
+      const key = `${notificationType}:${referenceId}`;
+      if (existingMap.has(key)) return;
+
+      // thêm thông báo mới -> lọc trùng lặp
+      existingMap.set(key, { id: -1, title });
+      toCreate.push({
+        userId: targetUserId,
+        notificationType,
+        referenceId,
+        title,
+        content,
       });
-      if (!existing) {
-        await this.prisma.notification.create({
-          data: {
-            userId: targetUserId,
-            notificationType,
-            referenceId,
-            title,
-            content,
-          },
-        });
-        createdCount++;
-      }
     };
 
-    // 1. Nghĩa vụ pháp lý sắp đến hạn (<= 7 ngày) hoặc đã quá hạn
-    const duePeriods = await this.prisma.legalObligationPeriod.findMany({
-      where: {
-        status: { notIn: ['COMPLETED', 'NOT_APPLICABLE'] }, // bỏ qua các kỳ đã hoàn thành hoặc không áp dụng
-        dueDate: { lte: upcomingDate }, // <= 7 ngày tới
-      },
-      include: { obligation: true },
-    });
-
+    // Quét kỳ nghĩa vụ pháp lý sắp đến hạn hoặc quá hạn
     for (const p of duePeriods) {
-      // kiểm tra xem kỳ này đã quá hạn hay chưa theo ngày GMT+7
-      const isOverdue = diffDaysFromTodayVn(p.dueDate) < 0;
-
-      //new Date(p.dueDate).toISOString().split('T')[0]}
-      //toISOString -> chuỗi chuẩn quốc tế (ISO 8601) có dạng: YYYY-MM-DDTHH:mm:ss.sssZ
-      // split('T') -> vd ["2026-12-05", "17:00:00.000Z"]
-      // [0] -> lấy phần ngày: "2026-12-05"
-      await createIfNotExists(
-        'LEGAL_OBLIGATION', // loại thông báo
-        p.id, // referenceId: id của kỳ nghĩa vụ
-        isOverdue
-          ? `Quá hạn nghĩa vụ: ${p.obligation.obligationName}`
-          : `Sắp đến hạn nghĩa vụ: ${p.obligation.obligationName}`,
-        `Kỳ ${p.periodName} có hạn hoàn thành ngày ${new Date(p.dueDate).toISOString().split('T')[0]}.`,
-      );
+      const isOverdue = diffVnDaysFromToday(p.dueDate) < 0;
+      const title = isOverdue
+        ? `Quá hạn nghĩa vụ: ${p.obligation.obligationName}`
+        : `Sắp đến hạn nghĩa vụ: ${p.obligation.obligationName}`;
+      const content = `Kỳ ${p.periodName} có hạn hoàn thành ngày ${formatVnDate(p.dueDate, 'vn')}.`;
+      // kiểm tra xem có thông báo nào trong existingMap
+      // tương ứng kỳ nghĩa vụ pháp lý này chưa
+      const existing = existingMap.get(`LEGAL_OBLIGATION:${p.id}`);
+      if (!existing) {
+        queueIfNotExists('LEGAL_OBLIGATION', p.id, title, content);
+      } else if (
+        isOverdue &&
+        existing.id > 0 &&
+        !existing.title.startsWith('Quá hạn')
+      ) {
+        // Nếu trước đó mới cảnh báo "Sắp đến hạn" mà nay đã quá hạn -> nâng cấp cảnh báo và bật lại chưa đọc
+        toEscalate.push({ id: existing.id, title, content });
+      }
     }
 
-    // 2. Hóa đơn bán ra có công nợ quá hạn
-    const overdueInvoices = await this.prisma.salesInvoice.findMany({
-      where: {
-        outstandingAmount: { gt: 0 },
-        dueDate: { lt: todayVn }, // ngày hết hạn < ngày hiện tại (GMT+7)
-        invoiceStatus: { notIn: ['DRAFT', 'CANCELLED'] },
-      },
-      include: { customer: true },
-    });
+    // Quét hóa đơn bán ra có công nợ quá hạn
     for (const inv of overdueInvoices) {
-      await createIfNotExists(
+      queueIfNotExists(
         'OVERDUE_RECEIVABLE',
         inv.id,
         `Công nợ quá hạn: ${inv.invoiceNumber}`,
@@ -129,25 +212,19 @@ export class NotificationsService {
       );
     }
 
-    // 3. Hóa đơn mua vào bất thường (trùng lặp hoặc sai MST)
-    const warningInvoices = await this.prisma.purchaseInvoice.findMany({
-      where: {
-        OR: [
-          { duplicateStatus: 'DUPLICATE' }, // trùng lặp
-          { buyerTaxStatus: { in: ['INVALID', 'MISMATCHED'] } }, // sai mã số thuế người mua
-        ],
-      },
-    });
+    // Quét hóa đơn mua vào bất thường
     for (const inv of warningInvoices) {
       const reasons: string[] = [];
-      if (inv.duplicateStatus === 'DUPLICATE') reasons.push('trùng hóa đơn');
+      if (inv.duplicateStatus === PurchaseDuplicateStatus.DUPLICATE) {
+        reasons.push('trùng hóa đơn');
+      }
       if (
         inv.buyerTaxStatus === 'INVALID' ||
-        inv.buyerTaxStatus === 'MISMATCHED'
+        inv.buyerTaxStatus === BuyerTaxStatus.MISMATCHED
       ) {
         reasons.push('sai mã số thuế người mua');
       }
-      await createIfNotExists(
+      queueIfNotExists(
         'INVOICE_WARNING',
         inv.id,
         `Cảnh báo hóa đơn đầu vào: ${inv.invoiceNumber || `#${inv.id}`}`,
@@ -155,9 +232,30 @@ export class NotificationsService {
       );
     }
 
+    if (toCreate.length > 0) {
+      await this.prisma.notification.createMany({ data: toCreate });
+    }
+
+    if (toEscalate.length > 0) {
+      await Promise.all(
+        toEscalate.map((item) =>
+          this.prisma.notification.update({
+            where: { id: item.id },
+            data: {
+              title: item.title,
+              content: item.content,
+              isRead: false,
+              createdAt: new Date(),
+            },
+          }),
+        ),
+      );
+    }
+
     return {
-      createdCount,
-      message: `Đã đồng bộ thông báo hệ thống (tạo mới ${createdCount} cảnh báo)`,
+      createdCount: toCreate.length,
+      updatedCount: toEscalate.length,
+      message: `Đã đồng bộ thông báo hệ thống (tạo mới ${toCreate.length}, cập nhật quá hạn ${toEscalate.length} cảnh báo)`,
     };
   }
 

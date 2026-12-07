@@ -15,7 +15,13 @@ import {
   TaxDeclarationCalculationResult,
 } from './utils/tax-calculator.util.js';
 import { TaxExcelUtil } from './utils/tax-excel.util.js';
-import { getTodayVnDateUtc } from '../../common/utils/date-vn.util.js';
+import { getTodayVnDate } from '../../common/utils/date-vn.util.js';
+import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import {
+  ApprovalStatus,
+  LegalPeriodStatus,
+  SalesInvoiceStatus,
+} from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class TaxDeclarationsService {
@@ -37,12 +43,12 @@ export class TaxDeclarationsService {
     );
 
     // 1. Lấy thông tin doanh nghiệp
-    const company = await this.prisma.company.findFirst();
+    const company = await getPrimaryCompanyInfo(this.prisma);
     const companyInfo = {
-      name: company?.companyName || 'CÔNG TY TNHH MỘT THÀNH VIÊN MINH SOFTWARE',
-      taxCode: company?.taxCode || '0319002001',
-      address: company?.address || 'TP. Hồ Chí Minh',
-      representative: company?.representative || 'Nguyễn Văn Minh',
+      name: company.companyName,
+      taxCode: company.taxCode,
+      address: company.address,
+      representative: company.representative,
     };
 
     // 2. Lấy danh sách Hóa đơn bán ra (Đầu ra)
@@ -52,7 +58,9 @@ export class TaxDeclarationsService {
           gte: startDate,
           lte: endDate,
         }, // loại bỏ hóa đơn nháp hoặc hủy
-        invoiceStatus: { notIn: ['DRAFT', 'CANCELLED'] },
+        invoiceStatus: {
+          notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
+        },
       },
       include: {
         customer: true,
@@ -96,7 +104,7 @@ export class TaxDeclarationsService {
           where: {
             approvalType: 'TAX_DECLARATION',
             title: this.buildDraftTitle(prevPeriodName),
-            status: 'APPROVED',
+            status: ApprovalStatus.APPROVED,
           },
         });
         // nếu có nội dung khai thuế
@@ -108,7 +116,7 @@ export class TaxDeclarationsService {
             previousDeduction = Number(
               parsed?.indicators?.item43_taxCarriedForward || 0,
             );
-          } catch (e) {
+          } catch {
             // Bỏ qua nếu lỗi định dạng JSON
           }
         }
@@ -181,11 +189,11 @@ export class TaxDeclarationsService {
       where: {
         approvalType: 'TAX_DECLARATION',
         title,
-        status: { in: ['PENDING', 'APPROVED'] },
+        status: { in: [ApprovalStatus.PENDING, ApprovalStatus.APPROVED] },
       },
     });
 
-    if (existingDraft?.status === 'APPROVED') {
+    if (existingDraft?.status === ApprovalStatus.APPROVED) {
       throw new BadRequestException(
         `Bản nháp tờ khai cho ${calculation.periodName} đã được phê duyệt chính thức trước đó (ID #${existingDraft.id})!`,
       );
@@ -201,41 +209,43 @@ export class TaxDeclarationsService {
       },
     });
 
-    // Nếu có nghĩa vụ pháp lý GTGT tương ứng thì gắn referenceId để liên kết,
-    // nếu không thì referenceId = 0
-    const referenceId = matchingPeriod?.id || 0;
+    // Nếu có nghĩa vụ pháp lý GTGT tương ứng thì gắn referenceId để liên kết, không thì để null
+    const referenceId = matchingPeriod?.id ?? null;
 
     // chuyển object javascript -> JSON để lưu vào CSDL
     const content = JSON.stringify(calculation);
 
-    // Nếu đã có bản nháp PENDING cho kỳ này ->
-    //  cập nhật đè thay vì tạo trùng nhiều bản PENDING
-    const approval = existingDraft
-      ? await this.prisma.approvalRequest.update({
-          where: { id: existingDraft.id },
-          data: { referenceId, content },
-        })
-      : await this.prisma.approvalRequest.create({
-          data: {
-            approvalType: 'TAX_DECLARATION',
-            referenceId,
-            title,
-            content,
-            status: 'PENDING',
-          },
-        });
+    const approval = await this.prisma.$transaction(async (tx) => {
+      // Nếu đã có bản nháp PENDING cho kỳ này -> cập nhật đè thay vì tạo trùng nhiều bản PENDING
+      const saved = existingDraft
+        ? await tx.approvalRequest.update({
+            where: { id: existingDraft.id },
+            data: { referenceId, content },
+          })
+        : await tx.approvalRequest.create({
+            data: {
+              approvalType: 'TAX_DECLARATION',
+              referenceId,
+              title,
+              content,
+              status: ApprovalStatus.PENDING,
+            },
+          });
 
-    // Ghi nhật ký hoạt động
-    await this.prisma.activityLog.create({
-      data: {
-        userId: userId || null,
-        action: existingDraft
-          ? 'UPDATE_TAX_DECLARATION_DRAFT'
-          : 'CREATE_TAX_DECLARATION_DRAFT',
-        entityType: 'APPROVAL_REQUEST',
-        entityId: approval.id,
-        description: `Đã ${existingDraft ? 'cập nhật' : 'lập'} bản nháp Tờ khai thuế GTGT ${calculation.periodName}. Thuế phải nộp: ${calculation.indicators.item40_taxPayable.toLocaleString('vi-VN')} đ, Thuế khấu trừ chuyển kỳ sau: ${calculation.indicators.item43_taxCarriedForward.toLocaleString('vi-VN')} đ.`,
-      },
+      // Ghi nhật ký hoạt động
+      await tx.activityLog.create({
+        data: {
+          userId: userId || null,
+          action: existingDraft
+            ? 'UPDATE_TAX_DECLARATION_DRAFT'
+            : 'CREATE_TAX_DECLARATION_DRAFT',
+          entityType: 'APPROVAL_REQUEST',
+          entityId: saved.id,
+          description: `Đã ${existingDraft ? 'cập nhật' : 'lập'} bản nháp Tờ khai thuế GTGT ${calculation.periodName}. Thuế phải nộp: ${calculation.indicators.item40_taxPayable.toLocaleString('vi-VN')} đ, Thuế khấu trừ chuyển kỳ sau: ${calculation.indicators.item43_taxCarriedForward.toLocaleString('vi-VN')} đ.`,
+        },
+      });
+
+      return saved;
     });
 
     return {
@@ -282,7 +292,7 @@ export class TaxDeclarationsService {
         try {
           // chuyển đổi JSON -> object javascript
           parsedCalculation = JSON.parse(d.content);
-        } catch (e) {
+        } catch {
           parsedCalculation = null;
         }
       }
@@ -338,7 +348,7 @@ export class TaxDeclarationsService {
     try {
       // chuyển đổi JSON -> object javascript
       calculation = JSON.parse(draft.content);
-    } catch (e) {
+    } catch {
       throw new BadRequestException('Dữ liệu bản nháp bị lỗi định dạng JSON');
     }
 
@@ -367,13 +377,19 @@ export class TaxDeclarationsService {
       );
     }
 
-    if (draft.status === 'APPROVED') {
+    if (draft.status === ApprovalStatus.APPROVED) {
       throw new BadRequestException(
         'Bản nháp tờ khai này đã được phê duyệt trước đó, không thể chỉnh sửa!',
       );
     }
 
-    if (dto.status === 'REJECTED' && !dto.rejectionReason) {
+    if (draft.status === ApprovalStatus.REJECTED) {
+      throw new BadRequestException(
+        'Bản nháp tờ khai này đã bị từ chối trước đó, vui lòng lập bản nháp mới!',
+      );
+    }
+
+    if (dto.status === ApprovalStatus.REJECTED && !dto.rejectionReason) {
       throw new BadRequestException(
         'Vui lòng nhập lý do từ chối khi không duyệt bản nháp tờ khai!',
       );
@@ -388,17 +404,19 @@ export class TaxDeclarationsService {
           reviewedBy: userId || null,
           reviewedAt: new Date(),
           rejectionReason:
-            dto.status === 'REJECTED' ? dto.rejectionReason || dto.notes : null,
+            dto.status === ApprovalStatus.REJECTED
+              ? dto.rejectionReason || dto.notes
+              : null,
         },
       });
 
       // Nếu phê duyệt thành công: Cập nhật kỳ nghĩa vụ pháp lý tương ứng sang COMPLETED (nếu có)
-      if (dto.status === 'APPROVED' && draft.referenceId) {
+      if (dto.status === ApprovalStatus.APPROVED && draft.referenceId) {
         await tx.legalObligationPeriod.updateMany({
           where: { id: draft.referenceId },
           data: {
-            status: 'COMPLETED',
-            completedDate: getTodayVnDateUtc(),
+            status: LegalPeriodStatus.COMPLETED,
+            completedDate: getTodayVnDate(),
             note: `Đã hoàn thành nộp tờ khai thuế (Duyệt bản nháp ID #${id})`,
           },
         });
@@ -409,13 +427,13 @@ export class TaxDeclarationsService {
         data: {
           userId: userId || null,
           action:
-            dto.status === 'APPROVED'
+            dto.status === ApprovalStatus.APPROVED
               ? 'APPROVE_TAX_DECLARATION'
               : 'REJECT_TAX_DECLARATION',
           entityType: 'APPROVAL_REQUEST',
           entityId: id,
           description:
-            dto.status === 'APPROVED'
+            dto.status === ApprovalStatus.APPROVED
               ? `Chủ doanh nghiệp đã chính thức phê duyệt ${draft.title}.`
               : `Đã từ chối bản nháp: ${dto.rejectionReason || dto.notes}.`,
         },
@@ -426,7 +444,7 @@ export class TaxDeclarationsService {
 
     return {
       message:
-        dto.status === 'APPROVED'
+        dto.status === ApprovalStatus.APPROVED
           ? 'Phê duyệt bản nháp tờ khai thuế thành công'
           : 'Đã từ chối bản nháp tờ khai thuế',
       approval: updated,
