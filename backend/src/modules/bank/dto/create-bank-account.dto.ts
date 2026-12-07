@@ -8,6 +8,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { RecordStatus } from '../../../common/constants/status.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -18,7 +19,7 @@ export class CreateBankAccountDto {
   @IsString({ message: 'Tên ngân hàng phải là chuỗi ký tự' })
   @MinLength(3, { message: 'Tên ngân hàng phải có ít nhất 3 ký tự' })
   @MaxLength(150, { message: 'Tên ngân hàng tối đa 150 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-\/]+$/u, {
+  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/]+$/u, {
     message:
       'Tên ngân hàng không hợp lệ (phải chứa chữ cái và không chứa ký tự đặc biệt lạ)',
   })
@@ -52,7 +53,7 @@ export class CreateBankAccountDto {
   currency?: string;
 
   @IsOptional()
-  @IsIn(['ACTIVE', 'INACTIVE'], {
+  @IsIn(Object.values(RecordStatus), {
     message: 'Trạng thái tài khoản phải là ACTIVE hoặc INACTIVE',
   })
   status?: string;

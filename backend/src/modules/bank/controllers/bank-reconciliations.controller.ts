@@ -13,6 +13,7 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BankReconciliationsService } from '../services/bank-reconciliations.service.js';
 import { ConfirmReconciliationDto } from '../dto/confirm-reconciliation.dto.js';
+import { RejectReconciliationDto } from '../dto/reject-reconciliation.dto.js';
 import { FilterReconciliationDto } from '../dto/filter-reconciliation.dto.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
 
@@ -63,7 +64,23 @@ export class BankReconciliationsController {
     };
   }
 
-  // 4. Hủy kết quả đối chiếu (Rollback số tiền công nợ)
+  // 4. Từ chối đề xuất đối chiếu và lưu lịch sử
+  @ApiOperation({ summary: 'Từ chối đề xuất đối chiếu và lưu lịch sử' })
+  @Post('reject')
+  @HttpCode(HttpStatus.OK)
+  async reject(
+    @Body() dto: RejectReconciliationDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.reject(dto, user?.id);
+    return {
+      success: true,
+      message: data.message,
+      data: data.reconciliation,
+    };
+  }
+
+  // 5. Hủy kết quả đối chiếu (Rollback số tiền công nợ)
   @ApiOperation({ summary: 'Hủy kết quả đối chiếu (rollback)' })
   @Delete(':id')
   async remove(
@@ -74,6 +91,7 @@ export class BankReconciliationsController {
     return {
       success: true,
       message: data.message,
+      data: null,
     };
   }
 

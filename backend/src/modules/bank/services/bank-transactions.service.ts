@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import dayjs from 'dayjs';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { getVnDayRange } from '../../../common/utils/date-vn.util.js';
 import { FilterTransactionDto } from '../dto/filter-transaction.dto.js';
 import { TransactionType } from '../constants/bank.constant.js';
 
@@ -33,16 +33,9 @@ export class BankTransactionsService {
       ];
     }
 
-    if (query.fromDate || query.toDate) {
-      where.transactionDate = {};
-      if (query.fromDate) {
-        where.transactionDate.gte = dayjs(query.fromDate)
-          .startOf('day')
-          .toDate();
-      }
-      if (query.toDate) {
-        where.transactionDate.lte = dayjs(query.toDate).endOf('day').toDate();
-      }
+    const transactionDateRange = getVnDayRange(query.fromDate, query.toDate);
+    if (transactionDateRange) {
+      where.transactionDate = transactionDateRange;
     }
 
     const [items, total] = await Promise.all([

@@ -1,9 +1,9 @@
-import dayjs from 'dayjs';
+import { diffVnDays } from '../../../common/utils/date-vn.util.js';
+import { MatchStatus } from '../../../common/constants/status.constant.js';
 import {
   ReconciliationConfidence,
   BUSINESS_STOP_WORDS,
   EXPENSE_STOP_WORDS,
-  MatchStatus,
 } from '../constants/bank.constant.js';
 
 export interface MatchSuggestionItem {
@@ -177,7 +177,7 @@ export class ReconciliationMatcherUtil {
 
         // Khoảng cách ngày giữa ngày giao dịch và ngày lập hóa đơn
         const daysDiff = Math.abs(
-          dayjs(transaction.transactionDate).diff(inv.invoiceDate, 'day'),
+          diffVnDays(inv.invoiceDate, transaction.transactionDate),
         );
 
         let confidence: ReconciliationConfidence = 'LOW';

@@ -100,7 +100,7 @@ export class StatementParserUtil {
       ]);
       const balanceAfter =
         rawBalance !== null && rawBalance !== undefined && rawBalance !== ''
-          ? this.parseNum(rawBalance)
+          ? this.parseNum(rawBalance, true)
           : null;
 
       const rawRef = this.find(cleanRow, [
@@ -150,11 +150,15 @@ export class StatementParserUtil {
       }
     }
 
-    // Lượt 2: Khớp chuỗi con (bỏ qua nếu nhầm 'noi dung' với 'no')
+    // Lượt 2: Khớp theo từ nguyên vẹn đối với từ khóa ngắn (tránh 'no' khớp 'note'/'noi dung', 'co' khớp 'code'/'content', 'chi' khớp 'chi tiet')
     for (const pattern of patterns) {
       for (const key of keys) {
-        if (pattern === 'no' && key.includes('noi dung')) continue;
-        if (key.includes(pattern)) return row[key];
+        if (pattern.length <= 3) {
+          const tokens = key.split(/[^a-z0-9]+/).filter(Boolean);
+          if (tokens.includes(pattern)) return row[key];
+        } else if (key.includes(pattern)) {
+          return row[key];
+        }
       }
     }
 
@@ -167,37 +171,64 @@ export class StatementParserUtil {
   private static parseDate(val: any): Date | null {
     if (!val) return null;
     if (val instanceof Date && !isNaN(val.getTime())) {
-      const safe = new Date(val.getTime() + 12 * 60 * 60 * 1000);
+      // SheetJS (cellDates: true) dựng Date theo local clock của process -> dùng local getter để tránh lệch giờ
       return new Date(
-        Date.UTC(
-          safe.getUTCFullYear(),
-          safe.getUTCMonth(),
-          safe.getUTCDate(),
-          12,
-        ),
+        Date.UTC(val.getFullYear(), val.getMonth(), val.getDate(), 12),
       );
     }
 
     const str = String(val).trim();
     // DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY -> vd match = ["15-01-2026", "15", "01", "2026"]
-    const match = str.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
+    const match = str.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})/);
     if (match) {
       const day = Number(match[1]);
       const month = Number(match[2]) - 1;
       const year = Number(match[3]);
       const d = new Date(Date.UTC(year, month, day, 12));
-      return isNaN(d.getTime()) ? null : d;
+      if (
+        isNaN(d.getTime()) ||
+        d.getUTCFullYear() !== year ||
+        d.getUTCMonth() !== month ||
+        d.getUTCDate() !== day
+      ) {
+        return null;
+      }
+      return d;
+    }
+
+    // YYYY-MM-DD hoặc YYYY/MM/DD (có thể kèm giờ phía sau)
+    const isoMatch = str.match(/^(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})/);
+    if (isoMatch) {
+      const year = Number(isoMatch[1]);
+      const month = Number(isoMatch[2]) - 1;
+      const day = Number(isoMatch[3]);
+      const d = new Date(Date.UTC(year, month, day, 12));
+      if (
+        isNaN(d.getTime()) ||
+        d.getUTCFullYear() !== year ||
+        d.getUTCMonth() !== month ||
+        d.getUTCDate() !== day
+      ) {
+        return null;
+      }
+      return d;
     }
 
     const fallback = new Date(str);
-    return isNaN(fallback.getTime()) ? null : fallback;
+    if (isNaN(fallback.getTime())) return null;
+    const vn = new Date(fallback.getTime() + 7 * 60 * 60 * 1000);
+    return new Date(
+      Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate(), 12),
+    );
   }
 
-  // Format số tiền
-  private static parseNum(val: any): number {
-    // 1. Rỗng thì trả 0 | Đã là số sẵn (VD: -100000) thì lấy số dương (100000)
+  // Format số tiền (allowNegative = true dành cho cột số dư có thể âm)
+  private static parseNum(val: any, allowNegative = false): number {
+    // 1. Rỗng thì trả 0
     if (val === null || val === undefined || val === '') return 0;
-    if (typeof val === 'number') return Math.abs(val);
+    if (typeof val === 'number') {
+      return allowNegative ? val : Math.abs(val);
+    }
 
     // 2. Gọt sạch chữ và ký hiệu thừa
     // VD: " + 100.000 VNĐ " -> "100.000"
@@ -219,10 +250,17 @@ export class StatementParserUtil {
     } else if (
       // TH: Chỉ có dấu chấm (VD: "15.000.000" hoặc cụm 3 số "500.000")
       (s.match(/\./g) || []).length > 1 ||
-      /^\d{1,3}(\.\d{3})+$/.test(s)
+      /^-?\d{1,3}(\.\d{3})+$/.test(s)
     ) {
       // Xóa hết dấu chấm -> "15000000" hoặc "500000"
       s = s.replace(/\./g, '');
+    } else if (
+      // TH: Chỉ có 1 dấu phẩy theo kiểu thập phân VN (VD: "100,5" hoặc "100,50")
+      // Đổi dấu phẩy thành dấu chấm -> "100.5" hoặc "100.50"
+      (s.match(/,/g) || []).length === 1 &&
+      /^-?\d+,\d{1,2}$/.test(s)
+    ) {
+      s = s.replace(',', '.');
     } else {
       // TH: Chỉ có dấu phẩy (VD: "15,000,000") hoặc số lẻ (VD: "100.5")
       // Xóa dấu phẩy -> "15000000" (giữ nguyên dấu chấm nếu là "100.5")
@@ -230,6 +268,7 @@ export class StatementParserUtil {
     }
 
     const num = parseFloat(s);
-    return isNaN(num) ? 0 : Math.abs(num);
+    if (isNaN(num)) return 0;
+    return allowNegative ? num : Math.abs(num);
   }
 }

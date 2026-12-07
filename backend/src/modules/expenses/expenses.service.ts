@@ -12,8 +12,10 @@ import {
   getVnYear,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
-import { ExpenseStatus } from '../../common/constants/status.constant.js';
-import { MatchStatus } from '../bank/constants/bank.constant.js';
+import {
+  ExpenseStatus,
+  MatchStatus,
+} from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class ExpensesService {

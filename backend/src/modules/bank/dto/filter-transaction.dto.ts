@@ -1,22 +1,28 @@
 import {
   IsDateString,
   IsIn,
-  IsNumberString,
+  IsInt,
   IsOptional,
   IsString,
+  Matches,
+  Max,
+  Min,
 } from 'class-validator';
-import {
-  ReconciliationStatus,
-  TransactionType,
-} from '../constants/bank.constant.js';
+import { Type } from 'class-transformer';
+import { ReconciliationStatus } from '../../../common/constants/status.constant.js';
+import { TransactionType } from '../constants/bank.constant.js';
 
 export class FilterTransactionDto {
   @IsOptional()
-  @IsNumberString({}, { message: 'ID đợt sao kê phải là dạng số' })
+  @Type(() => Number)
+  @IsInt({ message: 'ID đợt sao kê phải là số nguyên' })
+  @Min(1, { message: 'ID đợt sao kê không hợp lệ' })
   statementId?: number;
 
   @IsOptional()
-  @IsNumberString({}, { message: 'ID tài khoản ngân hàng phải là dạng số' })
+  @Type(() => Number)
+  @IsInt({ message: 'ID tài khoản ngân hàng phải là số nguyên' })
+  @Min(1, { message: 'ID tài khoản ngân hàng không hợp lệ' })
   accountId?: number;
 
   @IsOptional()
@@ -36,18 +42,35 @@ export class FilterTransactionDto {
   search?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'Từ ngày phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString(
+    { strict: true },
+    { message: 'fromDate phải đúng định dạng YYYY-MM-DD' },
+  )
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'fromDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   fromDate?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'Đến ngày phải đúng định dạng YYYY-MM-DD' })
+  @IsDateString(
+    { strict: true },
+    { message: 'toDate phải đúng định dạng YYYY-MM-DD' },
+  )
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'toDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
+  })
   toDate?: string;
 
   @IsOptional()
-  @IsNumberString({}, { message: 'Trang phải là dạng số' })
-  page?: number;
+  @Type(() => Number)
+  @IsInt({ message: 'page phải là số nguyên' })
+  @Min(1, { message: 'page tối thiểu là 1' })
+  page?: number = 1;
 
   @IsOptional()
-  @IsNumberString({}, { message: 'Số lượng phần tử phải là dạng số' })
-  limit?: number;
+  @Type(() => Number)
+  @IsInt({ message: 'limit phải là số nguyên' })
+  @Min(1, { message: 'limit tối thiểu là 1' })
+  @Max(100, { message: 'limit tối đa là 100' })
+  limit?: number = 20;
 }

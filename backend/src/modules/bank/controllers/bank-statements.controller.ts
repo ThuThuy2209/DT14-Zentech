@@ -1,4 +1,5 @@
 ﻿import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -13,11 +14,37 @@
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface.js';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
+import * as path from 'path';
 import { BankStatementsService } from '../services/bank-statements.service.js';
 import { UploadStatementDto } from '../dto/upload-statement.dto.js';
 import { FilterStatementDto } from '../dto/filter-statement.dto.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
+
+const ALLOWED_STATEMENT_EXTS = new Set(['.xlsx', '.xls', '.csv']);
+const MAX_STATEMENT_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+
+// Cấu hình Multer dành cho sao kê ngân hàng
+const STATEMENT_MULTER_OPTIONS: MulterOptions = {
+  storage: memoryStorage(), // lưu trên ram
+  fileFilter: (_req: any, file: Express.Multer.File, cb: any) => {
+    const extension = path.extname(file.originalname).toLowerCase(); // đuôi file
+    if (!ALLOWED_STATEMENT_EXTS.has(extension)) {
+      return cb(
+        new BadRequestException(
+          `Chỉ hỗ trợ tệp sao kê định dạng CSV hoặc Excel (.xlsx, .xls, .csv). Tệp hiện tại: "${extension || 'không xác định'}"`,
+        ),
+        false,
+      );
+    }
+    cb(null, true);
+  },
+  limits: {
+    fileSize: MAX_STATEMENT_FILE_SIZE,
+  },
+};
 
 @ApiTags('Bank Statements')
 @Controller('bank-statements')
@@ -34,7 +61,8 @@ export class BankStatementsController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'Tệp sao kê định dạng .xlsx, .xls hoặc .csv',
+          description:
+            'Tệp sao kê định dạng .xlsx, .xls hoặc .csv (tối đa 10MB)',
         },
         accountId: {
           type: 'string',
@@ -47,15 +75,15 @@ export class BankStatementsController {
   })
   @Post('upload')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FileInterceptor('file')) // multer đọc file, validate (nếu có), lưu vào req.file
+  @UseInterceptors(FileInterceptor('file', STATEMENT_MULTER_OPTIONS))
   async uploadStatement(
-    @UploadedFile() file: any, // lấy file từ req.file
+    @UploadedFile() file: any,
     @Body() uploadDto: UploadStatementDto,
     @CurrentUser() user: { id: number },
   ) {
     const data = await this.bankStatementsService.uploadStatement(
       file,
-      parseInt(uploadDto.accountId, 10),
+      uploadDto.accountId,
       user?.id,
     );
     return {
@@ -92,11 +120,15 @@ export class BankStatementsController {
   // 4. Xóa 1 đợt sao kê (chỉ khi chưa có giao dịch đối chiếu)
   @ApiOperation({ summary: 'Xóa 1 đợt sao kê' })
   @Delete(':id')
-  async removeStatement(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.bankStatementsService.removeStatement(id);
+  async removeStatement(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.bankStatementsService.removeStatement(id, user?.id);
     return {
       success: true,
       message: data.message,
+      data: null,
     };
   }
 }
