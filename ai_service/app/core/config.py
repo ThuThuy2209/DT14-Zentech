@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     # Cấu hình Gemini LLM
     GEMINI_API_KEY: str = ""
-    DEFAULT_LLM_MODEL: str = "gemini-3.8-flash"
+    DEFAULT_LLM_MODEL: str = "gemini-2.5-flash"
     USE_MOCK_AI: bool = False
 
     # Thông tin định danh doanh nghiệp Minh Software (để AI đối chiếu)

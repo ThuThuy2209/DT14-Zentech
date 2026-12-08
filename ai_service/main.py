@@ -16,7 +16,7 @@ from app.api.v1.agent import router as agent_router
 tags_metadata = [
     {
         "name": "Invoice Processing",
-        "description": "Bóc tách hóa đơn đầu vào (PDF/Ảnh) bằng OCR & Gemini 1.5 Flash, phân loại tài khoản theo TT 133/2016/TT-BTC",
+        "description": "Bóc tách hóa đơn đầu vào (PDF/Ảnh) bằng OCR & Gemini LLM, phân loại tài khoản theo TT 133/2016/TT-BTC",
     },
     {
         "name": "AI Agent",
