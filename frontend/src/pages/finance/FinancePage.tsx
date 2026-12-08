@@ -37,10 +37,23 @@ import { ReconcileTab } from '../../components/web/finance/ReconcileTab';
 import { ExpensesTab } from '../../components/web/finance/ExpensesTab';
 import { BankTab } from '../../components/web/finance/BankTab';
 import { formatVND } from '../../utils/format';
+import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
 
-export const FinancePage: React.FC = () => {
-  const [mainTab, setMainTab] = useState<MainTabType>('debt');
+interface FinancePageProps {
+  initialTab?: MainTabType;
+  onNavigate?: (tab: string) => void;
+}
+
+export const FinancePage: React.FC<FinancePageProps> = ({
+  initialTab = 'debt',
+  onNavigate,
+}) => {
+  const [mainTab, setMainTab] = useState<MainTabType>(initialTab);
   const [apiNotice, setApiNotice] = useState<ApiNoticeState | null>(null);
+
+  useEffect(() => {
+    setMainTab(initialTab);
+  }, [initialTab]);
 
   // ================= 1. State Quản lý Công nợ =================
   const [debtTab, setDebtTab] = useState<DebtTabType>('all');
@@ -151,8 +164,24 @@ export const FinancePage: React.FC = () => {
       status: 'fully_paid',
       note: 'Đã thanh toán đủ 2 đợt',
       payments: [
-        { id: 'P001', date: '15/10/2026', amount: 4400000, method: 'bank_transfer', referenceNo: 'FT26101512345', note: 'Đợt 1 - 50% theo HĐ', verified: true },
-        { id: 'P002', date: '01/11/2026', amount: 4400000, method: 'bank_transfer', referenceNo: 'FT26110100987', note: 'Đợt 2 - Quyết toán', verified: true },
+        {
+          id: 'P001',
+          date: '15/10/2026',
+          amount: 4400000,
+          method: 'bank_transfer',
+          referenceNo: 'FT26101512345',
+          note: 'Đợt 1 - 50% theo HĐ',
+          verified: true,
+        },
+        {
+          id: 'P002',
+          date: '01/11/2026',
+          amount: 4400000,
+          method: 'bank_transfer',
+          referenceNo: 'FT26110100987',
+          note: 'Đợt 2 - Quyết toán',
+          verified: true,
+        },
       ],
     },
     {
@@ -170,7 +199,15 @@ export const FinancePage: React.FC = () => {
       status: 'overdue',
       note: 'Quá hạn 30 ngày – chưa thanh toán đủ',
       payments: [
-        { id: 'P003', date: '05/10/2026', amount: 8500000, method: 'bank_transfer', referenceNo: 'FT26100588899', note: 'Tạm ứng 50%', verified: true },
+        {
+          id: 'P003',
+          date: '05/10/2026',
+          amount: 8500000,
+          method: 'bank_transfer',
+          referenceNo: 'FT26100588899',
+          note: 'Tạm ứng 50%',
+          verified: true,
+        },
       ],
     },
     {
@@ -188,8 +225,24 @@ export const FinancePage: React.FC = () => {
       status: 'partial',
       note: 'Còn thiếu 1 đợt cuối',
       payments: [
-        { id: 'P004', date: '10/10/2026', amount: 5000000, method: 'bank_transfer', referenceNo: 'FT26101000112', note: 'Đặt cọc', verified: true },
-        { id: 'P005', date: '01/11/2026', amount: 3000000, method: 'cash', referenceNo: 'PC-2026-011', note: 'Tiền mặt lần 2', verified: true },
+        {
+          id: 'P004',
+          date: '10/10/2026',
+          amount: 5000000,
+          method: 'bank_transfer',
+          referenceNo: 'FT26101000112',
+          note: 'Đặt cọc',
+          verified: true,
+        },
+        {
+          id: 'P005',
+          date: '01/11/2026',
+          amount: 3000000,
+          method: 'cash',
+          referenceNo: 'PC-2026-011',
+          note: 'Tiền mặt lần 2',
+          verified: true,
+        },
       ],
     },
     {
@@ -209,7 +262,8 @@ export const FinancePage: React.FC = () => {
     },
   ]);
 
-  const getPaidTotal = (record: ReconcileRecord) => record.payments.reduce((s, p) => s + p.amount, 0);
+  const getPaidTotal = (record: ReconcileRecord) =>
+    record.payments.reduce((s, p) => s + p.amount, 0);
   const getRemaining = (record: ReconcileRecord) => record.totalValue - getPaidTotal(record);
 
   const filteredReconcile = reconcileRecords.filter((r) => {
@@ -241,7 +295,7 @@ export const FinancePage: React.FC = () => {
     category: 'Chi phí dịch vụ mua ngoài (TK 6427)',
     description: '',
     amount: 0,
-    expenseDate: new Date().toISOString().split('T')[0],
+    expenseDate: getTodayVnIso(),
     status: 'PAID',
   });
 
@@ -323,7 +377,11 @@ export const FinancePage: React.FC = () => {
     if (!selectedReconcile || !newPayment.amount || Number(newPayment.amount) <= 0) return;
     const paidSoFar = getPaidTotal(selectedReconcile) + Number(newPayment.amount);
     const newStatus: ReconcileRecord['status'] =
-      paidSoFar >= selectedReconcile.totalValue ? 'fully_paid' : paidSoFar > 0 ? 'partial' : 'unpaid';
+      paidSoFar >= selectedReconcile.totalValue
+        ? 'fully_paid'
+        : paidSoFar > 0
+          ? 'partial'
+          : 'unpaid';
 
     const transactionId = Number(selectedReconcile.id.replace('R', '')) || 0;
     if (transactionId > 0) {
@@ -351,7 +409,7 @@ export const FinancePage: React.FC = () => {
         ...selectedReconcile.payments,
         {
           id: `P${Date.now()}`,
-          date: new Date().toLocaleDateString('vi-VN'),
+          date: formatVnDate(new Date()),
           amount: Number(newPayment.amount),
           method: newPayment.method,
           referenceNo: newPayment.referenceNo || `TM-${Date.now()}`,
@@ -361,13 +419,15 @@ export const FinancePage: React.FC = () => {
       ],
     };
 
-    setReconcileRecords((prev) => prev.map((r) => (r.id === selectedReconcile.id ? updatedRecord : r)));
+    setReconcileRecords((prev) =>
+      prev.map((r) => (r.id === selectedReconcile.id ? updatedRecord : r))
+    );
     setSelectedReconcile(updatedRecord);
     setShowAddPaymentModal(false);
     setNewPayment({ amount: '', method: 'bank_transfer', referenceNo: '', note: '' });
     setApiNotice({
       type: 'success',
-      message: `Ghi nhận thanh toán ${Number(newPayment.amount).toLocaleString('vi-VN')} đ từ ${selectedReconcile.companyName} thành công!`,
+      message: `Ghi nhận thanh toán ${formatVND(Number(newPayment.amount))} từ ${selectedReconcile.companyName} thành công!`,
     });
   };
 
@@ -391,13 +451,23 @@ export const FinancePage: React.FC = () => {
       prev.map((r) =>
         r.id !== recordId
           ? r
-          : { ...r, payments: r.payments.map((p) => (p.id === paymentId ? { ...p, verified: !p.verified } : p)) }
+          : {
+              ...r,
+              payments: r.payments.map((p) =>
+                p.id === paymentId ? { ...p, verified: !p.verified } : p
+              ),
+            }
       )
     );
     if (selectedReconcile?.id === recordId) {
       setSelectedReconcile((prev) =>
         prev
-          ? { ...prev, payments: prev.payments.map((p) => (p.id === paymentId ? { ...p, verified: !p.verified } : p)) }
+          ? {
+              ...prev,
+              payments: prev.payments.map((p) =>
+                p.id === paymentId ? { ...p, verified: !p.verified } : p
+              ),
+            }
           : null
       );
     }
@@ -466,7 +536,7 @@ export const FinancePage: React.FC = () => {
           category: 'Chi phí dịch vụ mua ngoài (TK 6427)',
           description: '',
           amount: 0,
-          expenseDate: new Date().toISOString().split('T')[0],
+          expenseDate: getTodayVnIso(),
           status: 'PAID',
         });
         fetchExpensesData();
@@ -507,7 +577,8 @@ export const FinancePage: React.FC = () => {
       if (res.success) {
         setApiNotice({
           type: 'success',
-          message: res.data?.message || 'Tải lên file sao kê thành công! Hệ thống đã bóc tách giao dịch.',
+          message:
+            res.data?.message || 'Tải lên file sao kê thành công! Hệ thống đã bóc tách giao dịch.',
         });
         setShowUploadModal(false);
         setUploadFile(null);
@@ -542,12 +613,19 @@ export const FinancePage: React.FC = () => {
       <FinanceHeader
         mainTab={mainTab}
         onChangeTab={setMainTab}
+        onNavigate={onNavigate}
         expenseStats={expenseStats}
         expensesCount={expenses.length}
         apiNotice={apiNotice}
         onDismissNotice={() => setApiNotice(null)}
         onOpenCreateExpense={() => setIsExpenseModalOpen(true)}
-        onExportExcel={() => alert('Xuất sổ phụ sao kê Excel định dạng chuẩn kế toán Việt Nam.')}
+        onOpenUploadModal={() => {
+          setMainTab('bank');
+          setShowUploadModal(true);
+        }}
+        onExportExcel={() =>
+          alert('Xuất sổ phụ sao kê Excel định dạng chuẩn kế toán Việt Nam.')
+        }
         formatVND={formatVND}
       />
 
