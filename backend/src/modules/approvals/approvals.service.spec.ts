@@ -1,0 +1,401 @@
+import {
+  BadGatewayException,
+  BadRequestException,
+} from '@nestjs/common';
+import { vi } from 'vitest';
+import { ApprovalsService } from './approvals.service.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { SmtpMailerService } from './smtp-mailer.service.js';
+import {
+  ApprovalStatus,
+  EmailSendStatus,
+  LegalPeriodStatus,
+} from '../../common/constants/status.constant.js';
+
+function createPrismaMock() {
+  const tx = {
+    approvalRequest: {
+      findUnique: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    emailLog: {
+      update: vi.fn(),
+      create: vi.fn(),
+    },
+    legalObligationPeriod: {
+      updateMany: vi.fn(),
+    },
+    activityLog: {
+      create: vi.fn(),
+    },
+  };
+
+  const prisma = {
+    approvalRequest: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      count: vi.fn(),
+    },
+    emailLog: {
+      findMany: vi.fn(),
+      count: vi.fn(),
+    },
+    $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    ),
+  };
+
+  return { prisma, tx };
+}
+
+describe('ApprovalsService', () => {
+  let service: ApprovalsService;
+  let prismaMock: ReturnType<typeof createPrismaMock>['prisma'];
+  let txMock: ReturnType<typeof createPrismaMock>['tx'];
+  let smtpMailerMock: { sendMail: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    const mocks = createPrismaMock();
+    prismaMock = mocks.prisma;
+    txMock = mocks.tx;
+    smtpMailerMock = {
+      sendMail: vi.fn(),
+    };
+
+    service = new ApprovalsService(
+      prismaMock as unknown as PrismaService,
+      smtpMailerMock as unknown as SmtpMailerService,
+    );
+  });
+
+  describe('update (FR-111 / UC 9.18 Luồng thay thế 2)', () => {
+    it('chuyển yêu cầu đã APPROVED về PENDING khi nội dung thay đổi', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 10,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ HĐ-001',
+        content: 'Nội dung cũ',
+        status: ApprovalStatus.APPROVED,
+        reviewedBy: 1,
+        reviewedAt: new Date('2026-12-01T00:00:00Z'),
+        emailLogs: [
+          {
+            id: 5,
+            recipient: 'khach@example.com',
+            subject: 'Nhắc thanh toán HĐ-001',
+            content: 'Nội dung cũ',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+
+      txMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 10,
+        status: ApprovalStatus.PENDING,
+        reviewedBy: null,
+        reviewedAt: null,
+        content: 'Nội dung đã chỉnh sửa',
+      });
+
+      const result = await service.update(
+        10,
+        { content: 'Nội dung đã chỉnh sửa' },
+        2,
+      );
+
+      expect(result.approvalRevoked).toBe(true);
+      expect(txMock.approvalRequest.update).toHaveBeenCalledWith({
+        where: { id: 10 },
+        data: {
+          content: 'Nội dung đã chỉnh sửa',
+          status: ApprovalStatus.PENDING,
+          reviewedBy: null,
+          reviewedAt: null,
+          rejectionReason: null,
+        },
+      });
+      expect(txMock.emailLog.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: {
+          content: 'Nội dung đã chỉnh sửa',
+        },
+      });
+      expect(txMock.activityLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'REVOKE_APPROVAL_ON_EDIT',
+          entityType: 'APPROVAL_REQUEST',
+          entityId: 10,
+          userId: 2,
+        }),
+      });
+    });
+
+    it('chặn chỉnh sửa yêu cầu đã bị từ chối (REJECTED)', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 11,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ',
+        content: 'Nội dung',
+        status: ApprovalStatus.REJECTED,
+        emailLogs: [],
+      });
+
+      await expect(
+        service.update(11, { content: 'Sửa lại' }, 1),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('chặn chỉnh sửa yêu cầu đã gửi email thành công (SENT)', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 12,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ',
+        content: 'Nội dung',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 9,
+            recipient: 'a@example.com',
+            subject: 'Sub',
+            sendStatus: EmailSendStatus.SENT,
+          },
+        ],
+      });
+
+      await expect(
+        service.update(12, { content: 'Sửa lại sau khi đã gửi' }, 1),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('approve & reject (FR-109, FR-110, RULE10, RULE11)', () => {
+    it('phê duyệt bản nháp TAX_DECLARATION và đồng bộ kỳ nghĩa vụ pháp lý', async () => {
+      txMock.approvalRequest.findUnique
+        .mockResolvedValueOnce({
+          id: 20,
+          approvalType: 'TAX_DECLARATION',
+          referenceId: 7,
+          title: 'Bản nháp Tờ khai thuế GTGT Quý 4/2026',
+          status: ApprovalStatus.PENDING,
+        })
+        .mockResolvedValueOnce({
+          id: 20,
+          status: ApprovalStatus.APPROVED,
+        });
+      txMock.approvalRequest.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.approve(20, 3);
+
+      expect(result?.status).toBe(ApprovalStatus.APPROVED);
+      expect(txMock.legalObligationPeriod.updateMany).toHaveBeenCalledWith({
+        where: { id: 7 },
+        data: expect.objectContaining({
+          status: LegalPeriodStatus.COMPLETED,
+        }),
+      });
+      expect(txMock.activityLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'APPROVE_REQUEST',
+          entityId: 20,
+          userId: 3,
+        }),
+      });
+    });
+
+    it('chặn phê duyệt lại yêu cầu đã APPROVED', async () => {
+      txMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 21,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ',
+        status: ApprovalStatus.APPROVED,
+      });
+
+      await expect(service.approve(21, 1)).rejects.toThrow(BadRequestException);
+    });
+
+    it('từ chối yêu cầu PENDING với lý do bắt buộc', async () => {
+      txMock.approvalRequest.findUnique
+        .mockResolvedValueOnce({
+          id: 22,
+          approvalType: 'DEBT_REMINDER',
+          title: 'Nhắc nợ HĐ-002',
+          status: ApprovalStatus.PENDING,
+        })
+        .mockResolvedValueOnce({
+          id: 22,
+          status: ApprovalStatus.REJECTED,
+          rejectionReason: 'Sai số tiền công nợ',
+        });
+      txMock.approvalRequest.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.reject(
+        22,
+        { rejectionReason: '  Sai số tiền công nợ  ' },
+        4,
+      );
+
+      expect(result?.status).toBe(ApprovalStatus.REJECTED);
+      expect(txMock.approvalRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 22, status: ApprovalStatus.PENDING },
+        data: expect.objectContaining({
+          status: ApprovalStatus.REJECTED,
+          rejectionReason: 'Sai số tiền công nợ',
+          reviewedBy: 4,
+        }),
+      });
+      expect(txMock.activityLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'REJECT_REQUEST',
+          entityId: 22,
+        }),
+      });
+    });
+
+    it('chặn từ chối khi lý do chỉ toàn khoảng trắng', async () => {
+      await expect(
+        service.reject(22, { rejectionReason: '    ' }, 1),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('sendApprovedEmail (FR-112, FR-113, FR-126, BR-21, BR-22, BR-30)', () => {
+    it('chặn gửi email khi yêu cầu chưa được phê duyệt (PENDING)', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 30,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ',
+        content: 'Xin thanh toán',
+        status: ApprovalStatus.PENDING,
+        emailLogs: [],
+      });
+
+      await expect(
+        service.sendApprovedEmail(30, {}, 1),
+      ).rejects.toThrow(BadRequestException);
+      expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+    });
+
+    it('chặn thay đổi người nhận khi gửi email của yêu cầu đã duyệt', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 31,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ',
+        content: 'Nội dung đã duyệt',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 15,
+            recipient: 'approved@example.com',
+            subject: 'Tiêu đề đã duyệt',
+            content: 'Nội dung đã duyệt',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+
+      await expect(
+        service.sendApprovedEmail(31, { recipient: 'other@example.com' }, 1),
+      ).rejects.toThrow(BadRequestException);
+      expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+    });
+
+    it('gửi SMTP thành công -> lưu EmailLog SENT và ghi ActivityLog', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 32,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ HĐ-005',
+        content: 'Nội dung nhắc nợ',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 18,
+            recipient: 'customer@example.com',
+            subject: '[Nhắc thanh toán] HĐ-005',
+            content: 'Nội dung nhắc nợ',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+
+      smtpMailerMock.sendMail.mockResolvedValue({ messageId: '<msg-123@smtp>' });
+      txMock.emailLog.update.mockResolvedValue({
+        id: 18,
+        recipient: 'customer@example.com',
+        sendStatus: EmailSendStatus.SENT,
+      });
+
+      const result = await service.sendApprovedEmail(32, {}, 5);
+
+      expect(smtpMailerMock.sendMail).toHaveBeenCalledWith({
+        to: 'customer@example.com',
+        subject: '[Nhắc thanh toán] HĐ-005',
+        text: 'Nội dung nhắc nợ',
+      });
+      expect(txMock.emailLog.update).toHaveBeenCalledWith({
+        where: { id: 18 },
+        data: expect.objectContaining({
+          sendStatus: EmailSendStatus.SENT,
+          errorMessage: null,
+        }),
+      });
+      expect(txMock.activityLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'SEND_APPROVED_EMAIL',
+          entityType: 'EMAIL_LOG',
+          entityId: 18,
+          userId: 5,
+        }),
+      });
+      expect(result.messageId).toBe('<msg-123@smtp>');
+    });
+
+    it('khi SMTP thất bại -> lưu EmailLog FAILED + errorMessage, ghi ActivityLog lỗi và ném BadGatewayException', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 33,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ HĐ-006',
+        content: 'Nội dung nhắc nợ',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 19,
+            recipient: 'customer@example.com',
+            subject: '[Nhắc thanh toán] HĐ-006',
+            content: 'Nội dung nhắc nợ',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+
+      smtpMailerMock.sendMail.mockRejectedValue(
+        new Error('SMTP authentication failed'),
+      );
+      txMock.emailLog.update.mockResolvedValue({
+        id: 19,
+        sendStatus: EmailSendStatus.FAILED,
+        errorMessage: 'SMTP authentication failed',
+      });
+
+      await expect(service.sendApprovedEmail(33, {}, 5)).rejects.toThrow(
+        BadGatewayException,
+      );
+
+      expect(txMock.emailLog.update).toHaveBeenCalledWith({
+        where: { id: 19 },
+        data: expect.objectContaining({
+          sendStatus: EmailSendStatus.FAILED,
+          errorMessage: 'SMTP authentication failed',
+        }),
+      });
+      expect(txMock.activityLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'SEND_EMAIL_FAILED',
+          entityType: 'EMAIL_LOG',
+          entityId: 19,
+          userId: 5,
+        }),
+      });
+    });
+  });
+});
