@@ -2,3 +2,5 @@
 export { Button } from './Button/Button';
 export { Modal } from './Modal/Modal';
 export { Toast } from './Toast/Toast';
+export { PageShell } from './PageShell/PageShell';
+export type { PageKpiItem, PageFilterOption } from './PageShell/PageShell';

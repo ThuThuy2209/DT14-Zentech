@@ -1,12 +1,26 @@
 // src/routes/routeConfig.ts
 export const VALID_TABS = [
   'dashboard',
-  'invoices',
+  // KINH DOANH
   'customers',
-  'finance',
+  'services',
+  'quotes',
+  'contracts',
+  // TÀI CHÍNH
+  'bank-accounts',
+  'bank-reconcile',
+  'debt-reminders',
+  'finance', // giữ tạm để không vỡ link cũ
+  // KẾ TOÁN
+  'invoices',
+  'expenses',
+  'tax-declarations',
+  // PHÁP LÝ
   'tax-calendar',
   'copilot',
+  // HỆ THỐNG
   'settings',
+  'audit-logs',
   'profile',
 ] as const;
 

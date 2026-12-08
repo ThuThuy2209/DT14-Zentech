@@ -1,0 +1,151 @@
+/* src/components/common/PageShell/PageShell.css */
+.page-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.page-shell-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page-shell-breadcrumb {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.page-shell-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.page-shell-subtitle {
+  font-size: 13px;
+  color: #64748b;
+  margin: 4px 0 0;
+}
+
+.page-shell-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-shell-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 900px) {
+  .page-shell-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.page-shell-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top-width: 3px;
+  border-radius: 8px;
+  padding: 16px 20px;
+}
+
+.page-shell-kpi-card--blue {
+  border-top-color: #2563eb;
+}
+
+.page-shell-kpi-card--green {
+  border-top-color: #16a34a;
+}
+
+.page-shell-kpi-card--amber {
+  border-top-color: #d97706;
+}
+
+.page-shell-kpi-card--red {
+  border-top-color: #dc2626;
+}
+
+.page-shell-kpi-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+
+.page-shell-kpi-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.page-shell-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.page-shell-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.page-shell-search {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+  max-width: 320px;
+}
+
+.page-shell-search-input {
+  width: 100%;
+  padding: 8px 12px 8px 34px;
+  font-size: 13px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+  color: #0f172a;
+}
+
+.page-shell-search-input:focus {
+  border-color: #2563eb;
+}
+
+.page-shell-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-shell-filter-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.page-shell-filter-btn--active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}

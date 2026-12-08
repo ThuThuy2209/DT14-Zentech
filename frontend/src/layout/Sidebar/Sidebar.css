@@ -1,4 +1,18 @@
-/* src/components/layout/Sidebar/Sidebar.css */
+/* src/layout/Sidebar/Sidebar.css */
 .layout-sidebar {
   transition: width 0.2s ease;
+}
+
+.sidebar-nav-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar-nav-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-nav-scroll::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 4px;
 }

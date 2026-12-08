@@ -3,6 +3,8 @@ import React from 'react';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { InvoicesPage } from '../pages/invoices/InvoicesPage';
 import { CustomersPage } from '../pages/customers/CustomersPage';
+import { ServicesPage } from '../pages/services/ServicesPage';
+import { QuotesPage } from '../pages/quotes/QuotesPage';
 import { FinancePage } from '../pages/finance/FinancePage';
 import { TaxCalendarPage } from '../pages/tax-calendar/TaxCalendarPage';
 import { CopilotPage } from '../pages/copilot/CopilotPage';
@@ -23,20 +25,48 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
   switch (activeTab) {
     case 'dashboard':
       return <DashboardPage onNavigate={onNavigate} />;
+
+    // KINH DOANH
+    case 'customers':
+      return <CustomersPage initialMode="customers" onNavigate={onNavigate} />;
+    case 'services':
+      return <ServicesPage onNavigate={onNavigate} />;
+    case 'quotes':
+      return <QuotesPage onNavigate={onNavigate} />;
+    case 'contracts':
+      return <CustomersPage initialMode="contracts" onNavigate={onNavigate} />;
+
+    // TÀI CHÍNH
+    case 'bank-accounts':
+      return <FinancePage initialTab="bank" onNavigate={onNavigate} />;
+    case 'bank-reconcile':
+      return <FinancePage initialTab="reconcile" onNavigate={onNavigate} />;
+    case 'debt-reminders':
+    case 'finance':
+      return <FinancePage initialTab="debt" onNavigate={onNavigate} />;
+
+    // KẾ TOÁN
     case 'invoices':
       return <InvoicesPage />;
+    case 'expenses':
+      return <FinancePage initialTab="expenses" onNavigate={onNavigate} />;
+    case 'tax-declarations':
+      return <TaxCalendarPage initialMode="declarations" onNavigate={onNavigate} />;
+
+    // PHÁP LÝ
+    case 'tax-calendar':
+      return <TaxCalendarPage initialMode="calendar" onNavigate={onNavigate} />;
     case 'copilot':
       return <CopilotPage onNavigate={onNavigate} />;
-    case 'customers':
-      return <CustomersPage />;
-    case 'finance':
-      return <FinancePage />;
-    case 'tax-calendar':
-      return <TaxCalendarPage onNavigate={onNavigate} />;
+
+    // HỆ THỐNG
     case 'settings':
-      return <SettingsPage />;
+      return <SettingsPage initialTab="rules" />;
+    case 'audit-logs':
+      return <SettingsPage initialTab="logs" />;
     case 'profile':
       return <ProfilePage onNavigate={onNavigate} onLogout={onLogout} />;
+
     default:
       return (
         <div className="bg-white p-8 rounded-lg border border-slate-200 text-center">

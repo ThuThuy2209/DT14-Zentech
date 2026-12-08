@@ -20,6 +20,7 @@ import {
   Command,
 } from 'lucide-react';
 import type { NotificationItemData } from '../../services/notificationService';
+import { formatVnDateTime } from '../../utils/dateVn';
 import './Header.css';
 
 interface SearchItem {
@@ -241,17 +242,6 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  const formatNotifTime = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-    });
-  };
-
   return (
     <header className="layout-header">
       <div className="header-search-wrap" ref={searchRef}>
@@ -357,7 +347,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="header-ai-status">
           <span className="header-ai-dot" />
           <Cpu className="header-icon-14 header-ai-icon" />
-          <span>Hệ thống AI: Hoạt động</span>
+          <span>AI Copilot: <strong>Sẵn sàng</strong></span>
         </div>
 
         <div className="header-notif-wrap" ref={notificationRef}>
@@ -459,7 +449,7 @@ export const Header: React.FC<HeaderProps> = ({
                           {notif.content && <p className="header-notif-desc">{notif.content}</p>}
 
                           <div className="header-notif-meta">
-                            <span>{formatNotifTime(notif.createdAt)}</span>
+                            <span>{formatVnDateTime(notif.createdAt)}</span>
                             <button
                               type="button"
                               onClick={(e) => {
