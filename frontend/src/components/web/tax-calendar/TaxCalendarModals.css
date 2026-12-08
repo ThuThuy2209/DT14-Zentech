@@ -1,2 +1,446 @@
 /* src/components/web/tax-calendar/TaxCalendarModals.css */
-/* TaxCalendarModals styles - layout handled via Tailwind utility classes */
+
+.tcm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  padding: 16px;
+}
+
+.tcm-dialog {
+  width: 100%;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tcm-dialog--lg {
+  max-width: 672px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.tcm-dialog--md {
+  max-width: 512px;
+}
+
+.tcm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+  gap: 12px;
+}
+
+.tcm-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tcm-icon-badge {
+  padding: 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tcm-icon-badge--amber {
+  background-color: #fffbeb;
+  color: #b45309;
+}
+
+.tcm-icon-badge--blue {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.tcm-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.tcm-subtitle {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.tcm-close-btn {
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 18px;
+  font-weight: 700;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tcm-close-btn:hover {
+  color: #475569;
+  background-color: #f1f5f9;
+}
+
+.tcm-panel {
+  padding: 16px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tcm-panel-heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tcm-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .tcm-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tcm-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.tcm-input {
+  width: 100%;
+  padding: 8px 10px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  outline: none;
+}
+
+.tcm-input:focus {
+  border-color: #2563eb;
+}
+
+.tcm-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.tcm-checkbox-row {
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+}
+
+.tcm-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 500;
+  color: #334155;
+}
+
+.tcm-checkbox {
+  border-radius: 4px;
+  accent-color: #d97706;
+}
+
+.tcm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tcm-section-head {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tcm-section-note {
+  font-size: 11px;
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.tcm-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.tcm-table-wrap--scroll {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.tcm-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.tcm-table thead tr {
+  background-color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.tcm-table th,
+.tcm-table td {
+  padding: 10px 12px;
+}
+
+.tcm-table tbody tr {
+  border-bottom: 1px solid #f1f5f9;
+  transition: background-color 0.15s ease;
+}
+
+.tcm-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.tcm-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.tcm-cell-strong {
+  font-weight: 700;
+  color: #1e293b;
+  display: block;
+}
+
+.tcm-cell-sub {
+  font-size: 10px;
+  color: #94a3b8;
+  display: block;
+}
+
+.tcm-cell-period {
+  font-size: 11px;
+  font-weight: 600;
+  color: #2563eb;
+}
+
+.tcm-cell-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #334155;
+  font-weight: 600;
+  display: block;
+}
+
+.tcm-text-right {
+  text-align: right;
+}
+
+.tcm-text-center {
+  text-align: center;
+}
+
+.tcm-amount-cell {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.tcm-status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.tcm-status-badge--emerald {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.tcm-kv-list {
+  padding: 16px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.tcm-kv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tcm-kv-row--divided {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 8px;
+}
+
+.tcm-kv-label {
+  color: #64748b;
+}
+
+.tcm-kv-value {
+  font-weight: 600;
+  color: #1e293b;
+  text-align: right;
+}
+
+.tcm-kv-value--bold {
+  font-weight: 700;
+}
+
+.tcm-kv-value--blue-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
+.tcm-kv-value--amber-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #78350f;
+}
+
+.tcm-total-amount {
+  font-size: 20px;
+  font-weight: 900;
+  color: #d97706;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tcm-info-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #1e40af;
+}
+
+.tcm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 12px;
+  gap: 10px;
+}
+
+.tcm-footer--end {
+  justify-content: flex-end;
+  border-top: none;
+  padding-top: 8px;
+}
+
+.tcm-footer-note {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.tcm-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.tcm-btn--primary {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+.tcm-btn--primary:hover {
+  background-color: #1d4ed8;
+}
+
+.tcm-btn--amber {
+  background-color: #d97706;
+  color: #ffffff;
+}
+
+.tcm-btn--amber:hover {
+  background-color: #b45309;
+}
+
+.tcm-btn--secondary {
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
+.tcm-btn--secondary:hover {
+  background-color: #e2e8f0;
+}
+
+.tcm-btn--ghost {
+  background-color: transparent;
+  color: #475569;
+  font-weight: 600;
+}
+
+.tcm-btn--ghost:hover {
+  background-color: #f1f5f9;
+}
