@@ -1,9 +1,19 @@
 // src/components/web/invoices/InvoicesContent.tsx
 import React from 'react';
 import {
-  Upload, ChevronLeft, ChevronRight, ZoomIn, ZoomOut,
-  RefreshCw, Download, CheckCircle2, Sparkles, X, ScanLine,
-  Mail, AlertCircle,
+  Upload,
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
+  ZoomOut,
+  RefreshCw,
+  Download,
+  CheckCircle2,
+  Sparkles,
+  X,
+  ScanLine,
+  Mail,
+  AlertCircle,
 } from 'lucide-react';
 import type { PurchaseInvoiceItem, UpdatePurchaseInvoicePayload } from '../../../services/invoiceService';
 import type { InvoiceApiNotice, InvoiceTabCounts, InvoiceTabKey } from '../../../pages/invoices/invoices.types';
@@ -89,84 +99,70 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="inv-page">
       <input
         ref={fileInputRef}
         type="file"
         accept=".pdf,.png,.jpg,.jpeg,.xml"
-        className="hidden"
+        className="inv-hidden-input"
         onChange={onFileChange}
       />
 
       {apiNotice && (
-        <div
-          className={`p-3.5 rounded-lg text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm animate-in fade-in duration-200 ${
-            apiNotice.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className={`inv-notice ${apiNotice.type === 'success' ? 'inv-notice--success' : 'inv-notice--error'}`}>
+          <div className="inv-notice-left">
             {apiNotice.type === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             ) : (
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             )}
-            <span className="font-semibold">{apiNotice.message}</span>
+            <span>{apiNotice.message}</span>
             {newlyUploadedIndex !== null && totalInvoices > 0 && (
-              <button
-                type="button"
-                onClick={onJumpToNewlyUploaded}
-                className="ml-2 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-[11px] shadow-xs transition-all cursor-pointer flex items-center gap-1"
-              >
+              <button type="button" onClick={onJumpToNewlyUploaded} className="inv-jump-btn">
                 <span>Xem ngay hóa đơn vừa tải ({newlyUploadedIndex + 1}/{totalInvoices})</span>
                 <span>→</span>
               </button>
             )}
           </div>
-          <button
-            onClick={onDismissNotice}
-            className="text-slate-400 hover:text-slate-600 p-0.5 rounded self-end sm:self-center cursor-pointer"
-          >
+          <button type="button" onClick={onDismissNotice} className="inv-notice-close">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* 1. Vùng Upload kéo thả */}
-      <div className="bg-white border-2 border-dashed border-blue-200 rounded-lg p-5 flex flex-col md:flex-row items-center gap-4 hover:border-blue-400 hover:bg-blue-50/30 transition-all cursor-pointer group">
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          className="w-12 h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 group-hover:bg-blue-100 transition-colors"
-        >
-          {isUploading ? <RefreshCw className="w-6 h-6 animate-spin text-blue-600" /> : <Upload className="w-6 h-6" />}
+      <div className="inv-upload-dropzone">
+        <div onClick={() => fileInputRef.current?.click()} className="inv-upload-icon-box">
+          {isUploading ? <RefreshCw className="w-6 h-6 animate-spin" /> : <Upload className="w-6 h-6" />}
         </div>
-        <div onClick={() => fileInputRef.current?.click()} className="flex-1 text-center md:text-left">
-          <h3 className="text-sm font-bold text-slate-800">
+        <div onClick={() => fileInputRef.current?.click()} className="inv-upload-text">
+          <h3 className="inv-upload-title">
             Kéo thả file ảnh hoặc PDF hóa đơn GTGT vào đây để AI tự động bóc tách (OCR)
           </h3>
-          <p className="text-[11px] text-slate-500 mt-1">
+          <p className="inv-upload-sub">
             Hỗ trợ định dạng PDF, JPG, PNG, XML hóa đơn điện tử theo chuẩn Tổng cục Thuế Việt Nam (Nghị định 123/2020/NĐ-CP)
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="flex items-center gap-1 px-2.5 py-1.5 bg-purple-50 text-purple-700 text-[10px] font-bold rounded-lg border border-purple-100">
+        <div className="inv-upload-actions">
+          <span className="inv-ocr-badge">
             <Sparkles className="w-3 h-3" /> AI OCR v2.4
           </span>
 
           <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
+            className="inv-btn inv-btn--secondary"
           >
             <Download className="w-3.5 h-3.5 rotate-180" />
             <span>{isUploading ? 'Đang bóc tách...' : 'Chọn file từ máy'}</span>
           </button>
 
           <button
+            type="button"
             onClick={onSyncDemo}
             disabled={isSyncing}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm shadow-blue-500/20 transition-colors disabled:opacity-50"
+            className="inv-btn inv-btn--primary"
             title="Đồng bộ lại bộ 25 hóa đơn mẫu"
           >
             {isSyncing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
@@ -176,59 +172,57 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
       </div>
 
       {/* 2. Thanh Tab lọc + Điều hướng hóa đơn */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 shadow-sm">
-          {tabsConfig.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => onChangeTab(tab.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === tab.key
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
-                  activeTab === tab.key
-                    ? 'bg-white/20 text-white'
-                    : tab.urgent && tab.count > 0
-                      ? 'bg-rose-100 text-rose-600'
-                      : 'bg-slate-100 text-slate-600'
-                }`}
+      <div className="inv-toolbar">
+        <div className="inv-tabs-bar">
+          {tabsConfig.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => onChangeTab(tab.key)}
+                className={`inv-tab-btn ${isActive ? 'inv-tab-btn--active' : ''}`}
               >
-                {tab.count}
-              </span>
-            </button>
-          ))}
+                <span>{tab.label}</span>
+                <span
+                  className={`inv-tab-count ${
+                    isActive
+                      ? 'inv-tab-count--active'
+                      : tab.urgent && tab.count > 0
+                        ? 'inv-tab-count--urgent'
+                        : ''
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {totalInvoices > 0 && currentInvoice && (
-          <div className="flex items-center gap-2 text-xs text-slate-500 flex-wrap justify-end">
-            <span className="font-medium flex items-center gap-1.5">
-              <span>Đang đối chiếu:</span>
-              <span className="text-blue-600 font-bold font-mono">HD-{currentInvoice.invoiceNumber}</span>
-              <span className="text-slate-600 font-semibold truncate max-w-[200px]" title={currentInvoice.supplierName}>
-                ({currentInvoice.supplierName})
-              </span>
-              {(String(currentInvoice.id) === String(newlyUploadedId) || currentIndex === newlyUploadedIndex) && (
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200 animate-pulse shrink-0">
-                  ✨ Vừa tải lên
-                </span>
-              )}
+          <div className="inv-nav-wrap">
+            <span>Đang đối chiếu:</span>
+            <span className="inv-nav-code">HD-{currentInvoice.invoiceNumber}</span>
+            <span className="inv-nav-supplier" title={currentInvoice.supplierName}>
+              ({currentInvoice.supplierName})
             </span>
-            <div className="flex items-center gap-1.5 ml-2">
+            {(String(currentInvoice.id) === String(newlyUploadedId) || currentIndex === newlyUploadedIndex) && (
+              <span className="inv-new-pill">✨ Vừa tải lên</span>
+            )}
+
+            <div className="inv-pager">
               <button
+                type="button"
                 onClick={onPrev}
                 disabled={currentIndex === 0}
-                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-600 cursor-pointer"
+                className="inv-pager-btn"
                 title="Hóa đơn trước"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
-              <div className="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 shadow-2xs">
+              <div className="inv-pager-box">
                 <input
                   type="text"
                   value={pageInput}
@@ -245,17 +239,18 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                     }
                   }}
                   onBlur={onPageJump}
-                  className="w-9 h-6 text-center font-bold text-blue-700 bg-blue-50/60 border border-blue-200 rounded text-xs focus:outline-hidden focus:ring-2 focus:ring-blue-500/30 focus:bg-white transition-all cursor-text"
-                  title={`Xóa hoặc nhập số thứ tự hóa đơn (1 - ${totalInvoices}) rồi nhấn Enter để chuyển đến`}
+                  className="inv-pager-input"
+                  title={`Nhập số thứ tự hóa đơn (1 - ${totalInvoices}) rồi nhấn Enter`}
                 />
-                <span className="text-slate-400 font-semibold text-xs">/</span>
-                <span className="font-bold text-slate-700 text-xs pr-1">{totalInvoices}</span>
+                <span>/</span>
+                <span className="font-bold text-slate-700 pr-1">{totalInvoices}</span>
               </div>
 
               <button
+                type="button"
                 onClick={onNext}
                 disabled={currentIndex >= totalInvoices - 1}
-                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-600 cursor-pointer"
+                className="inv-pager-btn"
                 title="Hóa đơn tiếp theo"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -267,38 +262,35 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
 
       {/* 3. SPLIT-VIEW */}
       {isLoading ? (
-        <div className="bg-white rounded-lg border border-slate-200 p-16 text-center shadow-sm">
+        <div className="inv-empty-state">
           <RefreshCw className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-3" />
           <p className="text-sm font-semibold text-slate-700">Đang tải dữ liệu hóa đơn từ PostgreSQL Backend...</p>
         </div>
       ) : totalInvoices > 0 && currentInvoice ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50/80">
-              <div className="flex items-center gap-2">
-                <button className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-600" title="Phóng to">
+        <div className="inv-split-grid">
+          <div className="inv-viewer-card">
+            <div className="inv-viewer-bar">
+              <div className="inv-viewer-tools">
+                <button type="button" className="inv-tool-btn" title="Phóng to">
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
-                <button className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-600" title="Thu nhỏ">
+                <button type="button" className="inv-tool-btn" title="Thu nhỏ">
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <button
-                  onClick={onRefresh}
-                  className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-600"
-                  title="Tải lại"
-                >
+                <button type="button" onClick={onRefresh} className="inv-tool-btn" title="Tải lại">
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
                 <span className="text-[11px] text-slate-500 font-medium ml-1">Trang 1/1</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
+              <div className="inv-viewer-tools">
+                <span className="inv-valid-pill">
                   <CheckCircle2 className="w-3 h-3" />
                   Bản gốc điện tử hợp lệ
                 </span>
                 <button
+                  type="button"
                   onClick={() => alert(`Tải xuống hóa đơn: HD_${currentInvoice.invoiceNumber}.pdf`)}
-                  className="flex items-center gap-1 text-[10px] text-slate-600 hover:text-slate-800 font-medium px-2 py-1 rounded-lg hover:bg-slate-100 transition-colors"
+                  className="inv-tool-btn flex items-center gap-1 text-[10px]"
                 >
                   <Download className="w-3 h-3" />
                   Tải file gốc
@@ -306,12 +298,12 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
               </div>
             </div>
 
-            <div className="p-4 overflow-y-auto max-h-[600px]">
+            <div className="inv-viewer-body">
               <InvoiceDocument inv={currentInvoice} />
             </div>
           </div>
 
-          <div className="overflow-y-auto max-h-[680px] pr-1">
+          <div className="inv-extracted-pane">
             <InvoiceExtracted
               inv={currentInvoice}
               onAccept={onAccept}
@@ -322,17 +314,13 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-lg border border-slate-200 p-12 text-center shadow-sm">
+        <div className="inv-empty-state">
           <ScanLine className="w-10 h-10 text-slate-300 mx-auto mb-3" />
           <p className="text-slate-600 font-semibold">Chưa có hóa đơn nào trong tab này</p>
           <p className="text-slate-400 text-xs mt-1 mb-4">
             Bạn có thể bấm nút "Đồng bộ 25 HĐ mẫu" ở trên hoặc chọn file tải lên để bắt đầu đối chiếu.
           </p>
-          <button
-            onClick={onSyncDemo}
-            disabled={isSyncing}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all"
-          >
+          <button type="button" onClick={onSyncDemo} disabled={isSyncing} className="inv-btn inv-btn--primary">
             {isSyncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
             <span>Đồng bộ 25 hóa đơn mẫu ngay</span>
           </button>

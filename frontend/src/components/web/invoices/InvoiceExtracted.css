@@ -1,2 +1,267 @@
 /* src/components/web/invoices/InvoiceExtracted.css */
-/* InvoiceExtracted styles - layout handled via Tailwind utility classes */
+
+.inv-ext-wrap {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 12px;
+}
+
+.inv-ext-alert {
+  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.inv-ext-alert--rose {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #be123c;
+}
+
+.inv-ext-alert--amber {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+.inv-ext-alert-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inv-ext-alert-desc {
+  margin: 4px 0 0;
+  font-size: 11px;
+}
+
+.inv-ext-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.inv-ext-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inv-ext-accuracy--ok {
+  font-weight: 700;
+  color: #059669;
+}
+
+.inv-ext-accuracy--err {
+  font-weight: 700;
+  color: #e11d48;
+}
+
+.inv-ext-engine {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.inv-ext-card {
+  background-color: #ffffff;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  flex: 1;
+}
+
+.inv-ext-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.inv-ext-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.inv-ext-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.inv-ext-label--spaced {
+  margin-bottom: 4px;
+}
+
+.inv-ext-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inv-ext-tag--rose {
+  color: #e11d48;
+  background-color: #fff1f2;
+}
+
+.inv-ext-tag--emerald {
+  color: #059669;
+  background-color: #ecfdf5;
+}
+
+.inv-ext-tag--blue {
+  color: #2563eb;
+  background-color: #eff6ff;
+}
+
+.inv-ext-tag--purple {
+  color: #7e22ce;
+  background-color: #faf5ff;
+}
+
+.inv-ext-box {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.inv-ext-box--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inv-ext-box--lg {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.inv-ext-box--mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.inv-ext-box--error {
+  border-color: #fb7185;
+  background-color: #fff1f2;
+  color: #be123c;
+}
+
+.inv-ext-box--total {
+  border: 2px solid #bfdbfe;
+  background-color: #eff6ff;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1d4ed8;
+}
+
+.inv-ext-vat-sub {
+  display: block;
+  font-size: 9px;
+  font-weight: 400;
+  color: #3b82f6;
+  margin-top: 2px;
+}
+
+.inv-ext-category-section {
+  border-top: 1px solid #f1f5f9;
+  padding-top: 12px;
+}
+
+.inv-ext-select {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  outline: none;
+}
+
+.inv-ext-select:focus {
+  border-color: #3b82f6;
+}
+
+.inv-ext-footnote {
+  margin: 6px 0 0;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.inv-ext-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.inv-ext-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.inv-ext-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.inv-ext-btn--reject {
+  border: 1px solid #fda4af;
+  background-color: #ffffff;
+  color: #e11d48;
+  font-weight: 600;
+}
+
+.inv-ext-btn--reject:hover:not(:disabled) {
+  background-color: #fff1f2;
+}
+
+.inv-ext-btn--edit {
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #334155;
+  font-weight: 600;
+}
+
+.inv-ext-btn--edit:hover:not(:disabled) {
+  background-color: #f8fafc;
+}
+
+.inv-ext-btn--accept {
+  flex: 1;
+  border: none;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.inv-ext-btn--accept:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}

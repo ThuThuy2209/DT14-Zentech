@@ -1,2 +1,163 @@
 /* src/components/web/invoices/InvoiceEditModal.css */
-/* InvoiceEditModal styles - layout handled via Tailwind utility classes */
+
+.inv-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+  padding: 16px;
+}
+
+.inv-modal-dialog {
+  background-color: #ffffff;
+  border-radius: 8px;
+  max-width: 512px;
+  width: 100%;
+  padding: 24px;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.14);
+  border: 1px solid #f1f5f9;
+}
+
+.inv-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.inv-modal-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.inv-modal-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background-color: #eff6ff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inv-modal-title {
+  margin: 0;
+  font-weight: 700;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+.inv-modal-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.inv-modal-close {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  padding: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.inv-modal-close:hover {
+  color: #475569;
+  background-color: #f1f5f9;
+}
+
+.inv-modal-form {
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.inv-modal-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.inv-modal-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+.inv-modal-required {
+  color: #f43f5e;
+}
+
+.inv-modal-input {
+  width: 100%;
+  padding: 8px 14px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  outline: none;
+}
+
+.inv-modal-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.inv-modal-input--mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.inv-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.inv-modal-btn {
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inv-modal-btn--cancel {
+  padding: 8px 16px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-weight: 600;
+}
+
+.inv-modal-btn--cancel:hover {
+  background-color: #f8fafc;
+}
+
+.inv-modal-btn--submit {
+  padding: 8px 20px;
+  background-color: #2563eb;
+  border: none;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.inv-modal-btn--submit:hover {
+  background-color: #1d4ed8;
+}
