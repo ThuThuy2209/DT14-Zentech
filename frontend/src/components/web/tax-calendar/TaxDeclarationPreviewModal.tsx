@@ -2,6 +2,9 @@
 import React from 'react';
 import { Download, Printer, Check } from 'lucide-react';
 import { Button, Modal } from '../../common';
+import { ApprovalStatus } from '../../../constants/status.constant';
+import { formatVnDate } from '../../../utils/dateVn';
+import { formatVND } from '../../../utils/format';
 import type {
   TaxDeclarationCalculationResult,
   TaxDeclarationStatus,
@@ -39,7 +42,6 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
 }) => {
   if (!calculation) return null;
 
-  const fmtVnd = (n?: number) => `${Math.round(n || 0).toLocaleString('vi-VN')} đ`;
   const ind = calculation.indicators;
   const validInvoices = calculation.inputInvoicesSummary.validInvoices || [];
   const invalidInvoices = calculation.inputInvoicesSummary.invalidInvoices || [];
@@ -68,11 +70,11 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
   ];
 
   const statusText =
-    draftStatus === 'APPROVED'
+    draftStatus === ApprovalStatus.APPROVED
       ? 'Đã duyệt'
-      : draftStatus === 'REJECTED'
+      : draftStatus === ApprovalStatus.REJECTED
         ? 'Từ chối'
-        : draftStatus === 'PENDING'
+        : draftStatus === ApprovalStatus.PENDING
           ? 'Chờ duyệt'
           : 'Xem trước (Chưa lưu)';
 
@@ -81,7 +83,7 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
       isOpen={isOpen}
       onClose={onClose}
       title={draftTitle || `Xem trước Tờ khai thuế GTGT ${calculation.periodName} (Mẫu 01/GTGT)`}
-      subtitle={`Kỳ tính thuế: ${calculation.periodName} (${calculation.startDate} → ${calculation.endDate}) • Trạng thái: ${statusText}`}
+      subtitle={`Kỳ tính thuế: ${calculation.periodName} (${formatVnDate(calculation.startDate)} → ${formatVnDate(calculation.endDate)}) • Trạng thái: ${statusText}`}
       maxWidthClass="max-w-4xl"
     >
       <div className="tax-preview-wrap">
@@ -151,7 +153,7 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
                     <td className="tax-preview-code">{row.code}</td>
                     <td>{row.label}</td>
                     <td className="tax-preview-num">
-                      {row.text !== undefined ? row.text : fmtVnd(row.value)}
+                      {row.text !== undefined ? row.text : formatVND(row.value)}
                     </td>
                   </tr>
                 ))}
@@ -180,9 +182,9 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
                       <td>{inv.invoiceNumber}</td>
                       <td>{inv.supplierName}</td>
                       <td>{inv.sellerTaxCode}</td>
-                      <td className="tax-preview-num">{fmtVnd(inv.preTaxAmount)}</td>
-                      <td className="tax-preview-num">{fmtVnd(inv.taxAmount)}</td>
-                      <td className="tax-preview-num">{fmtVnd(inv.totalAmount)}</td>
+                      <td className="tax-preview-num">{formatVND(inv.preTaxAmount)}</td>
+                      <td className="tax-preview-num">{formatVND(inv.taxAmount)}</td>
+                      <td className="tax-preview-num">{formatVND(inv.totalAmount)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -210,7 +212,7 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
                       <td>{inv.invoiceNumber}</td>
                       <td>{inv.supplierName}</td>
                       <td>{inv.buyerTaxCode}</td>
-                      <td className="tax-preview-num">{fmtVnd(inv.totalAmount)}</td>
+                      <td className="tax-preview-num">{formatVND(inv.totalAmount)}</td>
                       <td className="tax-preview-warn">{inv.warnings.join('; ')}</td>
                     </tr>
                   ))}
@@ -238,9 +240,9 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
                     <tr key={inv.id}>
                       <td>{inv.invoiceNumber}</td>
                       <td>{inv.customerName || 'Khách lẻ'}</td>
-                      <td className="tax-preview-num">{fmtVnd(inv.subtotal)}</td>
-                      <td className="tax-preview-num">{fmtVnd(inv.taxAmount)}</td>
-                      <td className="tax-preview-num">{fmtVnd(inv.totalAmount)}</td>
+                      <td className="tax-preview-num">{formatVND(inv.subtotal)}</td>
+                      <td className="tax-preview-num">{formatVND(inv.taxAmount)}</td>
+                      <td className="tax-preview-num">{formatVND(inv.totalAmount)}</td>
                     </tr>
                   ))}
                 </tbody>

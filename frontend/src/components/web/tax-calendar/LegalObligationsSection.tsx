@@ -2,6 +2,11 @@
 import React from 'react';
 import { CalendarCheck2, CheckCircle2, Plus } from 'lucide-react';
 import { Button, Modal } from '../../common';
+import {
+  LegalPeriodComputedStatus,
+  LegalPeriodStatus,
+} from '../../../constants/status.constant';
+import { formatVnDate } from '../../../utils/dateVn';
 import type {
   CreateLegalObligationPayload,
   LegalObligationPeriodData,
@@ -10,22 +15,37 @@ import type {
 import './LegalObligationsSection.css';
 
 const STATUS_UI: Record<string, { label: string; badgeClass: string; cardClass: string }> = {
-  OVERDUE: {
+  [LegalPeriodComputedStatus.OVERDUE]: {
     label: 'Quá hạn',
     badgeClass: 'legal-badge legal-badge--overdue',
     cardClass: 'legal-item legal-item--overdue',
   },
-  UPCOMING: {
+  [LegalPeriodComputedStatus.UPCOMING]: {
     label: 'Sắp đến hạn',
     badgeClass: 'legal-badge legal-badge--upcoming',
     cardClass: 'legal-item legal-item--upcoming',
   },
-  COMPLETED: {
+  [LegalPeriodComputedStatus.COMPLETED]: {
     label: 'Đã hoàn thành',
     badgeClass: 'legal-badge legal-badge--completed',
     cardClass: 'legal-item legal-item--completed',
   },
-  PENDING: {
+  [LegalPeriodComputedStatus.IN_PROGRESS]: {
+    label: 'Đang thực hiện',
+    badgeClass: 'legal-badge legal-badge--upcoming',
+    cardClass: 'legal-item',
+  },
+  [LegalPeriodComputedStatus.NEEDS_VERIFICATION]: {
+    label: 'Cần xác minh',
+    badgeClass: 'legal-badge legal-badge--upcoming',
+    cardClass: 'legal-item',
+  },
+  [LegalPeriodComputedStatus.NOT_APPLICABLE]: {
+    label: 'Không áp dụng',
+    badgeClass: 'legal-badge legal-badge--pending',
+    cardClass: 'legal-item',
+  },
+  [LegalPeriodComputedStatus.PENDING]: {
     label: 'Chưa đến hạn',
     badgeClass: 'legal-badge legal-badge--pending',
     cardClass: 'legal-item',
@@ -67,15 +87,9 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
   onSubmitCreate,
   onCompletePeriod,
 }) => {
-  const formatDateVn = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString('vi-VN');
-  };
-
   const getRemainingLabel = (p: LegalObligationPeriodData) => {
-    if (p.computedStatus === 'COMPLETED') {
-      return p.completedDate ? `Xong ngày ${formatDateVn(p.completedDate)}` : 'Đã hoàn thành';
+    if (p.computedStatus === LegalPeriodStatus.COMPLETED) {
+      return p.completedDate ? `Xong ngày ${formatVnDate(p.completedDate)}` : 'Đã hoàn thành';
     }
     if (p.daysRemaining < 0) return `Quá hạn ${Math.abs(p.daysRemaining)} ngày`;
     if (p.daysRemaining === 0) return 'Đến hạn hôm nay';
@@ -110,6 +124,9 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
             <option value="UPCOMING">Sắp đến hạn</option>
             <option value="PENDING">Chưa đến hạn</option>
             <option value="COMPLETED">Đã hoàn thành</option>
+            <option value="IN_PROGRESS">Đang thực hiện</option>
+            <option value="NEEDS_VERIFICATION">Cần xác minh</option>
+            <option value="NOT_APPLICABLE">Không áp dụng</option>
           </select>
 
           <Button variant="primary" onClick={onOpenCreateModal}>
@@ -146,11 +163,11 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
 
                 <div className="legal-item-bottom">
                   <div className="legal-item-meta">
-                    <span className="legal-item-due">Hạn chót: {formatDateVn(item.dueDate)}</span>
+                    <span className="legal-item-due">Hạn chót: {formatVnDate(item.dueDate)}</span>
                     <span>{getRemainingLabel(item)}</span>
                   </div>
 
-                  {item.computedStatus !== 'COMPLETED' && (
+                  {item.computedStatus !== LegalPeriodStatus.COMPLETED && (
                     <Button
                       variant="secondary"
                       isLoading={isSubmitting}

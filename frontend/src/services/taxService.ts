@@ -1,9 +1,10 @@
 // src/services/taxService.ts
 import { API_BASE_URL } from '../constants/api';
+import { type ApprovalStatusType } from '../constants/status.constant';
 import { get, post, type ApiResponse } from '../utils/request';
 
 export type TaxPeriodType = 'QUARTER' | 'MONTH' | 'YEAR';
-export type TaxDeclarationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type TaxDeclarationStatus = ApprovalStatusType;
 
 export interface TaxDeclarationPayload {
   periodType?: TaxPeriodType;

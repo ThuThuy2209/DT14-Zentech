@@ -1,5 +1,71 @@
-// src/utils/calendar.ts
+// src/utils/dateVn.ts
+// Đồng bộ quy ước ngày giờ Việt Nam (Asia/Ho_Chi_Minh, GMT+7) với backend/src/common/utils/date-vn.util.ts
 import type { CalendarDayCell } from '../pages/tax-calendar/tax.types';
+
+const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh';
+
+/**
+ * Hiển thị ngày theo chuẩn Việt Nam DD/MM/YYYY (GMT+7).
+ */
+export const formatVnDate = (input?: string | Date | null): string => {
+  if (!input) return '—';
+  const d = typeof input === 'string' ? new Date(input) : input;
+  if (Number.isNaN(d.getTime())) return String(input);
+  return d.toLocaleDateString('vi-VN', {
+    timeZone: VN_TIME_ZONE,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+};
+
+/**
+ * Hiển thị giờ và ngày theo chuẩn Việt Nam HH:mm DD/MM/YYYY (GMT+7).
+ */
+export const formatVnDateTime = (input?: string | Date | null): string => {
+  if (!input) return '—';
+  const d = typeof input === 'string' ? new Date(input) : input;
+  if (Number.isNaN(d.getTime())) return String(input);
+  return d.toLocaleString('vi-VN', {
+    timeZone: VN_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+};
+
+/**
+ * Chuẩn hóa chuỗi ngày gửi lên API Backend dạng YYYY-MM-DD (trả về undefined nếu rỗng).
+ */
+export const toApiDate = (input?: string | null): string | undefined => {
+  if (!input) return undefined;
+  const trimmed = input.trim();
+  if (!trimmed) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  const d = new Date(trimmed);
+  if (Number.isNaN(d.getTime())) return undefined;
+  return getTodayVnIso(d);
+};
+
+/**
+ * Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Việt Nam (mặc định là hôm nay).
+ */
+export const getTodayVnIso = (date: Date = new Date()): string => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: VN_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+
+  const year = parts.find((p) => p.type === 'year')?.value ?? '';
+  const month = parts.find((p) => p.type === 'month')?.value ?? '';
+  const day = parts.find((p) => p.type === 'day')?.value ?? '';
+  return `${year}-${month}-${day}`;
+};
 
 export const getDaysInMonth = (year: number, month: number): number => {
   return new Date(year, month, 0).getDate();
