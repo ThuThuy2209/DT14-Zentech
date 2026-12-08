@@ -10,3 +10,7 @@ venv
 *.jpg
 *.jpeg
 *.png
+scratch/
+docs/
+eval/
+tests/

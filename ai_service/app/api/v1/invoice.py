@@ -51,7 +51,6 @@ async def extract_invoice(file: UploadFile = File(...)):
         invoice_data = structured_data.model_dump()
 
         # 4. Kiểm tra tự động các cờ cảnh báo bất thường (flags)
-        # 4. Kiểm tra bất thường: duplicate detection
         from app.services.anomaly_detector import detect_duplicate
         duplicate_flags = detect_duplicate(
             supplier_tax_id=structured_data.supplier_tax_id,
@@ -70,7 +69,7 @@ async def extract_invoice(file: UploadFile = File(...)):
         ):
             flags.add("WARNING_CALCULATION_MISMATCH")
 
-        # Cảnh báo 2: Sai MST bên mua (không trùng 0318888888 của Minh Software)
+        # Cảnh báo 2: Sai MST bên mua (không trùng MST của Minh Software)
         if (
             structured_data.buyer_tax_id
             and structured_data.buyer_tax_id.strip() != settings.COMPANY_TAX_ID
