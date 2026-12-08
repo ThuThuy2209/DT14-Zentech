@@ -1,0 +1,134 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { ApprovalsService } from './approvals.service.js';
+import { FilterApprovalDto } from './dto/filter-approval.dto.js';
+import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
+import { UpdateApprovalDto } from './dto/update-approval.dto.js';
+import { RejectApprovalDto } from './dto/reject-approval.dto.js';
+import { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
+
+@ApiTags('Approvals')
+@Controller('approvals')
+export class ApprovalsController {
+  constructor(private readonly service: ApprovalsService) {}
+
+  @ApiOperation({
+    summary: 'Lấy danh sách yêu cầu phê duyệt kèm số lượng đang chờ duyệt',
+  })
+  @Get()
+  async findAll(@Query() query: FilterApprovalDto) {
+    const data = await this.service.findAll(query);
+    return {
+      success: true,
+      message: 'Lấy danh sách yêu cầu phê duyệt thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Tra cứu nhật ký gửi email ',
+  })
+  @Get('email-logs')
+  async findEmailLogs(@Query() query: FilterEmailLogDto) {
+    const data = await this.service.findEmailLogs(query);
+    return {
+      success: true,
+      message: 'Lấy nhật ký gửi email thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Xem chi tiết một yêu cầu phê duyệt' })
+  @Get(':id')
+  async findOne(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.service.findOne(id);
+    return {
+      success: true,
+      message: 'Lấy chi tiết yêu cầu phê duyệt thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary:
+      'Chỉnh sửa bản nháp phê duyệt (tự động chuyển về PENDING nếu sửa sau khi đã duyệt)',
+  })
+  @Patch(':id')
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateApprovalDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.update(id, dto, user?.id);
+    return {
+      success: true,
+      message: data.approvalRevoked
+        ? 'Cập nhật bản nháp thành công. Do nội dung đã thay đổi sau khi duyệt, yêu cầu đã chuyển về PENDING để phê duyệt lại'
+        : 'Cập nhật bản nháp phê duyệt thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Phê duyệt một yêu cầu đang chờ duyệt' })
+  @Post(':id/approve')
+  @HttpCode(HttpStatus.OK)
+  async approve(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.approve(id, user?.id);
+    return {
+      success: true,
+      message: 'Phê duyệt yêu cầu thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Từ chối một yêu cầu đang chờ duyệt (bắt buộc nhập lý do)',
+  })
+  @Post(':id/reject')
+  @HttpCode(HttpStatus.OK)
+  async reject(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RejectApprovalDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.reject(id, dto, user?.id);
+    return {
+      success: true,
+      message: 'Từ chối yêu cầu phê duyệt thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Gửi email qua SMTP cho yêu cầu đã được phê duyệt (APPROVED)',
+  })
+  @Post(':id/send-email')
+  @HttpCode(HttpStatus.OK)
+  async sendEmail(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SendApprovalEmailDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.sendApprovedEmail(id, dto, user?.id);
+    return {
+      success: true,
+      message: 'Gửi email thành công',
+      data,
+    };
+  }
+}
