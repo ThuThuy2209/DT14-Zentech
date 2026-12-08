@@ -8,7 +8,8 @@ import {
   type CustomerItem,
   type CreateCustomerPayload,
 } from '../../services/customerService';
-import { signContractSandbox } from '../../services/contractService';
+import { getContracts, signContractSandbox } from '../../services/contractService';
+import { formatVnDate } from '../../utils/dateVn';
 import type {
   ContractEditForm,
   ContractItem,
@@ -17,7 +18,6 @@ import type {
   CustomersMainMode,
 } from './customers.types';
 import { CustomersContent } from '../../components/web/customers/CustomersContent';
-
 const INITIAL_CUSTOMER_FORM: CreateCustomerPayload = {
   customerName: '',
   taxCode: '',
@@ -44,8 +44,13 @@ const INITIAL_CONTRACTS: ContractItem[] = [
     status: 'cho_duyet',
     statusText: 'Chờ duyệt điều khoản & Ký số',
     createdAt: '03/11/2026',
-    milestone: { name: 'Giai đoạn 1: Thiết lập hạ tầng', percent: 50, subtext: 'Chờ ký số để kích hoạt' },
-    aiInsight: '✓ Điều khoản phạt hợp đồng phù hợp, cam kết SLA 99.9% hợp chuẩn, chưa phát hiện rủi ro pháp lý.',
+    milestone: {
+      name: 'Giai đoạn 1: Thiết lập hạ tầng',
+      percent: 50,
+      subtext: 'Chờ ký số để kích hoạt',
+    },
+    aiInsight:
+      '✓ Điều khoản phạt hợp đồng phù hợp, cam kết SLA 99.9% hợp chuẩn, chưa phát hiện rủi ro pháp lý.',
   },
   {
     id: '2',
@@ -62,8 +67,13 @@ const INITIAL_CONTRACTS: ContractItem[] = [
     status: 'cho_duyet',
     statusText: 'Chờ duyệt nghiệm thu Giai đoạn 1',
     createdAt: '12/11/2026',
-    milestone: { name: 'Nghiệm thu phần mềm kho', percent: 60, subtext: 'Đã có biên bản bàn giao' },
-    attachment: 'Biên bản bàn giao kỹ thuật đợt 1 đã có chữ ký số khách hàng, sẵn sàng ký đối soát.',
+    milestone: {
+      name: 'Nghiệm thu phần mềm kho',
+      percent: 60,
+      subtext: 'Đã có biên bản bàn giao',
+    },
+    attachment:
+      'Biên bản bàn giao kỹ thuật đợt 1 đã có chữ ký số khách hàng, sẵn sàng ký đối soát.',
   },
   {
     id: '3',
@@ -80,7 +90,11 @@ const INITIAL_CONTRACTS: ContractItem[] = [
     status: 'dang_thuc_hien',
     statusText: 'Đang triển khai - Quá hạn 30 ngày',
     createdAt: '02/11/2026',
-    milestone: { name: 'Đợt 1: Nghiệm thu hoàn tất 100%', percent: 100, subtext: 'Giá trị đợt: 30.000.000 đ' },
+    milestone: {
+      name: 'Đợt 1: Nghiệm thu hoàn tất 100%',
+      percent: 100,
+      subtext: 'Giá trị đợt: 30.000.000 đ',
+    },
   },
   {
     id: '4',
@@ -97,7 +111,11 @@ const INITIAL_CONTRACTS: ContractItem[] = [
     status: 'hoan_tat',
     statusText: 'Đã quyết toán đủ 100%',
     createdAt: '01/11/2026',
-    milestone: { name: 'Bàn giao & Nghiệm thu 100%', percent: 100, subtext: 'Biên bản số: BB-01/MS-HG' },
+    milestone: {
+      name: 'Bàn giao & Nghiệm thu 100%',
+      percent: 100,
+      subtext: 'Biên bản số: BB-01/MS-HG',
+    },
   },
   {
     id: '5',
@@ -114,7 +132,11 @@ const INITIAL_CONTRACTS: ContractItem[] = [
     status: 'dang_thuc_hien',
     statusText: 'Đang chạy thử nghiệm',
     createdAt: '03/11/2026',
-    milestone: { name: 'Giai đoạn 2: Đang chạy thử nghiệm 60%', percent: 60, subtext: 'Hạn chót: 03/12/2026' },
+    milestone: {
+      name: 'Giai đoạn 2: Đang chạy thử nghiệm 60%',
+      percent: 60,
+      subtext: 'Hạn chót: 03/12/2026',
+    },
   },
   {
     id: '6',
@@ -131,12 +153,29 @@ const INITIAL_CONTRACTS: ContractItem[] = [
     status: 'cho_nghiem_thu',
     statusText: 'Đã duyệt wireframe',
     createdAt: '02/11/2026',
-    milestone: { name: 'Giai đoạn 1: Đã duyệt wireframe 25%', percent: 25, subtext: 'Khởi tạo mốc đợt 1' },
+    milestone: {
+      name: 'Giai đoạn 1: Đã duyệt wireframe 25%',
+      percent: 25,
+      subtext: 'Khởi tạo mốc đợt 1',
+    },
   },
 ];
 
-export const CustomersPage: React.FC = () => {
-  const [mainViewMode, setMainViewMode] = useState<CustomersMainMode>('customers');
+interface CustomersPageProps {
+  initialMode?: CustomersMainMode;
+  onNavigate?: (tab: string) => void;
+}
+
+export const CustomersPage: React.FC<CustomersPageProps> = ({
+  initialMode = 'customers',
+  onNavigate,
+}) => {
+  const [mainViewMode, setMainViewMode] = useState<CustomersMainMode>(initialMode);
+
+  useEffect(() => {
+    setMainViewMode(initialMode);
+  }, [initialMode]);
+
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState<boolean>(false);
   const [customerSearch, setCustomerSearch] = useState<string>('');
@@ -151,7 +190,8 @@ export const CustomersPage: React.FC = () => {
   const [isSubmittingCreate, setIsSubmittingCreate] = useState<boolean>(false);
 
   const [editingCustomer, setEditingCustomer] = useState<CustomerItem | null>(null);
-  const [editCustomerForm, setEditCustomerForm] = useState<CreateCustomerPayload>(INITIAL_CUSTOMER_FORM);
+  const [editCustomerForm, setEditCustomerForm] =
+    useState<CreateCustomerPayload>(INITIAL_CUSTOMER_FORM);
   const [isSubmittingEdit, setIsSubmittingEdit] = useState<boolean>(false);
 
   const [deletingCustomer, setDeletingCustomer] = useState<CustomerItem | null>(null);
@@ -202,9 +242,50 @@ export const CustomersPage: React.FC = () => {
     }
   }, [customerSearch, customerStatusFilter, customerPage]);
 
+  const fetchContractList = useCallback(async () => {
+    try {
+      const res = await getContracts({ page: 1, limit: 50 });
+      if (res.success && res.data && res.data.items.length > 0) {
+        const mapped: ContractItem[] = res.data.items.map((c) => ({
+          id: String(c.id),
+          code: c.contractCode,
+          customerName: c.customer?.customerName || `Khách hàng #${c.customerId}`,
+          taxId: c.customer?.taxCode || '—',
+          representative: 'Nguyễn Văn An',
+          phone: c.customer?.phone || '—',
+          email: c.customer?.email || '—',
+          service: c.contractName,
+          value: Number(c.contractValue) || 0,
+          paid: c.status === 'SIGNED' ? Number(c.contractValue) || 0 : 0,
+          debt: c.status === 'SIGNED' ? 0 : Number(c.contractValue) || 0,
+          status:
+            c.status === 'SIGNED'
+              ? 'hoan_tat'
+              : c.status === 'PENDING_SIGN' || c.status === 'SIGNING'
+                ? 'cho_duyet'
+                : 'dang_thuc_hien',
+          statusText: c.status,
+          createdAt: formatVnDate(c.createdAt),
+          milestone: {
+            name: c.contractName,
+            percent: c.status === 'SIGNED' ? 100 : 50,
+            subtext: `Trạng thái: ${c.status}`,
+          },
+        }));
+        setContracts(mapped);
+      }
+    } catch {
+      // Giữ fallback INITIAL_CONTRACTS nếu backend chưa sẵn sàng
+    }
+  }, []);
+
   useEffect(() => {
     fetchCustomerList();
   }, [fetchCustomerList]);
+
+  useEffect(() => {
+    void fetchContractList();
+  }, [fetchContractList]);
 
   const handleCreateCustomerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -224,7 +305,10 @@ export const CustomersPage: React.FC = () => {
         status: createForm.status || 'ACTIVE',
       });
       if (res.success) {
-        setApiNotice({ type: 'success', message: `Thêm mới khách hàng "${createForm.customerName}" thành công!` });
+        setApiNotice({
+          type: 'success',
+          message: `Thêm mới khách hàng "${createForm.customerName}" thành công!`,
+        });
         setIsCreateModalOpen(false);
         setCreateForm(INITIAL_CUSTOMER_FORM);
         fetchCustomerList();
@@ -266,7 +350,10 @@ export const CustomersPage: React.FC = () => {
         status: editCustomerForm.status,
       });
       if (res.success) {
-        setApiNotice({ type: 'success', message: `Cập nhật khách hàng #${editingCustomer.id} thành công!` });
+        setApiNotice({
+          type: 'success',
+          message: `Cập nhật khách hàng #${editingCustomer.id} thành công!`,
+        });
         setEditingCustomer(null);
         fetchCustomerList();
       } else {
@@ -348,7 +435,11 @@ export const CustomersPage: React.FC = () => {
       setContracts((prev) =>
         prev.map((c) =>
           c.id === selectedContractForSign.id
-            ? { ...c, status: 'dang_thuc_hien', statusText: 'Đã ký số VNPT-CA thành công (Sandbox)' }
+            ? {
+                ...c,
+                status: 'dang_thuc_hien',
+                statusText: 'Đã ký số VNPT-CA thành công (Sandbox)',
+              }
             : c
         )
       );
@@ -356,7 +447,11 @@ export const CustomersPage: React.FC = () => {
       setContracts((prev) =>
         prev.map((c) =>
           c.id === selectedContractForSign.id
-            ? { ...c, status: 'dang_thuc_hien', statusText: 'Đã ký số VNPT-CA thành công (Sandbox)' }
+            ? {
+                ...c,
+                status: 'dang_thuc_hien',
+                statusText: 'Đã ký số VNPT-CA thành công (Sandbox)',
+              }
             : c
         )
       );
@@ -368,6 +463,7 @@ export const CustomersPage: React.FC = () => {
 
   return (
     <CustomersContent
+      onNavigate={onNavigate}
       mainViewMode={mainViewMode}
       onChangeMainViewMode={setMainViewMode}
       apiNotice={apiNotice}
