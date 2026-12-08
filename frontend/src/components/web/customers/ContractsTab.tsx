@@ -35,66 +35,70 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
   onSelectForSign,
   onOpenEdit,
 }) => {
+  const statusTabs = [
+    { key: 'tat_ca', label: 'Tất cả trạng thái', count: contracts.length },
+    { key: 'cho_duyet', label: 'Chờ duyệt', count: contracts.filter((c) => c.status === 'cho_duyet').length, alert: true },
+    { key: 'dang_thuc_hien', label: 'Đang thực hiện', count: contracts.filter((c) => c.status === 'dang_thuc_hien').length },
+    { key: 'hoan_tat', label: 'Đã hoàn tất', count: contracts.filter((c) => c.status === 'hoan_tat').length },
+    { key: 'cho_nghiem_thu', label: 'Chờ nghiệm thu', count: contracts.filter((c) => c.status === 'cho_nghiem_thu').length },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="bg-amber-50/60 border border-amber-200/80 rounded-lg p-5 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/60 pb-3">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+    <div className="ct-wrap">
+      <div className="ct-pending-box">
+        <div className="ct-pending-head">
+          <div className="ct-pending-head-left">
+            <div className="ct-amber-icon">
               <FileSignature className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-900">Hợp đồng chờ Anh Minh phê duyệt &amp; Ký số</h2>
-                <span className="px-2 py-0.5 bg-amber-200 text-amber-800 text-[10px] font-bold rounded-md">
-                  3 cần xử lý
+              <div className="ct-pending-title-row">
+                <h2 className="ct-pending-title">Hợp đồng chờ Anh Minh phê duyệt &amp; Ký số</h2>
+                <span className="ct-pending-count">
+                  {contracts.filter((c) => c.status === 'cho_duyet').length} cần xử lý
                 </span>
               </div>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="ct-pending-sub">
                 Tích hợp thẩm định điều khoản tự động bởi AI Copilot &amp; Chứng thư số VNPT-CA Sandbox
               </p>
             </div>
           </div>
-          <button className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all self-start sm:self-auto">
+          <button type="button" className="ct-btn ct-btn--primary">
             <span>⚡ Ký duyệt hàng loạt</span>
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="ct-pending-list">
           {contracts[0] && (
-            <div className="bg-white rounded-lg p-4 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+            <div className="ct-pending-item">
+              <div className="ct-pending-item-left">
+                <div className="ct-doc-icon ct-doc-icon--blue">
                   <FileText className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-blue-700">HĐ-04/2026/MS-VNPT</span>
-                    <span className="text-xs font-bold text-slate-900">• Công ty TNHH Dịch vụ An Khang</span>
-                    <span className="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded font-semibold border border-amber-200">
-                      Chờ duyệt điều khoản &amp; Ký số
-                    </span>
+                  <div className="ct-item-meta">
+                    <span className="ct-code">{contracts[0].code}</span>
+                    <span className="ct-company">• {contracts[0].customerName}</span>
+                    <span className="ct-pill ct-pill--amber">{contracts[0].statusText}</span>
                   </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    Dịch vụ: Bảo trì hệ thống phần mềm • Giá trị: <span className="font-bold text-slate-900">6.600.000 đ</span> • Ngày tạo: 03/11/2026
+                  <p className="ct-item-desc">
+                    Dịch vụ: {contracts[0].service} • Giá trị:{' '}
+                    <strong className="text-slate-900">{formatVND(contracts[0].value)}</strong> • Ngày tạo:{' '}
+                    {contracts[0].createdAt}
                   </p>
-                  <div className="mt-2 flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                  <div className="ct-note-box ct-note-box--emerald">
                     <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>AI Copilot soát xét: ✓ Điều khoản phạt hợp đồng phù hợp, cam kết SLA 99.9% hợp chuẩn, chưa phát hiện rủi ro pháp lý.</span>
+                    <span>
+                      AI Copilot soát xét: {contracts[0].aiInsight || 'Điều khoản hợp chuẩn, chưa phát hiện rủi ro pháp lý.'}
+                    </span>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                <button
-                  onClick={() => onSelectForSign(contracts[0]!)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all"
-                >
+              <div className="ct-item-actions">
+                <button type="button" onClick={() => onSelectForSign(contracts[0]!)} className="ct-btn ct-btn--primary">
                   <span>⚡ Duyệt &amp; Ký số VNPT-CA</span>
                 </button>
-                <button
-                  onClick={() => onOpenEdit(contracts[0]!)}
-                  className="px-3 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1"
-                >
+                <button type="button" onClick={() => onOpenEdit(contracts[0]!)} className="ct-btn ct-btn--secondary">
                   <Edit className="w-3.5 h-3.5 text-slate-500" />
                   <span>Yêu cầu sửa đổi</span>
                 </button>
@@ -103,39 +107,35 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
           )}
 
           {contracts[1] && (
-            <div className="bg-white rounded-lg p-4 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 mt-0.5">
+            <div className="ct-pending-item">
+              <div className="ct-pending-item-left">
+                <div className="ct-doc-icon ct-doc-icon--purple">
                   <FileText className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-blue-700">HĐ-22/2026/MS-FPT</span>
-                    <span className="text-xs font-bold text-slate-900">• Công ty TNHH Giải pháp Số Việt</span>
-                    <span className="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-semibold border border-blue-200">
-                      Chờ duyệt nghiệm thu Giai đoạn 1
-                    </span>
+                  <div className="ct-item-meta">
+                    <span className="ct-code">{contracts[1].code}</span>
+                    <span className="ct-company">• {contracts[1].customerName}</span>
+                    <span className="ct-pill ct-pill--blue">{contracts[1].statusText}</span>
                   </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    Dịch vụ: Tư vấn chuyển đổi số • Giá trị: <span className="font-bold text-slate-900">22.000.000 đ</span> • Ngày tạo: 12/11/2026
+                  <p className="ct-item-desc">
+                    Dịch vụ: {contracts[1].service} • Giá trị:{' '}
+                    <strong className="text-slate-900">{formatVND(contracts[1].value)}</strong> • Ngày tạo:{' '}
+                    {contracts[1].createdAt}
                   </p>
-                  <div className="mt-2 flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <div className="ct-note-box ct-note-box--slate">
                     <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>Hồ sơ kèm theo: Biên bản bàn giao kỹ thuật đợt 1 đã có chữ ký số khách hàng, sẵn sàng ký đối soát.</span>
+                    <span>
+                      Hồ sơ kèm theo: {contracts[1].attachment || 'Biên bản bàn giao kỹ thuật sẵn sàng ký đối soát.'}
+                    </span>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                <button
-                  onClick={() => onSelectForSign(contracts[1]!)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm transition-all"
-                >
+              <div className="ct-item-actions">
+                <button type="button" onClick={() => onSelectForSign(contracts[1]!)} className="ct-btn ct-btn--primary">
                   <span>⚡ Duyệt &amp; Ký số VNPT-CA</span>
                 </button>
-                <button
-                  onClick={() => onOpenEdit(contracts[1]!)}
-                  className="px-3 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1"
-                >
+                <button type="button" onClick={() => onOpenEdit(contracts[1]!)} className="ct-btn ct-btn--secondary">
                   <Edit className="w-3.5 h-3.5 text-slate-500" />
                   <span>Xem chi tiết</span>
                 </button>
@@ -145,134 +145,123 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 shadow-sm overflow-x-auto">
-          {[
-            { key: 'tat_ca', label: 'Tất cả trạng thái', count: 18 },
-            { key: 'cho_duyet', label: 'Chờ duyệt', count: 3, alert: true },
-            { key: 'dang_thuc_hien', label: 'Đang thực hiện', count: 5 },
-            { key: 'hoan_tat', label: 'Đã hoàn tất', count: 10 },
-            { key: 'cho_nghiem_thu', label: 'Chờ nghiệm thu', count: 3 },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => onChangeTab(tab.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${
-                activeTab === tab.key
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                  activeTab === tab.key
-                    ? 'bg-white/20 text-white'
-                    : tab.alert
-                      ? 'bg-amber-100 text-amber-700'
-                      : 'bg-slate-100 text-slate-600'
-                }`}
+      <div className="ct-toolbar">
+        <div className="ct-tabs-bar">
+          {statusTabs.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => onChangeTab(tab.key)}
+                className={`ct-tab-btn ${isActive ? 'ct-tab-btn--active' : ''}`}
               >
-                {tab.count}
-              </span>
-            </button>
-          ))}
+                <span>{tab.label}</span>
+                <span
+                  className={`ct-tab-count ${
+                    isActive ? 'ct-tab-count--active' : tab.alert ? 'ct-tab-count--amber' : ''
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative w-64">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <div className="ct-tools-right">
+          <div className="ct-search-wrap">
+            <Search className="ct-search-icon" />
             <input
               type="text"
               placeholder="Tìm theo tên KH, mã HĐ..."
               value={searchTerm}
               onChange={(e) => onChangeSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="ct-search-input"
             />
           </div>
-          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+          <button type="button" className="ct-btn ct-btn--secondary ct-btn--sm">
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
             <span>Thời gian</span>
           </button>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+          <span className="ct-sandbox-badge">
             <ShieldCheck className="w-3.5 h-3.5" />
             Ký số Sandbox
           </span>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+      <div className="ct-table-card">
+        <div className="ct-table-scroll">
+          <table className="ct-table">
+            <thead>
               <tr>
-                <th className="py-3 px-4">MÃ HĐ</th>
-                <th className="py-3 px-4">KHÁCH HÀNG &amp; DỊCH VỤ</th>
-                <th className="py-3 px-4 text-right">GIÁ TRỊ (VNĐ)</th>
-                <th className="py-3 px-4">MỐC NGHIỆM THU</th>
-                <th className="py-3 px-4 text-center">THAO TÁC</th>
+                <th>MÃ HĐ</th>
+                <th>KHÁCH HÀNG &amp; DỊCH VỤ</th>
+                <th className="ct-th-right">GIÁ TRỊ (VNĐ)</th>
+                <th>MỐC NGHIỆM THU</th>
+                <th className="ct-th-center">THAO TÁC</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody>
               {filteredContracts.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3.5 px-4 font-mono font-bold text-blue-700 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
+                <tr key={c.id}>
+                  <td className="ct-code-cell">
+                    <div className="ct-code-flex">
                       <FileText className="w-4 h-4 text-slate-400" />
                       <div>
                         <span>{c.code}</span>
-                        <p className="text-[10px] font-normal text-slate-400">Lập: {c.createdAt}</p>
+                        <p className="ct-created-date">Lập: {c.createdAt}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="py-3.5 px-4">
-                    <p className="font-bold text-slate-900">{c.customerName}</p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[11px] text-slate-500">MST: {c.taxId}</span>
-                      <span className="text-[11px] text-slate-400">• {c.service}</span>
-                    </div>
+                  <td>
+                    <p className="ct-company">{c.customerName}</p>
+                    <p className="ct-created-date">
+                      MST: {c.taxId} • {c.service}
+                    </p>
                   </td>
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                    <span className="font-extrabold text-slate-900 text-sm">{formatVND(c.value)}</span>
-                    <div className="text-[11px] mt-0.5">
+                  <td className="ct-td-right">
+                    <span className="ct-amount-main">{formatVND(c.value)}</span>
+                    <div className="ct-amount-sub">
                       {c.debt > 0 ? (
-                        <span className="text-rose-600 font-semibold">Còn nợ: {formatVND(c.debt)} ⚠</span>
+                        <span className="ct-debt">Còn nợ: {formatVND(c.debt)} ⚠</span>
                       ) : (
-                        <span className="text-emerald-600 font-semibold">Đã thu: 100% ✓</span>
+                        <span className="ct-paid">Đã thu: 100% ✓</span>
                       )}
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 min-w-[220px]">
-                    <div className="flex items-center justify-between text-[11px] mb-1">
+                  <td className="ct-milestone-cell">
+                    <div className="ct-milestone-head">
                       <span className="font-semibold text-slate-800">{c.milestone.name}</span>
                       <span className="font-bold text-blue-600">{c.milestone.percent}%</span>
                     </div>
-                    <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                    <div className="ct-progress-track">
                       <div
-                        className={`h-full rounded-md ${c.milestone.percent === 100 ? 'bg-emerald-500' : 'bg-blue-600'}`}
+                        className={`ct-progress-fill ${
+                          c.milestone.percent === 100 ? 'ct-progress-fill--done' : 'ct-progress-fill--active'
+                        }`}
                         style={{ width: `${c.milestone.percent}%` }}
-                      ></div>
+                      />
                     </div>
-                    <p className="text-[10px] text-slate-400 mt-1">{c.milestone.subtext}</p>
+                    <p className="ct-milestone-sub">{c.milestone.subtext}</p>
                   </td>
-                  <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        onClick={() => onOpenEdit(c)}
-                        className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1"
-                      >
+                  <td className="ct-td-center">
+                    <div className="ct-row-actions">
+                      <button type="button" onClick={() => onOpenEdit(c)} className="ct-btn ct-btn--secondary ct-btn--sm">
                         <Edit className="w-3 h-3 text-slate-400" />
                         <span>Sửa</span>
                       </button>
                       {c.status === 'cho_duyet' ? (
                         <button
+                          type="button"
                           onClick={() => onSelectForSign(c)}
-                          className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
+                          className="ct-btn ct-btn--primary ct-btn--sm"
                         >
                           Ký số
                         </button>
                       ) : (
-                        <button className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg text-xs font-semibold transition-colors">
+                        <button type="button" className="ct-btn ct-btn--secondary ct-btn--sm">
                           Chi tiết
                         </button>
                       )}
@@ -284,14 +273,20 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
           </table>
         </div>
 
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          <span>Hiển thị 1 - {filteredContracts.length} trên 24 hợp đồng kinh tế</span>
-          <div className="flex items-center gap-1">
-            <button className="px-2.5 py-1 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">Trước</button>
-            <button className="px-2.5 py-1 bg-blue-600 text-white rounded-lg font-bold">1</button>
-            <button className="px-2.5 py-1 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">2</button>
-            <button className="px-2.5 py-1 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">3</button>
-            <button className="px-2.5 py-1 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">Tiếp</button>
+        <div className="ct-pagination">
+          <span>
+            Hiển thị 1 - {filteredContracts.length} trên {contracts.length} hợp đồng kinh tế
+          </span>
+          <div className="ct-page-btns">
+            <button type="button" className="ct-page-btn">
+              Trước
+            </button>
+            <button type="button" className="ct-page-btn ct-page-btn--active">
+              1
+            </button>
+            <button type="button" className="ct-page-btn">
+              Tiếp
+            </button>
           </div>
         </div>
       </div>

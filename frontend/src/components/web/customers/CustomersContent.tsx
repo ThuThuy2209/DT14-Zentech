@@ -1,11 +1,6 @@
 // src/components/web/customers/CustomersContent.tsx
 import React from 'react';
-import {
-  CheckCircle2,
-  Plus,
-  X,
-  AlertCircle,
-} from 'lucide-react';
+import { CheckCircle2, Plus, X, AlertCircle } from 'lucide-react';
 import type { CreateCustomerPayload, CustomerItem } from '../../../services/customerService';
 import type {
   ContractEditForm,
@@ -111,43 +106,37 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   onOpenEditContract,
   modalProps,
 }) => {
+  const isCustomersMode = mainViewMode === 'customers';
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="cust-page">
+      <div className="cust-header">
         <div>
-          <div className="text-xs font-semibold text-slate-400 mb-1">
+          <div className="cust-breadcrumb">
             KINH DOANH /{' '}
-            <span className="text-slate-700">
-              {mainViewMode === 'customers' ? 'Khách hàng' : 'Hợp đồng & Nghiệm thu'}
+            <span className="cust-breadcrumb-current">
+              {isCustomersMode ? 'Khách hàng' : 'Hợp đồng & Nghiệm thu'}
             </span>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            {mainViewMode === 'customers' ? 'Khách hàng' : 'Hợp đồng & Nghiệm thu'}
+          <h1 className="cust-title">
+            {isCustomersMode ? 'Khách hàng' : 'Hợp đồng & Nghiệm thu'}
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            {mainViewMode === 'customers'
+          <p className="cust-subtitle">
+            {isCustomersMode
               ? 'Danh bạ đối tác, MST & trạng thái hợp tác'
               : 'Hợp đồng kinh tế, ký số Sandbox & biên bản nghiệm thu'}
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="cust-header-actions">
           {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('dashboard')}
-              className="px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer"
-            >
+            <button type="button" onClick={() => onNavigate('dashboard')} className="cust-btn cust-btn--secondary">
               ← Về Tổng quan
             </button>
           )}
 
-          {mainViewMode === 'customers' ? (
-            <button
-              type="button"
-              onClick={onOpenCreateCustomer}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
-            >
+          {isCustomersMode ? (
+            <button type="button" onClick={onOpenCreateCustomer} className="cust-btn cust-btn--primary">
               <Plus className="w-4 h-4" />
               <span>Thêm khách hàng</span>
             </button>
@@ -155,7 +144,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
             <button
               type="button"
               onClick={() => onChangeMainViewMode('contracts')}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+              className="cust-btn cust-btn--primary"
             >
               <Plus className="w-4 h-4" />
               <span>Tạo hợp đồng từ mẫu</span>
@@ -165,72 +154,62 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
       </div>
 
       {apiNotice && (
-        <div
-          className={`p-3.5 rounded-lg text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-200 ${
-            apiNotice.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          <div className="flex items-center gap-2">
+        <div className={`cust-notice ${apiNotice.type === 'success' ? 'cust-notice--success' : 'cust-notice--error'}`}>
+          <div className="cust-notice-left">
             {apiNotice.type === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             ) : (
               <AlertCircle className="w-4 h-4 text-rose-600" />
             )}
-            <span className="font-semibold">{apiNotice.message}</span>
+            <span>{apiNotice.message}</span>
           </div>
-          <button onClick={onDismissNotice} className="text-slate-400 hover:text-slate-600 p-0.5 rounded">
+          <button type="button" onClick={onDismissNotice} className="cust-notice-close">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {mainViewMode === 'customers' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-blue-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Tổng khách hàng</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
-              {totalCustomers || customers.length} doanh nghiệp
-            </p>
+      {isCustomersMode ? (
+        <div className="cust-kpi-grid">
+          <div className="cust-kpi-card cust-kpi-card--blue">
+            <p className="cust-kpi-label">Tổng khách hàng</p>
+            <p className="cust-kpi-value">{totalCustomers || customers.length} doanh nghiệp</p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-emerald-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Đang hợp tác</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="cust-kpi-card cust-kpi-card--emerald">
+            <p className="cust-kpi-label">Đang hợp tác</p>
+            <p className="cust-kpi-value">
               {customers.filter((c) => c.status === 'ACTIVE').length} hoạt động
             </p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-amber-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Ngừng hoạt động</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="cust-kpi-card cust-kpi-card--amber">
+            <p className="cust-kpi-label">Ngừng hoạt động</p>
+            <p className="cust-kpi-value">
               {customers.filter((c) => c.status !== 'ACTIVE').length} đối tác
             </p>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-blue-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Tổng giá trị hợp đồng</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
-              {formatVND(contracts.reduce((s, c) => s + c.value, 0))}
-            </p>
+        <div className="cust-kpi-grid">
+          <div className="cust-kpi-card cust-kpi-card--blue">
+            <p className="cust-kpi-label">Tổng giá trị hợp đồng</p>
+            <p className="cust-kpi-value">{formatVND(contracts.reduce((s, c) => s + c.value, 0))}</p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-amber-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Chờ ký số Sandbox</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="cust-kpi-card cust-kpi-card--amber">
+            <p className="cust-kpi-label">Chờ ký số Sandbox</p>
+            <p className="cust-kpi-value">
               {contracts.filter((c) => c.status === 'cho_duyet').length} hợp đồng
             </p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-emerald-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Đã ký &amp; nghiệm thu</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="cust-kpi-card cust-kpi-card--emerald">
+            <p className="cust-kpi-label">Đã ký &amp; nghiệm thu</p>
+            <p className="cust-kpi-value">
               {contracts.filter((c) => c.status === 'hoan_tat').length} hợp đồng
             </p>
           </div>
         </div>
       )}
 
-      {mainViewMode === 'customers' && (
+      {isCustomersMode ? (
         <CustomersListTab
           customers={customers}
           isLoading={isLoadingCustomers}
@@ -247,9 +226,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
           onOpenEdit={onOpenEditCustomer}
           onOpenDelete={onOpenDeleteCustomer}
         />
-      )}
-
-      {mainViewMode === 'contracts' && (
+      ) : (
         <ContractsTab
           contracts={contracts}
           filteredContracts={filteredContracts}
