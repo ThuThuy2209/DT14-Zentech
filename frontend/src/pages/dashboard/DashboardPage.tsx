@@ -10,11 +10,15 @@ import { getPurchaseInvoices, type PurchaseInvoiceItem } from '../../services/in
 import { getContracts } from '../../services/contractService';
 import { getCustomers } from '../../services/customerService';
 import {
+  getLegalObligationPeriods,
+  type LegalObligationPeriodData,
+} from '../../services/legalService';
+import {
   getDaysInMonth,
   getMondayStartOffset,
   getQuarter,
   stepMonth,
-} from '../../utils/calendar';
+} from '../../utils/dateVn';
 import { DashboardContent } from '../../components/web/dashboard/DashboardContent';
 
 interface DashboardPageProps {
@@ -50,6 +54,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [expenseStats, setExpenseStats] = useState<ExpenseStatistics | null>(null);
   const [totalContractsCount, setTotalContractsCount] = useState<number>(6);
   const [totalCustomersCount, setTotalCustomersCount] = useState<number>(24);
+  const [legalPeriods, setLegalPeriods] = useState<LegalObligationPeriodData[]>([]);
 
   const companyUser =
     typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('company') || '{}') : {};
@@ -58,13 +63,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [bankRes, invoiceRes, expenseRes, contractRes, customerRes] = await Promise.allSettled([
-        getBankAccounts(),
-        getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 10 }),
-        getExpenseStatistics(),
-        getContracts({ page: 1, limit: 20 }),
-        getCustomers({ page: 1, limit: 10 }),
-      ]);
+      const [bankRes, invoiceRes, expenseRes, contractRes, customerRes, legalRes] =
+        await Promise.allSettled([
+          getBankAccounts(),
+          getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 10 }),
+          getExpenseStatistics(currentYear),
+          getContracts({ page: 1, limit: 20 }),
+          getCustomers({ page: 1, limit: 10 }),
+          getLegalObligationPeriods({ year: currentYear }),
+        ]);
 
       if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
         const accs = bankRes.value.data.items || [];
@@ -90,6 +97,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
       if (customerRes.status === 'fulfilled' && customerRes.value.success && customerRes.value.data) {
         setTotalCustomersCount(customerRes.value.data.total || 24);
+      }
+
+      if (legalRes.status === 'fulfilled' && legalRes.value.success && legalRes.value.data) {
+        setLegalPeriods(legalRes.value.data || []);
       }
     } catch {
       // Fallback
@@ -163,6 +174,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       needsReviewInvoices={needsReviewInvoices}
       totalCustomersCount={totalCustomersCount}
       expenseStats={expenseStats}
+      legalPeriods={legalPeriods}
     />
   );
 };
