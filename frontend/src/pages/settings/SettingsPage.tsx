@@ -9,6 +9,11 @@ import {
   deleteCatalogService,
   type CatalogServiceItem,
 } from '../../services/serviceCatalogService';
+import {
+  getActivityLogById,
+  getActivityLogs,
+  type ActivityLogItem,
+} from '../../services/activityLogService';
 import type {
   ServiceFormState,
   ServiceStatusFilter,
@@ -24,8 +29,17 @@ const INITIAL_SERVICE_FORM: ServiceFormState = {
   status: 'ACTIVE',
 };
 
-export const SettingsPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('rules');
+interface SettingsPageProps {
+  initialTab?: SettingsTab;
+}
+
+export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules' }) => {
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
   const [hitlEnabled, setHitlEnabled] = useState(true);
   const [debtThreshold, setDebtThreshold] = useState(30);
   const [vatRate, setVatRate] = useState('10% (Dịch vụ & Sản phẩm CNTT)');
@@ -61,6 +75,66 @@ export const SettingsPage: React.FC = () => {
 
   const [deleteTarget, setDeleteTarget] = useState<CatalogServiceItem | null>(null);
   const [isDeletingService, setIsDeletingService] = useState(false);
+
+  const [logs, setLogs] = useState<ActivityLogItem[]>([]);
+  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+  const [logsError, setLogsError] = useState<string | null>(null);
+  const [logSearch, setLogSearch] = useState('');
+  const [logEntityType, setLogEntityType] = useState('');
+  const [logFromDate, setLogFromDate] = useState('');
+  const [logToDate, setLogToDate] = useState('');
+  const [logPage, setLogPage] = useState(1);
+  const [totalLogs, setTotalLogs] = useState(0);
+  const [totalLogPages, setTotalLogPages] = useState(1);
+  const [selectedLog, setSelectedLog] = useState<ActivityLogItem | null>(null);
+
+  const fetchActivityLogs = useCallback(async () => {
+    setIsLoadingLogs(true);
+    setLogsError(null);
+
+    try {
+      const res = await getActivityLogs({
+        search: logSearch.trim() || undefined,
+        entityType: logEntityType || undefined,
+        fromDate: logFromDate || undefined,
+        toDate: logToDate || undefined,
+        page: logPage,
+        limit: 15,
+      });
+
+      if (res.success && res.data) {
+        setLogs(res.data.items || []);
+        setTotalLogs(res.data.total || 0);
+        setTotalLogPages(res.data.totalPages || 1);
+      } else {
+        setLogsError(res.message || 'Không thể tải nhật ký hoạt động');
+      }
+    } catch {
+      setLogsError('Lỗi kết nối Backend khi tải nhật ký hoạt động.');
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  }, [logSearch, logEntityType, logFromDate, logToDate, logPage]);
+
+  useEffect(() => {
+    if (activeTab === 'logs') {
+      void fetchActivityLogs();
+    }
+  }, [activeTab, fetchActivityLogs]);
+
+  const handleSelectLog = async (id: number) => {
+    try {
+      const res = await getActivityLogById(id);
+
+      if (res.success && res.data) {
+        setSelectedLog(res.data);
+      } else {
+        showToast(res.message || 'Không thể tải chi tiết nhật ký.');
+      }
+    } catch {
+      showToast('Lỗi kết nối Backend khi tải chi tiết nhật ký.');
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -161,7 +235,10 @@ export const SettingsPage: React.FC = () => {
       if (res.success) {
         setIsServiceFormOpen(false);
         setEditingService(null);
-        showToast(res.message || (editingService ? 'Cập nhật dịch vụ thành công!' : 'Thêm dịch vụ mới thành công!'));
+        showToast(
+          res.message ||
+            (editingService ? 'Cập nhật dịch vụ thành công!' : 'Thêm dịch vụ mới thành công!')
+        );
         fetchServices();
       } else {
         alert(res.message || 'Thao tác lưu dịch vụ thất bại');
@@ -314,6 +391,39 @@ export const SettingsPage: React.FC = () => {
         onCloseDelete: () => setDeleteTarget(null),
         onConfirmDelete: handleConfirmDeleteService,
         isDeleting: isDeletingService,
+      }}
+      logsTabProps={{
+        logs,
+        isLoading: isLoadingLogs,
+        errorMessage: logsError,
+        search: logSearch,
+        onChangeSearch: (v) => {
+          setLogSearch(v);
+          setLogPage(1);
+        },
+        entityType: logEntityType,
+        onChangeEntityType: (v) => {
+          setLogEntityType(v);
+          setLogPage(1);
+        },
+        fromDate: logFromDate,
+        onChangeFromDate: (v) => {
+          setLogFromDate(v);
+          setLogPage(1);
+        },
+        toDate: logToDate,
+        onChangeToDate: (v) => {
+          setLogToDate(v);
+          setLogPage(1);
+        },
+        page: logPage,
+        total: totalLogs,
+        totalPages: totalLogPages,
+        onChangePage: setLogPage,
+        onRefresh: fetchActivityLogs,
+        selectedLog,
+        onSelectLog: handleSelectLog,
+        onCloseDetail: () => setSelectedLog(null),
       }}
     />
   );

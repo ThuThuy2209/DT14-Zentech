@@ -1,6 +1,10 @@
 // src/components/web/settings/SettingsContent.tsx
 import React from 'react';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
+import {
+  ActivityLogsTab,
+  type ActivityLogsTabProps,
+} from './ActivityLogsTab';
 import type {
   ServiceFormState,
   ServiceStatusFilter,
@@ -79,6 +83,7 @@ interface SettingsContentProps {
   onShowToast: (msg: string) => void;
   onCopyToClipboard: (text: string) => void;
   servicesTabProps: SettingsServicesTabProps;
+  logsTabProps: ActivityLogsTabProps;
 }
 
 export const SettingsContent: React.FC<SettingsContentProps> = ({
@@ -96,6 +101,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   bankAccount, setBankAccount,
   toastMessage, onShowToast, onCopyToClipboard,
   servicesTabProps,
+  logsTabProps,
 }) => {
   // taxCode is read-only, kept as const
   const taxCode = '0319002001';
@@ -148,14 +154,16 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
       <div className="bg-slate-100/80 p-1 rounded-lg flex flex-wrap items-center gap-1 w-fit border border-slate-200">
         <button
           type="button"
-          onClick={() => setActiveTab('profile')}
+          onClick={() => setActiveTab('logs')}
           className={`flex items-center space-x-2 px-5 py-2 rounded-lg text-xs font-bold transition-all ${
-            activeTab === 'profile' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <span>🏢</span>
-          <span>Hồ sơ Doanh nghiệp</span>
-        </button>
+            activeTab === 'logs'
+              ? 'bg-white text-blue-700 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+        }`}
+    >
+          <span>📜</span>
+          <span>Nhật ký hoạt động</span>
+      </button>
 
         <button
           type="button"
@@ -532,7 +540,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           </div>
         </div>
       )}
-
+      {/* TAB 5: NHẬT KÝ HOẠT ĐỘNG */}
+      {activeTab === 'logs' && <ActivityLogsTab {...logsTabProps} />}
     </div>
   );
 };

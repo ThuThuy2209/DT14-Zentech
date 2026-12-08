@@ -11,7 +11,7 @@ import {
   getDaysInMonth,
   getQuarter,
   stepMonth,
-} from '../../utils/calendar';
+} from '../../utils/dateVn';
 import { TaxCalendarContent } from '../../components/web/tax-calendar/TaxCalendarContent';
 import {
   approveTaxDeclaration,
@@ -35,6 +35,7 @@ import {
 } from '../../services/legalService';
 
 interface TaxCalendarPageProps {
+  initialMode?: 'calendar' | 'declarations';
   onNavigate?: (tab: string) => void;
 }
 
@@ -51,7 +52,10 @@ const FILING_HISTORY: FilingHistoryItem[] = [
   { id: 'TK-04', formName: 'Báo cáo tình hình sử dụng hóa đơn (BC26/AC)', period: 'Kỳ Quý 2/2026', submitDate: '20/07/2026 10:12:15', txnCode: '20260720101215550', payableAmount: '0 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
 ];
 
-export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) => {
+export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
+  initialMode = 'calendar',
+  onNavigate,
+}) => {
   const now = new Date();
   const [viewYear, setViewYear] = useState<number>(now.getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(now.getMonth() + 1);
@@ -150,7 +154,16 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) 
     }
     setLegalSubmitting(true);
     try {
-      const res = await createLegalObligation(createLegalForm);
+      const payload: CreateLegalObligationPayload = {
+        obligationName: createLegalForm.obligationName.trim(),
+        obligationTypeId: createLegalForm.obligationTypeId || undefined,
+        frequencyType: createLegalForm.frequencyType || undefined,
+        periodName: createLegalForm.periodName?.trim() || undefined,
+        dueDate: createLegalForm.dueDate?.trim() || undefined,
+        legalBasis: createLegalForm.legalBasis?.trim() || undefined,
+      };
+
+      const res = await createLegalObligation(payload);
       if (res.success) {
         setShowCreateLegalModal(false);
         setCreateLegalForm({
@@ -378,6 +391,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({ onNavigate }) 
 
   return (
     <TaxCalendarContent
+      mode={initialMode}
       onNavigate={onNavigate}
       currentMonth={currentMonthLabel}
       viewYear={viewYear}
