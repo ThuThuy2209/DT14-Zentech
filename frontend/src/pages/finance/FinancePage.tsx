@@ -25,12 +25,24 @@ import {
 } from '../../services/financeService';
 import type {
   ApiNoticeState,
+  DebtDraftFormState,
+  DebtPaymentFormState,
   DebtRecord,
   DebtTabType,
   MainTabType,
   ReconcileFilterType,
   ReconcileRecord,
 } from './finance.types';
+import {
+  getReceivables,
+  getReceivableSummary,
+  createReminderDraft,
+  approveReminder,
+  recordReceivablePayment,
+  type ReceivableItem,
+  type ReceivableSummary,
+} from '../../services/receivableService';
+import { getApprovals } from '../../services/approvalService';
 import { FinanceHeader } from '../../components/web/finance/FinanceHeader';
 import { DebtTab } from '../../components/web/finance/DebtTab';
 import { ReconcileTab } from '../../components/web/finance/ReconcileTab';
@@ -42,6 +54,98 @@ import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
 interface FinancePageProps {
   initialTab?: MainTabType;
   onNavigate?: (tab: string) => void;
+}
+
+const FALLBACK_DEBTS: DebtRecord[] = [
+  {
+    id: '1',
+    avatarText: 'HG',
+    avatarBg: 'bg-rose-100 text-rose-700',
+    companyName: 'Công ty TNHH Thương mại Hoàng Gia',
+    taxId: '9900000001',
+    city: '15 Nguyễn Trãi, P. Bến Thành, TP.HCM',
+    contractCode: 'HĐ-01',
+    contractName: 'Thiết kế website doanh nghiệp',
+    totalValue: 8800000,
+    paidValue: 8800000,
+    remainingDebt: 0,
+    isOverdue: false,
+    dueDateText: 'Đã thanh toán',
+    overdueDays: 0,
+  },
+  {
+    id: '2',
+    avatarText: 'ĐV',
+    avatarBg: 'bg-blue-100 text-blue-700',
+    companyName: 'Công ty CP Công nghệ Đại Việt',
+    taxId: '9900000002',
+    city: '28 Điện Biên Phủ, P. Gia Định, TP.HCM',
+    contractCode: 'HĐ-02',
+    contractName: 'Phát triển phần mềm quản lý',
+    totalValue: 16500000,
+    paidValue: 8500000,
+    remainingDebt: 8000000,
+    isOverdue: true,
+    overdueDays: 30,
+    dueDateText: 'Quá hạn (30 ngày - 02/12/2026)',
+    recipientEmail: 'ketoan@daiviet.example',
+  },
+  {
+    id: '3',
+    avatarText: 'PN',
+    avatarBg: 'bg-purple-100 text-purple-700',
+    companyName: 'Công ty TNHH Nội thất Phương Nam',
+    taxId: '9900000003',
+    city: '45 Lê Văn Sỹ, P. Nhiêu Lộc, TP.HCM',
+    contractCode: 'HĐ-03',
+    contractName: 'Thiết kế website bán hàng',
+    totalValue: 10450000,
+    paidValue: 8000000,
+    remainingDebt: 2450000,
+    isOverdue: false,
+    dueDateText: 'Trong hạn (Hạn: 05/12/2026)',
+  },
+];
+
+function buildInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[parts.length - 2][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase() || 'KH';
+}
+
+function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
+  const companyName = item.customer?.customerName || `Khách hàng #${item.id}`;
+  const isOverdue =
+    item.agingStatus === 'OVERDUE' ||
+    item.paymentStatus === 'OVERDUE' ||
+    (item.overdueDays ?? 0) > 0;
+  const isPaid = item.agingStatus === 'PAID' || Number(item.outstandingAmount) <= 0;
+
+  return {
+    id: String(item.id),
+    salesInvoiceId: item.id,
+    invoiceNumber: item.invoiceNumber,
+    recipientEmail: item.customer?.email || 'ketoan@doitac.example',
+    avatarText: buildInitials(companyName),
+    avatarBg: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700',
+    companyName,
+    taxId: item.customer?.taxCode || '—',
+    city: item.customer?.address || item.customer?.phone || '—',
+    contractCode: item.contract?.contractCode || item.invoiceNumber,
+    contractName: item.contract?.contractName || `Hóa đơn ${item.invoiceNumber}`,
+    totalValue: Number(item.totalAmount) || 0,
+    paidValue: Number(item.paidAmount) || 0,
+    remainingDebt: Number(item.outstandingAmount) || 0,
+    isOverdue,
+    overdueDays: item.overdueDays || 0,
+    dueDateText: isPaid
+      ? 'Đã thanh toán'
+      : isOverdue
+        ? `Quá hạn (${item.overdueDays || 0} ngày - ${formatVnDate(item.dueDate)})`
+        : `Trong hạn (Hạn: ${formatVnDate(item.dueDate)})`,
+  };
 }
 
 export const FinancePage: React.FC<FinancePageProps> = ({
@@ -57,58 +161,31 @@ export const FinancePage: React.FC<FinancePageProps> = ({
 
   // ================= 1. State Quản lý Công nợ =================
   const [debtTab, setDebtTab] = useState<DebtTabType>('all');
+  const [debts, setDebts] = useState<DebtRecord[]>(FALLBACK_DEBTS);
+  const [receivableSummary, setReceivableSummary] = useState<ReceivableSummary | null>(null);
+  const [isLoadingDebts, setIsLoadingDebts] = useState<boolean>(false);
+
   const [showEmailModal, setShowEmailModal] = useState<boolean>(false);
   const [selectedDebt, setSelectedDebt] = useState<DebtRecord | null>(null);
+  const [isCreatingDraft, setIsCreatingDraft] = useState<boolean>(false);
+  const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
+  const [emailDraft, setEmailDraft] = useState<DebtDraftFormState>({
+    recipient: '',
+    subject: '',
+    content: '',
+  });
 
-  const debts: DebtRecord[] = [
-    {
-      id: '1',
-      avatarText: 'Hoang Gia',
-      avatarBg: 'bg-rose-100 text-rose-700',
-      companyName: 'Công ty TNHH Thương mại Hoàng Gia',
-      taxId: '9900000001',
-      city: '15 Nguyễn Trãi, P. Bến Thành, TP.HCM',
-      contractCode: 'HĐ-01',
-      contractName: 'Thiết kế website doanh nghiệp',
-      totalValue: 8800000,
-      paidValue: 8800000,
-      remainingDebt: 0,
-      isOverdue: false,
-      dueDateText: 'Đã thanh toán',
-      overdueDays: 0,
-    },
-    {
-      id: '2',
-      avatarText: 'Dai Viet',
-      avatarBg: 'bg-blue-100 text-blue-700',
-      companyName: 'Công ty CP Công nghệ Đại Việt',
-      taxId: '9900000002',
-      city: '28 Điện Biên Phủ, P. Gia Định, TP.HCM',
-      contractCode: 'HĐ-02',
-      contractName: 'Phát triển phần mềm quản lý',
-      totalValue: 16500000,
-      paidValue: 8500000,
-      remainingDebt: 8000000,
-      isOverdue: true,
-      overdueDays: 30,
-      dueDateText: 'Quá hạn (Hết hạn 30 ngày - 02/12/2026)',
-    },
-    {
-      id: '3',
-      avatarText: 'Phuong Nam',
-      avatarBg: 'bg-purple-100 text-purple-700',
-      companyName: 'Công ty TNHH Nội thất Phương Nam',
-      taxId: '9900000003',
-      city: '45 Lê Văn Sỹ, P. Nhiêu Lộc, TP.HCM',
-      contractCode: 'HĐ-03',
-      contractName: 'Thiết kế website bán hàng',
-      totalValue: 10450000,
-      paidValue: 8000000,
-      remainingDebt: 2450000,
-      isOverdue: false,
-      dueDateText: 'Trong hạn (Hạn: 05/12/2026)',
-    },
-  ];
+  const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
+  const [isSubmittingPayment, setIsSubmittingPayment] = useState<boolean>(false);
+  const [paymentForm, setPaymentForm] = useState<DebtPaymentFormState>({
+    amount: '',
+    paymentMethod: 'BANK_TRANSFER',
+    transactionReference: '',
+    note: '',
+  });
+
+  const overdueDebtsCount = debts.filter((d) => d.isOverdue).length;
+  const inTermDebtsCount = debts.filter((d) => !d.isOverdue).length;
 
   const filteredDebts = debts.filter((d) => {
     if (debtTab === 'overdue') return d.isOverdue;
@@ -116,14 +193,71 @@ export const FinancePage: React.FC<FinancePageProps> = ({
     return true;
   });
 
-  const handleOpenEmailModal = (debt: DebtRecord) => {
+  const buildDefaultEmailDraft = (debt: DebtRecord): DebtDraftFormState => ({
+    recipient: debt.recipientEmail || 'ketoan@doitac.example',
+    subject: `[Minh Software] Nhắc thanh toán công nợ hợp đồng ${debt.contractCode}`,
+    content: `Kính gửi: Ban Giám đốc & Phòng Kế toán ${debt.companyName},
+
+Lời đầu tiên, Minh Software xin gửi lời chào trân trọng đến Quý công ty.
+Theo hợp đồng/hóa đơn ${debt.contractCode} (${debt.contractName}), số tiền công nợ còn lại là ${formatVND(debt.remainingDebt)} đã quá hạn thanh toán${debt.overdueDays ? ` ${debt.overdueDays} ngày` : ''}.
+
+Kính đề nghị Quý công ty sắp xếp thanh toán vào tài khoản:
+• Tên TK: CÔNG TY TNHH MTV MINH SOFTWARE
+• Số TK: 102099000001 - Vietcombank CN TP.HCM
+• Nội dung CK: ${debt.contractCode} thanh toan cong no
+
+Trân trọng cảm ơn sự hợp tác của Quý công ty!
+Đại diện Minh Software - Nguyễn Văn Minh`,
+  });
+
+  const handleOpenEmailModal = async (debt: DebtRecord) => {
     setSelectedDebt(debt);
+    const baseDraft = buildDefaultEmailDraft(debt);
+    setEmailDraft(baseDraft);
     setShowEmailModal(true);
+
+    if (!debt.salesInvoiceId) return;
+
+    setIsCreatingDraft(true);
+    try {
+      const existingRes = await getApprovals({
+        approvalType: 'DEBT_REMINDER',
+        status: 'PENDING',
+        limit: 20,
+      });
+      const existing = existingRes.success
+        ? existingRes.data?.items?.find((a) => a.referenceId === debt.salesInvoiceId)
+        : undefined;
+
+      const approval = existing
+        ? existing
+        : (await createReminderDraft(debt.salesInvoiceId)).data;
+
+      if (approval) {
+        const log = approval.emailLogs?.[0];
+        setEmailDraft({
+          approvalId: approval.id,
+          recipient: log?.recipient || baseDraft.recipient,
+          subject: log?.subject || approval.title || baseDraft.subject,
+          content: log?.content || approval.content || baseDraft.content,
+        });
+      }
+    } catch {
+      // Giữ bản nháp mặc định nếu backend AI/approval lỗi
+    } finally {
+      setIsCreatingDraft(false);
+    }
   };
 
-  const handleSendEmail = () => {
-    alert(`Đã gửi email nhắc nợ thành công tới ${selectedDebt?.companyName} qua cổng SMTP bảo mật!`);
-    setShowEmailModal(false);
+  const handleOpenPaymentModal = (debt: DebtRecord) => {
+    setSelectedDebt(debt);
+    setPaymentForm({
+      amount: String(debt.remainingDebt > 0 ? debt.remainingDebt : ''),
+      paymentMethod: 'BANK_TRANSFER',
+      transactionReference: '',
+      note: `Thu tiền công nợ ${debt.contractCode}`,
+    });
+    setShowPaymentModal(true);
   };
 
   // ================= 2. State Đối chiếu Công nợ =================
@@ -366,11 +500,113 @@ export const FinancePage: React.FC<FinancePageProps> = ({
     }
   }, []);
 
+  const fetchDebtsData = useCallback(async () => {
+    setIsLoadingDebts(true);
+    try {
+      const [listRes, summaryRes] = await Promise.all([
+        getReceivables({ page: 1, limit: 50 }),
+        getReceivableSummary(),
+      ]);
+      if (summaryRes.success && summaryRes.data) {
+        setReceivableSummary(summaryRes.data);
+      }
+      if (listRes.success && listRes.data?.items && listRes.data.items.length > 0) {
+        setDebts(listRes.data.items.map(mapReceivableToDebt));
+      } else {
+        setDebts(FALLBACK_DEBTS);
+      }
+    } catch {
+      setDebts(FALLBACK_DEBTS);
+    } finally {
+      setIsLoadingDebts(false);
+    }
+  }, []);
+
+  const handleSendEmail = async () => {
+    if (!selectedDebt) return;
+    if (!emailDraft.approvalId) {
+      setApiNotice({
+        type: 'success',
+        message: `Đã ghi nhận mô phỏng gửi email nhắc nợ tới ${selectedDebt.companyName}.`,
+      });
+      setShowEmailModal(false);
+      return;
+    }
+
+    setIsSendingEmail(true);
+    try {
+      const res = await approveReminder(emailDraft.approvalId, {
+        recipient: emailDraft.recipient.trim(),
+        subject: emailDraft.subject.trim(),
+        content: emailDraft.content.trim(),
+      });
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message:
+            res.data?.message ||
+            `Đã phê duyệt và gửi email nhắc nợ thành công tới ${emailDraft.recipient}!`,
+        });
+        setShowEmailModal(false);
+        fetchDebtsData();
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: res.message || 'Gửi email nhắc nợ thất bại!',
+        });
+      }
+    } catch {
+      setApiNotice({
+        type: 'error',
+        message: 'Lỗi kết nối Backend khi phê duyệt email nhắc nợ.',
+      });
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
+
+  const handleSubmitDebtPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDebt?.salesInvoiceId || !paymentForm.amount) return;
+
+    setIsSubmittingPayment(true);
+    try {
+      const res = await recordReceivablePayment({
+        salesInvoiceId: selectedDebt.salesInvoiceId,
+        amount: Number(paymentForm.amount),
+        paymentMethod: paymentForm.paymentMethod,
+        transactionReference: paymentForm.transactionReference.trim() || undefined,
+        note: paymentForm.note.trim() || undefined,
+      });
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: `Đã ghi nhận thu ${formatVND(Number(paymentForm.amount))} cho ${selectedDebt.companyName}!`,
+        });
+        setShowPaymentModal(false);
+        fetchDebtsData();
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: res.message || 'Ghi nhận thanh toán thất bại!',
+        });
+      }
+    } catch {
+      setApiNotice({
+        type: 'error',
+        message: 'Lỗi kết nối Backend khi ghi nhận thu tiền công nợ.',
+      });
+    } finally {
+      setIsSubmittingPayment(false);
+    }
+  };
+
   useEffect(() => {
+    if (mainTab === 'debt') fetchDebtsData();
     if (mainTab === 'expenses') fetchExpensesData();
     if (mainTab === 'bank') fetchBankData();
     if (mainTab === 'reconcile') fetchReconcileData();
-  }, [mainTab, fetchExpensesData, fetchBankData, fetchReconcileData]);
+  }, [mainTab, fetchDebtsData, fetchExpensesData, fetchBankData, fetchReconcileData]);
 
   // ================= 6. Action Handlers =================
   const handleAddPayment = async () => {
@@ -632,13 +868,30 @@ export const FinancePage: React.FC<FinancePageProps> = ({
       {mainTab === 'debt' && (
         <DebtTab
           debts={filteredDebts}
+          allCount={debts.length}
+          overdueCount={overdueDebtsCount}
+          inTermCount={inTermDebtsCount}
+          isLoading={isLoadingDebts}
+          summary={receivableSummary}
           debtTab={debtTab}
           onChangeDebtTab={setDebtTab}
+          onRefresh={fetchDebtsData}
           selectedDebt={selectedDebt}
           showEmailModal={showEmailModal}
+          isCreatingDraft={isCreatingDraft}
+          isSendingEmail={isSendingEmail}
+          emailDraft={emailDraft}
+          onChangeEmailDraft={setEmailDraft}
           onOpenEmailModal={handleOpenEmailModal}
           onCloseEmailModal={() => setShowEmailModal(false)}
           onSendEmail={handleSendEmail}
+          showPaymentModal={showPaymentModal}
+          isSubmittingPayment={isSubmittingPayment}
+          paymentForm={paymentForm}
+          onChangePaymentForm={setPaymentForm}
+          onOpenPaymentModal={handleOpenPaymentModal}
+          onClosePaymentModal={() => setShowPaymentModal(false)}
+          onSubmitPayment={handleSubmitDebtPayment}
           formatVND={formatVND}
         />
       )}

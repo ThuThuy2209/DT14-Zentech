@@ -1,5 +1,5 @@
-// src/components/finance/DebtTab.tsx
-import React from 'react';
+// src/components/web/finance/DebtTab.tsx
+import React, { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,150 +9,257 @@ import {
   X,
   Edit3,
   Send,
+  RefreshCw,
+  DollarSign,
 } from 'lucide-react';
-import type { DebtRecord, DebtTabType } from '../../../pages/finance/finance.types';
+import type {
+  DebtDraftFormState,
+  DebtPaymentFormState,
+  DebtRecord,
+  DebtTabType,
+} from '../../../pages/finance/finance.types';
+import type { ReceivableSummary } from '../../../services/receivableService';
 import './DebtTab.css';
 
 interface DebtTabProps {
   debts: DebtRecord[];
+  allCount: number;
+  overdueCount: number;
+  inTermCount: number;
+  isLoading: boolean;
+  summary: ReceivableSummary | null;
   debtTab: DebtTabType;
   onChangeDebtTab: (tab: DebtTabType) => void;
+  onRefresh: () => void;
   selectedDebt: DebtRecord | null;
   showEmailModal: boolean;
+  isCreatingDraft: boolean;
+  isSendingEmail: boolean;
+  emailDraft: DebtDraftFormState;
+  onChangeEmailDraft: (draft: DebtDraftFormState) => void;
   onOpenEmailModal: (debt: DebtRecord) => void;
   onCloseEmailModal: () => void;
   onSendEmail: () => void;
+  showPaymentModal: boolean;
+  isSubmittingPayment: boolean;
+  paymentForm: DebtPaymentFormState;
+  onChangePaymentForm: (form: DebtPaymentFormState) => void;
+  onOpenPaymentModal: (debt: DebtRecord) => void;
+  onClosePaymentModal: () => void;
+  onSubmitPayment: (e: React.FormEvent) => void;
   formatVND: (num: number) => string;
 }
 
 export const DebtTab: React.FC<DebtTabProps> = ({
   debts,
+  allCount,
+  overdueCount,
+  inTermCount,
+  isLoading,
+  summary,
   debtTab,
   onChangeDebtTab,
+  onRefresh,
   selectedDebt,
   showEmailModal,
+  isCreatingDraft,
+  isSendingEmail,
+  emailDraft,
+  onChangeEmailDraft,
   onOpenEmailModal,
   onCloseEmailModal,
   onSendEmail,
+  showPaymentModal,
+  isSubmittingPayment,
+  paymentForm,
+  onChangePaymentForm,
+  onOpenPaymentModal,
+  onClosePaymentModal,
+  onSubmitPayment,
   formatVND,
 }) => {
+  const [isEditingDraft, setIsEditingDraft] = useState(false);
+
   return (
     <>
-      <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-slate-900">Danh sách theo dõi công nợ khách hàng</h2>
-            <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] font-bold rounded-md">
-              3 đối tác
-            </span>
+      <div className="debt-card">
+        <div className="debt-card-header">
+          <div className="debt-card-title-row">
+            <h2 className="debt-card-title">Danh sách theo dõi công nợ khách hàng</h2>
+            <span className="debt-count-chip">{allCount} khoản</span>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="p-1.5 text-slate-400 hover:text-blue-600 rounded-md transition-colors cursor-pointer"
+              title="Làm mới công nợ từ API"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+
+          <div className="debt-filter-group">
             <button
+              type="button"
               onClick={() => onChangeDebtTab('all')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                debtTab === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
-              }`}
+              className={`debt-filter-btn ${debtTab === 'all' ? 'debt-filter-btn--active' : ''}`}
             >
-              Tất cả (3)
+              Tất cả ({allCount})
             </button>
             <button
+              type="button"
               onClick={() => onChangeDebtTab('overdue')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                debtTab === 'overdue' ? 'bg-white text-rose-600 shadow-xs font-bold' : 'text-slate-500 hover:text-slate-900'
-              }`}
+              className={`debt-filter-btn ${debtTab === 'overdue' ? 'debt-filter-btn--overdue' : ''}`}
             >
-              Quá hạn (1)
+              Quá hạn ({overdueCount})
             </button>
             <button
+              type="button"
               onClick={() => onChangeDebtTab('in_term')}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                debtTab === 'in_term' ? 'bg-white text-emerald-600 shadow-xs' : 'text-slate-500 hover:text-slate-900'
-              }`}
+              className={`debt-filter-btn ${debtTab === 'in_term' ? 'debt-filter-btn--interm' : ''}`}
             >
-              Trong hạn (2)
+              Trong hạn ({inTermCount})
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
+        {summary && (
+          <div className="debt-summary-strip">
+            <div className="debt-summary-box">
+              <div className="debt-summary-label">Tổng đã xuất hóa đơn</div>
+              <div className="debt-summary-val">{formatVND(Number(summary.totalInvoiced || 0))}</div>
+            </div>
+            <div className="debt-summary-box">
+              <div className="debt-summary-label">Đã thu về</div>
+              <div className="debt-summary-val debt-summary-val--success">
+                {formatVND(Number(summary.totalCollected || 0))}
+              </div>
+            </div>
+            <div className="debt-summary-box">
+              <div className="debt-summary-label">Còn phải thu / Quá hạn</div>
+              <div className="debt-summary-val debt-summary-val--danger">
+                {formatVND(Number(summary.totalOutstanding || 0))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="debt-table-wrap">
+          <table className="debt-table">
+            <thead className="debt-thead">
               <tr>
-                <th className="py-3 px-5">KHÁCH HÀNG & DOANH NGHIỆP</th>
-                <th className="py-3 px-5">HỢP ĐỒNG LIÊN KẾT</th>
-                <th className="py-3 px-5 text-right">GIÁ TRỊ HỢP ĐỒNG</th>
-                <th className="py-3 px-5 text-right">ĐÃ THANH TOÁN</th>
-                <th className="py-3 px-5 text-right">CÒN NỢ LẠI</th>
-                <th className="py-3 px-5 text-center">TRẠNG THÁI HẠN NỢ</th>
+                <th>KHÁCH HÀNG & DOANH NGHIỆP</th>
+                <th>HỢP ĐỒNG / HÓA ĐƠN</th>
+                <th className="text-right">GIÁ TRỊ</th>
+                <th className="text-right">ĐÃ THANH TOÁN</th>
+                <th className="text-right">CÒN NỢ LẠI</th>
+                <th className="text-center">TRẠNG THÁI HẠN NỢ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {debts.map((item) => (
-                <tr
-                  key={item.id}
-                  className={`hover:bg-slate-50/80 transition-colors ${item.isOverdue ? 'debt-row-overdue' : ''}`}
-                >
-                  <td className="py-4 px-5">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-lg font-bold flex items-center justify-center text-xs shrink-0 ${item.avatarBg}`}>
-                        {item.avatarText}
-                      </div>
-                      <div>
-                        <p className="font-bold text-slate-900">{item.companyName}</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          MST: {item.taxId} • {item.city}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-4 px-5">
-                    <span className="font-bold text-blue-600">{item.contractCode}</span>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{item.contractName}</p>
-                  </td>
-                  <td className="py-4 px-5 text-right font-semibold text-slate-800">
-                    {formatVND(item.totalValue)}
-                  </td>
-                  <td className="py-4 px-5 text-right font-medium text-slate-600">
-                    {formatVND(item.paidValue)}
-                  </td>
-                  <td className="py-4 px-5 text-right">
-                    <span className={`font-extrabold text-sm ${item.isOverdue ? 'text-rose-600' : 'text-slate-900'}`}>
-                      {formatVND(item.remainingDebt)}
-                    </span>
-                  </td>
-                  <td className="py-4 px-5 text-center">
-                    {item.isOverdue ? (
-                      <div className="flex flex-col items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">
-                          <AlertTriangle className="w-3 h-3" />
-                          {item.dueDateText}
-                        </span>
-                        <button
-                          onClick={() => onOpenEmailModal(item)}
-                          className="flex items-center gap-1.5 px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-all active:scale-95"
-                        >
-                          <Mail className="w-3 h-3" />
-                          <span>Duyệt Email Nhắc Nợ</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <CheckCircle2 className="w-3 h-3" />
-                        {item.dueDateText}
-                      </span>
-                    )}
+            <tbody className="debt-tbody">
+              {debts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center text-slate-400 py-8">
+                    Không có khoản công nợ nào phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                debts.map((item) => (
+                  <tr key={item.id} className={item.isOverdue ? 'debt-row-overdue' : ''}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <div className={`debt-avatar ${item.avatarBg}`}>{item.avatarText}</div>
+                        <div>
+                          <p className="font-bold text-slate-900">{item.companyName}</p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            MST: {item.taxId} • {item.city}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="font-bold text-blue-600">{item.contractCode}</span>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{item.contractName}</p>
+                    </td>
+                    <td className="text-right font-semibold text-slate-800">
+                      {formatVND(item.totalValue)}
+                    </td>
+                    <td className="text-right font-medium text-slate-600">
+                      {formatVND(item.paidValue)}
+                    </td>
+                    <td className="text-right">
+                      <span
+                        className={`font-extrabold text-sm ${
+                          item.isOverdue ? 'text-rose-600' : 'text-slate-900'
+                        }`}
+                      >
+                        {formatVND(item.remainingDebt)}
+                      </span>
+                    </td>
+                    <td className="text-center">
+                      {item.isOverdue ? (
+                        <div className="flex flex-col items-center">
+                          <span className="debt-status-badge debt-status-badge--overdue">
+                            <AlertTriangle className="w-3 h-3" />
+                            {item.dueDateText}
+                          </span>
+                          <div className="debt-actions-col">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsEditingDraft(false);
+                                onOpenEmailModal(item);
+                              }}
+                              className="debt-action-btn debt-action-btn--remind"
+                            >
+                              <Mail className="w-3 h-3" />
+                              <span>Duyệt Email Nhắc Nợ</span>
+                            </button>
+                            {item.remainingDebt > 0 && item.salesInvoiceId && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenPaymentModal(item)}
+                                className="debt-action-btn debt-action-btn--pay"
+                              >
+                                <DollarSign className="w-3 h-3" />
+                                <span>Thu tiền</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center">
+                          <span className="debt-status-badge debt-status-badge--ok">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {item.dueDateText}
+                          </span>
+                          {item.remainingDebt > 0 && item.salesInvoiceId && (
+                            <div className="debt-actions-col">
+                              <button
+                                type="button"
+                                onClick={() => onOpenPaymentModal(item)}
+                                className="debt-action-btn debt-action-btn--pay"
+                              >
+                                <DollarSign className="w-3 h-3" />
+                                <span>Ghi nhận thu tiền</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Modal Duyệt Email Nhắc Nợ */}
+      {/* Modal Duyệt Email Nhắc Nợ AI */}
       {showEmailModal && selectedDebt && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg max-w-2xl w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+        <div className="debt-modal-backdrop">
+          <div className="debt-modal-box">
             <div className="flex items-start justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -162,105 +269,242 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-base text-slate-900">Duyệt Email Nhắc Nợ</h3>
                     <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                      Soạn bởi Trợ lý AI OPC SmartOffice ✨
+                      Soạn bởi Trợ lý AI OPC SmartOffice
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">Tối ưu hóa văn phong trang trọng, giữ vững quan hệ đối tác B2B</p>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {emailDraft.approvalId
+                      ? `Bản nháp #${emailDraft.approvalId} từ Backend • Chờ bạn phê duyệt`
+                      : 'Tối ưu hóa văn phong trang trọng, giữ vững quan hệ đối tác B2B'}
+                  </p>
                 </div>
               </div>
-              <button onClick={onCloseEmailModal} className="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={onCloseEmailModal}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="py-4 space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-100 text-xs">
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">NGƯỜI NHẬN CHÍNH (TO):</span>
-                  <p className="font-bold text-slate-900 mt-0.5">ketoan@abc.com</p>
-                  <p className="text-[11px] text-slate-500">Ban Tài chính - Kế toán Công ty CP ABC</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">ĐỒNG GỬI (CC):</span>
-                  <p className="font-medium text-slate-800 mt-0.5">giamdoc@abc.com; minh@minhsoftware.vn</p>
-                </div>
+            {isCreatingDraft ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
+                AI đang tổng hợp công nợ & soạn bản nháp email nhắc nợ...
               </div>
-
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase">TIÊU ĐỀ THƯ:</span>
-                <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-lg mt-1">
-                  <span className="text-xs font-bold text-slate-900">
-                    [Minh Software] Nhắc thanh toán công nợ quá hạn hợp đồng {selectedDebt.contractCode}
-                  </span>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
-                    ✓ AI Tối ưu tỉ lệ mở thư (Open-rate 88%)
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">NỘI DUNG THƯ ĐIỆN TỬ:</span>
-                  <span className="text-[10px] text-slate-400">Độ trang trọng: 9.5/10 • Thời gian gửi gợi ý: 09:30 Thứ Ba</span>
-                </div>
-                <div className="debt-email-preview p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 space-y-3 font-sans">
-                  <p>Kính gửi: Ban Giám đốc & Phòng Kế toán {selectedDebt.companyName},</p>
-                  <p>Lời đầu tiên, Minh Software xin gửi lời chào trân trọng và lời chúc sức khỏe đến Quý công ty.</p>
-                  <p>
-                    Theo điều khoản Hợp đồng <strong>{selectedDebt.contractCode}</strong> về dịch vụ {selectedDebt.contractName}, đợt thanh toán số 2 với số tiền <strong className="text-rose-600 font-bold">{formatVND(selectedDebt.remainingDebt)} (Mười tám triệu đồng chẵn)</strong> đã đến hạn thanh toán vào ngày 15/10/2026 (hiện đã quá hạn 30 ngày).
-                  </p>
-                  <p>
-                    Để đảm bảo tiến độ bảo trì hệ thống và quyết toán sổ sách cuối năm, kính đề nghị Quý công ty thu xếp thanh toán khoản công nợ trên trước ngày <strong>25/11/2026</strong>.
-                  </p>
-
-                  <div className="p-3 bg-white rounded-lg border border-slate-200 text-[11px] space-y-1 text-slate-700">
-                    <p className="font-bold text-blue-700">Thông tin chuyển khoản:</p>
-                    <p>• Tên TK: CÔNG TY TNHH MTV MINH SOFTWARE</p>
-                    <p>• Số TK: 102099000001 - Vietcombank CN TP.HCM</p>
-                    <p>• Nội dung CK: {selectedDebt.contractCode} Cong ty ABC thanh toan dot 2</p>
+            ) : (
+              <div className="py-4 space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-100 text-xs">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">
+                      NGƯỜI NHẬN CHÍNH (TO):
+                    </span>
+                    {isEditingDraft ? (
+                      <input
+                        type="email"
+                        value={emailDraft.recipient}
+                        onChange={(e) =>
+                          onChangeEmailDraft({ ...emailDraft, recipient: e.target.value })
+                        }
+                        className="debt-input mt-1"
+                      />
+                    ) : (
+                      <>
+                        <p className="font-bold text-slate-900 mt-0.5">{emailDraft.recipient}</p>
+                        <p className="text-[11px] text-slate-500">{selectedDebt.companyName}</p>
+                      </>
+                    )}
                   </div>
-
-                  <p>Trân trọng cảm ơn sự hợp tác của Quý công ty!</p>
-                  <p className="font-bold text-slate-900">Đại diện Minh Software - Nguyễn Văn Minh</p>
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">
+                      CÔNG NỢ CÒN LẠI:
+                    </span>
+                    <p className="font-bold text-rose-600 mt-0.5">
+                      {formatVND(selectedDebt.remainingDebt)}
+                    </p>
+                    <p className="text-[11px] text-slate-500">{selectedDebt.contractCode}</p>
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-900">
-                <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold text-blue-900">Cơ chế bảo vệ Human-in-the-loop</p>
-                  <p className="text-[11px] text-blue-700 mt-0.5">
-                    Email chỉ được gửi đi khi có sự phê duyệt trực tiếp của Anh Minh. AI OPC SmartOffice không bao giờ tự ý phát hành văn bản tài chính ra bên ngoài.
-                  </p>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">TIÊU ĐỀ THƯ:</span>
+                  {isEditingDraft ? (
+                    <input
+                      type="text"
+                      value={emailDraft.subject}
+                      onChange={(e) =>
+                        onChangeEmailDraft({ ...emailDraft, subject: e.target.value })
+                      }
+                      className="debt-input mt-1"
+                    />
+                  ) : (
+                    <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-lg mt-1">
+                      <span className="text-xs font-bold text-slate-900">{emailDraft.subject}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">
+                    NỘI DUNG THƯ ĐIỆN TỬ:
+                  </span>
+                  {isEditingDraft ? (
+                    <textarea
+                      value={emailDraft.content}
+                      onChange={(e) =>
+                        onChangeEmailDraft({ ...emailDraft, content: e.target.value })
+                      }
+                      className="debt-textarea mt-1"
+                    />
+                  ) : (
+                    <div className="debt-email-preview mt-1">{emailDraft.content}</div>
+                  )}
+                </div>
+
+                <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-900">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-blue-900">Cơ chế bảo vệ Human-in-the-loop</p>
+                    <p className="text-[11px] text-blue-700 mt-0.5">
+                      Email chỉ được gửi đi qua cổng SMTP khi có sự phê duyệt trực tiếp của bạn.
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100">
               <button
-                onClick={() => alert('Cho phép sửa trực tiếp văn bản')}
-                className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                type="button"
+                onClick={() => setIsEditingDraft((prev) => !prev)}
+                className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>Sửa lời văn</span>
+                <span>{isEditingDraft ? 'Xem trước văn bản' : 'Sửa lời văn'}</span>
               </button>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={onCloseEmailModal}
-                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
+                  type="button"
                   onClick={onSendEmail}
-                  className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm shadow-emerald-500/20 transition-all active:scale-95"
+                  disabled={isCreatingDraft || isSendingEmail}
+                  className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Phê duyệt & Gửi thư ngay</span>
+                  <span>
+                    {isSendingEmail ? 'Đang gửi email...' : 'Phê duyệt & Gửi thư ngay'}
+                  </span>
                 </button>
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Modal Ghi nhận thu tiền công nợ */}
+      {showPaymentModal && selectedDebt && (
+        <div className="debt-modal-backdrop">
+          <form onSubmit={onSubmitPayment} className="debt-modal-box debt-modal-box--sm space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900">Ghi nhận thanh toán công nợ</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {selectedDebt.companyName} • Còn nợ {formatVND(selectedDebt.remainingDebt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClosePaymentModal}
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Số tiền thu (VNĐ)</label>
+                <input
+                  type="number"
+                  min={1000}
+                  max={selectedDebt.remainingDebt}
+                  required
+                  value={paymentForm.amount}
+                  onChange={(e) => onChangePaymentForm({ ...paymentForm, amount: e.target.value })}
+                  className="debt-input"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Phương thức</label>
+                <select
+                  value={paymentForm.paymentMethod}
+                  onChange={(e) =>
+                    onChangePaymentForm({
+                      ...paymentForm,
+                      paymentMethod: e.target.value as DebtPaymentFormState['paymentMethod'],
+                    })
+                  }
+                  className="debt-input"
+                >
+                  <option value="BANK_TRANSFER">Chuyển khoản ngân hàng</option>
+                  <option value="CASH">Tiền mặt</option>
+                  <option value="CREDIT_CARD">Thẻ tín dụng</option>
+                  <option value="OTHER">Khác</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Mã giao dịch / Tham chiếu
+                </label>
+                <input
+                  type="text"
+                  placeholder="VD: FT26120912345"
+                  value={paymentForm.transactionReference}
+                  onChange={(e) =>
+                    onChangePaymentForm({ ...paymentForm, transactionReference: e.target.value })
+                  }
+                  className="debt-input"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Ghi chú</label>
+                <input
+                  type="text"
+                  placeholder="Thanh toán đợt..."
+                  value={paymentForm.note}
+                  onChange={(e) => onChangePaymentForm({ ...paymentForm, note: e.target.value })}
+                  className="debt-input"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={onClosePaymentModal}
+                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingPayment}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold disabled:opacity-50 cursor-pointer"
+              >
+                {isSubmittingPayment ? 'Đang lưu...' : 'Xác nhận đã thu'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </>

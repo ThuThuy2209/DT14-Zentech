@@ -5,6 +5,9 @@ export type ReconcileFilterType = 'all' | 'fully_paid' | 'partial' | 'unpaid' | 
 
 export interface DebtRecord {
   id: string;
+  salesInvoiceId?: number;
+  invoiceNumber?: string;
+  recipientEmail?: string;
   avatarText: string;
   avatarBg: string;
   companyName: string;
@@ -18,6 +21,20 @@ export interface DebtRecord {
   isOverdue: boolean;
   dueDateText: string;
   overdueDays?: number;
+}
+
+export interface DebtDraftFormState {
+  approvalId?: number;
+  recipient: string;
+  subject: string;
+  content: string;
+}
+
+export interface DebtPaymentFormState {
+  amount: string;
+  paymentMethod: 'BANK_TRANSFER' | 'CASH' | 'CREDIT_CARD' | 'OTHER';
+  transactionReference: string;
+  note: string;
 }
 
 export interface PaymentEntry {
