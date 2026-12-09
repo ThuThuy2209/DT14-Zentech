@@ -15,6 +15,7 @@ import {
   getTodayVnDate,
   getVnDayRange,
 } from '../../common/utils/date-vn.util.js';
+import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
 import { FilterApprovalDto } from './dto/filter-approval.dto.js';
 import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
 import { UpdateApprovalDto } from './dto/update-approval.dto.js';
@@ -589,12 +590,15 @@ export class ApprovalsService {
       throw new BadRequestException('Nội dung email không được để trống');
     }
 
+    const company = await getPrimaryCompanyInfo(this.prisma);
+
     try {
       // gửi mail
       const sendResult = await this.smtpMailerService.sendMail({
         to: recipient,
         subject,
         text: content,
+        companyName: company.companyName,
       });
 
       const sentAt = new Date();

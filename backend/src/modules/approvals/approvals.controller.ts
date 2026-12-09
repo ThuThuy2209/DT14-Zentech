@@ -117,6 +117,7 @@ export class ApprovalsController {
   @ApiOperation({
     summary: 'Gửi email qua SMTP cho yêu cầu đã được phê duyệt (APPROVED)',
   })
+  // id bản đối chiếu
   @Post(':id/send-email')
   @HttpCode(HttpStatus.OK)
   async sendEmail(
