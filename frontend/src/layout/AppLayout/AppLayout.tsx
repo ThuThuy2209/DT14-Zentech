@@ -13,6 +13,11 @@ import {
   syncNotificationAlerts,
   type NotificationItemData,
 } from '../../services/notificationService';
+import { getQuotes } from '../../services/quoteService';
+import { getContracts } from '../../services/contractService';
+import { getReceivableSummary } from '../../services/receivableService';
+import { getPurchaseInvoices } from '../../services/invoiceService';
+import { getLegalObligationPeriods } from '../../services/legalService';
 import './AppLayout.css';
 
 const getInitialTab = (): string => {
@@ -38,6 +43,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [notifLoading, setNotifLoading] = useState<boolean>(false);
   const [notifSyncing, setNotifSyncing] = useState<boolean>(false);
+  const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
 
   const setActiveTab = useCallback((tab: string) => {
     setActiveTabState(tab);
@@ -62,9 +68,53 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     }
   }, []);
 
+  const loadSidebarBadges = useCallback(async () => {
+    const year = new Date().getFullYear();
+    const [quotesRes, contractsRes, receivablesRes, invoicesRes, legalRes] =
+      await Promise.allSettled([
+        getQuotes({ page: 1, limit: 50 }),
+        getContracts({ page: 1, limit: 50 }),
+        getReceivableSummary(),
+        getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 1 }),
+        getLegalObligationPeriods({ year }),
+      ]);
+
+    const nextBadges: Record<string, number> = {};
+
+    if (quotesRes.status === 'fulfilled' && quotesRes.value.success && Array.isArray(quotesRes.value.data)) {
+      nextBadges.quotes = quotesRes.value.data.filter(
+        (q) => q.status === 'DRAFT' || q.status === 'SENT'
+      ).length;
+    }
+
+    if (contractsRes.status === 'fulfilled' && contractsRes.value.success && contractsRes.value.data) {
+      nextBadges.contracts = (contractsRes.value.data.items || []).filter(
+        (c) => c.status === 'PENDING_SIGN' || c.status === 'SIGNING'
+      ).length;
+    }
+
+    if (receivablesRes.status === 'fulfilled' && receivablesRes.value.success && receivablesRes.value.data) {
+      nextBadges['debt-reminders'] = receivablesRes.value.data.counts?.overdueCount ?? 0;
+    }
+
+    if (invoicesRes.status === 'fulfilled' && invoicesRes.value.success && invoicesRes.value.data) {
+      nextBadges.invoices =
+        invoicesRes.value.data.total ?? invoicesRes.value.data.items?.length ?? 0;
+    }
+
+    if (legalRes.status === 'fulfilled' && legalRes.value.success && Array.isArray(legalRes.value.data)) {
+      nextBadges['tax-calendar'] = legalRes.value.data.filter(
+        (p) => p.computedStatus === 'OVERDUE' || p.computedStatus === 'UPCOMING'
+      ).length;
+    }
+
+    setBadgeCounts(nextBadges);
+  }, []);
+
   useEffect(() => {
     void loadNotifications();
-  }, [loadNotifications]);
+    void loadSidebarBadges();
+  }, [loadNotifications, loadSidebarBadges]);
 
   useEffect(() => {
     const currentPath = window.location.pathname.replace(/^\/+|\/+$/g, '');
@@ -118,7 +168,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
 
     const tabMap: Record<string, string> = {
       LEGAL_OBLIGATION: 'tax-calendar',
-      OVERDUE_RECEIVABLE: 'finance',
+      OVERDUE_RECEIVABLE: 'debt-reminders',
       INVOICE_WARNING: 'invoices',
     };
     setActiveTab(tabMap[item.notificationType] || 'dashboard');
@@ -142,6 +192,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
         setActiveTab={setActiveTab}
         onOpenProfile={() => setActiveTab('profile')}
         onLogout={onLogout}
+        badgeCounts={badgeCounts}
       />
 
       <div className="flex-1 flex flex-col min-w-0">

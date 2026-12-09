@@ -29,6 +29,7 @@ interface SidebarProps {
   setActiveTab: (tab: string) => void;
   onOpenProfile: () => void;
   onLogout?: () => void;
+  badgeCounts?: Record<string, number>;
 }
 
 type BadgeVariant = 'blue' | 'amber' | 'red';
@@ -52,6 +53,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setActiveTab,
   onOpenProfile,
   onLogout,
+  badgeCounts,
 }) => {
   const [showLogoutMenu, setShowLogoutMenu] = useState<boolean>(false);
   const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState<boolean>(false);
@@ -226,6 +228,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       {group.items.map((item) => {
                         const Icon = item.icon;
                         const isActive = activeTab === item.id;
+                        const resolvedBadge =
+                          badgeCounts && Object.prototype.hasOwnProperty.call(badgeCounts, item.id)
+                            ? badgeCounts[item.id]
+                            : item.badge;
                         return (
                           <button
                             key={item.id}
@@ -246,14 +252,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               <span className="truncate">{item.label}</span>
                             </div>
 
-                            {typeof item.badge === 'number' && item.badge > 0 && (
+                            {typeof resolvedBadge === 'number' && resolvedBadge > 0 && (
                               <span
                                 className={`ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-full leading-none ${getBadgeClass(
                                   item.badgeVariant,
                                   isActive
                                 )}`}
                               >
-                                {item.badge}
+                                {resolvedBadge}
                               </span>
                             )}
                           </button>
