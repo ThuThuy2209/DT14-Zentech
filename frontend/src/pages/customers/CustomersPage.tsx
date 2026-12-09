@@ -9,8 +9,16 @@ import {
   type CreateCustomerPayload,
 } from '../../services/customerService';
 import { getContracts, signContractSandbox } from '../../services/contractService';
-import { formatVnDate } from '../../utils/dateVn';
+import {
+  getAcceptances,
+  createAcceptance,
+  uploadAcceptanceEvidence,
+  type AcceptanceRecordItem,
+} from '../../services/quoteService';
+import { AcceptanceResult } from '../../constants/status.constant';
+import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
 import type {
+  AcceptanceFormState,
   ContractEditForm,
   ContractItem,
   CustomerApiNotice,
@@ -212,6 +220,19 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   });
   const [isSigningSandbox, setIsSigningSandbox] = useState<boolean>(false);
 
+  const [acceptances, setAcceptances] = useState<AcceptanceRecordItem[]>([]);
+  const [isLoadingAcceptances, setIsLoadingAcceptances] = useState<boolean>(false);
+  const [acceptanceContract, setAcceptanceContract] = useState<ContractItem | null>(null);
+  const [isSubmittingAcceptance, setIsSubmittingAcceptance] = useState<boolean>(false);
+  const [acceptanceForm, setAcceptanceForm] = useState<AcceptanceFormState>({
+    acceptanceCode: '',
+    acceptanceDate: getTodayVnIso(),
+    content: '',
+    result: AcceptanceResult.PASSED,
+    issues: '',
+    evidenceFile: null,
+  });
+
   const fetchCustomerList = useCallback(async () => {
     setIsLoadingCustomers(true);
     try {
@@ -279,13 +300,28 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     }
   }, []);
 
+  const fetchAcceptanceList = useCallback(async () => {
+    setIsLoadingAcceptances(true);
+    try {
+      const res = await getAcceptances({ page: 1, limit: 50 });
+      if (res.success && res.data) {
+        setAcceptances(res.data.items || []);
+      }
+    } catch {
+      // Giữ danh sách rỗng nếu backend chưa sẵn sàng
+    } finally {
+      setIsLoadingAcceptances(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchCustomerList();
   }, [fetchCustomerList]);
 
   useEffect(() => {
     void fetchContractList();
-  }, [fetchContractList]);
+    void fetchAcceptanceList();
+  }, [fetchContractList, fetchAcceptanceList]);
 
   const handleCreateCustomerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -461,6 +497,81 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     }
   };
 
+  const handleOpenAcceptanceModal = (contract: ContractItem) => {
+    setAcceptanceContract(contract);
+    setAcceptanceForm({
+      acceptanceCode: '',
+      acceptanceDate: getTodayVnIso(),
+      content: `Nghiệm thu hoàn thành dịch vụ: ${contract.service}`,
+      result: AcceptanceResult.PASSED,
+      issues: '',
+      evidenceFile: null,
+    });
+  };
+
+  const handleSubmitAcceptance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!acceptanceContract) return;
+    const contractId = Number(acceptanceContract.id);
+    if (!contractId || Number.isNaN(contractId)) {
+      setApiNotice({ type: 'error', message: 'Hợp đồng không hợp lệ để tạo nghiệm thu' });
+      return;
+    }
+
+    setIsSubmittingAcceptance(true);
+    try {
+      const res = await createAcceptance({
+        contractId,
+        acceptanceCode: acceptanceForm.acceptanceCode.trim() || undefined,
+        acceptanceDate: acceptanceForm.acceptanceDate || undefined,
+        content: acceptanceForm.content.trim(),
+        result: acceptanceForm.result,
+        issues: acceptanceForm.issues.trim() || undefined,
+      });
+
+      if (res.success && res.data) {
+        if (acceptanceForm.evidenceFile) {
+          await uploadAcceptanceEvidence(res.data.id, acceptanceForm.evidenceFile);
+        }
+        setApiNotice({
+          type: 'success',
+          message: `Đã lập biên bản nghiệm thu cho hợp đồng ${acceptanceContract.code}!`,
+        });
+        setAcceptanceContract(null);
+        fetchAcceptanceList();
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: res.message || 'Không thể tạo biên bản nghiệm thu',
+        });
+      }
+    } catch {
+      setApiNotice({
+        type: 'error',
+        message: 'Lỗi kết nối Backend khi tạo biên bản nghiệm thu.',
+      });
+    } finally {
+      setIsSubmittingAcceptance(false);
+    }
+  };
+
+  const handleUploadEvidenceForRecord = async (acceptanceId: number, file: File) => {
+    try {
+      const res = await uploadAcceptanceEvidence(acceptanceId, file);
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: `Đã đính kèm tệp minh chứng "${file.name}"!`,
+        });
+        fetchAcceptanceList();
+      } else {
+        setApiNotice({ type: 'error', message: res.message || 'Tải minh chứng thất bại' });
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi tải tệp minh chứng!' });
+    }
+  };
+
   return (
     <CustomersContent
       onNavigate={onNavigate}
@@ -490,12 +601,16 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       onOpenDeleteCustomer={setDeletingCustomer}
       contracts={contracts}
       filteredContracts={filteredContracts}
+      acceptances={acceptances}
+      isLoadingAcceptances={isLoadingAcceptances}
       contractActiveTab={activeTab}
       onChangeContractTab={setActiveTab}
       contractSearchTerm={searchTerm}
       onChangeContractSearchTerm={setSearchTerm}
       onSelectContractForSign={setSelectedContractForSign}
       onOpenEditContract={handleOpenEditContract}
+      onOpenAcceptanceModal={handleOpenAcceptanceModal}
+      onUploadAcceptanceEvidence={handleUploadEvidenceForRecord}
       modalProps={{
         isCreateOpen: isCreateModalOpen,
         createForm,
@@ -526,6 +641,12 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
         onChangeContractEditForm: setEditForm,
         onCloseEditContract: () => setSelectedContractForEdit(null),
         onSubmitEditContract: handleSaveContractEdit,
+        acceptanceContract,
+        acceptanceForm,
+        onChangeAcceptanceForm: setAcceptanceForm,
+        onCloseAcceptance: () => setAcceptanceContract(null),
+        onSubmitAcceptance: handleSubmitAcceptance,
+        isSubmittingAcceptance,
       }}
     />
   );

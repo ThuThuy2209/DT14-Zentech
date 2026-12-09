@@ -31,6 +31,8 @@ export interface ContractItem {
   attachment?: string;
 }
 
+import type { AcceptanceResultType } from '../../constants/status.constant';
+
 export interface ContractEditForm {
   customerName: string;
   taxId: string;
@@ -38,4 +40,13 @@ export interface ContractEditForm {
   phone: string;
   email: string;
   service: string;
+}
+
+export interface AcceptanceFormState {
+  acceptanceCode: string;
+  acceptanceDate: string;
+  content: string;
+  result: AcceptanceResultType;
+  issues: string;
+  evidenceFile: File | null;
 }

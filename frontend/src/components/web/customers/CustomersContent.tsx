@@ -2,7 +2,9 @@
 import React from 'react';
 import { CheckCircle2, Plus, X, AlertCircle } from 'lucide-react';
 import type { CreateCustomerPayload, CustomerItem } from '../../../services/customerService';
+import type { AcceptanceRecordItem } from '../../../services/quoteService';
 import type {
+  AcceptanceFormState,
   ContractEditForm,
   ContractItem,
   CustomerApiNotice,
@@ -39,12 +41,16 @@ interface CustomersContentProps {
 
   contracts: ContractItem[];
   filteredContracts: ContractItem[];
+  acceptances: AcceptanceRecordItem[];
+  isLoadingAcceptances: boolean;
   contractActiveTab: string;
   onChangeContractTab: (tab: string) => void;
   contractSearchTerm: string;
   onChangeContractSearchTerm: (v: string) => void;
   onSelectContractForSign: (c: ContractItem) => void;
   onOpenEditContract: (c: ContractItem) => void;
+  onOpenAcceptanceModal: (c: ContractItem) => void;
+  onUploadAcceptanceEvidence: (acceptanceId: number, file: File) => void;
 
   modalProps: {
     isCreateOpen: boolean;
@@ -73,6 +79,12 @@ interface CustomersContentProps {
     onChangeContractEditForm: (form: ContractEditForm) => void;
     onCloseEditContract: () => void;
     onSubmitEditContract: (e: React.FormEvent) => void;
+    acceptanceContract: ContractItem | null;
+    acceptanceForm: AcceptanceFormState;
+    onChangeAcceptanceForm: (form: AcceptanceFormState) => void;
+    onCloseAcceptance: () => void;
+    onSubmitAcceptance: (e: React.FormEvent) => void;
+    isSubmittingAcceptance: boolean;
   };
 }
 
@@ -98,12 +110,16 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   onOpenDeleteCustomer,
   contracts,
   filteredContracts,
+  acceptances,
+  isLoadingAcceptances,
   contractActiveTab,
   onChangeContractTab,
   contractSearchTerm,
   onChangeContractSearchTerm,
   onSelectContractForSign,
   onOpenEditContract,
+  onOpenAcceptanceModal,
+  onUploadAcceptanceEvidence,
   modalProps,
 }) => {
   const isCustomersMode = mainViewMode === 'customers';
@@ -230,12 +246,16 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
         <ContractsTab
           contracts={contracts}
           filteredContracts={filteredContracts}
+          acceptances={acceptances}
+          isLoadingAcceptances={isLoadingAcceptances}
           activeTab={contractActiveTab}
           onChangeTab={onChangeContractTab}
           searchTerm={contractSearchTerm}
           onChangeSearchTerm={onChangeContractSearchTerm}
           onSelectForSign={onSelectContractForSign}
           onOpenEdit={onOpenEditContract}
+          onOpenAcceptanceModal={onOpenAcceptanceModal}
+          onUploadAcceptanceEvidence={onUploadAcceptanceEvidence}
         />
       )}
 

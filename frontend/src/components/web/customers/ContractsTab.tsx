@@ -9,31 +9,44 @@ import {
   Sparkles,
   FileSignature,
   Edit,
+  ClipboardCheck,
+  Upload,
 } from 'lucide-react';
 import type { ContractItem } from '../../../pages/customers/customers.types';
+import type { AcceptanceRecordItem } from '../../../services/quoteService';
+import { AcceptanceResult } from '../../../constants/status.constant';
 import { formatVND } from '../../../utils/format';
+import { formatVnDate } from '../../../utils/dateVn';
 import './ContractsTab.css';
 
 interface ContractsTabProps {
   contracts: ContractItem[];
   filteredContracts: ContractItem[];
+  acceptances: AcceptanceRecordItem[];
+  isLoadingAcceptances: boolean;
   activeTab: string;
   onChangeTab: (tab: string) => void;
   searchTerm: string;
   onChangeSearchTerm: (value: string) => void;
   onSelectForSign: (contract: ContractItem) => void;
   onOpenEdit: (contract: ContractItem) => void;
+  onOpenAcceptanceModal: (contract: ContractItem) => void;
+  onUploadAcceptanceEvidence: (acceptanceId: number, file: File) => void;
 }
 
 export const ContractsTab: React.FC<ContractsTabProps> = ({
   contracts,
   filteredContracts,
+  acceptances,
+  isLoadingAcceptances,
   activeTab,
   onChangeTab,
   searchTerm,
   onChangeSearchTerm,
   onSelectForSign,
   onOpenEdit,
+  onOpenAcceptanceModal,
+  onUploadAcceptanceEvidence,
 }) => {
   const statusTabs = [
     { key: 'tat_ca', label: 'Tất cả trạng thái', count: contracts.length },
@@ -261,8 +274,13 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
                           Ký số
                         </button>
                       ) : (
-                        <button type="button" className="ct-btn ct-btn--secondary ct-btn--sm">
-                          Chi tiết
+                        <button
+                          type="button"
+                          onClick={() => onOpenAcceptanceModal(c)}
+                          className="ct-btn ct-btn--secondary ct-btn--sm"
+                        >
+                          <ClipboardCheck className="w-3 h-3 text-emerald-600" />
+                          <span>Nghiệm thu</span>
                         </button>
                       )}
                     </div>
@@ -288,6 +306,113 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
               Tiếp
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Danh sách Hồ sơ Nghiệm thu từ Backend */}
+      <div className="ct-acc-card">
+        <div className="ct-acc-head">
+          <div>
+            <h3 className="ct-acc-title">Hồ sơ Nghiệm thu &amp; Bàn giao</h3>
+            <p className="ct-acc-sub">
+              Đồng bộ từ API /api/v1/acceptances • Tổng {acceptances.length} biên bản
+            </p>
+          </div>
+          {contracts[0] && (
+            <button
+              type="button"
+              onClick={() => onOpenAcceptanceModal(contracts[0]!)}
+              className="ct-btn ct-btn--primary ct-btn--sm"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              <span>Lập biên bản nghiệm thu</span>
+            </button>
+          )}
+        </div>
+
+        <div className="ct-table-scroll">
+          <table className="ct-table">
+            <thead>
+              <tr>
+                <th>MÃ NGHIỆM THU</th>
+                <th>HỢP ĐỒNG &amp; NỘI DUNG</th>
+                <th>NGÀY NGHIỆM THU</th>
+                <th>KẾT QUẢ</th>
+                <th className="ct-th-center">MINH CHỨNG ĐÍNH KÈM</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoadingAcceptances ? (
+                <tr>
+                  <td colSpan={5} className="ct-td-center">
+                    Đang tải hồ sơ nghiệm thu...
+                  </td>
+                </tr>
+              ) : acceptances.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="ct-td-center">
+                    Chưa có biên bản nghiệm thu nào trong hệ thống. Bấm &quot;Nghiệm thu&quot; trên
+                    một hợp đồng để tạo mới.
+                  </td>
+                </tr>
+              ) : (
+                acceptances.map((acc) => {
+                  const badgeClass =
+                    acc.result === AcceptanceResult.PASSED
+                      ? 'ct-acc-badge--passed'
+                      : acc.result === AcceptanceResult.NEED_FIX
+                        ? 'ct-acc-badge--fix'
+                        : 'ct-acc-badge--failed';
+                  const badgeText =
+                    acc.result === AcceptanceResult.PASSED
+                      ? 'Đạt (PASSED)'
+                      : acc.result === AcceptanceResult.NEED_FIX
+                        ? 'Cần sửa (NEED_FIX)'
+                        : 'Không đạt (FAILED)';
+
+                  return (
+                    <tr key={acc.id}>
+                      <td className="ct-code-cell">{acc.acceptanceCode}</td>
+                      <td>
+                        <p className="ct-company">
+                          {acc.contract?.contractCode || `HĐ #${acc.contractId}`}
+                          {acc.contract?.customer?.customerName
+                            ? ` • ${acc.contract.customer.customerName}`
+                            : ''}
+                        </p>
+                        <p className="ct-created-date">{acc.content}</p>
+                      </td>
+                      <td>{formatVnDate(acc.acceptanceDate || acc.createdAt)}</td>
+                      <td>
+                        <span className={`ct-acc-badge ${badgeClass}`}>{badgeText}</span>
+                      </td>
+                      <td className="ct-td-center">
+                        {acc.evidenceDocument ? (
+                          <span className="ct-acc-badge ct-acc-badge--passed">
+                            {acc.evidenceDocument.documentName}
+                          </span>
+                        ) : (
+                          <label className="ct-upload-label">
+                            <Upload className="w-3 h-3" />
+                            <span>Tải file minh chứng</span>
+                            <input
+                              type="file"
+                              className="hidden"
+                              accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) onUploadAcceptanceEvidence(acc.id, file);
+                              }}
+                            />
+                          </label>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

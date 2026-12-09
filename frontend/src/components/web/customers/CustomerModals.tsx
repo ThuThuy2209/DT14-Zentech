@@ -9,9 +9,15 @@ import {
   Edit,
   RefreshCw,
   AlertCircle,
+  ClipboardCheck,
 } from 'lucide-react';
 import type { CreateCustomerPayload, CustomerItem } from '../../../services/customerService';
-import type { ContractEditForm, ContractItem } from '../../../pages/customers/customers.types';
+import type {
+  AcceptanceFormState,
+  ContractEditForm,
+  ContractItem,
+} from '../../../pages/customers/customers.types';
+import { AcceptanceResult, type AcceptanceResultType } from '../../../constants/status.constant';
 import { formatVND } from '../../../utils/format';
 import './CustomerModals.css';
 
@@ -182,6 +188,13 @@ interface CustomerModalsProps {
   onChangeContractEditForm: (form: ContractEditForm) => void;
   onCloseEditContract: () => void;
   onSubmitEditContract: (e: React.FormEvent) => void;
+
+  acceptanceContract: ContractItem | null;
+  acceptanceForm: AcceptanceFormState;
+  onChangeAcceptanceForm: (form: AcceptanceFormState) => void;
+  onCloseAcceptance: () => void;
+  onSubmitAcceptance: (e: React.FormEvent) => void;
+  isSubmittingAcceptance: boolean;
 }
 
 export const CustomerModals: React.FC<CustomerModalsProps> = ({
@@ -211,6 +224,12 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
   onChangeContractEditForm,
   onCloseEditContract,
   onSubmitEditContract,
+  acceptanceContract,
+  acceptanceForm,
+  onChangeAcceptanceForm,
+  onCloseAcceptance,
+  onSubmitAcceptance,
+  isSubmittingAcceptance,
 }) => {
   return (
     <>
@@ -472,6 +491,134 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
                 </button>
                 <button type="submit" className="cm-btn cm-btn--primary">
                   Lưu thay đổi
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {acceptanceContract && (
+        <div className="cm-overlay">
+          <div className="cm-dialog cm-dialog--md">
+            <div className="cm-header">
+              <div className="cm-header-left">
+                <div className="cm-icon-box cm-icon-box--emerald-soft">
+                  <ClipboardCheck className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="cm-title">Lập biên bản nghiệm thu</h3>
+                  <p className="cm-subtitle">
+                    {acceptanceContract.code} • {acceptanceContract.customerName}
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={onCloseAcceptance} className="cm-close-btn">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={onSubmitAcceptance} className="cm-form">
+              <div className="cm-grid-2">
+                <div>
+                  <label className="cm-label">Mã biên bản (tùy chọn)</label>
+                  <input
+                    type="text"
+                    placeholder="VD: BB-NT-2026-01"
+                    value={acceptanceForm.acceptanceCode}
+                    onChange={(e) =>
+                      onChangeAcceptanceForm({ ...acceptanceForm, acceptanceCode: e.target.value })
+                    }
+                    className="cm-input cm-input--mono"
+                  />
+                </div>
+                <div>
+                  <label className="cm-label">Ngày nghiệm thu</label>
+                  <input
+                    type="date"
+                    value={acceptanceForm.acceptanceDate}
+                    onChange={(e) =>
+                      onChangeAcceptanceForm({ ...acceptanceForm, acceptanceDate: e.target.value })
+                    }
+                    className="cm-input"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="cm-label">
+                  Nội dung nghiệm thu <span className="cm-required">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={5}
+                  placeholder="VD: Nghiệm thu hoàn thành giai đoạn 1 bàn giao source code"
+                  value={acceptanceForm.content}
+                  onChange={(e) =>
+                    onChangeAcceptanceForm({ ...acceptanceForm, content: e.target.value })
+                  }
+                  className="cm-input"
+                />
+              </div>
+
+              <div className="cm-grid-2">
+                <div>
+                  <label className="cm-label">Kết quả nghiệm thu</label>
+                  <select
+                    value={acceptanceForm.result}
+                    onChange={(e) =>
+                      onChangeAcceptanceForm({
+                        ...acceptanceForm,
+                        result: e.target.value as AcceptanceResultType,
+                      })
+                    }
+                    className="cm-input"
+                  >
+                    <option value={AcceptanceResult.PASSED}>Đạt yêu cầu (PASSED)</option>
+                    <option value={AcceptanceResult.NEED_FIX}>Cần chỉnh sửa (NEED_FIX)</option>
+                    <option value={AcceptanceResult.FAILED}>Không đạt (FAILED)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="cm-label">Tệp minh chứng đính kèm</label>
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                    onChange={(e) =>
+                      onChangeAcceptanceForm({
+                        ...acceptanceForm,
+                        evidenceFile: e.target.files?.[0] || null,
+                      })
+                    }
+                    className="cm-input"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="cm-label">Ghi chú / Vấn đề tồn đọng (nếu có)</label>
+                <input
+                  type="text"
+                  placeholder="Ghi chú thêm..."
+                  value={acceptanceForm.issues}
+                  onChange={(e) =>
+                    onChangeAcceptanceForm({ ...acceptanceForm, issues: e.target.value })
+                  }
+                  className="cm-input"
+                />
+              </div>
+
+              <div className="cm-footer">
+                <button type="button" onClick={onCloseAcceptance} className="cm-btn cm-btn--outline">
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingAcceptance}
+                  className="cm-btn cm-btn--primary"
+                >
+                  {isSubmittingAcceptance ? 'Đang lưu...' : 'Lưu biên bản nghiệm thu'}
                 </button>
               </div>
             </form>

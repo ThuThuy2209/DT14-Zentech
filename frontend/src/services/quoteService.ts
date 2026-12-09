@@ -1,5 +1,6 @@
 import { get, post, patch, del, upload } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
+import type { AcceptanceResultType } from '../constants/status.constant';
 
 // ==========================================
 // 1. Interfaces Dịch vụ (Services)
@@ -71,13 +72,45 @@ export interface AcceptanceRecordItem {
   id: number;
   contractId: number;
   acceptanceCode: string;
-  acceptanceDate: string;
-  milestoneName: string;
-  percentage: number;
-  amount: number;
-  status: 'DRAFT' | 'PENDING' | 'ACCEPTED' | 'REJECTED' | string;
-  evidenceFilePath?: string | null;
+  acceptanceDate?: string | null;
+  content: string;
+  result: AcceptanceResultType | string;
+  issues?: string | null;
+  evidenceDocumentId?: number | null;
   createdAt: string;
+  contract?: {
+    id: number;
+    contractCode: string;
+    contractName?: string | null;
+    customer?: {
+      id: number;
+      customerName: string;
+    } | null;
+  } | null;
+  evidenceDocument?: {
+    id: number;
+    documentName: string;
+    filePath: string;
+    fileType?: string | null;
+  } | null;
+}
+
+export interface AcceptanceListResponse {
+  items: AcceptanceRecordItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface CreateAcceptancePayload {
+  contractId: number;
+  acceptanceCode?: string;
+  acceptanceDate?: string;
+  content: string;
+  result: AcceptanceResultType;
+  issues?: string;
+  evidenceDocumentId?: number;
 }
 
 // ==========================================
@@ -133,23 +166,35 @@ export async function convertQuoteToContract(id: number): Promise<ApiResponse<{ 
 // 6. API FUNCTIONS: Nghiệm thu (Acceptance)
 // ==========================================
 
-export async function getAcceptances(contractId?: number): Promise<ApiResponse<AcceptanceRecordItem[]>> {
-  const endpoint = contractId ? `/acceptances?contractId=${contractId}` : '/acceptances';
-  return get<AcceptanceRecordItem[]>(endpoint);
+export async function getAcceptances(params?: {
+  contractId?: number;
+  result?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ApiResponse<AcceptanceListResponse>> {
+  const query = new URLSearchParams();
+  if (params?.contractId) query.append('contractId', String(params.contractId));
+  if (params?.result) query.append('result', params.result);
+  if (params?.search) query.append('search', params.search);
+  if (params?.page) query.append('page', String(params.page));
+  if (params?.limit) query.append('limit', String(params.limit));
+
+  const qs = query.toString();
+  return get<AcceptanceListResponse>(qs ? `/acceptances?${qs}` : '/acceptances');
 }
 
-export async function createAcceptance(payload: {
-  contractId: number;
-  milestoneName: string;
-  percentage: number;
-  amount: number;
-  acceptanceDate: string;
-}): Promise<ApiResponse<AcceptanceRecordItem>> {
+export async function createAcceptance(
+  payload: CreateAcceptancePayload
+): Promise<ApiResponse<AcceptanceRecordItem>> {
   return post<AcceptanceRecordItem>('/acceptances', payload);
 }
 
-export async function uploadAcceptanceEvidence(acceptanceId: number, file: File): Promise<ApiResponse<any>> {
+export async function uploadAcceptanceEvidence(
+  acceptanceId: number,
+  file: File
+): Promise<ApiResponse<AcceptanceRecordItem>> {
   const formData = new FormData();
   formData.append('file', file);
-  return upload<any>(`/acceptances/${acceptanceId}/evidence`, formData);
+  return upload<AcceptanceRecordItem>(`/acceptances/${acceptanceId}/evidence`, formData);
 }
