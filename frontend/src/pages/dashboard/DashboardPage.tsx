@@ -9,10 +9,9 @@ import {
 import { getPurchaseInvoices, type PurchaseInvoiceItem } from '../../services/invoiceService';
 import { getContracts } from '../../services/contractService';
 import { getCustomers } from '../../services/customerService';
-import {
-  getLegalObligationPeriods,
-  type LegalObligationPeriodData,
-} from '../../services/legalService';
+import { getLegalObligationPeriods, type LegalObligationPeriodData } from '../../services/legalService';
+import { getReceivableSummary } from '../../services/receivableService';
+import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import {
   getDaysInMonth,
   getMondayStartOffset,
@@ -49,8 +48,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [bankAccounts, setBankAccounts] = useState<BankAccountItem[]>([]);
   const [totalBankBalance, setTotalBankBalance] = useState<number>(142000000);
   const [totalRevenue, setTotalRevenue] = useState<number>(85000000);
-  const [totalOverdueDebt] = useState<number>(18000000);
+  const [totalOverdueDebt, setTotalOverdueDebt] = useState<number>(18000000);
+  const [overdueDebtCount, setOverdueDebtCount] = useState<number>(1);
   const [needsReviewInvoices, setNeedsReviewInvoices] = useState<PurchaseInvoiceItem[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<ApprovalRequestItem[]>([]);
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
   const [expenseStats, setExpenseStats] = useState<ExpenseStatistics | null>(null);
   const [totalContractsCount, setTotalContractsCount] = useState<number>(6);
   const [totalCustomersCount, setTotalCustomersCount] = useState<number>(24);
@@ -63,15 +65,25 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [bankRes, invoiceRes, expenseRes, contractRes, customerRes, legalRes] =
-        await Promise.allSettled([
-          getBankAccounts(),
-          getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 10 }),
-          getExpenseStatistics(currentYear),
-          getContracts({ page: 1, limit: 20 }),
-          getCustomers({ page: 1, limit: 10 }),
-          getLegalObligationPeriods({ year: currentYear }),
-        ]);
+      const [
+        bankRes,
+        invoiceRes,
+        expenseRes,
+        contractRes,
+        customerRes,
+        legalRes,
+        receivableRes,
+        approvalRes,
+      ] = await Promise.allSettled([
+        getBankAccounts(),
+        getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 10 }),
+        getExpenseStatistics(currentYear),
+        getContracts({ page: 1, limit: 20 }),
+        getCustomers({ page: 1, limit: 10 }),
+        getLegalObligationPeriods({ year: currentYear }),
+        getReceivableSummary(),
+        getApprovals({ status: 'PENDING', page: 1, limit: 5 }),
+      ]);
 
       if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
         const accs = bankRes.value.data.items || [];
@@ -101,6 +113,30 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
       if (legalRes.status === 'fulfilled' && legalRes.value.success && legalRes.value.data) {
         setLegalPeriods(legalRes.value.data || []);
+      }
+
+      if (
+        receivableRes.status === 'fulfilled' &&
+        receivableRes.value.success &&
+        receivableRes.value.data
+      ) {
+        const summary = receivableRes.value.data;
+        const outstanding = Number(summary.totalOverdue || summary.totalOutstanding || 0);
+        if (outstanding > 0 || (summary.counts?.total ?? 0) > 0) {
+          setTotalOverdueDebt(outstanding);
+          setOverdueDebtCount(summary.counts?.overdueCount ?? 0);
+        }
+      }
+
+      if (
+        approvalRes.status === 'fulfilled' &&
+        approvalRes.value.success &&
+        approvalRes.value.data
+      ) {
+        setPendingApprovals(approvalRes.value.data.items || []);
+        setPendingApprovalsCount(
+          approvalRes.value.data.pendingCount ?? approvalRes.value.data.total ?? 0
+        );
       }
     } catch {
       // Fallback
@@ -171,7 +207,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       totalBankBalance={totalBankBalance}
       bankAccounts={bankAccounts}
       totalOverdueDebt={totalOverdueDebt}
+      overdueDebtCount={overdueDebtCount}
       needsReviewInvoices={needsReviewInvoices}
+      pendingApprovals={pendingApprovals}
+      pendingApprovalsCount={pendingApprovalsCount}
       totalCustomersCount={totalCustomersCount}
       expenseStats={expenseStats}
       legalPeriods={legalPeriods}

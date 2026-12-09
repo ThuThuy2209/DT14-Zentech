@@ -18,6 +18,7 @@ import {
 import type { BankAccountItem, ExpenseStatistics } from '../../../services/financeService';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import type { LegalObligationPeriodData } from '../../../services/legalService';
+import type { ApprovalRequestItem } from '../../../services/approvalService';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate, getDaysRemainingText, getQuarter } from '../../../utils/dateVn';
 import { MobileDashboardView } from '../../mobile/MobileDashboardView/MobileDashboardView';
@@ -51,7 +52,10 @@ interface DashboardContentProps {
   totalBankBalance: number;
   bankAccounts: BankAccountItem[];
   totalOverdueDebt: number;
+  overdueDebtCount?: number;
   needsReviewInvoices: PurchaseInvoiceItem[];
+  pendingApprovals?: ApprovalRequestItem[];
+  pendingApprovalsCount?: number;
   totalCustomersCount: number;
   expenseStats: ExpenseStatistics | null;
   legalPeriods: LegalObligationPeriodData[];
@@ -85,12 +89,18 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   totalBankBalance,
   bankAccounts,
   totalOverdueDebt,
+  overdueDebtCount = 1,
   needsReviewInvoices,
+  pendingApprovals = [],
+  pendingApprovalsCount = 0,
   totalCustomersCount,
   expenseStats,
   legalPeriods,
 }) => {
-  const pendingAiCount = needsReviewInvoices.length > 0 ? needsReviewInvoices.length : 3;
+  const realPendingTotal =
+    needsReviewInvoices.length + (pendingApprovalsCount || pendingApprovals.length);
+  const pendingAiCount = realPendingTotal > 0 ? realPendingTotal : 3;
+  const hasRealHitlItems = needsReviewInvoices.length > 0 || pendingApprovals.length > 0;
   const totalExp = expenseStats?.totalAmount || 0;
   const categoryItems = expenseStats?.categoryBreakdown || [];
   const upcomingLegal = legalPeriods.filter((p) => p.computedStatus !== 'COMPLETED').slice(0, 3);
@@ -418,7 +428,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                 {formatVND(totalOverdueDebt)}
               </span>
               <p className="mt-2 text-xs text-rose-600 font-medium">
-                1 khách hàng quá hạn 30 ngày
+                {overdueDebtCount > 0
+                  ? `${overdueDebtCount} khoản công nợ quá hạn`
+                  : 'Không có công nợ quá hạn'}
               </p>
             </div>
           </div>
@@ -469,68 +481,122 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               </div>
 
               <div className="divide-y divide-slate-100">
-                {needsReviewInvoices.length > 0 ? (
-                  needsReviewInvoices.slice(0, 3).map((inv) => (
-                    <div
-                      key={inv.id}
-                      className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3">
+                {hasRealHitlItems ? (
+                  <>
+                    {needsReviewInvoices.slice(0, 3).map((inv) => (
+                      <div
+                        key={`inv-${inv.id}`}
+                        className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div
+                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                              inv.duplicateStatus === 'DUPLICATE'
+                                ? 'bg-rose-50 text-rose-500'
+                                : 'bg-blue-50 text-blue-600'
+                            }`}
+                          >
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {inv.duplicateStatus === 'DUPLICATE' ? (
+                                <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
+                                  Khẩn cấp
+                                </span>
+                              ) : inv.buyerTaxStatus === 'MISMATCHED' ? (
+                                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                                  Sai MST
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                                  Cần duyệt
+                                </span>
+                              )}
+                              <span className="text-xs font-bold text-slate-900">
+                                Hóa đơn #{inv.invoiceNumber}
+                              </span>
+                              <span className="text-xs text-slate-400">• {inv.supplierName}</span>
+                            </div>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-xs font-semibold text-slate-700">
+                                {formatVND(inv.totalAmount)}
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                •{' '}
+                                {inv.duplicateStatus === 'DUPLICATE'
+                                  ? 'Phát hiện trùng số hóa đơn'
+                                  : inv.buyerTaxStatus === 'MISMATCHED'
+                                    ? 'Mã số thuế người mua không khớp'
+                                    : 'Cần đối soát điều khoản'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.('invoices')}
+                            className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold rounded-lg shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+                          >
+                            Kiểm tra &amp; Duyệt
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {pendingApprovals.slice(0, 3).map((apr) => {
+                      const targetTab =
+                        apr.approvalType === 'DEBT_REMINDER'
+                          ? 'debt-reminders'
+                          : apr.approvalType === 'CONTRACT'
+                            ? 'contracts'
+                            : apr.approvalType === 'TAX_DECLARATION'
+                              ? 'tax-declarations'
+                              : 'invoices';
+                      const typeLabel =
+                        apr.approvalType === 'DEBT_REMINDER'
+                          ? 'Nhắc nợ AI'
+                          : apr.approvalType === 'CONTRACT'
+                            ? 'Hợp đồng'
+                            : 'Đề xuất AI';
+                      return (
                         <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                            inv.duplicateStatus === 'DUPLICATE'
-                              ? 'bg-rose-50 text-rose-500'
-                              : 'bg-blue-50 text-blue-600'
-                          }`}
+                          key={`apr-${apr.id}`}
+                          className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {inv.duplicateStatus === 'DUPLICATE' ? (
-                              <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
-                                Khẩn cấp
-                              </span>
-                            ) : inv.buyerTaxStatus === 'MISMATCHED' ? (
-                              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
-                                Sai MST
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                                Cần duyệt
-                              </span>
-                            )}
-                            <span className="text-xs font-bold text-slate-900">
-                              Hóa đơn #{inv.invoiceNumber}
-                            </span>
-                            <span className="text-xs text-slate-400">• {inv.supplierName}</span>
+                          <div className="flex items-start gap-3">
+                            <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                              <Mail className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
+                                  {typeLabel}
+                                </span>
+                                <span className="text-xs font-bold text-slate-900">
+                                  {apr.title}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-500 mt-1 line-clamp-1">
+                                {apr.content || 'Bản nháp đang chờ bạn kiểm tra & phê duyệt'}
+                              </p>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2 mt-1">
-                            <span className="text-xs font-semibold text-slate-700">
-                              {formatVND(inv.totalAmount)}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              •{' '}
-                              {inv.duplicateStatus === 'DUPLICATE'
-                                ? 'Phát hiện trùng số hóa đơn'
-                                : inv.buyerTaxStatus === 'MISMATCHED'
-                                  ? 'Mã số thuế người mua không khớp'
-                                  : 'Cần đối soát điều khoản'}
-                            </span>
+                          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onNavigate?.(targetTab)}
+                              className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
+                            >
+                              {apr.approvalType === 'DEBT_REMINDER'
+                                ? 'Duyệt gửi email'
+                                : 'Xem & Duyệt'}
+                            </button>
                           </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onNavigate?.('invoices')}
-                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold rounded-lg shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
-                        >
-                          Kiểm tra &amp; Duyệt
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                      );
+                    })}
+                  </>
                 ) : (
                   <>
                     <div className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
