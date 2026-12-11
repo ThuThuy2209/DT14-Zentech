@@ -7,13 +7,38 @@ import {
   updatePurchaseInvoice,
   confirmPurchaseInvoice,
   rejectPurchaseInvoice,
+  getSalesInvoices,
+  createSalesInvoice,
+  issueSalesInvoice,
+  cancelSalesInvoice,
   type PurchaseInvoiceItem,
+  type SalesInvoiceItem,
   type UpdatePurchaseInvoicePayload,
 } from '../../services/invoiceService';
-import type { InvoiceApiNotice, InvoiceTabCounts, InvoiceTabKey } from './invoices.types';
+import { getCustomers, type CustomerItem } from '../../services/customerService';
+import { getContracts, type ContractItem as ApiContractItem } from '../../services/contractService';
+import { getTodayVnIso } from '../../utils/dateVn';
+import type {
+  InvoiceApiNotice,
+  InvoiceTabCounts,
+  InvoiceTabKey,
+  InvoiceViewMode,
+  SalesInvoiceFormState,
+} from './invoices.types';
 import { InvoicesContent } from '../../components/web/invoices/InvoicesContent';
 
+const INITIAL_SALES_FORM: SalesInvoiceFormState = {
+  customerId: '',
+  contractId: '',
+  invoiceNumber: '',
+  invoiceDate: getTodayVnIso(),
+  dueDate: '',
+  subtotal: '',
+  taxRate: '10',
+};
+
 export const InvoicesPage: React.FC = () => {
+  const [viewMode, setViewMode] = useState<InvoiceViewMode>('purchase');
   const [activeTab, setActiveTab] = useState<InvoiceTabKey>('NEEDS_REVIEW');
   const [invoicesList, setInvoicesList] = useState<PurchaseInvoiceItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -44,9 +69,134 @@ export const InvoicesPage: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // ================= State Hóa đơn bán ra (Sales Invoices) =================
+  const [salesInvoices, setSalesInvoices] = useState<SalesInvoiceItem[]>([]);
+  const [totalSalesInvoices, setTotalSalesInvoices] = useState<number>(0);
+  const [isLoadingSales, setIsLoadingSales] = useState<boolean>(false);
+  const [salesSearch, setSalesSearch] = useState<string>('');
+  const [salesStatusFilter, setSalesStatusFilter] = useState<string>('');
+  const [isSalesCreateOpen, setIsSalesCreateOpen] = useState<boolean>(false);
+  const [isSubmittingSalesCreate, setIsSubmittingSalesCreate] = useState<boolean>(false);
+  const [isProcessingSalesAction, setIsProcessingSalesAction] = useState<boolean>(false);
+  const [salesForm, setSalesForm] = useState<SalesInvoiceFormState>(INITIAL_SALES_FORM);
+  const [customers, setCustomers] = useState<CustomerItem[]>([]);
+  const [contracts, setContracts] = useState<ApiContractItem[]>([]);
+
   useEffect(() => {
     setPageInput(String(currentIndex + 1));
   }, [currentIndex]);
+
+  const fetchSalesInvoices = useCallback(async () => {
+    setIsLoadingSales(true);
+    try {
+      const res = await getSalesInvoices({
+        page: 1,
+        limit: 50,
+        search: salesSearch.trim() || undefined,
+        invoiceStatus: salesStatusFilter || undefined,
+      });
+      if (res.success && res.data) {
+        setSalesInvoices(res.data.items || []);
+        setTotalSalesInvoices(res.data.total ?? res.data.items?.length ?? 0);
+      }
+    } finally {
+      setIsLoadingSales(false);
+    }
+  }, [salesSearch, salesStatusFilter]);
+
+  useEffect(() => {
+    void fetchSalesInvoices();
+  }, [fetchSalesInvoices]);
+
+  useEffect(() => {
+    if (viewMode !== 'sales') return;
+    void getCustomers({ limit: 50 }).then((r) => {
+      if (r.success && r.data) setCustomers(r.data.items || []);
+    });
+    void getContracts({ page: 1, limit: 50 }).then((r) => {
+      if (r.success && r.data) setContracts(r.data.items || []);
+    });
+  }, [viewMode]);
+
+  const handleCreateSalesSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!salesForm.customerId || !salesForm.subtotal) return;
+
+    const subtotal = Number(salesForm.subtotal);
+    const taxRate = Number(salesForm.taxRate) || 0;
+    const taxAmount = Math.round((subtotal * taxRate) / 100);
+    const totalAmount = subtotal + taxAmount;
+
+    setIsSubmittingSalesCreate(true);
+    try {
+      const res = await createSalesInvoice({
+        customerId: Number(salesForm.customerId),
+        contractId: salesForm.contractId ? Number(salesForm.contractId) : undefined,
+        invoiceNumber: salesForm.invoiceNumber.trim() || undefined,
+        invoiceDate: salesForm.invoiceDate || undefined,
+        dueDate: salesForm.dueDate || undefined,
+        subtotal,
+        taxAmount,
+        totalAmount,
+      });
+
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: `Đã lập hóa đơn bán ra ${res.data?.invoiceNumber || ''} thành công!`,
+        });
+        setIsSalesCreateOpen(false);
+        setSalesForm({ ...INITIAL_SALES_FORM, invoiceDate: getTodayVnIso() });
+        void fetchSalesInvoices();
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: res.message || 'Không thể lập hóa đơn bán ra',
+        });
+      }
+    } finally {
+      setIsSubmittingSalesCreate(false);
+    }
+  };
+
+  const handleIssueSalesInvoice = async (inv: SalesInvoiceItem) => {
+    if (!window.confirm(`Phát hành chính thức hóa đơn ${inv.invoiceNumber}?`)) return;
+    setIsProcessingSalesAction(true);
+    try {
+      const res = await issueSalesInvoice(inv.id);
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: `Đã phát hành hóa đơn ${inv.invoiceNumber}!`,
+        });
+        void fetchSalesInvoices();
+      } else {
+        setApiNotice({ type: 'error', message: res.message || 'Phát hành thất bại' });
+      }
+    } finally {
+      setIsProcessingSalesAction(false);
+    }
+  };
+
+  const handleCancelSalesInvoice = async (inv: SalesInvoiceItem) => {
+    const reason = window.prompt(`Nhập lý do hủy hóa đơn ${inv.invoiceNumber}:`, 'Sai thông tin hóa đơn');
+    if (reason === null) return;
+    setIsProcessingSalesAction(true);
+    try {
+      const res = await cancelSalesInvoice(inv.id, reason.trim() || 'Hủy hóa đơn');
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: `Đã hủy hóa đơn ${inv.invoiceNumber}!`,
+        });
+        void fetchSalesInvoices();
+      } else {
+        setApiNotice({ type: 'error', message: res.message || 'Hủy hóa đơn thất bại' });
+      }
+    } finally {
+      setIsProcessingSalesAction(false);
+    }
+  };
 
   const fetchInvoices = useCallback(async (targetInvoiceId?: string, selectLast?: boolean) => {
     setIsLoading(true);
@@ -256,6 +406,8 @@ export const InvoicesPage: React.FC = () => {
 
   return (
     <InvoicesContent
+      viewMode={viewMode}
+      onChangeViewMode={setViewMode}
       fileInputRef={fileInputRef}
       onFileChange={handleFileChange}
       apiNotice={apiNotice}
@@ -293,6 +445,28 @@ export const InvoicesPage: React.FC = () => {
       onChangeEditForm={setEditForm}
       onCloseEdit={() => setEditingInvoice(null)}
       onSaveEdit={handleSaveEdit}
+      salesTabProps={{
+        salesInvoices,
+        totalSalesInvoices,
+        isLoading: isLoadingSales,
+        search: salesSearch,
+        onChangeSearch: setSalesSearch,
+        statusFilter: salesStatusFilter,
+        onChangeStatusFilter: setSalesStatusFilter,
+        onRefresh: () => void fetchSalesInvoices(),
+        onOpenCreate: () => setIsSalesCreateOpen(true),
+        onIssueInvoice: (inv) => void handleIssueSalesInvoice(inv),
+        onCancelInvoice: (inv) => void handleCancelSalesInvoice(inv),
+        isProcessing: isProcessingSalesAction,
+        isCreateOpen: isSalesCreateOpen,
+        onCloseCreate: () => setIsSalesCreateOpen(false),
+        form: salesForm,
+        onChangeForm: setSalesForm,
+        onSubmitCreate: (e) => void handleCreateSalesSubmit(e),
+        isSubmittingCreate: isSubmittingSalesCreate,
+        customers,
+        contracts,
+      }}
     />
   );
 };

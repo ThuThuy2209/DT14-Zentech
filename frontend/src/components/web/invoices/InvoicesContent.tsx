@@ -15,14 +15,29 @@ import {
   Mail,
   AlertCircle,
 } from 'lucide-react';
-import type { PurchaseInvoiceItem, UpdatePurchaseInvoicePayload } from '../../../services/invoiceService';
-import type { InvoiceApiNotice, InvoiceTabCounts, InvoiceTabKey } from '../../../pages/invoices/invoices.types';
+import type {
+  PurchaseInvoiceItem,
+  SalesInvoiceItem,
+  UpdatePurchaseInvoicePayload,
+} from '../../../services/invoiceService';
+import type { CustomerItem } from '../../../services/customerService';
+import type { ContractItem as ApiContractItem } from '../../../services/contractService';
+import type {
+  InvoiceApiNotice,
+  InvoiceTabCounts,
+  InvoiceTabKey,
+  InvoiceViewMode,
+  SalesInvoiceFormState,
+} from '../../../pages/invoices/invoices.types';
 import { InvoiceDocument } from './InvoiceDocument';
 import { InvoiceExtracted } from './InvoiceExtracted';
 import { InvoiceEditModal } from './InvoiceEditModal';
+import { SalesInvoicesTab } from './SalesInvoicesTab';
 import './InvoicesContent.css';
 
 interface InvoicesContentProps {
+  viewMode: InvoiceViewMode;
+  onChangeViewMode: (mode: InvoiceViewMode) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   apiNotice: InvoiceApiNotice | null;
@@ -55,9 +70,33 @@ interface InvoicesContentProps {
   onChangeEditForm: (form: UpdatePurchaseInvoicePayload) => void;
   onCloseEdit: () => void;
   onSaveEdit: (e: React.FormEvent) => void;
+  salesTabProps: {
+    salesInvoices: SalesInvoiceItem[];
+    totalSalesInvoices: number;
+    isLoading: boolean;
+    search: string;
+    onChangeSearch: (val: string) => void;
+    statusFilter: string;
+    onChangeStatusFilter: (val: string) => void;
+    onRefresh: () => void;
+    onOpenCreate: () => void;
+    onIssueInvoice: (inv: SalesInvoiceItem) => void;
+    onCancelInvoice: (inv: SalesInvoiceItem) => void;
+    isProcessing: boolean;
+    isCreateOpen: boolean;
+    onCloseCreate: () => void;
+    form: SalesInvoiceFormState;
+    onChangeForm: (next: SalesInvoiceFormState) => void;
+    onSubmitCreate: (e: React.FormEvent) => void;
+    isSubmittingCreate: boolean;
+    customers: CustomerItem[];
+    contracts: ApiContractItem[];
+  };
 }
 
 export const InvoicesContent: React.FC<InvoicesContentProps> = ({
+  viewMode,
+  onChangeViewMode,
   fileInputRef,
   onFileChange,
   apiNotice,
@@ -90,6 +129,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   onChangeEditForm,
   onCloseEdit,
   onSaveEdit,
+  salesTabProps,
 }) => {
   const tabsConfig = [
     { key: 'ALL' as const, label: 'Tất cả', count: tabCounts.all },
@@ -100,6 +140,32 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
 
   return (
     <div className="inv-page">
+      <div className="inv-mode-bar">
+        <div>
+          <div className="text-xs font-semibold text-slate-400 mb-1">
+            KẾ TOÁN / <span className="text-slate-700">Hóa đơn &amp; Chứng từ</span>
+          </div>
+          <h1 className="text-2xl font-bold text-slate-900">Hóa đơn &amp; Chứng từ</h1>
+        </div>
+
+        <div className="inv-mode-tabs">
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('purchase')}
+            className={`inv-mode-tab ${viewMode === 'purchase' ? 'inv-mode-tab--active' : ''}`}
+          >
+            Hóa đơn mua vào (OCR)
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeViewMode('sales')}
+            className={`inv-mode-tab ${viewMode === 'sales' ? 'inv-mode-tab--active' : ''}`}
+          >
+            Hóa đơn bán ra ({salesTabProps.totalSalesInvoices})
+          </button>
+        </div>
+      </div>
+
       <input
         ref={fileInputRef}
         type="file"
@@ -129,6 +195,11 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
           </button>
         </div>
       )}
+
+      {viewMode === 'sales' ? (
+        <SalesInvoicesTab {...salesTabProps} />
+      ) : (
+        <>
 
       {/* 1. Vùng Upload kéo thả */}
       <div className="inv-upload-dropzone">
@@ -335,6 +406,8 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
         onSubmit={onSaveEdit}
         isProcessingAction={isProcessingAction}
       />
+        </>
+      )}
     </div>
   );
 };

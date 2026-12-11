@@ -1,0 +1,383 @@
+// src/components/web/invoices/SalesInvoicesTab.tsx
+import React from 'react';
+import { Plus, RefreshCw, Search, Send, XCircle } from 'lucide-react';
+import type { SalesInvoiceItem } from '../../../services/invoiceService';
+import type { CustomerItem } from '../../../services/customerService';
+import type { ContractItem as ApiContractItem } from '../../../services/contractService';
+import type { SalesInvoiceFormState } from '../../../pages/invoices/invoices.types';
+import { SalesInvoiceStatus } from '../../../constants/status.constant';
+import { formatVND } from '../../../utils/format';
+import { formatVnDate } from '../../../utils/dateVn';
+import { Button, Modal } from '../../common';
+import './SalesInvoicesTab.css';
+
+interface SalesInvoicesTabProps {
+  salesInvoices: SalesInvoiceItem[];
+  totalSalesInvoices: number;
+  isLoading: boolean;
+  search: string;
+  onChangeSearch: (val: string) => void;
+  statusFilter: string;
+  onChangeStatusFilter: (val: string) => void;
+  onRefresh: () => void;
+  onOpenCreate: () => void;
+  onIssueInvoice: (inv: SalesInvoiceItem) => void;
+  onCancelInvoice: (inv: SalesInvoiceItem) => void;
+  isProcessing: boolean;
+
+  isCreateOpen: boolean;
+  onCloseCreate: () => void;
+  form: SalesInvoiceFormState;
+  onChangeForm: (next: SalesInvoiceFormState) => void;
+  onSubmitCreate: (e: React.FormEvent) => void;
+  isSubmittingCreate: boolean;
+  customers: CustomerItem[];
+  contracts: ApiContractItem[];
+}
+
+export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
+  salesInvoices,
+  totalSalesInvoices,
+  isLoading,
+  search,
+  onChangeSearch,
+  statusFilter,
+  onChangeStatusFilter,
+  onRefresh,
+  onOpenCreate,
+  onIssueInvoice,
+  onCancelInvoice,
+  isProcessing,
+  isCreateOpen,
+  onCloseCreate,
+  form,
+  onChangeForm,
+  onSubmitCreate,
+  isSubmittingCreate,
+  customers,
+  contracts,
+}) => {
+  const totalSalesAmount = salesInvoices
+    .filter((i) => i.invoiceStatus !== SalesInvoiceStatus.CANCELLED)
+    .reduce((sum, i) => sum + Number(i.totalAmount || 0), 0);
+  const totalOutstanding = salesInvoices
+    .filter((i) => i.invoiceStatus !== SalesInvoiceStatus.CANCELLED)
+    .reduce((sum, i) => sum + Number(i.outstandingAmount || 0), 0);
+
+  const subtotalNum = Number(form.subtotal) || 0;
+  const taxRateNum = Number(form.taxRate) || 0;
+  const computedTax = Math.round((subtotalNum * taxRateNum) / 100);
+  const computedTotal = subtotalNum + computedTax;
+
+  return (
+    <div className="si-wrap">
+      <div className="si-kpi-grid">
+        <div className="si-kpi-card si-kpi-card--blue">
+          <div className="si-kpi-label">Tổng hóa đơn bán ra</div>
+          <div className="si-kpi-val">{totalSalesInvoices} hóa đơn</div>
+        </div>
+        <div className="si-kpi-card si-kpi-card--green">
+          <div className="si-kpi-label">Tổng doanh thu xuất hóa đơn</div>
+          <div className="si-kpi-val">{formatVND(totalSalesAmount)}</div>
+        </div>
+        <div className="si-kpi-card si-kpi-card--amber">
+          <div className="si-kpi-label">Còn phải thu từ khách hàng</div>
+          <div className="si-kpi-val">{formatVND(totalOutstanding)}</div>
+        </div>
+      </div>
+
+      <div className="si-card">
+        <div className="si-toolbar">
+          <div className="si-toolbar-left">
+            <div className="si-search-wrap">
+              <Search className="si-search-icon" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => onChangeSearch(e.target.value)}
+                placeholder="Tìm số hóa đơn, tên khách hàng..."
+                className="si-search-input"
+              />
+            </div>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => onChangeStatusFilter(e.target.value)}
+              className="si-select"
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value={SalesInvoiceStatus.DRAFT}>Nháp (DRAFT)</option>
+              <option value={SalesInvoiceStatus.ISSUED}>Đã phát hành (ISSUED)</option>
+              <option value={SalesInvoiceStatus.PARTIALLY_PAID}>Thu một phần</option>
+              <option value={SalesInvoiceStatus.PAID}>Đã thu đủ (PAID)</option>
+              <option value={SalesInvoiceStatus.CANCELLED}>Đã hủy (CANCELLED)</option>
+            </select>
+          </div>
+
+          <div className="si-toolbar-right">
+            <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Làm mới</span>
+            </Button>
+            <Button variant="primary" onClick={onOpenCreate}>
+              <Plus className="w-4 h-4" />
+              <span>Lập hóa đơn bán ra</span>
+            </Button>
+          </div>
+        </div>
+
+        <div className="si-table-wrap">
+          <table className="si-table">
+            <thead className="si-thead">
+              <tr>
+                <th>Số hóa đơn</th>
+                <th>Khách hàng &amp; Hợp đồng</th>
+                <th>Ngày lập / Hạn TT</th>
+                <th className="si-right">Tổng thanh toán</th>
+                <th className="si-right">Còn phải thu</th>
+                <th className="si-center">Trạng thái</th>
+                <th className="si-center">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="si-tbody">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={7} className="si-empty">
+                    Đang tải danh sách hóa đơn bán ra...
+                  </td>
+                </tr>
+              ) : salesInvoices.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="si-empty">
+                    Chưa có hóa đơn bán ra nào. Bấm &quot;Lập hóa đơn bán ra&quot; để tạo mới hoặc
+                    xuất từ biên bản nghiệm thu đạt.
+                  </td>
+                </tr>
+              ) : (
+                salesInvoices.map((inv) => {
+                  const statusBadgeClass =
+                    inv.invoiceStatus === SalesInvoiceStatus.PAID
+                      ? 'si-badge--paid'
+                      : inv.invoiceStatus === SalesInvoiceStatus.CANCELLED
+                        ? 'si-badge--cancelled'
+                        : inv.invoiceStatus === SalesInvoiceStatus.DRAFT
+                          ? 'si-badge--draft'
+                          : 'si-badge--issued';
+
+                  return (
+                    <tr key={inv.id}>
+                      <td>
+                        <div className="si-code">{inv.invoiceNumber}</div>
+                        {inv.acceptanceRecord && (
+                          <div className="si-sub">NT: {inv.acceptanceRecord.acceptanceCode}</div>
+                        )}
+                      </td>
+                      <td>
+                        <div className="font-semibold text-slate-900">
+                          {inv.customer?.customerName || `Khách hàng #${inv.customerId}`}
+                        </div>
+                        <div className="si-sub">
+                          {inv.contract
+                            ? `HĐ: ${inv.contract.contractCode}`
+                            : inv.customer?.taxCode
+                              ? `MST: ${inv.customer.taxCode}`
+                              : 'Xuất trực tiếp'}
+                        </div>
+                      </td>
+                      <td>
+                        <div>{formatVnDate(inv.invoiceDate)}</div>
+                        <div className="si-sub">
+                          Hạn: {inv.dueDate ? formatVnDate(inv.dueDate) : '—'}
+                        </div>
+                      </td>
+                      <td className="si-right font-bold text-slate-900">
+                        {formatVND(Number(inv.totalAmount || 0))}
+                        <div className="si-sub font-normal">
+                          VAT: {formatVND(Number(inv.taxAmount || 0))}
+                        </div>
+                      </td>
+                      <td className="si-right font-bold text-rose-600">
+                        {formatVND(Number(inv.outstandingAmount || 0))}
+                      </td>
+                      <td className="si-center">
+                        <span className={`si-badge ${statusBadgeClass}`}>{inv.invoiceStatus}</span>
+                      </td>
+                      <td className="si-center">
+                        <div className="si-actions">
+                          {inv.invoiceStatus === SalesInvoiceStatus.DRAFT && (
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => onIssueInvoice(inv)}
+                              className="si-action-btn si-action-btn--issue"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>Phát hành</span>
+                            </button>
+                          )}
+                          {inv.invoiceStatus !== SalesInvoiceStatus.CANCELLED &&
+                            inv.invoiceStatus !== SalesInvoiceStatus.PAID && (
+                              <button
+                                type="button"
+                                disabled={isProcessing}
+                                onClick={() => onCancelInvoice(inv)}
+                                className="si-action-btn si-action-btn--cancel"
+                              >
+                                <XCircle className="w-3 h-3" />
+                                <span>Hủy</span>
+                              </button>
+                            )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <Modal
+        isOpen={isCreateOpen}
+        onClose={onCloseCreate}
+        title="Lập hóa đơn bán ra mới"
+        subtitle="Xuất hóa đơn GTGT đầu ra và tự động cập nhật theo dõi công nợ khi phát hành"
+      >
+        <form onSubmit={onSubmitCreate} className="si-form">
+          <div className="si-grid-2">
+            <div>
+              <label className="si-label">
+                Khách hàng <span className="si-req">*</span>
+              </label>
+              <select
+                required
+                value={form.customerId}
+                onChange={(e) => onChangeForm({ ...form, customerId: e.target.value })}
+                className="si-input"
+              >
+                <option value="">-- Chọn khách hàng --</option>
+                {customers.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.customerName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="si-label">Hợp đồng liên kết (tùy chọn)</label>
+              <select
+                value={form.contractId}
+                onChange={(e) => {
+                  const nextContract = contracts.find((ct) => String(ct.id) === e.target.value);
+                  onChangeForm({
+                    ...form,
+                    contractId: e.target.value,
+                    customerId: nextContract?.customerId
+                      ? String(nextContract.customerId)
+                      : form.customerId,
+                    subtotal:
+                      nextContract && !form.subtotal
+                        ? String(Number(nextContract.contractValue) || '')
+                        : form.subtotal,
+                  });
+                }}
+                className="si-input"
+              >
+                <option value="">-- Không gắn hợp đồng --</option>
+                {contracts.map((ct) => (
+                  <option key={ct.id} value={ct.id}>
+                    {ct.contractCode} • {ct.contractName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="si-grid-2">
+            <div>
+              <label className="si-label">Số hóa đơn (để trống để tự sinh)</label>
+              <input
+                type="text"
+                placeholder="VD: HD-202612-0001"
+                value={form.invoiceNumber}
+                onChange={(e) => onChangeForm({ ...form, invoiceNumber: e.target.value })}
+                className="si-input"
+              />
+            </div>
+
+            <div>
+              <label className="si-label">Thuế suất GTGT (%)</label>
+              <select
+                value={form.taxRate}
+                onChange={(e) => onChangeForm({ ...form, taxRate: e.target.value })}
+                className="si-input"
+              >
+                <option value="10">10%</option>
+                <option value="8">8%</option>
+                <option value="0">0%</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="si-grid-2">
+            <div>
+              <label className="si-label">Ngày lập hóa đơn</label>
+              <input
+                type="date"
+                value={form.invoiceDate}
+                onChange={(e) => onChangeForm({ ...form, invoiceDate: e.target.value })}
+                className="si-input"
+              />
+            </div>
+
+            <div>
+              <label className="si-label">Hạn thanh toán</label>
+              <input
+                type="date"
+                value={form.dueDate}
+                onChange={(e) => onChangeForm({ ...form, dueDate: e.target.value })}
+                className="si-input"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="si-label">
+              Tiền trước thuế (VNĐ) <span className="si-req">*</span>
+            </label>
+            <input
+              type="number"
+              required
+              min={1000}
+              step={1000}
+              placeholder="Ví dụ: 10000000"
+              value={form.subtotal}
+              onChange={(e) => onChangeForm({ ...form, subtotal: e.target.value })}
+              className="si-input"
+            />
+          </div>
+
+          <div className="si-total-preview">
+            <span>
+              VAT ({taxRateNum}%): <strong>{formatVND(computedTax)}</strong>
+            </span>
+            <span>
+              Tổng thanh toán: <strong>{formatVND(computedTotal)}</strong>
+            </span>
+          </div>
+
+          <div className="si-modal-footer">
+            <Button variant="secondary" onClick={onCloseCreate}>
+              Hủy bỏ
+            </Button>
+            <Button type="submit" variant="primary" isLoading={isSubmittingCreate}>
+              {isSubmittingCreate ? 'Đang tạo...' : 'Tạo hóa đơn nháp'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};
