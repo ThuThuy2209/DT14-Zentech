@@ -65,3 +65,65 @@ export const patch = <T = any>(endpoint: string, body?: any) => request<T>(endpo
 export const put = <T = any>(endpoint: string, body?: any) => request<T>(endpoint, { method: 'PUT', body: body ? JSON.stringify(body) : undefined });
 export const del = <T = any>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' });
 export const upload = <T = any>(endpoint: string, formData: FormData) => request<T>(endpoint, { method: 'POST', body: formData });
+
+/**
+ * Tải tệp nhị phân (.xlsx, .pdf, ...) kèm token xác thực và tự động kích hoạt tải xuống
+ */
+export async function downloadBlob(
+  endpoint: string,
+  defaultFilename: string
+): Promise<ApiResponse<{ filename: string }>> {
+  const token = localStorage.getItem('accessToken');
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${API_BASE_URL}${cleanEndpoint}`;
+
+  try {
+    const response = await fetch(url, { method: 'GET', headers });
+
+    if (!response.ok) {
+      let message = `Không thể tải tệp (${response.status})`;
+      try {
+        const errData = await response.json();
+        if (errData?.message) message = errData.message;
+      } catch {
+        // Phản hồi lỗi không phải JSON
+      }
+      return {
+        success: false,
+        message,
+        errorCode: `HTTP_${response.status}`,
+      };
+    }
+
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const filenameMatch = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+    const filename = filenameMatch?.[1] ? decodeURIComponent(filenameMatch[1]) : defaultFilename;
+
+    const blob = await response.blob();
+    const blobUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(blobUrl);
+
+    return {
+      success: true,
+      message: `Đã xuất tệp ${filename} thành công!`,
+      data: { filename },
+    };
+  } catch {
+    return {
+      success: false,
+      message: 'Không thể kết nối tới máy chủ để tải báo cáo.',
+      errorCode: 'NETWORK_ERROR',
+    };
+  }
+}
