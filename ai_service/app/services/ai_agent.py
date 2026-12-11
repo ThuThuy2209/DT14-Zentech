@@ -1,9 +1,11 @@
 """Dịch vụ lõi AI Agent: bóc tách hóa đơn, soạn email nhắc nợ, hỏi đáp pháp lý và tóm tắt tài chính tuần."""
 
+import hashlib
 import json
 import os
 import re
 import time
+from collections import OrderedDict
 from typing import Optional
 
 # Bắt buộc sử dụng endpoint v1beta cho Gemini API để hỗ trợ generateContent và JSON Schema
@@ -29,6 +31,31 @@ from app.schemas.agent import (
 )
 
 _clients: dict[str, "genai.Client"] = {}
+_GEMINI_CACHE_MAX_SIZE = 200
+_gemini_response_cache: "OrderedDict[str, str]" = OrderedDict()
+
+
+def _make_cache_key(prompt: str, response_schema, temperature: float) -> str:
+    """Tạo khóa băm SHA-256 duy nhất cho bộ nhớ đệm phản hồi Gemini."""
+    schema_name = getattr(response_schema, "__name__", str(response_schema))
+    raw = f"{schema_name}|{temperature}|{prompt}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _get_cached_response(cache_key: str) -> Optional[str]:
+    """Lấy phản hồi từ bộ nhớ đệm LRU (nếu có) và cập nhật thứ tự sử dụng gần nhất."""
+    if cache_key in _gemini_response_cache:
+        _gemini_response_cache.move_to_end(cache_key)
+        return _gemini_response_cache[cache_key]
+    return None
+
+
+def _set_cached_response(cache_key: str, value: str) -> None:
+    """Lưu phản hồi sạch vào bộ nhớ đệm LRU với giới hạn dung lượng an toàn."""
+    _gemini_response_cache[cache_key] = value
+    _gemini_response_cache.move_to_end(cache_key)
+    while len(_gemini_response_cache) > _GEMINI_CACHE_MAX_SIZE:
+        _gemini_response_cache.popitem(last=False)
 
 
 def _get_api_keys() -> list[str]:
@@ -90,10 +117,16 @@ def _call_gemini_structured(
 ) -> Optional[str]:
     """
     Gọi Gemini API tối ưu cho Free Tier:
+    - Kiểm tra bộ nhớ đệm LRU trước để không tốn quota cho yêu cầu trùng lặp.
     - Hỗ trợ xoay vòng nhiều API key (cách nhau bằng dấu phẩy trong GEMINI_API_KEY).
     - Tự động retry 1 lần (chờ 0.8s) khi gặp lỗi quá tải tạm thời 503 UNAVAILABLE.
     - Tự động chuyển sang danh sách model dự phòng trước khi fallback về offline.
     """
+    cache_key = _make_cache_key(prompt, response_schema, temperature)
+    cached_value = _get_cached_response(cache_key)
+    if cached_value is not None:
+        return cached_value
+
     api_keys = _get_api_keys()
     if not api_keys:
         return None
@@ -123,7 +156,9 @@ def _call_gemini_structured(
                         ),
                     )
                     if response and response.text:
-                        return clean_json_response(response.text)
+                        cleaned = clean_json_response(response.text)
+                        _set_cached_response(cache_key, cleaned)
+                        return cleaned
                     break
                 except Exception as api_err:
                     err_str = str(api_err)
