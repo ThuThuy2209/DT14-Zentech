@@ -1,0 +1,257 @@
+/* src/components/web/documents/DocumentsContent.css */
+
+.doc-toolbar-extra {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 12px 16px 0;
+  gap: 8px;
+}
+
+.doc-table-wrap {
+  overflow-x: auto;
+}
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.doc-table thead th {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.doc-table tbody tr {
+  border-bottom: 1px solid #f1f5f9;
+  transition: background-color 0.15s ease;
+}
+
+.doc-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.doc-table tbody td {
+  padding: 12px 16px;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.doc-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.doc-file-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background-color: #eff6ff;
+  color: #2563eb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.doc-name-text {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.doc-sub-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.doc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
+.doc-badge--blue {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+}
+
+.doc-badge--emerald {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.doc-badge--amber {
+  background-color: #fffbeb;
+  color: #b45309;
+}
+
+.doc-badge--purple {
+  background-color: #f5f3ff;
+  color: #6d28d9;
+}
+
+.doc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.doc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.doc-icon-btn:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.doc-icon-btn--blue {
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  background-color: #eff6ff;
+}
+
+.doc-icon-btn--blue:hover:not(:disabled) {
+  background-color: #dbeafe;
+}
+
+.doc-icon-btn--danger {
+  color: #be123c;
+  border-color: #fecdd3;
+  background-color: #fff1f2;
+}
+
+.doc-icon-btn--danger:hover:not(:disabled) {
+  background-color: #ffe4e6;
+}
+
+.doc-empty-cell {
+  padding: 40px 16px !important;
+  text-align: center;
+  color: #94a3b8;
+}
+
+.doc-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.doc-page-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.doc-page-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.doc-page-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.doc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.doc-field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.doc-input,
+.doc-select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #0f172a;
+  background-color: #ffffff;
+  outline: none;
+}
+
+.doc-input:focus,
+.doc-select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.doc-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px 16px;
+  border: 1px dashed #93c5fd;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  cursor: pointer;
+  text-align: center;
+  font-size: 12px;
+  color: #475569;
+  transition: background-color 0.15s ease;
+}
+
+.doc-dropzone:hover {
+  background-color: #eff6ff;
+}
+
+.doc-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.doc-confirm-text {
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.5;
+  margin: 0 0 16px;
+}
