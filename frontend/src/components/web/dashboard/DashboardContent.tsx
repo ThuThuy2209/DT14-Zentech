@@ -113,7 +113,24 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   return (
     <>
       <div className="block md:hidden">
-        <MobileDashboardView onNavigate={onNavigate} />
+        <MobileDashboardView
+          onNavigate={onNavigate}
+          representativeName={representativeName}
+          isLoading={isLoading}
+          onRefresh={onRefresh}
+          totalRevenue={totalRevenue}
+          totalContractsCount={totalContractsCount}
+          totalBankBalance={totalBankBalance}
+          bankAccountsCount={bankAccounts.length}
+          totalOverdueDebt={totalOverdueDebt}
+          overdueDebtCount={overdueDebtCount}
+          needsReviewInvoices={needsReviewInvoices}
+          pendingApprovals={pendingApprovals}
+          pendingApprovalsCount={pendingApprovalsCount}
+          totalCustomersCount={totalCustomersCount}
+          expenseStats={expenseStats}
+          legalPeriods={legalPeriods}
+        />
       </div>
 
       <div className="hidden md:block space-y-6">
