@@ -1,3 +1,5 @@
+"""Điểm khởi chạy chính của phân hệ AI Service (FastAPI) - DT14 OPC SmartOffice."""
+
 import sys
 from pathlib import Path
 
@@ -60,6 +62,7 @@ app.include_router(agent_router, prefix=settings.API_V1_STR)
 
 @app.get("/", tags=["System"])
 def root():
+    """Trả về thông tin tổng quan và đường dẫn tài liệu Swagger của AI Service."""
     return {
         "success": True,
         "message": "DT14 - AI Service đang hoạt động",
@@ -74,12 +77,14 @@ def root():
 
 @app.get("/health", tags=["System"])
 def health_check():
+    """Endpoint kiểm tra trạng thái sống (Health Check) của AI Service."""
     return {"status": "ok", "service": "ai_service", "port": settings.PORT}
 
 
-# Global Exception Handler đảm bảo mọi lỗi 500 bất ngờ đều tuân thủ chuẩn format chung
+# Bộ xử lý ngoại lệ toàn cục đảm bảo mọi lỗi 500 đều tuân thủ chuẩn JSON chung
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    """Bắt các lỗi không mong muốn ở mức ứng dụng và trả về JSON theo chuẩn hệ thống."""
     return JSONResponse(
         status_code=500,
         content={

@@ -1,6 +1,9 @@
+"""Dịch vụ lõi AI Agent: bóc tách hóa đơn, soạn email nhắc nợ, hỏi đáp pháp lý và tóm tắt tài chính tuần."""
+
 import json
 import os
 import re
+import time
 from typing import Optional
 
 # Bắt buộc sử dụng endpoint v1beta cho Gemini API để hỗ trợ generateContent và JSON Schema
@@ -25,26 +28,32 @@ from app.schemas.agent import (
     WeeklySummaryResponseData,
 )
 
-_client = None
+_clients: dict[str, "genai.Client"] = {}
 
 
-def get_genai_client() -> "genai.Client":
+def _get_api_keys() -> list[str]:
+    """Đọc danh sách GEMINI_API_KEY (hỗ trợ nhiều key cách nhau bởi dấu phẩy cho Free Tier)."""
+    raw_keys = settings.GEMINI_API_KEY.strip() or os.environ.get("GEMINI_API_KEY", "").strip()
+    return [k.strip() for k in raw_keys.split(",") if k.strip()]
+
+
+def get_genai_client(api_key: Optional[str] = None) -> "genai.Client":
     """
     Khởi tạo lười (lazy load) client Gemini API để tránh crash app khi chưa có API key.
     Chỉ định api_version='v1beta' để hỗ trợ generateContent và Structured JSON Output.
     """
-    global _client
-    api_key = settings.GEMINI_API_KEY.strip() or os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
+    keys = _get_api_keys()
+    selected_key = (api_key or "").strip() or (keys[0] if keys else "")
+    if not selected_key:
         raise ValueError(
             "GEMINI_API_KEY chưa được cấu hình. Vui lòng thêm API Key vào file ai_service/.env"
         )
-    if _client is None:
-        _client = genai.Client(
-            api_key=api_key,
+    if selected_key not in _clients:
+        _clients[selected_key] = genai.Client(
+            api_key=selected_key,
             http_options=types.HttpOptions(api_version="v1beta"),
         )
-    return _client
+    return _clients[selected_key]
 
 
 def clean_json_response(text: str) -> str:
@@ -65,13 +74,13 @@ def clean_json_response(text: str) -> str:
 
 def _is_offline_mode(allow_mock: bool = False) -> bool:
     """Kiểm tra xem dịch vụ có đang chạy ở chế độ offline/mock hoặc thiếu Gemini API key hay không."""
-    api_key = settings.GEMINI_API_KEY.strip() or os.environ.get("GEMINI_API_KEY", "").strip()
+    keys = _get_api_keys()
     is_mock_enabled = (
         allow_mock
         or settings.USE_MOCK_AI
         or os.environ.get("USE_MOCK_AI", "false").lower() == "true"
     )
-    return not api_key or is_mock_enabled or genai is None or types is None
+    return not keys or is_mock_enabled or genai is None or types is None
 
 
 def _call_gemini_structured(
@@ -79,30 +88,56 @@ def _call_gemini_structured(
     response_schema,
     temperature: float = 0.2,
 ) -> Optional[str]:
-    """Gọi Gemini API với danh sách model dự phòng, trả về chuỗi JSON sạch hoặc None nếu thất bại."""
+    """
+    Gọi Gemini API tối ưu cho Free Tier:
+    - Hỗ trợ xoay vòng nhiều API key (cách nhau bằng dấu phẩy trong GEMINI_API_KEY).
+    - Tự động retry 1 lần (chờ 0.8s) khi gặp lỗi quá tải tạm thời 503 UNAVAILABLE.
+    - Tự động chuyển sang danh sách model dự phòng trước khi fallback về offline.
+    """
+    api_keys = _get_api_keys()
+    if not api_keys:
+        return None
+
     models_to_try = list(
-        dict.fromkeys([settings.DEFAULT_LLM_MODEL, "gemini-2.5-flash"])
+        dict.fromkeys([settings.DEFAULT_LLM_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"])
     )
-    try:
-        client = get_genai_client()
+
+    for key_idx, key in enumerate(api_keys, start=1):
+        try:
+            client = get_genai_client(api_key=key)
+        except Exception as init_err:
+            print(f"[AI Agent] Không thể khởi tạo Gemini client #{key_idx}: {init_err}")
+            continue
+
+        quota_exceeded = False
         for model_name in models_to_try:
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        response_schema=response_schema,
-                        temperature=temperature,
-                    ),
-                )
-                if response and response.text:
-                    return clean_json_response(response.text)
-            except Exception as api_err:
-                print(f"[AI Agent] Model '{model_name}' báo lỗi: {api_err}")
-                continue
-    except Exception as init_err:
-        print(f"[AI Agent] Không thể khởi tạo Gemini client: {init_err}")
+            for attempt in range(2):
+                try:
+                    response = client.models.generate_content(
+                        model=model_name,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_schema=response_schema,
+                            temperature=temperature,
+                        ),
+                    )
+                    if response and response.text:
+                        return clean_json_response(response.text)
+                    break
+                except Exception as api_err:
+                    err_str = str(api_err)
+                    print(f"[AI Agent] Key #{key_idx} | Model '{model_name}' (lần {attempt + 1}) báo lỗi: {api_err}")
+                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                        quota_exceeded = True
+                        break
+                    if ("503" in err_str or "UNAVAILABLE" in err_str) and attempt == 0:
+                        time.sleep(0.8)
+                        continue
+                    break
+            if quota_exceeded:
+                break
+
     return None
 
 
@@ -412,7 +447,7 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
         )
 
     # 2. Câu hỏi về Thuế, Bảo hiểm xã hội đến hạn
-    elif any(k in q for k in ["bảo hiểm", "bhxh", "thuế đến hạn", "đến hạn", "nghĩa vụ thuế", "nộp thuế"]):
+    elif any(k in q for k in ["bảo hiểm", "bhxh", "thuế đến hạn", "đến hạn", "nghĩa vụ thuế", "nộp thuế", "đóng thuế"]):
         reply = (
             "Dạ thưa anh Minh, hệ thống lưu ý các nghĩa vụ thuế và bảo hiểm định kỳ của công ty như sau:\n\n"
             "1. **Bảo hiểm xã hội (BHXH, BHYT, BHTN):**\n"
@@ -551,7 +586,6 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
             print(f"[AI Agent] Lỗi parse JSON chat từ Gemini: {val_err}")
 
     return get_mock_chat_response(user_query, request.business_context)
-
 
 
 def get_mock_weekly_summary(request: WeeklySummaryRequest) -> WeeklySummaryResponseData:

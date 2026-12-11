@@ -1,16 +1,19 @@
+"""Cấu hình tập trung cho phân hệ AI Service (đọc từ biến môi trường và file .env)."""
+
 import os
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Lớp quản lý tham số cấu hình hệ thống AI Service."""
     PROJECT_NAME: str = "DT14 - OPC AI Service"
     API_V1_STR: str = "/api/v1/ai"
     PORT: int = 5000
 
     # Cấu hình Gemini LLM
     GEMINI_API_KEY: str = ""
-    DEFAULT_LLM_MODEL: str = "gemini-2.5-flash"
+    DEFAULT_LLM_MODEL: str = "gemini-3.5-flash-lite"
     USE_MOCK_AI: bool = False
 
     # Thông tin định danh doanh nghiệp Minh Software (để AI đối chiếu)

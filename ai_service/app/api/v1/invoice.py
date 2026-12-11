@@ -1,15 +1,23 @@
+"""Router xử lý OCR và bóc tách dữ liệu hóa đơn mua vào (PDF / Hình ảnh)."""
+
+import traceback
 from fastapi import APIRouter, UploadFile, File
 from app.core.config import settings
 from app.core.response import success_response, error_response
 from app.services.pdf_parser import parse_pdf_to_text
 from app.services.ocr_service import parse_image_to_text
 from app.services.ai_agent import extract_invoice_structured_data
+from app.services.anomaly_detector import detect_duplicate
 
 router = APIRouter(prefix="/invoices", tags=["Invoice Processing"])
 
 
 @router.post("/extract-ocr")
 async def extract_invoice(file: UploadFile = File(...)):
+    """
+    Nhận tệp hóa đơn mua vào (.pdf, .jpg, .jpeg, .png), đọc văn bản thô qua PDF/OCR,
+    bóc tách JSON chuẩn hóa đơn bằng AI và gắn cờ cảnh báo bất thường tự động.
+    """
     filename = (file.filename or "").lower()
 
     # 1. Kiểm tra định dạng file
@@ -51,7 +59,6 @@ async def extract_invoice(file: UploadFile = File(...)):
         invoice_data = structured_data.model_dump()
 
         # 4. Kiểm tra tự động các cờ cảnh báo bất thường (flags)
-        from app.services.anomaly_detector import detect_duplicate
         duplicate_flags = detect_duplicate(
             supplier_tax_id=structured_data.supplier_tax_id,
             invoice_number=structured_data.invoice_number,
@@ -84,11 +91,9 @@ async def extract_invoice(file: UploadFile = File(...)):
             message="Trích xuất và kiểm tra hóa đơn thành công",
         )
     except ValueError as ve:
-        import traceback
         traceback.print_exc()
         return error_response("ERR_CONFIG_OR_VALIDATION", str(ve), status_code=400)
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return error_response(
             "ERR_AI_EXTRACTION_FAILED", f"Lỗi bóc tách AI: {str(e)}", status_code=500
