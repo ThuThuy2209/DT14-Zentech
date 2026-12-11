@@ -16,12 +16,14 @@ export const VALID_TABS = [
   'invoices',
   'expenses',
   'tax-declarations',
+  'documents',
   // PHÁP LÝ
   'tax-calendar',
   'copilot',
   // HỆ THỐNG
   'settings',
   'audit-logs',
+  'approvals',
   'profile',
 ] as const;
 

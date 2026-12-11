@@ -16,6 +16,8 @@ import {
   CalendarDays,
   Settings,
   History,
+  FolderOpen,
+  CheckSquare,
   ChevronDown,
   ChevronRight,
   LogOut,
@@ -120,6 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { id: 'invoices', label: 'Hóa đơn & Chứng từ', icon: Receipt, badge: 2, badgeVariant: 'red' },
         { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
         { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
+        { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
       ],
     },
     {
@@ -140,6 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       key: 'system',
       title: 'HỆ THỐNG',
       items: [
+        { id: 'approvals', label: 'Phê duyệt & Email Logs', icon: CheckSquare },
         { id: 'settings', label: 'Cài đặt doanh nghiệp', icon: Settings },
         { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
       ],
