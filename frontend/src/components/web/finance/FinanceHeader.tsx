@@ -165,7 +165,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
       {mainTab === 'expenses' ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-blue-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Tổng chi phí ghi sổ (API)</p>
+            <p className="text-xs font-semibold text-slate-500">Tổng chi phí ghi sổ</p>
             <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
               {formatVND(expenseStats?.totalAmount || 0)}
             </p>
@@ -194,7 +194,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             <p className="text-2xl font-extrabold text-rose-600 mt-1.5">18.000.000 đ</p>
           </div>
           <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-emerald-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Chi phí đã ghi sổ (API)</p>
+            <p className="text-xs font-semibold text-slate-500">Chi phí đã ghi sổ</p>
             <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
               {formatVND(expenseStats?.totalAmount || 0)}
             </p>

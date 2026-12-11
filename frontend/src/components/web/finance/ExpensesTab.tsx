@@ -38,7 +38,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
           <div className="p-4 border-b border-slate-100 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-slate-900">Sổ theo dõi khoản chi phí phát sinh</h3>
-              <p className="text-xs text-slate-500">Đồng bộ trực tiếp với module Expenses (PostgreSQL)</p>
+              <p className="text-xs text-slate-500">Theo dõi sổ phiếu chi và phân loại tài khoản kế toán</p>
             </div>
             <button
               onClick={onRefresh}

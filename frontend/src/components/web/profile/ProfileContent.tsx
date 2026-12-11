@@ -118,7 +118,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 <span>🪪</span>
                 <h2 className="profile-section-title">Thông tin cá nhân &amp; Người đại diện pháp luật</h2>
               </div>
-              <span className="profile-badge-emerald">✓ Dữ liệu thật từ PostgreSQL</span>
+              <span className="profile-badge-emerald">✓ Đã xác thực thông tin</span>
             </div>
 
             <div className="profile-fields-2col">
@@ -179,7 +179,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 <span className="profile-security-icon profile-security-icon--slate">•••</span>
                 <div>
                   <h4 className="profile-security-title">Mật khẩu tài khoản quản trị</h4>
-                  <p className="profile-security-sub">Hỗ trợ đổi mật khẩu bảo mật qua API NestJS</p>
+                  <p className="profile-security-sub">Đổi mật khẩu định kỳ để bảo vệ tài khoản</p>
                 </div>
               </div>
               <button
@@ -197,7 +197,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 <div>
                   <div className="profile-company-row">
                     <h4 className="profile-security-title">Phiên làm việc hiện tại</h4>
-                    <span className="profile-badge-emerald">● Đang kết nối API Backend (:8080)</span>
+                    <span className="profile-badge-emerald">● Đang hoạt động</span>
                   </div>
                   <p className="profile-security-sub">Xác thực qua JWT Token • TP. Hồ Chí Minh</p>
                 </div>
@@ -254,7 +254,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <span>Cơ chế Human-in-the-loop (HITL)</span>
             </div>
             <p className="profile-hitl-desc">
-              100% quyết định pháp lý và giao dịch tài chính đều qua tay Anh Minh duyệt. Cơ chế AI chỉ hỗ trợ tổng hợp, bảo đảm an toàn pháp lý cao nhất cho chủ doanh nghiệp một người.
+              100% quyết định pháp lý và giao dịch tài chính đều qua tay Giám đốc Minh duyệt. Cơ chế AI chỉ hỗ trợ tổng hợp, bảo đảm an toàn pháp lý cao nhất cho chủ doanh nghiệp một người.
             </p>
           </div>
         </div>
@@ -267,7 +267,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             <div className="profile-modal-head">
               <div>
                 <h3 className="profile-modal-title">Chỉnh sửa thông tin doanh nghiệp</h3>
-                <p className="profile-modal-sub">Dữ liệu sẽ được lưu trực tiếp vào cơ sở dữ liệu PostgreSQL</p>
+                <p className="profile-modal-sub">Cập nhật thông tin hiển thị trên chứng từ và hóa đơn</p>
               </div>
               <button type="button" onClick={() => setShowEditModal(false)} className="profile-modal-close">
                 ✕
@@ -311,7 +311,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 Hủy bỏ
               </button>
               <button type="button" disabled={isLoading} onClick={onUpdateCompany} className="profile-btn profile-btn--primary">
-                {isLoading ? 'Đang lưu...' : 'Lưu vào Database'}
+                {isLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
               </button>
             </div>
           </div>

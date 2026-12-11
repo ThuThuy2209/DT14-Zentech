@@ -92,7 +92,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               onClick={onRefresh}
               disabled={isLoading}
               className="p-1.5 text-slate-400 hover:text-blue-600 rounded-md transition-colors cursor-pointer"
-              title="Làm mới công nợ từ API"
+              title="Làm mới danh sách công nợ"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -274,7 +274,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {emailDraft.approvalId
-                      ? `Bản nháp #${emailDraft.approvalId} từ Backend • Chờ bạn phê duyệt`
+                      ? `Bản nháp #${emailDraft.approvalId} • Chờ bạn phê duyệt`
                       : 'Tối ưu hóa văn phong trang trọng, giữ vững quan hệ đối tác B2B'}
                   </p>
                 </div>

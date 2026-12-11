@@ -626,15 +626,15 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
             </div>
           </div>
 
-          {/* Card Webhook & API Token */}
+          {/* Card Webhook & Token thanh toán */}
           <div className="st-token-card">
             <div className="st-token-left">
               <div className="st-token-icon">{'</>'}</div>
               <div>
-                <h4 className="st-token-title">API Token Doanh Nghiệp (Developer &amp; Webhook)</h4>
+                <h4 className="st-token-title">Mã kết nối thanh toán (Webhook)</h4>
                 <p className="st-token-desc">
-                  Khóa API dùng để tự động đẩy dữ liệu thanh toán từ tài khoản ngân hàng hoặc cổng
-                  Stripe/PayOS
+                  Mã bảo mật dùng để tự động đồng bộ giao dịch thanh toán từ tài khoản ngân hàng hoặc
+                  cổng Stripe/PayOS
                 </p>
               </div>
             </div>
@@ -642,7 +642,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
               <span className="st-token-mask">••••••••••••••••••••••••••••••••</span>
               <button
                 type="button"
-                onClick={() => onShowToast('Đã cấp mới API Token bí mật thành công!')}
+                onClick={() => onShowToast('Đã cấp mới mã xác thực bí mật thành công!')}
                 className="st-token-btn"
               >
                 Tạo mới

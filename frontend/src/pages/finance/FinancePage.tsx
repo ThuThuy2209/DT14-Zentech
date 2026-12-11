@@ -454,7 +454,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
       if (listRes.success && listRes.data) setExpenses(listRes.data.items || []);
       if (statsRes.success && statsRes.data) setExpenseStats(statsRes.data);
     } catch {
-      setApiNotice({ type: 'error', message: 'Lỗi tải dữ liệu chi phí từ Backend' });
+      setApiNotice({ type: 'error', message: 'Lỗi tải dữ liệu chi phí từ máy chủ' });
     } finally {
       setIsLoadingExpenses(false);
     }
@@ -478,7 +478,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
       if (transRes.success && transRes.data) setTransactions(transRes.data.items || []);
       if (stmtRes.success && stmtRes.data) setBankStatements(stmtRes.data.items || []);
     } catch {
-      setApiNotice({ type: 'error', message: 'Lỗi tải dữ liệu ngân hàng từ Backend' });
+      setApiNotice({ type: 'error', message: 'Lỗi tải dữ liệu ngân hàng từ máy chủ' });
     } finally {
       setIsLoadingBank(false);
     }
@@ -494,7 +494,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
       if (histRes.success && histRes.data) setApiReconcileItems(histRes.data.items || []);
       if (autoRes.success && autoRes.data) setAutoMatchSuggestions(autoRes.data || []);
     } catch {
-      setApiNotice({ type: 'error', message: 'Không thể tải lịch sử đối chiếu từ Backend' });
+      setApiNotice({ type: 'error', message: 'Không thể tải lịch sử đối chiếu từ máy chủ' });
     } finally {
       setIsLoadingReconcile(false);
     }
@@ -558,7 +558,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     } catch {
       setApiNotice({
         type: 'error',
-        message: 'Lỗi kết nối Backend khi phê duyệt email nhắc nợ.',
+        message: 'Lỗi kết nối máy chủ khi phê duyệt email nhắc nợ.',
       });
     } finally {
       setIsSendingEmail(false);
@@ -594,7 +594,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     } catch {
       setApiNotice({
         type: 'error',
-        message: 'Lỗi kết nối Backend khi ghi nhận thu tiền công nợ.',
+        message: 'Lỗi kết nối máy chủ khi ghi nhận thu tiền công nợ.',
       });
     } finally {
       setIsSubmittingPayment(false);

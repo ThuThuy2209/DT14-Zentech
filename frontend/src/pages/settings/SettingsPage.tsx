@@ -110,7 +110,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         setLogsError(res.message || 'Không thể tải nhật ký hoạt động');
       }
     } catch {
-      setLogsError('Lỗi kết nối Backend khi tải nhật ký hoạt động.');
+      setLogsError('Lỗi kết nối máy chủ khi tải nhật ký hoạt động.');
     } finally {
       setIsLoadingLogs(false);
     }
@@ -132,7 +132,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         showToast(res.message || 'Không thể tải chi tiết nhật ký.');
       }
     } catch {
-      showToast('Lỗi kết nối Backend khi tải chi tiết nhật ký.');
+      showToast('Lỗi kết nối máy chủ khi tải chi tiết nhật ký.');
     }
   };
 
@@ -165,7 +165,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         setServicesError(res.message || 'Không thể tải danh mục dịch vụ từ máy chủ');
       }
     } catch {
-      setServicesError('Lỗi kết nối Backend khi tải danh mục dịch vụ.');
+      setServicesError('Lỗi kết nối máy chủ khi tải danh mục dịch vụ.');
     } finally {
       setIsLoadingServices(false);
     }

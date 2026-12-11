@@ -113,7 +113,7 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
                   <td colSpan={7} className="clt-empty-cell">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
-                      <p className="text-xs font-medium">Đang tải dữ liệu khách hàng từ PostgreSQL...</p>
+                      <p className="text-xs font-medium">Đang tải danh sách khách hàng...</p>
                     </div>
                   </td>
                 </tr>

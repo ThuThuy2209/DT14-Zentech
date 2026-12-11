@@ -236,7 +236,7 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
       {isCreateOpen && (
         <CustomerFormModal
           title="Thêm mới khách hàng doanh nghiệp"
-          subtitle="Đồng bộ trực tiếp vào cơ sở dữ liệu PostgreSQL"
+          subtitle="Thêm thông tin đối tác mới vào danh bạ doanh nghiệp"
           submitLabel="Thêm khách hàng"
           icon={<Plus className="w-4 h-4" />}
           form={createForm}
@@ -250,7 +250,7 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
       {editingCustomer && (
         <CustomerFormModal
           title={`Chỉnh sửa khách hàng #${editingCustomer.id}`}
-          subtitle={`Cập nhật qua API PATCH /api/v1/customers/${editingCustomer.id}`}
+          subtitle="Cập nhật thông tin khách hàng doanh nghiệp"
           submitLabel="Lưu thay đổi"
           icon={<Edit className="w-4 h-4" />}
           form={editCustomerForm}

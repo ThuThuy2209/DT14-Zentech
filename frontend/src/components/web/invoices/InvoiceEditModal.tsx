@@ -34,7 +34,7 @@ export const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({
             <div>
               <h3 className="inv-modal-title">Chỉnh sửa thông tin bóc tách</h3>
               <p className="inv-modal-sub">
-                Hóa đơn #{editingInvoice.id} • PATCH /api/v1/purchase-invoices/{editingInvoice.id}
+                Hóa đơn #{editingInvoice.id}
               </p>
             </div>
           </div>

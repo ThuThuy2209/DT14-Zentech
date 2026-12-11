@@ -256,7 +256,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     } catch {
       setApiNotice({
         type: 'error',
-        message: 'Lỗi kết nối Backend. Hãy chắc chắn Backend đang chạy tại http://localhost:8080',
+        message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
       });
     } finally {
       setIsLoadingCustomers(false);
@@ -548,7 +548,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     } catch {
       setApiNotice({
         type: 'error',
-        message: 'Lỗi kết nối Backend khi tạo biên bản nghiệm thu.',
+        message: 'Lỗi kết nối máy chủ khi tạo biên bản nghiệm thu.',
       });
     } finally {
       setIsSubmittingAcceptance(false);

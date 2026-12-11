@@ -93,7 +93,7 @@ export const InvoicesPage: React.FC = () => {
     } catch {
       setApiNotice({
         type: 'error',
-        message: 'Lỗi kết nối Backend. Hãy đảm bảo Docker PostgreSQL và NestJS đang chạy!',
+        message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
       });
     } finally {
       setIsLoading(false);

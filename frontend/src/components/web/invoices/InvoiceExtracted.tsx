@@ -66,7 +66,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
             {hasError ? '72.0%' : '99.4%'}
           </span>
         </div>
-        <span className="inv-ext-engine">PostgreSQL NestJS • OCR Engine</span>
+        <span className="inv-ext-engine">OCR Engine • Tự động trích xuất</span>
       </div>
 
       <div className="inv-ext-card">
@@ -107,7 +107,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <div>
             <div className="inv-ext-field-head">
               <label className="inv-ext-label">Mã chứng từ / ID</label>
-              <span className="inv-ext-tag inv-ext-tag--blue">PostgreSQL</span>
+              <span className="inv-ext-tag inv-ext-tag--blue">Đã lưu</span>
             </div>
             <div className="inv-ext-box inv-ext-box--mono">PINV-#{inv.id}</div>
           </div>

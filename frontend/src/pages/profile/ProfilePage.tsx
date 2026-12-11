@@ -64,7 +64,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
     setIsLoading(false);
     if (res.success) {
       setShowEditModal(false);
-      showToast('Cập nhật thông tin doanh nghiệp vào Database thành công!');
+      showToast('Cập nhật thông tin doanh nghiệp thành công!');
     } else {
       alert(res.message || 'Cập nhật thất bại');
     }

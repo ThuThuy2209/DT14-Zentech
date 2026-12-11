@@ -315,7 +315,7 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
           <div>
             <h3 className="ct-acc-title">Hồ sơ Nghiệm thu &amp; Bàn giao</h3>
             <p className="ct-acc-sub">
-              Đồng bộ từ API /api/v1/acceptances • Tổng {acceptances.length} biên bản
+              Tổng {acceptances.length} biên bản nghiệm thu
             </p>
           </div>
           {contracts[0] && (
