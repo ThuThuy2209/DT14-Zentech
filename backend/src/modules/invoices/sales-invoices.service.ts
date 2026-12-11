@@ -42,9 +42,66 @@ export class SalesInvoicesService {
   }
 
   /**
+   * Kiểm tra tính nhất quán tài chính (subtotal + taxAmount === totalAmount)
+   */
+  private resolveAndValidateAmounts(
+    rawSubtotal: number,
+    rawTaxAmount?: number,
+    rawTotalAmount?: number,
+  ) {
+    const subtotal = Math.round(Number(rawSubtotal) * 100) / 100;
+    const taxAmount =
+      rawTaxAmount !== undefined
+        ? Math.round(Number(rawTaxAmount) * 100) / 100
+        : Math.round(subtotal * 0.1 * 100) / 100;
+
+    if (!Number.isFinite(subtotal) || subtotal < 0) {
+      throw new BadRequestException(
+        'Tiền trước thuế (subtotal) không hợp lệ (không được âm)',
+      );
+    }
+    if (!Number.isFinite(taxAmount) || taxAmount < 0) {
+      throw new BadRequestException(
+        'Tiền thuế GTGT (taxAmount) không hợp lệ (không được âm)',
+      );
+    }
+
+    const expectedTotal = Math.round((subtotal + taxAmount) * 100) / 100;
+
+    if (rawTotalAmount !== undefined) {
+      const providedTotal = Math.round(Number(rawTotalAmount) * 100) / 100;
+      if (!Number.isFinite(providedTotal) || providedTotal < 0) {
+        throw new BadRequestException(
+          'Tổng tiền thanh toán (totalAmount) không hợp lệ (không được âm)',
+        );
+      }
+      if (Math.abs(providedTotal - expectedTotal) > 0.01) {
+        throw new BadRequestException(
+          `Tổng tiền thanh toán (${providedTotal.toLocaleString('vi-VN')} VNĐ) không khớp với tổng tiền trước thuế và thuế GTGT (${subtotal.toLocaleString('vi-VN')} + ${taxAmount.toLocaleString('vi-VN')} = ${expectedTotal.toLocaleString('vi-VN')} VNĐ)!`,
+        );
+      }
+    }
+
+    return {
+      subtotal,
+      taxAmount,
+      totalAmount: expectedTotal,
+    };
+  }
+
+  /**
    * LẬP HÓA ĐƠN BÁN RA MỚI (FR-65)
    */
   async create(dto: CreateSalesInvoiceDto, userId?: number) {
+    // 0. Kiểm tra tính nhất quán tài chính (FR-68) trước khi xử lý tiếp
+    const { subtotal, taxAmount, totalAmount } =
+      this.resolveAndValidateAmounts(
+        dto.subtotal,
+        dto.taxAmount,
+        dto.totalAmount,
+      );
+    const outstandingAmount = totalAmount;
+
     // 1. Kiểm tra khách hàng
     const customer = await this.prisma.customer.findUnique({
       where: { id: dto.customerId },
@@ -86,12 +143,7 @@ export class SalesInvoicesService {
       throw new ConflictException(`Số hóa đơn ${invoiceNumber} đã tồn tại trong hệ thống`);
     }
 
-    // 5. Tính toán tài chính (FR-68)
-    const subtotal = Number(dto.subtotal);
-    const taxAmount = dto.taxAmount !== undefined ? Number(dto.taxAmount) : Math.round(subtotal * 0.1);
-    const totalAmount = dto.totalAmount !== undefined ? Number(dto.totalAmount) : subtotal + taxAmount;
-    const outstandingAmount = totalAmount;
-
+    // 5. Chuẩn bị ngày lập & hạn thanh toán
     const invoiceDate = dto.invoiceDate
       ? toVnDate(dto.invoiceDate)
       : getTodayVnDate();
@@ -363,14 +415,33 @@ export class SalesInvoicesService {
       throw new BadRequestException('Chỉ có thể chỉnh sửa hóa đơn khi còn ở trạng thái Nháp (DRAFT)');
     }
 
-    const numSubtotal = dto.subtotal !== undefined ? Number(dto.subtotal) : Number(invoice.subtotal);
-    const numTaxAmount =
+    const baseSubtotal =
+      dto.subtotal !== undefined
+        ? Number(dto.subtotal)
+        : Number(invoice.subtotal);
+    const baseTaxAmount =
       dto.taxAmount !== undefined
         ? Number(dto.taxAmount)
         : dto.subtotal !== undefined
-          ? Math.round(numSubtotal * 0.1)
+          ? Math.round(baseSubtotal * 0.1)
           : Number(invoice.taxAmount);
-    const numTotal = dto.totalAmount !== undefined ? Number(dto.totalAmount) : numSubtotal + numTaxAmount;
+
+    const {
+      subtotal: numSubtotal,
+      taxAmount: numTaxAmount,
+      totalAmount: numTotal,
+    } = this.resolveAndValidateAmounts(
+      baseSubtotal,
+      baseTaxAmount,
+      dto.totalAmount,
+    );
+
+    const paidAmount = Number(invoice.paidAmount);
+    if (numTotal < paidAmount) {
+      throw new BadRequestException(
+        'Tổng tiền hóa đơn không được nhỏ hơn số tiền đã thanh toán',
+      );
+    }
 
     const updated = await this.prisma.salesInvoice.update({
       where: { id },
@@ -380,7 +451,7 @@ export class SalesInvoicesService {
         subtotal: numSubtotal,
         taxAmount: numTaxAmount,
         totalAmount: numTotal,
-        outstandingAmount: numTotal - Number(invoice.paidAmount),
+        outstandingAmount: numTotal - paidAmount,
         documentId: dto.documentId !== undefined ? dto.documentId : undefined,
       },
       include: {
