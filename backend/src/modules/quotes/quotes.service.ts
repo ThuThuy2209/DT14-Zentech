@@ -11,6 +11,7 @@ import { FilterQuoteDto } from './dto/filter-quote.dto.js';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto.js';
 import {
   buildNextMonthlyCode,
+  diffVnDays,
   formatVnDate,
   getTodayVnDate,
   getVnYearMonth,
@@ -109,9 +110,38 @@ export class QuotesService {
   }
 
   /**
+   * Kiểm tra ngày hết hạn báo giá phải bằng hoặc sau ngày tạo báo giá
+   */
+  private resolveAndValidateQuoteDates(
+    createdDateInput?: Date | string,
+    validUntilInput?: Date | string | null,
+  ) {
+    const createdDate = createdDateInput
+      ? toVnDate(createdDateInput)
+      : getTodayVnDate();
+    const validUntil = validUntilInput ? toVnDate(validUntilInput) : null;
+
+    if (validUntil && diffVnDays(createdDate, validUntil) < 0) {
+      throw new BadRequestException(
+        `Ngày hết hạn báo giá (${formatVnDate(validUntil, 'vn')}) phải bằng hoặc sau ngày tạo báo giá (${formatVnDate(createdDate, 'vn')})!`,
+      );
+    }
+
+    return { createdDate, validUntil };
+  }
+
+  /**
    * FR-28, FR-30, FR-31 & BR-06, BR-07: TẠO MỚI BÁO GIÁ KÈM CHI TIẾT VÀ TÍNH TỔNG TIỀN
    */
   async create(createQuoteDto: CreateQuoteDto, userId?: number) {
+    // 0. Kiểm tra tính hợp lệ ngày tạo & ngày hết hạn, và chiết khấu
+    const { createdDate, validUntil } = this.resolveAndValidateQuoteDates(
+      createQuoteDto.createdDate,
+      createQuoteDto.validUntil,
+    );
+    const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
+      this.calculateQuoteFinancials(createQuoteDto.items);
+
     // a. Kiểm tra khách hàng tồn tại
     const customer = await this.prisma.customer.findUnique({
       where: { id: createQuoteDto.customerId },
@@ -146,22 +176,14 @@ export class QuotesService {
       }
     }
 
-    // c. FR-31 & BR-07: Kiểm tra hợp lệ chiết khấu và tính toán tài chính
-    const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
-      this.calculateQuoteFinancials(createQuoteDto.items);
-
-    // d. Lưu Database trong Transaction và ghi FR-37: Lịch sử hoạt động
+    // c. Lưu Database trong Transaction và ghi FR-37: Lịch sử hoạt động
     return this.prisma.$transaction(async (tx) => {
       const quote = await tx.quotation.create({
         data: {
           quotationCode,
           customerId: createQuoteDto.customerId,
-          createdDate: createQuoteDto.createdDate
-            ? toVnDate(createQuoteDto.createdDate)
-            : getTodayVnDate(),
-          validUntil: createQuoteDto.validUntil
-            ? toVnDate(createQuoteDto.validUntil)
-            : null,
+          createdDate,
+          validUntil,
           subtotal,
           discountAmount: totalDiscount,
           taxAmount: totalTax,
@@ -327,6 +349,19 @@ export class QuotesService {
       }
     }
 
+    // Kiểm tra ngày tạo & ngày hết hạn hợp lệ khi cập nhật
+    const hasDateChange =
+      updateQuoteDto.createdDate !== undefined ||
+      updateQuoteDto.validUntil !== undefined;
+    const validatedDates = hasDateChange
+      ? this.resolveAndValidateQuoteDates(
+          updateQuoteDto.createdDate ?? quote.createdDate,
+          updateQuoteDto.validUntil !== undefined
+            ? updateQuoteDto.validUntil || null
+            : quote.validUntil,
+        )
+      : null;
+
     // Nếu cập nhật danh sách items thì kiểm tra chiết khấu và tính lại toàn bộ tài chính
     if (updateQuoteDto.items && updateQuoteDto.items.length > 0) {
       const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
@@ -342,12 +377,10 @@ export class QuotesService {
           data: {
             ...(updateQuoteDto.customerId && { customerId: updateQuoteDto.customerId }),
             ...(updateQuoteDto.createdDate && {
-              createdDate: toVnDate(updateQuoteDto.createdDate),
+              createdDate: validatedDates?.createdDate,
             }),
             ...(updateQuoteDto.validUntil !== undefined && {
-              validUntil: updateQuoteDto.validUntil
-                ? toVnDate(updateQuoteDto.validUntil)
-                : null,
+              validUntil: validatedDates?.validUntil ?? null,
             }),
             ...(updateQuoteDto.note !== undefined && {
               note: updateQuoteDto.note?.trim() || null,
@@ -390,12 +423,10 @@ export class QuotesService {
       data: {
         ...(updateQuoteDto.customerId && { customerId: updateQuoteDto.customerId }),
         ...(updateQuoteDto.createdDate && {
-          createdDate: toVnDate(updateQuoteDto.createdDate),
+          createdDate: validatedDates?.createdDate,
         }),
         ...(updateQuoteDto.validUntil !== undefined && {
-          validUntil: updateQuoteDto.validUntil
-            ? toVnDate(updateQuoteDto.validUntil)
-            : null,
+          validUntil: validatedDates?.validUntil ?? null,
         }),
         ...(updateQuoteDto.note !== undefined && {
           note: updateQuoteDto.note?.trim() || null,
