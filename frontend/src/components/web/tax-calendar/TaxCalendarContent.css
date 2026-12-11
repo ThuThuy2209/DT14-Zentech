@@ -571,14 +571,6 @@
   transition: transform 0.15s ease;
 }
 
-.tax-calendar-day--selected {
-  background-color: #2563eb;
-  color: #ffffff;
-  font-weight: 700;
-  box-shadow: 0 0 0 4px #dbeafe;
-  transform: scale(1.08);
-}
-
 .tax-calendar-day--urgent {
   background-color: #f43f5e;
   color: #ffffff;
@@ -600,10 +592,30 @@
 }
 
 .tax-calendar-day--today {
-  background-color: #eff6ff;
+  background-color: #dbeafe;
   color: #1d4ed8;
+  font-weight: 800;
+  border: 1.5px solid #2563eb;
+}
+
+.tax-calendar-day--selected {
+  background-color: #2563eb;
+  color: #ffffff;
   font-weight: 700;
-  border: 1px solid #bfdbfe;
+  box-shadow: 0 0 0 4px #dbeafe;
+  transform: scale(1.08);
+}
+
+.tax-calendar-day--urgent.tax-calendar-day--selected {
+  background-color: #f43f5e;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px #fecdd3;
+}
+
+.tax-calendar-day--due.tax-calendar-day--selected {
+  background-color: #9333ea;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px #e9d5ff;
 }
 
 .tax-calendar-dots {
@@ -618,6 +630,10 @@
   width: 4px;
   height: 4px;
   border-radius: 9999px;
+}
+
+.tax-dot--blue {
+  background-color: #2563eb;
 }
 
 .tax-dot--rose {

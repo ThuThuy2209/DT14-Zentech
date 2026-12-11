@@ -391,9 +391,8 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   ))}
                   {calendarDays.map((d, index) => {
                     const isSelected = d.isCurrentMonth && selectedDay === d.day;
-                    const dayStateClass = isSelected
-                      ? 'tax-calendar-day--selected'
-                      : d.isUrgent
+                    const dayStateClass = [
+                      d.isUrgent
                         ? 'tax-calendar-day--urgent'
                         : d.isDue
                           ? 'tax-calendar-day--due'
@@ -401,7 +400,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                             ? 'tax-calendar-day--info'
                             : d.isToday
                               ? 'tax-calendar-day--today'
-                              : '';
+                              : '',
+                      isSelected ? 'tax-calendar-day--selected' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
 
                     return (
                       <button
@@ -413,8 +416,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                       >
                         <span className={`tax-calendar-day ${dayStateClass}`}>{d.day}</span>
                         <div className="tax-calendar-dots">
-                          {d.isUrgent && !isSelected && <span className="tax-dot tax-dot--rose" title="Hạn nộp thuế GTGT & TNCN" />}
-                          {d.hasInsurance && !isSelected && <span className="tax-dot tax-dot--amber" title="Hạn đóng BHXH, BHYT (Trước hạn 3 ngày)" />}
+                          {d.isToday && <span className="tax-dot tax-dot--blue" title="Hôm nay" />}
+                          {d.isUrgent && <span className="tax-dot tax-dot--rose" title="Hạn nộp thuế GTGT & TNCN" />}
+                          {d.hasInsurance && <span className="tax-dot tax-dot--amber" title="Hạn đóng BHXH, BHYT (Trước hạn 3 ngày)" />}
                         </div>
                       </button>
                     );

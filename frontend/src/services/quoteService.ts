@@ -36,32 +36,51 @@ export interface QuotationItem {
   customer?: {
     id: number;
     customerName: string;
-    taxCode: string | null;
+    taxCode?: string | null;
     email: string | null;
     phone: string | null;
   } | null;
+  contract?: {
+    id: number;
+    contractCode: string;
+    status: string;
+  } | null;
   totalAmount: number;
   status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED' | string;
-  validUntil: string;
+  validUntil: string | null;
   createdAt: string;
+  _count?: {
+    items: number;
+  };
   items?: {
-    serviceId: number;
-    serviceName: string;
+    serviceId?: number | null;
+    description?: string;
+    serviceName?: string;
     quantity: number;
     unitPrice: number;
     totalPrice: number;
   }[];
 }
 
+export interface QuoteListResponse {
+  items: QuotationItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface CreateQuotePayload {
   customerId: number;
-  validUntil: string;
-  notes?: string;
+  validUntil?: string;
+  note?: string;
   items: {
-    serviceId: number;
+    serviceId?: number;
+    description: string;
     quantity: number;
     unitPrice: number;
-    notes?: string;
+    discountAmount?: number;
+    taxRate?: number;
   }[];
 }
 
@@ -138,7 +157,12 @@ export async function deleteService(id: number): Promise<ApiResponse<{ message: 
 // 5. API FUNCTIONS: Báo giá (Quotes)
 // ==========================================
 
-export async function getQuotes(params?: { page?: number; limit?: number; status?: string; search?: string }): Promise<ApiResponse<QuotationItem[]>> {
+export async function getQuotes(params?: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+}): Promise<ApiResponse<QuoteListResponse>> {
   const query = new URLSearchParams();
   if (params?.page) query.append('page', params.page.toString());
   if (params?.limit) query.append('limit', params.limit.toString());
@@ -147,7 +171,7 @@ export async function getQuotes(params?: { page?: number; limit?: number; status
 
   const queryString = query.toString();
   const endpoint = queryString ? `/quotes?${queryString}` : '/quotes';
-  return get<QuotationItem[]>(endpoint);
+  return get<QuoteListResponse>(endpoint);
 }
 
 export async function createQuote(payload: CreateQuotePayload): Promise<ApiResponse<QuotationItem>> {

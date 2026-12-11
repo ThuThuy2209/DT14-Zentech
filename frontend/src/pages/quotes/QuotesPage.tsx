@@ -41,8 +41,9 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
     setIsLoading(true);
     try {
       const res = await getQuotes({ search: search || undefined, limit: 50 });
-      if (res.success && Array.isArray(res.data)) {
-        setQuotes(res.data);
+      if (res.success && res.data) {
+        const list = Array.isArray(res.data) ? res.data : res.data.items || [];
+        setQuotes(list);
       }
     } finally {
       setIsLoading(false);
@@ -78,10 +79,11 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
       const res = await createQuote({
         customerId: Number(quoteForm.customerId),
         validUntil: quoteForm.validUntil,
-        notes: quoteForm.notes.trim() || undefined,
+        note: quoteForm.notes.trim() || undefined,
         items: [
           {
             serviceId: svc.id,
+            description: svc.serviceName,
             quantity: Number(quoteForm.quantity) || 1,
             unitPrice: Number(svc.unitPrice) || 0,
           },
@@ -93,6 +95,8 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
         setIsCreateOpen(false);
         setQuoteForm({ customerId: '', serviceId: '', quantity: '1', validUntil: '', notes: '' });
         await loadQuotes();
+      } else {
+        setToast(res.message || 'Không thể tạo báo giá mới!');
       }
     } finally {
       setIsSubmitting(false);
