@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { QuotesService } from './quotes.service.js';
 
-describe('QuotesService (BUG-05: Discount validation)', () => {
+describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
   const createMockPrisma = () => {
     const tx = {
       quotation: {
@@ -41,11 +41,23 @@ describe('QuotesService (BUG-05: Discount validation)', () => {
           id: 10,
           quotationCode: 'BG-202612-0001',
           customerId: 1,
+          createdDate: new Date('2026-12-11T00:00:00.000Z'),
+          validUntil: new Date('2026-12-31T00:00:00.000Z'),
           status: 'DRAFT',
           contract: null,
           customer: { id: 1, customerName: 'Hoàng Gia' },
           items: [],
         }),
+        update: vi.fn().mockImplementation(({ data }) =>
+          Promise.resolve({
+            id: 10,
+            quotationCode: 'BG-202612-0001',
+            ...data,
+          }),
+        ),
+      },
+      activityLog: {
+        create: vi.fn().mockResolvedValue({ id: 1 }),
       },
       $transaction: vi.fn().mockImplementation((cb: any) => cb(tx)),
       __tx: tx,
@@ -153,5 +165,93 @@ describe('QuotesService (BUG-05: Discount validation)', () => {
     expect(result.discountAmount).toBe(1_000_000);
     expect(result.taxAmount).toBe(0);
     expect(result.totalAmount).toBe(0);
+  });
+
+  it('từ chối tạo báo giá (400 BadRequest) khi validUntil trước createdDate (2025-01-01 < 2026-12-11)', async () => {
+    const mockPrisma = createMockPrisma();
+    const service = new QuotesService(mockPrisma as any);
+
+    await expect(
+      service.create(
+        {
+          customerId: 1,
+          quotationCode: 'TEST-BUG04-001',
+          createdDate: '2026-12-11',
+          validUntil: '2025-01-01',
+          status: 'DRAFT',
+          items: [
+            {
+              description: 'Dịch vụ tư vấn',
+              quantity: 1,
+              unitPrice: 1_000_000,
+              taxRate: 10,
+            },
+          ],
+        },
+        1,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('cho phép tạo báo giá khi validUntil bằng đúng createdDate', async () => {
+    const mockPrisma = createMockPrisma();
+    const service = new QuotesService(mockPrisma as any);
+
+    const result = await service.create(
+      {
+        customerId: 1,
+        createdDate: '2026-12-11',
+        validUntil: '2026-12-11',
+        items: [
+          {
+            description: 'Dịch vụ tư vấn nhanh',
+            quantity: 1,
+            unitPrice: 1_000_000,
+            taxRate: 10,
+          },
+        ],
+      },
+      1,
+    );
+
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(result.createdDate).toEqual(new Date('2026-12-11T00:00:00.000Z'));
+    expect(result.validUntil).toEqual(new Date('2026-12-11T00:00:00.000Z'));
+  });
+
+  it('từ chối cập nhật báo giá (400 BadRequest) khi sửa validUntil trước createdDate hiện có', async () => {
+    const mockPrisma = createMockPrisma();
+    const service = new QuotesService(mockPrisma as any);
+
+    await expect(
+      service.update(
+        10,
+        {
+          validUntil: '2026-12-01',
+        },
+        1,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(mockPrisma.quotation.update).not.toHaveBeenCalled();
+  });
+
+  it('từ chối cập nhật báo giá (400 BadRequest) khi dời createdDate ra sau validUntil hiện có', async () => {
+    const mockPrisma = createMockPrisma();
+    const service = new QuotesService(mockPrisma as any);
+
+    await expect(
+      service.update(
+        10,
+        {
+          createdDate: '2027-01-15',
+        },
+        1,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(mockPrisma.quotation.update).not.toHaveBeenCalled();
   });
 });
