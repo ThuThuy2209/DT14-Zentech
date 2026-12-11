@@ -74,23 +74,55 @@ export interface UpdatePurchaseInvoicePayload {
 export interface SalesInvoiceItem {
   id: number;
   invoiceNumber: string;
-  invoiceCode: string;
   invoiceDate: string;
+  dueDate?: string | null;
   customerId: number;
+  contractId?: number | null;
+  acceptanceId?: number | null;
   customer?: {
     id: number;
     customerName: string;
-    taxCode: string | null;
-    address: string | null;
-  };
-  totalBeforeTax: number;
+    contactPerson?: string | null;
+    taxCode?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  } | null;
+  contract?: {
+    id: number;
+    contractCode: string;
+    contractName?: string | null;
+  } | null;
+  acceptanceRecord?: {
+    id: number;
+    acceptanceCode: string;
+    result: string;
+  } | null;
+  subtotal: number;
   taxAmount: number;
-  taxRate: number;
   totalAmount: number;
-  status: 'DRAFT' | 'ISSUED' | 'CANCELLED' | string;
-  paymentStatus: 'UNPAID' | 'PAID' | 'PARTIAL' | string;
-  serviceDescription?: string;
+  paidAmount: number;
+  outstandingAmount: number;
+  invoiceStatus: 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED' | string;
+  paymentStatus: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | string;
   createdAt: string;
+}
+
+export interface CreateSalesInvoicePayload {
+  customerId: number;
+  contractId?: number;
+  acceptanceId?: number;
+  invoiceNumber?: string;
+  invoiceDate?: string;
+  dueDate?: string;
+  subtotal: number;
+  taxAmount?: number;
+  totalAmount?: number;
+  documentId?: number;
+}
+
+export interface CreateFromAcceptancePayload {
+  dueDate?: string;
+  taxRate?: number;
 }
 
 export interface SalesInvoiceListResponse {
@@ -187,47 +219,49 @@ export async function rejectPurchaseInvoice(
 // 4. API Hóa đơn bán ra (Sales Invoices)
 // ==========================================
 
-/**
- * Tra cứu & danh sách hóa đơn bán ra
- * GET /api/v1/sales-invoices
- */
 export async function getSalesInvoices(params?: {
   page?: number;
   limit?: number;
   search?: string;
-  status?: string;
+  invoiceStatus?: string;
+  paymentStatus?: string;
+  customerId?: number;
+  contractId?: number;
 }): Promise<ApiResponse<SalesInvoiceListResponse>> {
   const query = new URLSearchParams();
   if (params?.page) query.append('page', params.page.toString());
   if (params?.limit) query.append('limit', params.limit.toString());
   if (params?.search) query.append('search', params.search);
-  if (params?.status) query.append('status', params.status);
+  if (params?.invoiceStatus) query.append('invoiceStatus', params.invoiceStatus);
+  if (params?.paymentStatus) query.append('paymentStatus', params.paymentStatus);
+  if (params?.customerId) query.append('customerId', params.customerId.toString());
+  if (params?.contractId) query.append('contractId', params.contractId.toString());
 
   const queryString = query.toString();
   const endpoint = queryString ? `/sales-invoices?${queryString}` : '/sales-invoices';
   return get<SalesInvoiceListResponse>(endpoint);
 }
 
-/**
- * Lập hóa đơn bán ra mới
- * POST /api/v1/sales-invoices
- */
-export async function createSalesInvoice(payload: any): Promise<ApiResponse<SalesInvoiceItem>> {
+export async function createSalesInvoice(
+  payload: CreateSalesInvoicePayload
+): Promise<ApiResponse<SalesInvoiceItem>> {
   return post<SalesInvoiceItem>('/sales-invoices', payload);
 }
 
-/**
- * Phát hành chính thức hóa đơn bán ra
- * POST /api/v1/sales-invoices/:id/issue
- */
+export async function createSalesInvoiceFromAcceptance(
+  acceptanceId: number,
+  payload?: CreateFromAcceptancePayload
+): Promise<ApiResponse<SalesInvoiceItem>> {
+  return post<SalesInvoiceItem>(`/sales-invoices/from-acceptance/${acceptanceId}`, payload || {});
+}
+
 export async function issueSalesInvoice(id: number): Promise<ApiResponse<SalesInvoiceItem>> {
   return post<SalesInvoiceItem>(`/sales-invoices/${id}/issue`);
 }
 
-/**
- * Hủy hóa đơn bán ra
- * POST /api/v1/sales-invoices/:id/cancel
- */
-export async function cancelSalesInvoice(id: number): Promise<ApiResponse<SalesInvoiceItem>> {
-  return post<SalesInvoiceItem>(`/sales-invoices/${id}/cancel`);
+export async function cancelSalesInvoice(
+  id: number,
+  reason = 'Hủy hóa đơn theo yêu cầu kế toán'
+): Promise<ApiResponse<SalesInvoiceItem>> {
+  return post<SalesInvoiceItem>(`/sales-invoices/${id}/cancel`, { reason });
 }

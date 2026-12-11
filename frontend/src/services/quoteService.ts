@@ -112,6 +112,11 @@ export interface AcceptanceRecordItem {
     filePath: string;
     fileType?: string | null;
   } | null;
+  salesInvoices?: {
+    id: number;
+    invoiceNumber: string;
+    invoiceStatus: string;
+  }[];
 }
 
 export interface AcceptanceListResponse {
