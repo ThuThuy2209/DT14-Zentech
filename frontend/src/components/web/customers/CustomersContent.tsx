@@ -51,6 +51,7 @@ interface CustomersContentProps {
   onOpenEditContract: (c: ContractItem) => void;
   onOpenAcceptanceModal: (c: ContractItem) => void;
   onUploadAcceptanceEvidence: (acceptanceId: number, file: File) => void;
+  onCreateInvoiceFromAcceptance: (acceptance: AcceptanceRecordItem) => void;
 
   modalProps: {
     isCreateOpen: boolean;
@@ -120,6 +121,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   onOpenEditContract,
   onOpenAcceptanceModal,
   onUploadAcceptanceEvidence,
+  onCreateInvoiceFromAcceptance,
   modalProps,
 }) => {
   const isCustomersMode = mainViewMode === 'customers';
@@ -256,6 +258,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
           onOpenEdit={onOpenEditContract}
           onOpenAcceptanceModal={onOpenAcceptanceModal}
           onUploadAcceptanceEvidence={onUploadAcceptanceEvidence}
+          onCreateInvoiceFromAcceptance={onCreateInvoiceFromAcceptance}
         />
       )}
 

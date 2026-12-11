@@ -15,6 +15,7 @@ import {
   uploadAcceptanceEvidence,
   type AcceptanceRecordItem,
 } from '../../services/quoteService';
+import { createSalesInvoiceFromAcceptance } from '../../services/invoiceService';
 import { AcceptanceResult } from '../../constants/status.constant';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
 import type {
@@ -572,6 +573,29 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     }
   };
 
+  const handleCreateInvoiceFromAcceptance = async (acceptance: AcceptanceRecordItem) => {
+    if (!window.confirm(`Xuất hóa đơn bán ra từ biên bản nghiệm thu ${acceptance.acceptanceCode}?`)) {
+      return;
+    }
+    try {
+      const res = await createSalesInvoiceFromAcceptance(acceptance.id, { taxRate: 10 });
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: `Đã xuất hóa đơn bán ra ${res.data?.invoiceNumber || ''} từ nghiệm thu ${acceptance.acceptanceCode}!`,
+        });
+        fetchAcceptanceList();
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: res.message || 'Không thể xuất hóa đơn từ biên bản nghiệm thu',
+        });
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối máy chủ khi xuất hóa đơn bán ra!' });
+    }
+  };
+
   return (
     <CustomersContent
       onNavigate={onNavigate}
@@ -611,6 +635,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       onOpenEditContract={handleOpenEditContract}
       onOpenAcceptanceModal={handleOpenAcceptanceModal}
       onUploadAcceptanceEvidence={handleUploadEvidenceForRecord}
+      onCreateInvoiceFromAcceptance={handleCreateInvoiceFromAcceptance}
       modalProps={{
         isCreateOpen: isCreateModalOpen,
         createForm,

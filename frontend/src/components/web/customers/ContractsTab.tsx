@@ -11,6 +11,7 @@ import {
   Edit,
   ClipboardCheck,
   Upload,
+  Receipt,
 } from 'lucide-react';
 import type { ContractItem } from '../../../pages/customers/customers.types';
 import type { AcceptanceRecordItem } from '../../../services/quoteService';
@@ -32,6 +33,7 @@ interface ContractsTabProps {
   onOpenEdit: (contract: ContractItem) => void;
   onOpenAcceptanceModal: (contract: ContractItem) => void;
   onUploadAcceptanceEvidence: (acceptanceId: number, file: File) => void;
+  onCreateInvoiceFromAcceptance: (acceptance: AcceptanceRecordItem) => void;
 }
 
 export const ContractsTab: React.FC<ContractsTabProps> = ({
@@ -47,6 +49,7 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
   onOpenEdit,
   onOpenAcceptanceModal,
   onUploadAcceptanceEvidence,
+  onCreateInvoiceFromAcceptance,
 }) => {
   const statusTabs = [
     { key: 'tat_ca', label: 'Tất cả trạng thái', count: contracts.length },
@@ -339,18 +342,19 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
                 <th>NGÀY NGHIỆM THU</th>
                 <th>KẾT QUẢ</th>
                 <th className="ct-th-center">MINH CHỨNG ĐÍNH KÈM</th>
+                <th className="ct-th-center">HÓA ĐƠN BÁN RA</th>
               </tr>
             </thead>
             <tbody>
               {isLoadingAcceptances ? (
                 <tr>
-                  <td colSpan={5} className="ct-td-center">
+                  <td colSpan={6} className="ct-td-center">
                     Đang tải hồ sơ nghiệm thu...
                   </td>
                 </tr>
               ) : acceptances.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="ct-td-center">
+                  <td colSpan={6} className="ct-td-center">
                     Chưa có biên bản nghiệm thu nào trong hệ thống. Bấm &quot;Nghiệm thu&quot; trên
                     một hợp đồng để tạo mới.
                   </td>
@@ -405,6 +409,24 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
                               }}
                             />
                           </label>
+                        )}
+                      </td>
+                      <td className="ct-td-center">
+                        {acc.salesInvoices && acc.salesInvoices.length > 0 ? (
+                          <span className="ct-acc-badge ct-acc-badge--passed">
+                            {acc.salesInvoices[0]!.invoiceNumber}
+                          </span>
+                        ) : acc.result === AcceptanceResult.PASSED ? (
+                          <button
+                            type="button"
+                            onClick={() => onCreateInvoiceFromAcceptance(acc)}
+                            className="ct-btn ct-btn--primary ct-btn--sm"
+                          >
+                            <Receipt className="w-3 h-3" />
+                            <span>Xuất hóa đơn</span>
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Chưa đạt</span>
                         )}
                       </td>
                     </tr>
