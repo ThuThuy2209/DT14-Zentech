@@ -18,7 +18,11 @@ import { PurchaseInvoicesService } from './purchase-invoices.service.js';
 import { UpdatePurchaseInvoiceDto } from './dto/update-purchase-invoice.dto.js';
 import { FilterPurchaseInvoiceDto } from './dto/filter-purchase-invoice.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
-import { docMulterOptions } from '../documents/multer.config.js';
+import {
+  ALLOWED_INVOICE_OCR_EXTS,
+  ALLOWED_INVOICE_OCR_MIMES,
+  docMulterOptions,
+} from '../documents/multer.config.js';
 
 @ApiTags('Purchase Invoices')
 @Controller('purchase-invoices')
@@ -63,7 +67,12 @@ export class PurchaseInvoicesController {
     },
   })
   @Post('upload')
-  @UseInterceptors(FileInterceptor('file', docMulterOptions()))
+  @UseInterceptors(
+    FileInterceptor(
+      'file',
+      docMulterOptions(ALLOWED_INVOICE_OCR_EXTS, ALLOWED_INVOICE_OCR_MIMES),
+    ),
+  )
   async uploadInvoice(
     @UploadedFile() file: Express.Multer.File,
     @CurrentUser() user: { id: number },
