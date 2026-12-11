@@ -18,6 +18,30 @@ export interface ApprovalEmailLogItem {
   sendStatus?: 'PENDING' | 'SENT' | 'FAILED' | string;
   sentAt?: string | null;
   createdAt?: string;
+  approvalRequest?: {
+    id: number;
+    approvalType: ApprovalType;
+    title: string;
+    status: string;
+  } | null;
+}
+
+export interface EmailLogListResponse {
+  items: ApprovalEmailLogItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface FilterEmailLogParams {
+  sendStatus?: string;
+  approvalId?: number;
+  search?: string;
+  fromDate?: string;
+  toDate?: string;
+  page?: number;
+  limit?: number;
 }
 
 export interface ApprovalRequestItem {
@@ -91,4 +115,20 @@ export async function sendApprovalEmail(
   payload?: { recipient?: string; subject?: string; content?: string }
 ): Promise<ApiResponse<{ message?: string }>> {
   return post<{ message?: string }>(`/approvals/${id}/send-email`, payload || {});
+}
+
+export async function getApprovalEmailLogs(
+  params?: FilterEmailLogParams
+): Promise<ApiResponse<EmailLogListResponse>> {
+  const query = new URLSearchParams();
+  if (params?.sendStatus) query.append('sendStatus', params.sendStatus);
+  if (params?.approvalId) query.append('approvalId', String(params.approvalId));
+  if (params?.search) query.append('search', params.search);
+  if (params?.fromDate) query.append('fromDate', params.fromDate);
+  if (params?.toDate) query.append('toDate', params.toDate);
+  if (params?.page) query.append('page', String(params.page));
+  if (params?.limit) query.append('limit', String(params.limit));
+
+  const qs = query.toString();
+  return get<EmailLogListResponse>(qs ? `/approvals/email-logs?${qs}` : '/approvals/email-logs');
 }
