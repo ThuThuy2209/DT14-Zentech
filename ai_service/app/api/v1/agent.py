@@ -1,3 +1,5 @@
+"""Router cung cấp các API của Trợ lý AI Agent (nhắc nợ, hỏi đáp pháp lý, tóm tắt tài chính tuần)."""
+
 from fastapi import APIRouter
 from app.core.response import success_response, error_response
 from app.schemas.agent import (
