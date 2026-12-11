@@ -1,5 +1,6 @@
 // src/layout/AppLayout/AppLayout.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { ArrowUp, RefreshCw } from 'lucide-react';
 import { Sidebar } from '../Sidebar/Sidebar';
 import { Header } from '../Header/Header';
 import { MobileTopBar } from '../../components/mobile/MobileTopBar/MobileTopBar';
@@ -44,14 +45,20 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const [notifLoading, setNotifLoading] = useState<boolean>(false);
   const [notifSyncing, setNotifSyncing] = useState<boolean>(false);
   const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
+  const [pageRefreshKey, setPageRefreshKey] = useState<number>(0);
+  const [isPageReloading, setIsPageReloading] = useState<boolean>(false);
+  const [showFloatingReload, setShowFloatingReload] = useState<boolean>(false);
 
-  const setActiveTab = useCallback((tab: string) => {
-    setActiveTabState(tab);
-    if (typeof window !== 'undefined' && window.location.pathname !== `/${tab}`) {
-      window.history.pushState({ tab }, '', `/${tab}`);
+  const scrollToTop = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior });
+      if (behavior === 'auto') {
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+      }
     }
     if (mainRef.current) {
-      mainRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      mainRef.current.scrollTo({ top: 0, behavior });
     }
   }, []);
 
@@ -81,8 +88,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
 
     const nextBadges: Record<string, number> = {};
 
-    if (quotesRes.status === 'fulfilled' && quotesRes.value.success && Array.isArray(quotesRes.value.data)) {
-      nextBadges.quotes = quotesRes.value.data.filter(
+    if (quotesRes.status === 'fulfilled' && quotesRes.value.success && quotesRes.value.data) {
+      const quoteItems = Array.isArray(quotesRes.value.data)
+        ? quotesRes.value.data
+        : quotesRes.value.data.items || [];
+      nextBadges.quotes = quoteItems.filter(
         (q) => q.status === 'DRAFT' || q.status === 'SENT'
       ).length;
     }
@@ -109,6 +119,57 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     }
 
     setBadgeCounts(nextBadges);
+  }, []);
+
+  const handleReloadPage = useCallback(() => {
+    scrollToTop('smooth');
+    setIsPageReloading(true);
+    setPageRefreshKey((prev) => prev + 1);
+    void Promise.all([loadNotifications(), loadSidebarBadges()]).finally(() => {
+      window.setTimeout(() => setIsPageReloading(false), 350);
+    });
+  }, [scrollToTop, loadNotifications, loadSidebarBadges]);
+
+  const setActiveTab = useCallback(
+    (tab: string) => {
+      if (tab === activeTab) {
+        handleReloadPage();
+        return;
+      }
+      setActiveTabState(tab);
+      if (typeof window !== 'undefined' && window.location.pathname !== `/${tab}`) {
+        window.history.pushState({ tab }, '', `/${tab}`);
+      }
+      scrollToTop('smooth');
+    },
+    [activeTab, handleReloadPage, scrollToTop]
+  );
+
+  // Khi F5 / Reload trình duyệt: tắt khôi phục vị trí cuộn cũ và đưa ngay lên đầu trang
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    scrollToTop('auto');
+  }, [scrollToTop]);
+
+  // Theo dõi vị trí cuộn để hiện nút nổi "Tải lại & Lên đầu trang" khi cuộn xuống dưới
+  useEffect(() => {
+    const mainEl = mainRef.current;
+    const handleScroll = () => {
+      const winY = typeof window !== 'undefined' ? window.scrollY : 0;
+      const mainY = mainEl ? mainEl.scrollTop : 0;
+      setShowFloatingReload(winY > 200 || mainY > 200);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    mainEl?.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      mainEl?.removeEventListener('scroll', handleScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -206,6 +267,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
         <Header
           onUploadInvoiceClick={() => setActiveTab('invoices')}
           onNavigate={setActiveTab}
+          onReloadPage={handleReloadPage}
+          isPageReloading={isPageReloading}
           notifications={notifications}
           unreadCount={unreadCount}
           notifLoading={notifLoading}
@@ -217,8 +280,23 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
         />
 
         <main ref={mainRef} className="flex-1 p-4 md:p-8 pb-24 md:pb-8 overflow-y-auto">
-          {children({ activeTab, setActiveTab })}
+          <div key={`${activeTab}-${pageRefreshKey}`}>
+            {children({ activeTab, setActiveTab })}
+          </div>
         </main>
+
+        {showFloatingReload && (
+          <button
+            type="button"
+            onClick={handleReloadPage}
+            className="app-scroll-reload-btn"
+            title="Tải lại dữ liệu & cuộn lên đầu trang"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isPageReloading ? 'app-scroll-reload-spin' : ''}`} />
+            <span>Tải lại &amp; Lên đầu</span>
+            <ArrowUp className="w-3.5 h-3.5" />
+          </button>
+        )}
 
         <div className="md:hidden">
           <MobileBottomNav activeTab={activeTab} setActiveTab={setActiveTab} />

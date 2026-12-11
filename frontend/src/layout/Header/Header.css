@@ -661,3 +661,39 @@
   border-top: 1px solid #f1f5f9;
   text-align: center;
 }
+
+.header-reload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.header-reload-text {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .header-reload-btn {
+    padding: 7px 12px;
+  }
+
+  .header-reload-text {
+    display: inline;
+  }
+}
+
+.header-reload-btn:hover {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #1d4ed8;
+}

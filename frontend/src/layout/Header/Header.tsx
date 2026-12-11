@@ -36,6 +36,8 @@ interface SearchItem {
 interface HeaderProps {
   onUploadInvoiceClick: () => void;
   onNavigate?: (tab: string) => void;
+  onReloadPage?: () => void;
+  isPageReloading?: boolean;
   notifications: NotificationItemData[];
   unreadCount: number;
   notifLoading: boolean;
@@ -49,6 +51,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   onUploadInvoiceClick,
   onNavigate,
+  onReloadPage,
+  isPageReloading = false,
   notifications,
   unreadCount,
   notifLoading,
@@ -349,6 +353,18 @@ export const Header: React.FC<HeaderProps> = ({
           <Cpu className="header-icon-14 header-ai-icon" />
           <span>AI Copilot: <strong>Sẵn sàng</strong></span>
         </div>
+
+        {onReloadPage && (
+          <button
+            type="button"
+            onClick={onReloadPage}
+            className="header-reload-btn"
+            title="Tải lại trang & cuộn lên đầu trang"
+          >
+            <RefreshCw className={`header-icon-14 ${isPageReloading ? 'header-spin' : ''}`} />
+            <span className="header-reload-text">Tải lại</span>
+          </button>
+        )}
 
         <div className="header-notif-wrap" ref={notificationRef}>
           <button
