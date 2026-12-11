@@ -19,6 +19,7 @@ import { getContracts } from '../../services/contractService';
 import { getReceivableSummary } from '../../services/receivableService';
 import { getPurchaseInvoices } from '../../services/invoiceService';
 import { getLegalObligationPeriods } from '../../services/legalService';
+import { getApprovals } from '../../services/approvalService';
 import './AppLayout.css';
 
 const getInitialTab = (): string => {
@@ -77,13 +78,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
 
   const loadSidebarBadges = useCallback(async () => {
     const year = new Date().getFullYear();
-    const [quotesRes, contractsRes, receivablesRes, invoicesRes, legalRes] =
+    const [quotesRes, contractsRes, receivablesRes, invoicesRes, legalRes, approvalsRes] =
       await Promise.allSettled([
         getQuotes({ page: 1, limit: 50 }),
         getContracts({ page: 1, limit: 50 }),
         getReceivableSummary(),
         getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 1 }),
         getLegalObligationPeriods({ year }),
+        getApprovals({ status: 'PENDING', limit: 1 }),
       ]);
 
     const nextBadges: Record<string, number> = {};
@@ -116,6 +118,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
       nextBadges['tax-calendar'] = legalRes.value.data.filter(
         (p) => p.computedStatus === 'OVERDUE' || p.computedStatus === 'UPCOMING'
       ).length;
+    }
+
+    if (approvalsRes.status === 'fulfilled' && approvalsRes.value.success && approvalsRes.value.data) {
+      nextBadges.approvals = approvalsRes.value.data.pendingCount ?? 0;
     }
 
     setBadgeCounts(nextBadges);
@@ -231,6 +237,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
       LEGAL_OBLIGATION: 'tax-calendar',
       OVERDUE_RECEIVABLE: 'debt-reminders',
       INVOICE_WARNING: 'invoices',
+      APPROVAL_REQUEST: 'approvals',
+      CONTRACT_SIGN: 'contracts',
     };
     setActiveTab(tabMap[item.notificationType] || 'dashboard');
   };

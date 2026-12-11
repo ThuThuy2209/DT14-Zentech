@@ -143,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       key: 'system',
       title: 'HỆ THỐNG',
       items: [
-        { id: 'approvals', label: 'Phê duyệt & Email Logs', icon: CheckSquare },
+        { id: 'approvals', label: 'Phê duyệt & Email Logs', icon: CheckSquare, badgeVariant: 'amber' },
         { id: 'settings', label: 'Cài đặt doanh nghiệp', icon: Settings },
         { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
       ],
