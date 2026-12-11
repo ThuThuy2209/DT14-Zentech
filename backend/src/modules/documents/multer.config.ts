@@ -23,6 +23,22 @@ export const ALLOWED_DOC_EXTS = new Set([
   '.txt',
 ]);
 
+export const ALLOWED_INVOICE_OCR_EXTS = new Set([
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+]);
+
+export const ALLOWED_INVOICE_OCR_MIMES = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+]);
+
 /**
  * Chuẩn hóa tên file tiếng Việt từ Multer (tránh lỗi font mojibake latin1 -> utf8)
  *
@@ -86,6 +102,7 @@ export function ensureDocDir(): string {
 
 export function docMulterOptions(
   allowedExts: Set<string> = ALLOWED_DOC_EXTS,
+  allowedMimes?: Set<string>,
 ): MulterOptions {
   const uploadDir = ensureDocDir();
 
@@ -102,15 +119,32 @@ export function docMulterOptions(
       },
     }),
     fileFilter: (_req: any, file: Express.Multer.File, cb: any) => {
-      const ext = path.extname(file.originalname).toLowerCase();
+      const ext = path.extname(file.originalname || '').toLowerCase();
       if (!allowedExts.has(ext)) {
+        const supportedList = Array.from(allowedExts)
+          .map((e) => e.replace(/^\./, '').toUpperCase())
+          .join(', ');
         return cb(
           new BadRequestException(
-            `Định dạng tệp "${ext || 'không xác định'}" không được hỗ trợ`,
+            `Định dạng tệp "${ext || 'không xác định'}" không được hỗ trợ. Chỉ chấp nhận: ${supportedList}`,
           ),
           false,
         );
       }
+
+      const mime = (file.mimetype || '').toLowerCase();
+      if (allowedMimes && mime && !allowedMimes.has(mime)) {
+        const supportedList = Array.from(allowedExts)
+          .map((e) => e.replace(/^\./, '').toUpperCase())
+          .join(', ');
+        return cb(
+          new BadRequestException(
+            `Loại tệp (MIME "${mime}") không được hỗ trợ. Chỉ chấp nhận: ${supportedList}`,
+          ),
+          false,
+        );
+      }
+
       cb(null, true);
     },
     limits: {

@@ -40,6 +40,75 @@ export class QuotesService {
   }
 
   /**
+   * FR-31 & BR-07: Kiểm tra hợp lệ và tính toán tài chính cho danh sách hạng mục báo giá
+   */
+  private calculateQuoteFinancials(items: CreateQuoteDto['items']) {
+    let subtotal = 0;
+    let totalDiscount = 0;
+    let totalTax = 0;
+
+    const itemsData = items.map((item, index) => {
+      const quantity = Number(item.quantity);
+      const unitPrice = Number(item.unitPrice);
+      const discountAmount = Number(item.discountAmount ?? 0);
+      const taxRate = Number(item.taxRate ?? 10);
+
+      const lineSubtotal = quantity * unitPrice;
+
+      if (discountAmount < 0) {
+        throw new BadRequestException(
+          `Chiết khấu của hạng mục #${index + 1} không được âm!`,
+        );
+      }
+
+      if (discountAmount > lineSubtotal) {
+        throw new BadRequestException(
+          `Chiết khấu của hạng mục #${index + 1} (${discountAmount.toLocaleString('vi-VN')} đ) không được lớn hơn thành tiền (${lineSubtotal.toLocaleString('vi-VN')} đ)!`,
+        );
+      }
+
+      const lineAfterDiscount = lineSubtotal - discountAmount;
+      const lineTax = (lineAfterDiscount * taxRate) / 100;
+      const lineTotal = lineAfterDiscount + lineTax;
+
+      subtotal += lineSubtotal;
+      totalDiscount += discountAmount;
+      totalTax += lineTax;
+
+      return {
+        serviceId: item.serviceId || null,
+        description: item.description.trim(),
+        quantity,
+        unitPrice,
+        discountAmount,
+        taxRate,
+        lineTotal: Math.round(lineTotal * 100) / 100,
+      };
+    });
+
+    if (totalDiscount > subtotal) {
+      throw new BadRequestException(
+        `Tổng chiết khấu (${totalDiscount.toLocaleString('vi-VN')} đ) không được lớn hơn tổng thành tiền (${subtotal.toLocaleString('vi-VN')} đ)!`,
+      );
+    }
+
+    const totalAmount = subtotal - totalDiscount + totalTax;
+    if (totalAmount < 0) {
+      throw new BadRequestException(
+        'Tổng giá trị báo giá sau chiết khấu không hợp lệ (không được âm)!',
+      );
+    }
+
+    return {
+      itemsData,
+      subtotal: Math.round(subtotal * 100) / 100,
+      totalDiscount: Math.round(totalDiscount * 100) / 100,
+      totalTax: Math.round(totalTax * 100) / 100,
+      totalAmount: Math.round(totalAmount * 100) / 100,
+    };
+  }
+
+  /**
    * FR-28, FR-30, FR-31 & BR-06, BR-07: TẠO MỚI BÁO GIÁ KÈM CHI TIẾT VÀ TÍNH TỔNG TIỀN
    */
   async create(createQuoteDto: CreateQuoteDto, userId?: number) {
@@ -77,38 +146,9 @@ export class QuotesService {
       }
     }
 
-    // c. FR-31 & BR-07: Tính toán tài chính
-    let subtotal = 0;
-    let totalDiscount = 0;
-    let totalTax = 0;
-
-    const itemsData = createQuoteDto.items.map((item) => {
-      const quantity = Number(item.quantity);
-      const unitPrice = Number(item.unitPrice);
-      const discountAmount = Number(item.discountAmount ?? 0);
-      const taxRate = Number(item.taxRate ?? 10);
-
-      const lineSubtotal = quantity * unitPrice;
-      const lineAfterDiscount = Math.max(0, lineSubtotal - discountAmount);
-      const lineTax = (lineAfterDiscount * taxRate) / 100;
-      const lineTotal = lineAfterDiscount + lineTax;
-
-      subtotal += lineSubtotal;
-      totalDiscount += discountAmount;
-      totalTax += lineTax;
-
-      return {
-        serviceId: item.serviceId || null,
-        description: item.description.trim(),
-        quantity,
-        unitPrice,
-        discountAmount,
-        taxRate,
-        lineTotal: Math.round(lineTotal * 100) / 100,
-      };
-    });
-
-    const totalAmount = subtotal - totalDiscount + totalTax;
+    // c. FR-31 & BR-07: Kiểm tra hợp lệ chiết khấu và tính toán tài chính
+    const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
+      this.calculateQuoteFinancials(createQuoteDto.items);
 
     // d. Lưu Database trong Transaction và ghi FR-37: Lịch sử hoạt động
     return this.prisma.$transaction(async (tx) => {
@@ -122,10 +162,10 @@ export class QuotesService {
           validUntil: createQuoteDto.validUntil
             ? toVnDate(createQuoteDto.validUntil)
             : null,
-          subtotal: Math.round(subtotal * 100) / 100,
-          discountAmount: Math.round(totalDiscount * 100) / 100,
-          taxAmount: Math.round(totalTax * 100) / 100,
-          totalAmount: Math.round(totalAmount * 100) / 100,
+          subtotal,
+          discountAmount: totalDiscount,
+          taxAmount: totalTax,
+          totalAmount,
           status: createQuoteDto.status ?? QuoteStatus.DRAFT,
           note: createQuoteDto.note?.trim() || null,
           items: {
@@ -287,39 +327,10 @@ export class QuotesService {
       }
     }
 
-    // Nếu cập nhật danh sách items thì tính lại toàn bộ tài chính
+    // Nếu cập nhật danh sách items thì kiểm tra chiết khấu và tính lại toàn bộ tài chính
     if (updateQuoteDto.items && updateQuoteDto.items.length > 0) {
-      let subtotal = 0;
-      let totalDiscount = 0;
-      let totalTax = 0;
-
-      const itemsData = updateQuoteDto.items.map((item) => {
-        const quantity = Number(item.quantity);
-        const unitPrice = Number(item.unitPrice);
-        const discountAmount = Number(item.discountAmount ?? 0);
-        const taxRate = Number(item.taxRate ?? 10);
-
-        const lineSubtotal = quantity * unitPrice;
-        const lineAfterDiscount = Math.max(0, lineSubtotal - discountAmount);
-        const lineTax = (lineAfterDiscount * taxRate) / 100;
-        const lineTotal = lineAfterDiscount + lineTax;
-
-        subtotal += lineSubtotal;
-        totalDiscount += discountAmount;
-        totalTax += lineTax;
-
-        return {
-          serviceId: item.serviceId || null,
-          description: item.description.trim(),
-          quantity,
-          unitPrice,
-          discountAmount,
-          taxRate,
-          lineTotal: Math.round(lineTotal * 100) / 100,
-        };
-      });
-
-      const totalAmount = subtotal - totalDiscount + totalTax;
+      const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
+        this.calculateQuoteFinancials(updateQuoteDto.items);
 
       return this.prisma.$transaction(async (tx) => {
         await tx.quotationItem.deleteMany({
@@ -342,10 +353,10 @@ export class QuotesService {
               note: updateQuoteDto.note?.trim() || null,
             }),
             ...(updateQuoteDto.status && { status: updateQuoteDto.status }),
-            subtotal: Math.round(subtotal * 100) / 100,
-            discountAmount: Math.round(totalDiscount * 100) / 100,
-            taxAmount: Math.round(totalTax * 100) / 100,
-            totalAmount: Math.round(totalAmount * 100) / 100,
+            subtotal,
+            discountAmount: totalDiscount,
+            taxAmount: totalTax,
+            totalAmount,
             items: {
               create: itemsData,
             },

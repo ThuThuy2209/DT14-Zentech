@@ -15,7 +15,12 @@ import {
   getTodayVnDate,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
-import { getDocRelPath } from '../documents/multer.config.js';
+import {
+  ALLOWED_INVOICE_OCR_EXTS,
+  ALLOWED_INVOICE_OCR_MIMES,
+  getDocRelPath,
+  normalizeFilename,
+} from '../documents/multer.config.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
 import {
   BuyerTaxStatus,
@@ -195,13 +200,33 @@ export class PurchaseInvoicesService {
       );
     }
 
+    const originalName = normalizeFilename(file.originalname || '');
+    const ext = path.extname(originalName).toLowerCase();
+    const mime = (file.mimetype || '').toLowerCase();
+
+    if (
+      !ALLOWED_INVOICE_OCR_EXTS.has(ext) ||
+      (mime && !ALLOWED_INVOICE_OCR_MIMES.has(mime))
+    ) {
+      if (file.path && fs.existsSync(file.path)) {
+        try {
+          fs.unlinkSync(file.path);
+        } catch {
+          // Bỏ qua lỗi xóa file tạm
+        }
+      }
+      throw new BadRequestException(
+        `Định dạng tệp "${ext || mime || 'không xác định'}" không được hỗ trợ cho OCR hóa đơn. Chỉ chấp nhận: PDF, PNG, JPG, JPEG, WEBP`,
+      );
+    }
+
     // 1. Chuẩn hóa đường dẫn tương đối để phục vụ qua /uploads/documents/... nhất quán mọi môi trường
     const relFilePath = getDocRelPath(file.filename);
 
     // 2. Tạo bản ghi Document lưu thông tin file
     const document = await this.prisma.document.create({
       data: {
-        documentName: file.originalname,
+        documentName: originalName,
         filePath: relFilePath,
         fileType: file.mimetype,
         fileSize: BigInt(file.size),
@@ -213,7 +238,7 @@ export class PurchaseInvoicesService {
     // 3. Gửi sang AI Service bóc tách dữ liệu
     const extracted = await this.aiExtractionService.extractInvoice(
       file.path,
-      file.originalname,
+      originalName,
     );
 
     // 4. Kiểm tra quy tắc nghiệp vụ:
