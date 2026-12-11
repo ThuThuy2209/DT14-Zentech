@@ -269,6 +269,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           <MobileTopBar
             onOpenProfile={() => setActiveTab('profile')}
             onNavigate={setActiveTab}
+            onReloadPage={handleReloadPage}
+            isPageReloading={isPageReloading}
+            notifications={notifications}
+            unreadCount={unreadCount}
+            notifLoading={notifLoading}
+            notifSyncing={notifSyncing}
+            onSyncNotifications={handleSyncNotifications}
+            onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+            onMarkNotificationRead={handleMarkNotificationRead}
+            onDeleteNotification={handleDeleteNotification}
           />
         </div>
 
@@ -307,7 +317,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
         )}
 
         <div className="md:hidden">
-          <MobileBottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
+          <MobileBottomNav
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            badgeCounts={badgeCounts}
+          />
         </div>
       </div>
 
