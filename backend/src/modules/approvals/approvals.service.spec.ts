@@ -41,6 +41,11 @@ function createPrismaMock() {
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    company: {
+      findFirst: vi.fn().mockResolvedValue({
+        companyName: 'Công ty TNHH Minh Software',
+      }),
+    },
     $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) =>
       callback(tx),
     ),
@@ -331,6 +336,7 @@ describe('ApprovalsService', () => {
         to: 'customer@example.com',
         subject: '[Nhắc thanh toán] HĐ-005',
         text: 'Nội dung nhắc nợ',
+        companyName: 'Công ty TNHH Minh Software',
       });
       expect(txMock.emailLog.update).toHaveBeenCalledWith({
         where: { id: 18 },

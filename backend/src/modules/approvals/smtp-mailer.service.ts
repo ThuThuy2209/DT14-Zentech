@@ -1,16 +1,51 @@
+import { lookup } from 'node:dns/promises';
+import { readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport } from 'nodemailer';
+import { DEFAULT_COMPANY_INFO } from '../../common/utils/company-info.util.js';
 
 export interface SendMailPayload {
   to: string;
   subject: string;
   text: string;
   html?: string;
+  companyName?: string;
+  footerNote?: string;
 }
 
 export interface SendMailResult {
   messageId: string | null;
+}
+
+// tham số utf- ép chuỗi dl đọc -> string
+const STANDARD_EMAIL_TEMPLATE = readFileSync(
+  new URL('./templates/standard-email.html', import.meta.url),
+  'utf-8',
+);
+
+// 2 hàm dưới chỉ có tác dụng chống vỡ layout email
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatBodyHtml(content: string): string {
+  const normalized = content.replace(/\r\n/g, '\n').trim();
+  if (!normalized) return '';
+
+  return normalized
+    .split(/\n{2,}/)
+    .map(
+      (paragraph) =>
+        `<p style="margin: 0 0 14px 0;">${escapeHtml(paragraph).replace(/\n/g, '<br />')}</p>`,
+    )
+    .join('');
 }
 
 @Injectable()
@@ -52,24 +87,75 @@ export class SmtpMailerService {
   }
 
   /**
+   * Điền nội dung vào file khung HTML chuẩn `templates/standard-email.html`
+   */
+  renderStandardHtml(payload: {
+    subject: string;
+    text: string;
+    companyName?: string;
+    footerNote?: string;
+  }): string {
+    const companyName =
+      payload.companyName?.trim() || DEFAULT_COMPANY_INFO.companyName;
+    const footerNote =
+      payload.footerNote?.trim() ||
+      `Email này được gửi từ hệ thống ${companyName}.`;
+
+    return STANDARD_EMAIL_TEMPLATE.replaceAll(
+      '{{companyName}}',
+      escapeHtml(companyName),
+    )
+      .replaceAll('{{subject}}', escapeHtml(payload.subject.trim()))
+      .replaceAll('{{body}}', formatBodyHtml(payload.text))
+      .replaceAll('{{footerNote}}', escapeHtml(footerNote));
+  }
+
+  /**
+   * Ưu tiên phân giải sang IPv4 để tránh lỗi ENETUNREACH khi mạng nội bộ không hỗ trợ IPv6.
+   */
+  private async resolveIpv4Host(host: string): Promise<string> {
+    if (isIP(host)) return host;
+    // lookup(..) : hỏi hệ điều hành xem tên miền host trỏ về IP nào
+    // { family: 4 } : ép hệ thống tìm ipv4
+    try {
+      const resolved = await lookup(host, { family: 4 });
+      return resolved.address;
+    } catch {
+      return host;
+    }
+  }
+
+  /**
    * Gửi email thực tế qua SMTP (nodemailer).
-   * Ném lỗi rõ ràng nếu thiếu cấu hình hoặc gửi thất bại để tầng gọi lưu log FAILED.
+   * Ném lỗi rõ ràng nếu thiếu cấu hình hoặc gửi thất bại để tầng gọi lưu log FAILED
    */
   async sendMail(payload: SendMailPayload): Promise<SendMailResult> {
     const config = this.getSmtpConfig();
+    const connectHost = await this.resolveIpv4Host(config.host);
 
+    /*
+    Nếu khác nhau connectHost !== config.host -> đúng
+    trình gửi mail kết nối thẳng tới cái IP kia và kt chỉ SSL có được cấp cho cái IP "142.250.4.108" hay không
+    Thực tế, Google chỉ cấp chứng chỉ cho tên miền "https://gmail.com", không cấp cho IP thô
+    --> tls: thuộc cơ chế Server Name Indication(chỉ định) -> thông báo cho mail biết tên miền gốc sử dụng vì 1 địa chỉ ip có nhiều dịch vụ khác nhau
+    */
     const transporter = createTransport({
-      host: config.host,
+      host: connectHost,
       port: config.port,
       secure: config.secure,
       auth: {
         user: config.user,
         pass: config.pass,
       },
-      connectionTimeout: 10_000,
-      greetingTimeout: 10_000,
-      socketTimeout: 15_000,
+      ...(connectHost !== config.host
+        ? { tls: { servername: config.host } }
+        : {}),
+      connectionTimeout: 10_000, // tg kết nối mail
+      greetingTimeout: 10_000, // thời gian tối đa gửi mail
+      socketTimeout: 15_000, // gửi mail -> lỗi vd mạng chờ 15, lố -> hủy
     });
+
+    const html = payload.html ?? this.renderStandardHtml(payload);
 
     try {
       const info = await transporter.sendMail({
@@ -77,7 +163,7 @@ export class SmtpMailerService {
         to: payload.to,
         subject: payload.subject,
         text: payload.text,
-        html: payload.html,
+        html,
       });
 
       return {
