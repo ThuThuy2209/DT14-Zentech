@@ -9,6 +9,8 @@ export interface CustomerApiNotice {
 
 export interface ContractItem {
   id: string;
+  isFromApi?: boolean;
+  customerId?: number;
   code: string;
   customerName: string;
   taxId: string;
@@ -20,8 +22,12 @@ export interface ContractItem {
   paid: number;
   debt: number;
   status: 'cho_duyet' | 'dang_thuc_hien' | 'hoan_tat' | 'cho_nghiem_thu';
+  rawStatus?: string;
   statusText: string;
   createdAt: string;
+  startDate?: string;
+  endDate?: string;
+  contractContent?: string;
   milestone: {
     name: string;
     percent: number;
@@ -33,6 +39,17 @@ export interface ContractItem {
 
 import type { AcceptanceResultType } from '../../constants/status.constant';
 
+export interface ContractCreateForm {
+  customerId: string;
+  templateVersionId: string;
+  contractName: string;
+  contractCode: string;
+  contractValue: string;
+  startDate: string;
+  endDate: string;
+  contractContent: string;
+}
+
 export interface ContractEditForm {
   customerName: string;
   taxId: string;
@@ -40,6 +57,12 @@ export interface ContractEditForm {
   phone: string;
   email: string;
   service: string;
+  contractName: string;
+  contractCode: string;
+  contractValue: string;
+  startDate: string;
+  endDate: string;
+  contractContent: string;
 }
 
 export interface AcceptanceFormState {

@@ -165,10 +165,25 @@ export async function getContractSigningStatus(
   return get<SigningStatusResponse>(`/contracts/${id}/signing-status`);
 }
 
+export interface ContractTemplateVersionItem {
+  id: number;
+  templateId: number;
+  versionNumber: number;
+  content: string;
+}
+
+export interface ContractTemplateItem {
+  id: number;
+  templateName: string;
+  description?: string | null;
+  status: string;
+  versions?: ContractTemplateVersionItem[];
+}
+
 /**
  * 8. Lấy danh sách mẫu hợp đồng
  * GET /api/v1/contracts/templates
  */
-export async function getContractTemplates(): Promise<ApiResponse<any>> {
-  return get<any>('/contracts/templates');
+export async function getContractTemplates(): Promise<ApiResponse<ContractTemplateItem[]>> {
+  return get<ContractTemplateItem[]>('/contracts/templates');
 }

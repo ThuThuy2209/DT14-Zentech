@@ -2,9 +2,11 @@
 import React from 'react';
 import { CheckCircle2, Plus, X, AlertCircle } from 'lucide-react';
 import type { CreateCustomerPayload, CustomerItem } from '../../../services/customerService';
+import type { ContractTemplateItem } from '../../../services/contractService';
 import type { AcceptanceRecordItem } from '../../../services/quoteService';
 import type {
   AcceptanceFormState,
+  ContractCreateForm,
   ContractEditForm,
   ContractItem,
   CustomerApiNotice,
@@ -20,7 +22,6 @@ import './CustomersContent.css';
 interface CustomersContentProps {
   onNavigate?: (tab: string) => void;
   mainViewMode: CustomersMainMode;
-  onChangeMainViewMode: (mode: CustomersMainMode) => void;
   apiNotice: CustomerApiNotice | null;
   onDismissNotice: () => void;
 
@@ -38,6 +39,7 @@ interface CustomersContentProps {
   onOpenCreateCustomer: () => void;
   onOpenEditCustomer: (c: CustomerItem) => void;
   onOpenDeleteCustomer: (c: CustomerItem) => void;
+  onOpenCreateContract: () => void;
 
   contracts: ContractItem[];
   filteredContracts: ContractItem[];
@@ -80,6 +82,14 @@ interface CustomersContentProps {
     onChangeContractEditForm: (form: ContractEditForm) => void;
     onCloseEditContract: () => void;
     onSubmitEditContract: (e: React.FormEvent) => void;
+    isSubmittingEditContract: boolean;
+    isCreateContractOpen: boolean;
+    contractCreateForm: ContractCreateForm;
+    contractTemplates: ContractTemplateItem[];
+    onChangeContractCreateForm: (form: ContractCreateForm) => void;
+    onCloseCreateContract: () => void;
+    onSubmitCreateContract: (e: React.FormEvent) => void;
+    isSubmittingCreateContract: boolean;
     acceptanceContract: ContractItem | null;
     acceptanceForm: AcceptanceFormState;
     onChangeAcceptanceForm: (form: AcceptanceFormState) => void;
@@ -92,7 +102,6 @@ interface CustomersContentProps {
 export const CustomersContent: React.FC<CustomersContentProps> = ({
   onNavigate,
   mainViewMode,
-  onChangeMainViewMode,
   apiNotice,
   onDismissNotice,
   customers,
@@ -109,6 +118,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   onOpenCreateCustomer,
   onOpenEditCustomer,
   onOpenDeleteCustomer,
+  onOpenCreateContract,
   contracts,
   filteredContracts,
   acceptances,
@@ -161,7 +171,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => onChangeMainViewMode('contracts')}
+              onClick={onOpenCreateContract}
               className="cust-btn cust-btn--primary"
             >
               <Plus className="w-4 h-4" />
@@ -262,7 +272,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
         />
       )}
 
-      <CustomerModals {...modalProps} />
+      <CustomerModals customers={customers} {...modalProps} />
     </div>
   );
 };

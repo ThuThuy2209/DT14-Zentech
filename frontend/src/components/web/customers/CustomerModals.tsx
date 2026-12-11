@@ -12,8 +12,10 @@ import {
   ClipboardCheck,
 } from 'lucide-react';
 import type { CreateCustomerPayload, CustomerItem } from '../../../services/customerService';
+import type { ContractTemplateItem } from '../../../services/contractService';
 import type {
   AcceptanceFormState,
+  ContractCreateForm,
   ContractEditForm,
   ContractItem,
 } from '../../../pages/customers/customers.types';
@@ -158,6 +160,7 @@ const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 );
 
 interface CustomerModalsProps {
+  customers: CustomerItem[];
   isCreateOpen: boolean;
   createForm: CreateCustomerPayload;
   onChangeCreateForm: (form: CreateCustomerPayload) => void;
@@ -188,6 +191,15 @@ interface CustomerModalsProps {
   onChangeContractEditForm: (form: ContractEditForm) => void;
   onCloseEditContract: () => void;
   onSubmitEditContract: (e: React.FormEvent) => void;
+  isSubmittingEditContract: boolean;
+
+  isCreateContractOpen: boolean;
+  contractCreateForm: ContractCreateForm;
+  contractTemplates: ContractTemplateItem[];
+  onChangeContractCreateForm: (form: ContractCreateForm) => void;
+  onCloseCreateContract: () => void;
+  onSubmitCreateContract: (e: React.FormEvent) => void;
+  isSubmittingCreateContract: boolean;
 
   acceptanceContract: ContractItem | null;
   acceptanceForm: AcceptanceFormState;
@@ -198,6 +210,7 @@ interface CustomerModalsProps {
 }
 
 export const CustomerModals: React.FC<CustomerModalsProps> = ({
+  customers,
   isCreateOpen,
   createForm,
   onChangeCreateForm,
@@ -224,6 +237,14 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
   onChangeContractEditForm,
   onCloseEditContract,
   onSubmitEditContract,
+  isSubmittingEditContract,
+  isCreateContractOpen,
+  contractCreateForm,
+  contractTemplates,
+  onChangeContractCreateForm,
+  onCloseCreateContract,
+  onSubmitCreateContract,
+  isSubmittingCreateContract,
   acceptanceContract,
   acceptanceForm,
   onChangeAcceptanceForm,
@@ -417,38 +438,62 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
             </div>
 
             <form onSubmit={onSubmitEditContract} className="cm-form">
-              <div>
-                <label className="cm-label">
-                  Tên doanh nghiệp / Khách hàng <span className="cm-required">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={contractEditForm.customerName}
-                  onChange={(e) => onChangeContractEditForm({ ...contractEditForm, customerName: e.target.value })}
-                  className="cm-input cm-input--bold"
-                />
+              <div className="cm-grid-2">
+                <div>
+                  <label className="cm-label">
+                    Tên hợp đồng / Dịch vụ <span className="cm-required">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={contractEditForm.contractName}
+                    onChange={(e) =>
+                      onChangeContractEditForm({
+                        ...contractEditForm,
+                        contractName: e.target.value,
+                        service: e.target.value,
+                      })
+                    }
+                    className="cm-input cm-input--bold"
+                  />
+                </div>
+                <div>
+                  <label className="cm-label">Mã hợp đồng</label>
+                  <input
+                    type="text"
+                    value={contractEditForm.contractCode}
+                    onChange={(e) =>
+                      onChangeContractEditForm({ ...contractEditForm, contractCode: e.target.value })
+                    }
+                    className="cm-input cm-input--mono"
+                  />
+                </div>
               </div>
 
               <div className="cm-grid-2">
                 <div>
                   <label className="cm-label">
-                    Mã số thuế (MST) <span className="cm-required">*</span>
+                    Giá trị hợp đồng (VNĐ) <span className="cm-required">*</span>
                   </label>
                   <input
-                    type="text"
+                    type="number"
+                    min={1}
                     required
-                    value={contractEditForm.taxId}
-                    onChange={(e) => onChangeContractEditForm({ ...contractEditForm, taxId: e.target.value })}
-                    className="cm-input cm-input--mono"
+                    value={contractEditForm.contractValue}
+                    onChange={(e) =>
+                      onChangeContractEditForm({ ...contractEditForm, contractValue: e.target.value })
+                    }
+                    className="cm-input"
                   />
                 </div>
                 <div>
-                  <label className="cm-label">Người đại diện</label>
+                  <label className="cm-label">Khách hàng / Đối tác</label>
                   <input
                     type="text"
-                    value={contractEditForm.representative}
-                    onChange={(e) => onChangeContractEditForm({ ...contractEditForm, representative: e.target.value })}
+                    value={contractEditForm.customerName}
+                    onChange={(e) =>
+                      onChangeContractEditForm({ ...contractEditForm, customerName: e.target.value })
+                    }
                     className="cm-input"
                   />
                 </div>
@@ -456,32 +501,39 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
 
               <div className="cm-grid-2">
                 <div>
-                  <label className="cm-label">Số điện thoại</label>
+                  <label className="cm-label">Ngày bắt đầu</label>
                   <input
-                    type="text"
-                    value={contractEditForm.phone}
-                    onChange={(e) => onChangeContractEditForm({ ...contractEditForm, phone: e.target.value })}
+                    type="date"
+                    value={contractEditForm.startDate}
+                    onChange={(e) =>
+                      onChangeContractEditForm({ ...contractEditForm, startDate: e.target.value })
+                    }
                     className="cm-input"
                   />
                 </div>
                 <div>
-                  <label className="cm-label">Email liên hệ</label>
+                  <label className="cm-label">Ngày kết thúc</label>
                   <input
-                    type="email"
-                    value={contractEditForm.email}
-                    onChange={(e) => onChangeContractEditForm({ ...contractEditForm, email: e.target.value })}
+                    type="date"
+                    value={contractEditForm.endDate}
+                    onChange={(e) =>
+                      onChangeContractEditForm({ ...contractEditForm, endDate: e.target.value })
+                    }
                     className="cm-input"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="cm-label">Dịch vụ phụ trách chính</label>
-                <input
-                  type="text"
-                  value={contractEditForm.service}
-                  onChange={(e) => onChangeContractEditForm({ ...contractEditForm, service: e.target.value })}
+                <label className="cm-label">Nội dung / Điều khoản hợp đồng</label>
+                <textarea
+                  rows={3}
+                  value={contractEditForm.contractContent}
+                  onChange={(e) =>
+                    onChangeContractEditForm({ ...contractEditForm, contractContent: e.target.value })
+                  }
                   className="cm-input"
+                  placeholder="Nhập điều khoản chi tiết (tối thiểu 10 ký tự nếu cập nhật)"
                 />
               </div>
 
@@ -489,8 +541,179 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
                 <button type="button" onClick={onCloseEditContract} className="cm-btn cm-btn--outline">
                   Hủy bỏ
                 </button>
-                <button type="submit" className="cm-btn cm-btn--primary">
-                  Lưu thay đổi
+                <button type="submit" disabled={isSubmittingEditContract} className="cm-btn cm-btn--primary">
+                  {isSubmittingEditContract && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmittingEditContract ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isCreateContractOpen && (
+        <div className="cm-overlay">
+          <div className="cm-dialog cm-dialog--lg">
+            <div className="cm-header">
+              <div className="cm-header-left">
+                <div className="cm-icon-box cm-icon-box--blue-soft">
+                  <FileSignature className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="cm-title">Tạo hợp đồng kinh tế mới</h3>
+                  <p className="cm-subtitle">Khởi tạo hợp đồng từ mẫu chuẩn hoặc nhập điều khoản tùy chỉnh</p>
+                </div>
+              </div>
+              <button type="button" onClick={onCloseCreateContract} className="cm-close-btn">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={onSubmitCreateContract} className="cm-form">
+              <div className="cm-grid-2">
+                <div>
+                  <label className="cm-label">
+                    Khách hàng <span className="cm-required">*</span>
+                  </label>
+                  <select
+                    required
+                    value={contractCreateForm.customerId}
+                    onChange={(e) =>
+                      onChangeContractCreateForm({ ...contractCreateForm, customerId: e.target.value })
+                    }
+                    className="cm-input cm-input--bold"
+                  >
+                    <option value="">-- Chọn khách hàng --</option>
+                    {customers.map((cust) => (
+                      <option key={cust.id} value={cust.id}>
+                        {cust.customerName} {cust.taxCode ? `(${cust.taxCode})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="cm-label">Mẫu hợp đồng (tự điền thông tin)</label>
+                  <select
+                    value={contractCreateForm.templateVersionId}
+                    onChange={(e) =>
+                      onChangeContractCreateForm({
+                        ...contractCreateForm,
+                        templateVersionId: e.target.value,
+                      })
+                    }
+                    className="cm-input"
+                  >
+                    <option value="">-- Không dùng mẫu (tự soạn) --</option>
+                    {contractTemplates.map((tpl) => {
+                      const ver = tpl.versions?.[0];
+                      return ver ? (
+                        <option key={ver.id} value={ver.id}>
+                          {tpl.templateName} (v{ver.versionNumber})
+                        </option>
+                      ) : null;
+                    })}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="cm-label">
+                  Tên hợp đồng <span className="cm-required">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={5}
+                  placeholder="Ví dụ: Hợp đồng phát triển & bảo trì hệ thống phần mềm"
+                  value={contractCreateForm.contractName}
+                  onChange={(e) =>
+                    onChangeContractCreateForm({ ...contractCreateForm, contractName: e.target.value })
+                  }
+                  className="cm-input cm-input--bold"
+                />
+              </div>
+
+              <div className="cm-grid-2">
+                <div>
+                  <label className="cm-label">Mã hợp đồng (để trống để tự sinh)</label>
+                  <input
+                    type="text"
+                    placeholder="Ví dụ: HD-202612-0001"
+                    value={contractCreateForm.contractCode}
+                    onChange={(e) =>
+                      onChangeContractCreateForm({ ...contractCreateForm, contractCode: e.target.value })
+                    }
+                    className="cm-input cm-input--mono"
+                  />
+                </div>
+                <div>
+                  <label className="cm-label">
+                    Giá trị hợp đồng (VNĐ) <span className="cm-required">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    placeholder="Ví dụ: 25000000"
+                    value={contractCreateForm.contractValue}
+                    onChange={(e) =>
+                      onChangeContractCreateForm({ ...contractCreateForm, contractValue: e.target.value })
+                    }
+                    className="cm-input"
+                  />
+                </div>
+              </div>
+
+              <div className="cm-grid-2">
+                <div>
+                  <label className="cm-label">Ngày bắt đầu</label>
+                  <input
+                    type="date"
+                    value={contractCreateForm.startDate}
+                    onChange={(e) =>
+                      onChangeContractCreateForm({ ...contractCreateForm, startDate: e.target.value })
+                    }
+                    className="cm-input"
+                  />
+                </div>
+                <div>
+                  <label className="cm-label">Ngày kết thúc</label>
+                  <input
+                    type="date"
+                    value={contractCreateForm.endDate}
+                    onChange={(e) =>
+                      onChangeContractCreateForm({ ...contractCreateForm, endDate: e.target.value })
+                    }
+                    className="cm-input"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="cm-label">Nội dung bổ sung (tùy chọn)</label>
+                <textarea
+                  rows={3}
+                  placeholder="Nếu chọn mẫu, hệ thống sẽ tự động điền thông tin Bên A, Bên B và giá trị hợp đồng..."
+                  value={contractCreateForm.contractContent}
+                  onChange={(e) =>
+                    onChangeContractCreateForm({ ...contractCreateForm, contractContent: e.target.value })
+                  }
+                  className="cm-input"
+                />
+              </div>
+
+              <div className="cm-footer">
+                <button type="button" onClick={onCloseCreateContract} className="cm-btn cm-btn--outline">
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingCreateContract}
+                  className="cm-btn cm-btn--primary"
+                >
+                  {isSubmittingCreateContract && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSubmittingCreateContract ? 'Đang khởi tạo...' : 'Tạo hợp đồng'}</span>
                 </button>
               </div>
             </form>

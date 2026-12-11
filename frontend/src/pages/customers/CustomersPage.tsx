@@ -8,7 +8,14 @@ import {
   type CustomerItem,
   type CreateCustomerPayload,
 } from '../../services/customerService';
-import { getContracts, signContractSandbox } from '../../services/contractService';
+import {
+  createContract,
+  getContracts,
+  getContractTemplates,
+  signContractSandbox,
+  updateContract,
+  type ContractTemplateItem,
+} from '../../services/contractService';
 import {
   getAcceptances,
   createAcceptance,
@@ -20,6 +27,7 @@ import { AcceptanceResult } from '../../constants/status.constant';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
 import type {
   AcceptanceFormState,
+  ContractCreateForm,
   ContractEditForm,
   ContractItem,
   CustomerApiNotice,
@@ -35,6 +43,17 @@ const INITIAL_CUSTOMER_FORM: CreateCustomerPayload = {
   email: '',
   address: '',
   status: 'ACTIVE',
+};
+
+const INITIAL_CONTRACT_CREATE_FORM: ContractCreateForm = {
+  customerId: '',
+  templateVersionId: '',
+  contractName: '',
+  contractCode: '',
+  contractValue: '',
+  startDate: getTodayVnIso(),
+  endDate: '',
+  contractContent: '',
 };
 
 const INITIAL_CONTRACTS: ContractItem[] = [
@@ -218,7 +237,20 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     phone: '',
     email: '',
     service: '',
+    contractName: '',
+    contractCode: '',
+    contractValue: '',
+    startDate: '',
+    endDate: '',
+    contractContent: '',
   });
+  const [isSubmittingEditContract, setIsSubmittingEditContract] = useState<boolean>(false);
+  const [isCreateContractOpen, setIsCreateContractOpen] = useState<boolean>(false);
+  const [contractCreateForm, setContractCreateForm] = useState<ContractCreateForm>(
+    INITIAL_CONTRACT_CREATE_FORM
+  );
+  const [contractTemplates, setContractTemplates] = useState<ContractTemplateItem[]>([]);
+  const [isSubmittingCreateContract, setIsSubmittingCreateContract] = useState<boolean>(false);
   const [isSigningSandbox, setIsSigningSandbox] = useState<boolean>(false);
 
   const [acceptances, setAcceptances] = useState<AcceptanceRecordItem[]>([]);
@@ -270,6 +302,8 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       if (res.success && res.data && res.data.items.length > 0) {
         const mapped: ContractItem[] = res.data.items.map((c) => ({
           id: String(c.id),
+          isFromApi: true,
+          customerId: c.customerId,
           code: c.contractCode,
           customerName: c.customer?.customerName || `Khách hàng #${c.customerId}`,
           taxId: c.customer?.taxCode || '—',
@@ -283,11 +317,15 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
           status:
             c.status === 'SIGNED'
               ? 'hoan_tat'
-              : c.status === 'PENDING_SIGN' || c.status === 'SIGNING'
+              : c.status === 'PENDING_SIGN' || c.status === 'SIGNING' || c.status === 'DRAFT'
                 ? 'cho_duyet'
                 : 'dang_thuc_hien',
+          rawStatus: c.status,
           statusText: c.status,
           createdAt: formatVnDate(c.createdAt),
+          startDate: c.startDate ? c.startDate.slice(0, 10) : '',
+          endDate: c.endDate ? c.endDate.slice(0, 10) : '',
+          contractContent: c.contractContent || '',
           milestone: {
             name: c.contractName,
             percent: c.status === 'SIGNED' ? 100 : 50,
@@ -434,6 +472,77 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     return matchSearch && c.status === activeTab;
   });
 
+  const handleOpenCreateContract = async () => {
+    setContractCreateForm({
+      ...INITIAL_CONTRACT_CREATE_FORM,
+      customerId: customers[0] ? String(customers[0].id) : '',
+    });
+    setIsCreateContractOpen(true);
+
+    try {
+      const tplRes = await getContractTemplates();
+      if (tplRes.success && Array.isArray(tplRes.data)) {
+        setContractTemplates(tplRes.data);
+        const firstVer = tplRes.data[0]?.versions?.[0];
+        if (firstVer) {
+          setContractCreateForm((prev) => ({
+            ...prev,
+            templateVersionId: prev.templateVersionId || String(firstVer.id),
+          }));
+        }
+      }
+    } catch {
+      // Giữ danh sách mẫu rỗng nếu chưa tải được
+    }
+  };
+
+  const handleCreateContractSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const customerIdNum = Number(contractCreateForm.customerId);
+    const valueNum = Number(contractCreateForm.contractValue);
+    if (!customerIdNum || !contractCreateForm.contractName.trim() || !valueNum || valueNum <= 0) {
+      setApiNotice({
+        type: 'error',
+        message: 'Vui lòng chọn khách hàng, nhập tên hợp đồng (>= 5 ký tự) và giá trị hợp lệ.',
+      });
+      return;
+    }
+
+    setIsSubmittingCreateContract(true);
+    try {
+      const res = await createContract({
+        customerId: customerIdNum,
+        contractName: contractCreateForm.contractName.trim(),
+        contractCode: contractCreateForm.contractCode.trim() || undefined,
+        contractValue: valueNum,
+        startDate: contractCreateForm.startDate || undefined,
+        endDate: contractCreateForm.endDate || undefined,
+        templateVersionId: contractCreateForm.templateVersionId
+          ? Number(contractCreateForm.templateVersionId)
+          : undefined,
+        contractContent: contractCreateForm.contractContent.trim() || undefined,
+      });
+
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: `Đã tạo hợp đồng mới ${res.data?.contractCode || ''} thành công!`,
+        });
+        setIsCreateContractOpen(false);
+        await fetchContractList();
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: res.message || 'Không thể tạo hợp đồng mới',
+        });
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi tạo hợp đồng mới!' });
+    } finally {
+      setIsSubmittingCreateContract(false);
+    }
+  };
+
   const handleOpenEditContract = (contract: ContractItem) => {
     setSelectedContractForEdit(contract);
     setEditForm({
@@ -443,14 +552,65 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       phone: contract.phone,
       email: contract.email,
       service: contract.service,
+      contractName: contract.service,
+      contractCode: contract.code,
+      contractValue: String(contract.value || ''),
+      startDate: contract.startDate || '',
+      endDate: contract.endDate || '',
+      contractContent: contract.contractContent || '',
     });
   };
 
-  const handleSaveContractEdit = (e: React.FormEvent) => {
+  const handleSaveContractEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedContractForEdit) return;
+
+    const numId = parseInt(selectedContractForEdit.id, 10);
+    if (selectedContractForEdit.isFromApi && !isNaN(numId) && numId > 0) {
+      setIsSubmittingEditContract(true);
+      try {
+        const res = await updateContract(numId, {
+          contractName: editForm.contractName.trim() || editForm.service.trim(),
+          contractCode: editForm.contractCode.trim() || undefined,
+          contractValue: Number(editForm.contractValue) || undefined,
+          startDate: editForm.startDate || undefined,
+          endDate: editForm.endDate || undefined,
+          contractContent: editForm.contractContent.trim() || undefined,
+        });
+
+        if (res.success) {
+          setApiNotice({
+            type: 'success',
+            message: `Đã cập nhật hợp đồng ${editForm.contractCode || selectedContractForEdit.code} thành công!`,
+          });
+          setSelectedContractForEdit(null);
+          await fetchContractList();
+        } else {
+          setApiNotice({
+            type: 'error',
+            message: res.message || 'Không thể cập nhật hợp đồng',
+          });
+        }
+      } catch {
+        setApiNotice({ type: 'error', message: 'Lỗi kết nối khi cập nhật hợp đồng!' });
+      } finally {
+        setIsSubmittingEditContract(false);
+      }
+      return;
+    }
+
     setContracts((prev) =>
-      prev.map((c) => (c.id === selectedContractForEdit.id ? { ...c, ...editForm } : c))
+      prev.map((c) =>
+        c.id === selectedContractForEdit.id
+          ? {
+              ...c,
+              ...editForm,
+              code: editForm.contractCode || c.code,
+              service: editForm.contractName || editForm.service,
+              value: Number(editForm.contractValue) || c.value,
+            }
+          : c
+      )
     );
     setSelectedContractForEdit(null);
   };
@@ -600,7 +760,6 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     <CustomersContent
       onNavigate={onNavigate}
       mainViewMode={mainViewMode}
-      onChangeMainViewMode={setMainViewMode}
       apiNotice={apiNotice}
       onDismissNotice={() => setApiNotice(null)}
       customers={customers}
@@ -623,6 +782,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       onOpenCreateCustomer={() => setIsCreateModalOpen(true)}
       onOpenEditCustomer={handleOpenEditCustomer}
       onOpenDeleteCustomer={setDeletingCustomer}
+      onOpenCreateContract={handleOpenCreateContract}
       contracts={contracts}
       filteredContracts={filteredContracts}
       acceptances={acceptances}
@@ -666,6 +826,14 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
         onChangeContractEditForm: setEditForm,
         onCloseEditContract: () => setSelectedContractForEdit(null),
         onSubmitEditContract: handleSaveContractEdit,
+        isSubmittingEditContract,
+        isCreateContractOpen,
+        contractCreateForm,
+        contractTemplates,
+        onChangeContractCreateForm: setContractCreateForm,
+        onCloseCreateContract: () => setIsCreateContractOpen(false),
+        onSubmitCreateContract: handleCreateContractSubmit,
+        isSubmittingCreateContract,
         acceptanceContract,
         acceptanceForm,
         onChangeAcceptanceForm: setAcceptanceForm,
