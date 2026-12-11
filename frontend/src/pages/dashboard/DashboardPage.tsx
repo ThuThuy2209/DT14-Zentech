@@ -12,6 +12,7 @@ import { getCustomers } from '../../services/customerService';
 import { getLegalObligationPeriods, type LegalObligationPeriodData } from '../../services/legalService';
 import { getReceivableSummary } from '../../services/receivableService';
 import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
+import { exportReportExcel } from '../../services/reportService';
 import {
   getDaysInMonth,
   getMondayStartOffset,
@@ -45,6 +46,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const leadingEmptyDays = getMondayStartOffset(viewYear, viewMonth);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isExportingReport, setIsExportingReport] = useState<boolean>(false);
   const [bankAccounts, setBankAccounts] = useState<BankAccountItem[]>([]);
   const [totalBankBalance, setTotalBankBalance] = useState<number>(142000000);
   const [totalRevenue, setTotalRevenue] = useState<number>(85000000);
@@ -178,12 +180,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     setShowCalendar(false);
   };
 
+  const handleExportReport = async () => {
+    setIsExportingReport(true);
+    try {
+      const res = await exportReportExcel('OVERVIEW');
+      if (!res.success) {
+        alert(res.message || 'Không thể xuất file báo cáo Excel');
+      }
+    } finally {
+      setIsExportingReport(false);
+    }
+  };
+
   return (
     <DashboardContent
       onNavigate={onNavigate}
       representativeName={representativeName}
       isLoading={isLoading}
+      isExportingReport={isExportingReport}
       onRefresh={fetchDashboardData}
+      onExportReport={handleExportReport}
       showCalendar={showCalendar}
       onToggleCalendar={setShowCalendar}
       selectedPeriod={selectedPeriod}

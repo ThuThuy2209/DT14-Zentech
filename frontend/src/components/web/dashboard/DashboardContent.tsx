@@ -28,7 +28,9 @@ interface DashboardContentProps {
   onNavigate?: (tab: string) => void;
   representativeName: string;
   isLoading: boolean;
+  isExportingReport?: boolean;
   onRefresh: () => void;
+  onExportReport?: () => void;
   showCalendar: boolean;
   onToggleCalendar: (value: boolean) => void;
   selectedPeriod: string;
@@ -65,7 +67,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   onNavigate,
   representativeName,
   isLoading,
+  isExportingReport = false,
   onRefresh,
+  onExportReport,
   showCalendar,
   onToggleCalendar,
   selectedPeriod,
@@ -325,15 +329,12 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
 
             <button
               type="button"
-              onClick={() =>
-                alert(
-                  `Đã xuất báo cáo tài chính Tháng ${currentMonth}/${currentYear} (PDF & Excel) thành công!`
-                )
-              }
-              className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors cursor-pointer"
+              disabled={isExportingReport}
+              onClick={() => (onExportReport ? onExportReport() : onNavigate?.('reports'))}
+              className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Xuất báo cáo</span>
+              <span>{isExportingReport ? 'Đang xuất...' : 'Xuất báo cáo'}</span>
             </button>
           </div>
         </div>
