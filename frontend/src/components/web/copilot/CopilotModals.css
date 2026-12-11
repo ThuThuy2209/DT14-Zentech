@@ -1,2 +1,713 @@
 /* src/components/web/copilot/CopilotModals.css */
-/* CopilotModals styles - layout handled via Tailwind utility classes */
+
+.cpm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(2px);
+  padding: 16px;
+}
+
+.cpm-dialog {
+  width: 100%;
+  background-color: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.cpm-dialog--md {
+  max-width: 576px;
+}
+
+.cpm-dialog--lg {
+  max-width: 672px;
+  max-height: 85vh;
+}
+
+.cpm-dialog--tall {
+  max-height: 90vh;
+}
+
+.cpm-header {
+  padding: 16px 24px;
+  background: linear-gradient(90deg, #f8fafc, rgba(239, 246, 255, 0.5));
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cpm-header--indigo {
+  background: linear-gradient(90deg, #f8fafc, rgba(238, 242, 255, 0.5));
+}
+
+.cpm-header--blue {
+  background: linear-gradient(90deg, #eff6ff, #eef2ff);
+}
+
+.cpm-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cpm-header-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cpm-header-icon--blue {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.cpm-header-icon--indigo {
+  background-color: #e0e7ff;
+  color: #4338ca;
+}
+
+.cpm-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cpm-subtitle {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.cpm-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cpm-close-btn {
+  color: #94a3b8;
+  padding: 4px;
+  font-size: 18px;
+  font-weight: 700;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.cpm-close-btn:hover {
+  color: #475569;
+}
+
+.cpm-new-chat-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #2563eb;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.cpm-new-chat-btn:hover {
+  background-color: #1d4ed8;
+}
+
+/* Search Bar in History */
+.cpm-search-bar {
+  padding: 16px;
+  border-bottom: 1px solid #f1f5f9;
+  background-color: #ffffff;
+}
+
+.cpm-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cpm-search-icon {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.cpm-search-input {
+  width: 100%;
+  padding: 8px 16px 8px 36px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #1e293b;
+  outline: none;
+}
+
+.cpm-search-input::placeholder {
+  color: #94a3b8;
+}
+
+.cpm-search-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+/* History List */
+.cpm-history-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cpm-history-empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.cpm-history-item {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cpm-history-item:hover {
+  background-color: rgba(239, 246, 255, 0.5);
+  border-color: #dbeafe;
+}
+
+.cpm-history-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.cpm-history-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.cpm-history-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border-width: 1px;
+}
+
+.cpm-history-date {
+  font-size: 11px;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cpm-history-msg-count {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.cpm-history-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cpm-history-item:hover .cpm-history-title {
+  color: #1d4ed8;
+}
+
+.cpm-history-preview {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cpm-history-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding-top: 4px;
+}
+
+.cpm-open-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #2563eb;
+  background-color: #eff6ff;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cpm-open-btn:hover {
+  background-color: #dbeafe;
+}
+
+.cpm-trash-btn {
+  padding: 4px;
+  color: #94a3b8;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cpm-trash-btn:hover {
+  color: #e11d48;
+  background-color: #fff1f2;
+}
+
+/* Settings Tabs */
+.cpm-tabs {
+  display: flex;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0 24px;
+  background-color: rgba(248, 250, 252, 0.7);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cpm-tab-btn {
+  padding: 12px 16px;
+  border-bottom: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cpm-tab-btn:hover {
+  color: #1e293b;
+}
+
+.cpm-tab-btn--active {
+  border-bottom-color: #2563eb;
+  color: #1d4ed8;
+  background-color: #ffffff;
+  font-weight: 700;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.cpm-settings-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cpm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cpm-stack--lg {
+  gap: 16px;
+}
+
+.cpm-zero-leak-note {
+  padding: 12px;
+  background-color: rgba(239, 246, 255, 0.7);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #1e3a8a;
+  line-height: 1.6;
+}
+
+.cpm-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  transition: border-color 0.15s ease;
+}
+
+.cpm-toggle-card:hover {
+  border-color: #cbd5e1;
+}
+
+.cpm-toggle-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cpm-toggle-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cpm-toggle-icon--blue {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.cpm-toggle-icon--emerald {
+  background-color: #d1fae5;
+  color: #047857;
+}
+
+.cpm-toggle-icon--purple {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+}
+
+.cpm-toggle-icon--amber {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.cpm-toggle-icon--indigo {
+  background-color: #e0e7ff;
+  color: #4338ca;
+}
+
+.cpm-toggle-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cpm-toggle-desc {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* Model Settings */
+.cpm-field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 6px;
+}
+
+.cpm-select {
+  width: 100%;
+  padding: 10px;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+  outline: none;
+}
+
+.cpm-select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.cpm-temp-card {
+  padding: 14px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cpm-temp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.cpm-temp-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #2563eb;
+  padding: 2px 8px;
+  background-color: #eff6ff;
+  border-radius: 6px;
+  border: 1px solid #bfdbfe;
+}
+
+.cpm-temp-range {
+  width: 100%;
+  height: 6px;
+  background-color: #e2e8f0;
+  border-radius: 6px;
+  appearance: none;
+  cursor: pointer;
+  accent-color: #2563eb;
+}
+
+.cpm-temp-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.cpm-std-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cpm-std-card {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cpm-std-card--active {
+  border-color: #2563eb;
+  background-color: rgba(239, 246, 255, 0.7);
+  color: #1e3a8a;
+  font-weight: 700;
+}
+
+.cpm-std-sub {
+  margin: 2px 0 0;
+  font-size: 10px;
+  font-weight: 400;
+  color: #64748b;
+}
+
+.cpm-save-toast {
+  margin: 0 24px 8px;
+  padding: 10px;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 8px;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Modal Footer */
+.cpm-footer {
+  padding: 14px 24px;
+  background-color: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.cpm-footer--end {
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 24px;
+}
+
+.cpm-footer-note {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.cpm-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cpm-btn-danger-ghost {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #e11d48;
+  border-radius: 8px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cpm-btn-danger-ghost:hover {
+  background-color: #fff1f2;
+}
+
+.cpm-btn-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #64748b;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cpm-btn-reset:hover {
+  color: #1e293b;
+}
+
+.cpm-btn-outline {
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cpm-btn-outline:hover {
+  background-color: #f1f5f9;
+}
+
+.cpm-btn-ghost {
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cpm-btn-ghost:hover {
+  background-color: #e2e8f0;
+}
+
+.cpm-btn-primary {
+  padding: 8px 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #2563eb;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.cpm-btn-primary:hover {
+  background-color: #1d4ed8;
+}
+
+/* Email Detail Modal */
+.cpm-email-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-size: 12px;
+}
+
+.cpm-email-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  background-color: #f8fafc;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.cpm-email-meta-label {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.cpm-email-meta-val {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.cpm-input-label {
+  display: block;
+  color: #475569;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.cpm-text-input {
+  width: 100%;
+  padding: 8px 12px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #1e293b;
+  font-weight: 500;
+  outline: none;
+}
+
+.cpm-textarea {
+  width: 100%;
+  padding: 12px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  color: #1e293b;
+  line-height: 1.6;
+  outline: none;
+}
+
+.cpm-hitl-banner {
+  padding: 12px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #1e40af;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
