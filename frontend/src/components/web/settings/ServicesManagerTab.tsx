@@ -105,27 +105,25 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
   isDeleting,
 }) => {
   return (
-    <div className="bg-white border border-slate-200 rounded-lg p-6 shadow-xs space-y-5">
+    <div className="svc-mgr-card">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+      <div className="svc-mgr-header">
+        <div className="svc-mgr-header-left">
+          <div className="svc-mgr-icon-box">
             <Briefcase className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-slate-900">Danh mục Dịch vụ &amp; Đơn giá</h3>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
-                {total} dịch vụ
-              </span>
+            <div className="svc-mgr-title-row">
+              <h3 className="svc-mgr-title">Danh mục Dịch vụ &amp; Đơn giá</h3>
+              <span className="svc-mgr-count-badge">{total} dịch vụ</span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="svc-mgr-subtitle">
               Quản lý các loại dịch vụ, đơn vị tính và đơn giá chuẩn để dùng trong báo giá, hợp đồng &amp; hóa đơn
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="svc-mgr-header-actions">
           <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Làm mới</span>
@@ -138,31 +136,31 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
       </div>
 
       {errorMessage && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+        <div className="svc-mgr-error">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* Filter bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      <div className="svc-mgr-toolbar">
+        <div className="svc-mgr-search-wrap">
+          <Search className="svc-mgr-search-icon" />
           <input
             type="text"
             value={search}
             onChange={(e) => onChangeSearch(e.target.value)}
             placeholder="Tìm theo tên dịch vụ, mô tả, đơn vị..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+            className="svc-mgr-search-input"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="svc-mgr-filter-right">
           {/* Lọc theo loại/đơn vị */}
           <select
             value={unitFilter}
             onChange={(e) => onChangeUnitFilter(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+            className="svc-mgr-unit-select"
           >
             <option value="ALL">Tất cả loại / ĐVT</option>
             {availableUnits.map((u) => (
@@ -173,16 +171,14 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
           </select>
 
           {/* Lọc theo trạng thái */}
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <div className="svc-mgr-status-tabs">
             {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
                 onClick={() => onChangeStatusFilter(st)}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  statusFilter === st
-                    ? 'bg-white text-blue-700 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                className={`svc-mgr-status-btn ${
+                  statusFilter === st ? 'svc-mgr-status-btn--active' : ''
                 }`}
               >
                 {st === 'ALL' && 'Tất cả'}
@@ -195,34 +191,36 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
       </div>
 
       {/* Table */}
-      <div className="border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+      <div className="svc-mgr-table-card">
+        <div className="svc-mgr-table-scroll">
+          <table className="svc-mgr-table">
+            <thead className="svc-mgr-thead">
               <tr>
-                <th className="py-3 px-4 w-16 text-center">ID</th>
-                <th className="py-3 px-4">Tên dịch vụ &amp; Mô tả</th>
-                <th className="py-3 px-4 text-center">Loại / ĐVT</th>
-                <th className="py-3 px-4 text-right">Đơn giá (VNĐ)</th>
-                <th className="py-3 px-4 text-center">Báo giá</th>
-                <th className="py-3 px-4 text-center">Trạng thái</th>
-                <th className="py-3 px-4 text-center">Thao tác</th>
+                <th className="svc-mgr-cell-center w-16">ID</th>
+                <th>Tên dịch vụ &amp; Mô tả</th>
+                <th className="svc-mgr-cell-center">Loại / ĐVT</th>
+                <th className="svc-mgr-cell-right">Đơn giá (VNĐ)</th>
+                <th className="svc-mgr-cell-center">Báo giá</th>
+                <th className="svc-mgr-cell-center">Trạng thái</th>
+                <th className="svc-mgr-cell-center">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody className="svc-mgr-tbody">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <td colSpan={7} className="svc-mgr-state-cell">
                     <RefreshCw className="w-5 h-5 animate-spin text-blue-600 mx-auto mb-2" />
                     <span>Đang tải danh mục dịch vụ...</span>
                   </td>
                 </tr>
               ) : services.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <td colSpan={7} className="svc-mgr-state-cell">
                     <Briefcase className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                    <p className="text-sm font-semibold text-slate-600">Chưa có dịch vụ nào phù hợp</p>
-                    <p className="text-xs text-slate-400 mt-1">Bấm &quot;Thêm dịch vụ&quot; để tạo dịch vụ và đơn giá mới</p>
+                    <p className="svc-mgr-empty-title">Chưa có dịch vụ nào phù hợp</p>
+                    <p className="svc-mgr-empty-sub">
+                      Bấm &quot;Thêm dịch vụ&quot; để tạo dịch vụ và đơn giá mới
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -230,60 +228,56 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                   const isActive = item.status === 'ACTIVE';
                   const numericPrice = Number(item.unitPrice) || 0;
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-400 text-center">#{item.id}</td>
-                      <td className="py-3 px-4">
-                        <p className="font-bold text-slate-900">{item.serviceName}</p>
-                        <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                    <tr key={item.id}>
+                      <td className="svc-mgr-id-cell">#{item.id}</td>
+                      <td>
+                        <p className="svc-mgr-name">{item.serviceName}</p>
+                        <p className="svc-mgr-desc">
                           {item.description || 'Chưa có mô tả chi tiết'}
                         </p>
                       </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
-                        <span className="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                          {item.unit || 'Gói'}
-                        </span>
+                      <td className="svc-mgr-cell-center svc-mgr-nowrap">
+                        <span className="svc-mgr-unit-chip">{item.unit || 'Gói'}</span>
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <span className="font-mono font-extrabold text-blue-700 text-xs">
-                            {formatVND(numericPrice)}
-                          </span>
+                      <td className="svc-mgr-cell-right svc-mgr-nowrap">
+                        <div className="svc-mgr-price-wrap">
+                          <span className="svc-mgr-price-val">{formatVND(numericPrice)}</span>
                           <button
                             type="button"
                             onClick={() => onOpenQuickPrice(item)}
-                            className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors cursor-pointer"
+                            className="svc-mgr-quick-price-btn"
                             title="Cập nhật đơn giá nhanh"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-center">
-                        <span className="font-mono text-[11px] text-slate-600">
+                      <td className="svc-mgr-cell-center">
+                        <span className="svc-mgr-quote-count">
                           {item._count?.quotationItems ?? 0} lần
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <td className="svc-mgr-cell-center svc-mgr-nowrap">
                         <button
                           type="button"
                           onClick={() => onToggleStatus(item)}
                           title="Bấm để đổi trạng thái kinh doanh"
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                          className={`svc-mgr-toggle-btn ${
                             isActive
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                              ? 'svc-mgr-toggle-btn--active'
+                              : 'svc-mgr-toggle-btn--inactive'
                           }`}
                         >
                           <Power className="w-3 h-3" />
                           <span>{isActive ? 'Đang KD' : 'Ngừng KD'}</span>
                         </button>
                       </td>
-                      <td className="py-3 px-4 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="svc-mgr-cell-center svc-mgr-nowrap">
+                        <div className="svc-mgr-row-actions">
                           <button
                             type="button"
                             onClick={() => onOpenEdit(item)}
-                            className="p-1.5 border border-slate-200 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                            className="svc-mgr-icon-action svc-mgr-icon-action--edit"
                             title="Sửa thông tin dịch vụ"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -291,7 +285,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenDelete(item)}
-                            className="p-1.5 border border-slate-200 rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            className="svc-mgr-icon-action svc-mgr-icon-action--delete"
                             title="Xóa dịch vụ"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -307,27 +301,27 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
         </div>
 
         {/* Pagination */}
-        <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <div className="svc-mgr-pagination">
           <span>
             Hiển thị <strong>{services.length}</strong> / <strong>{total}</strong> dịch vụ
           </span>
-          <div className="flex items-center gap-1">
+          <div className="svc-mgr-page-controls">
             <button
               type="button"
               disabled={page <= 1}
               onClick={() => onChangePage(Math.max(1, page - 1))}
-              className="px-2.5 py-1 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+              className="svc-mgr-page-btn"
             >
               Trước
             </button>
-            <span className="px-2.5 py-1 font-semibold text-slate-700">
+            <span className="svc-mgr-page-info">
               Trang {page} / {Math.max(1, totalPages)}
             </span>
             <button
               type="button"
               disabled={page >= totalPages}
               onClick={() => onChangePage(Math.min(totalPages, page + 1))}
-              className="px-2.5 py-1 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+              className="svc-mgr-page-btn"
             >
               Tiếp
             </button>
@@ -346,10 +340,10 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
             : 'Thêm loại dịch vụ và đơn giá chuẩn vào danh mục hệ thống'
         }
       >
-        <form onSubmit={onSubmitForm} className="space-y-3.5 text-xs">
+        <form onSubmit={onSubmitForm} className="svc-mgr-form">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Tên dịch vụ <span className="text-rose-500">*</span>
+            <label className="svc-mgr-label">
+              Tên dịch vụ <span className="svc-mgr-req">*</span>
             </label>
             <input
               type="text"
@@ -359,14 +353,14 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
               placeholder="Ví dụ: Thiết kế website doanh nghiệp"
               value={serviceForm.serviceName}
               onChange={(e) => onChangeServiceForm({ ...serviceForm, serviceName: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="svc-mgr-input svc-mgr-input--semibold"
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="svc-mgr-grid-2">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Loại / Đơn vị tính <span className="text-rose-500">*</span>
+              <label className="svc-mgr-label">
+                Loại / Đơn vị tính <span className="svc-mgr-req">*</span>
               </label>
               <input
                 type="text"
@@ -374,18 +368,16 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                 placeholder="Gói, Tháng, Giờ..."
                 value={serviceForm.unit}
                 onChange={(e) => onChangeServiceForm({ ...serviceForm, unit: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                className="svc-mgr-input svc-mgr-input--medium"
               />
-              <div className="flex flex-wrap gap-1 mt-1.5">
+              <div className="svc-mgr-presets">
                 {UNIT_PRESETS.map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => onChangeServiceForm({ ...serviceForm, unit: preset })}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border cursor-pointer ${
-                      serviceForm.unit === preset
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    className={`svc-mgr-preset-btn ${
+                      serviceForm.unit === preset ? 'svc-mgr-preset-btn--active' : ''
                     }`}
                   >
                     {preset}
@@ -395,8 +387,8 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">
-                Đơn giá chuẩn (VNĐ) <span className="text-rose-500">*</span>
+              <label className="svc-mgr-label">
+                Đơn giá chuẩn (VNĐ) <span className="svc-mgr-req">*</span>
               </label>
               <input
                 type="number"
@@ -406,40 +398,46 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                 placeholder="Ví dụ: 8000000"
                 value={serviceForm.unitPrice}
                 onChange={(e) => onChangeServiceForm({ ...serviceForm, unitPrice: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold text-blue-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                className="svc-mgr-input svc-mgr-input--price"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
-                Hiển thị: <strong className="text-slate-700">{formatVND(Number(serviceForm.unitPrice) || 0)}</strong>
+              <p className="svc-mgr-hint">
+                Hiển thị:{' '}
+                <strong className="text-slate-700">
+                  {formatVND(Number(serviceForm.unitPrice) || 0)}
+                </strong>
               </p>
             </div>
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Mô tả chi tiết</label>
+            <label className="svc-mgr-label">Mô tả chi tiết</label>
             <textarea
               rows={3}
               placeholder="Mô tả phạm vi công việc, thời gian triển khai hoặc gói dịch vụ..."
               value={serviceForm.description}
               onChange={(e) => onChangeServiceForm({ ...serviceForm, description: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="svc-mgr-input"
             />
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Trạng thái</label>
+            <label className="svc-mgr-label">Trạng thái</label>
             <select
               value={serviceForm.status}
               onChange={(e) =>
-                onChangeServiceForm({ ...serviceForm, status: e.target.value as 'ACTIVE' | 'INACTIVE' })
+                onChangeServiceForm({
+                  ...serviceForm,
+                  status: e.target.value as 'ACTIVE' | 'INACTIVE',
+                })
               }
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="svc-mgr-input svc-mgr-input--semibold"
             >
               <option value="ACTIVE">Đang kinh doanh (ACTIVE)</option>
               <option value="INACTIVE">Ngừng kinh doanh (INACTIVE)</option>
             </select>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="svc-mgr-modal-footer">
             <Button variant="secondary" onClick={onCloseForm}>
               Hủy bỏ
             </Button>
@@ -455,13 +453,17 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
         isOpen={Boolean(priceEditTarget)}
         onClose={onCloseQuickPrice}
         title="Cập nhật đơn giá dịch vụ"
-        subtitle={priceEditTarget ? `${priceEditTarget.serviceName} (${priceEditTarget.unit || 'Gói'})` : undefined}
+        subtitle={
+          priceEditTarget
+            ? `${priceEditTarget.serviceName} (${priceEditTarget.unit || 'Gói'})`
+            : undefined
+        }
         maxWidthClass="max-w-md"
       >
-        <form onSubmit={onSubmitQuickPrice} className="space-y-4 text-xs">
+        <form onSubmit={onSubmitQuickPrice} className="svc-mgr-form svc-mgr-form--lg">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              Đơn giá mới (VNĐ) <span className="text-rose-500">*</span>
+            <label className="svc-mgr-label">
+              Đơn giá mới (VNĐ) <span className="svc-mgr-req">*</span>
             </label>
             <input
               type="number"
@@ -470,13 +472,13 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
               step={1000}
               value={quickPriceValue}
               onChange={(e) => onChangeQuickPriceValue(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono font-bold text-blue-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              className="svc-mgr-input svc-mgr-input--price-lg"
             />
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="svc-mgr-hint svc-mgr-hint--dark">
               Đơn giá hiển thị: <strong>{formatVND(Number(quickPriceValue) || 0)}</strong>
             </p>
           </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="svc-mgr-modal-footer">
             <Button variant="secondary" onClick={onCloseQuickPrice}>
               Hủy
             </Button>
@@ -495,16 +497,18 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
         subtitle={deleteTarget ? `Dịch vụ #${deleteTarget.id}` : undefined}
         maxWidthClass="max-w-md"
       >
-        <div className="space-y-4 text-xs">
-          <p className="text-slate-600 leading-relaxed">
-            Bạn có chắc chắn muốn xóa dịch vụ <strong>&quot;{deleteTarget?.serviceName}&quot;</strong>?
+        <div className="svc-mgr-delete-body">
+          <p className="svc-mgr-delete-text">
+            Bạn có chắc chắn muốn xóa dịch vụ{' '}
+            <strong>&quot;{deleteTarget?.serviceName}&quot;</strong>?
             {deleteTarget && (deleteTarget._count?.quotationItems ?? 0) > 0 && (
-              <span className="block mt-1.5 text-amber-700 bg-amber-50 border border-amber-200 p-2 rounded-lg">
-                Dịch vụ này đã từng được sử dụng trong báo giá, hệ thống sẽ tự động chuyển sang trạng thái Ngừng kinh doanh (xóa mềm).
+              <span className="svc-mgr-delete-warn">
+                Dịch vụ này đã từng được sử dụng trong báo giá, hệ thống sẽ tự động chuyển sang
+                trạng thái Ngừng kinh doanh (xóa mềm).
               </span>
             )}
           </p>
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <div className="svc-mgr-modal-footer">
             <Button variant="secondary" onClick={onCloseDelete}>
               Hủy bỏ
             </Button>
