@@ -1,6 +1,7 @@
 // src/routes/AppRoutes.tsx
 import React from 'react';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
+import { ReportsPage } from '../pages/reports/ReportsPage';
 import { InvoicesPage } from '../pages/invoices/InvoicesPage';
 import { CustomersPage } from '../pages/customers/CustomersPage';
 import { ServicesPage } from '../pages/services/ServicesPage';
@@ -25,6 +26,8 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
   switch (activeTab) {
     case 'dashboard':
       return <DashboardPage onNavigate={onNavigate} />;
+    case 'reports':
+      return <ReportsPage onNavigate={onNavigate} />;
 
     // KINH DOANH
     case 'customers':

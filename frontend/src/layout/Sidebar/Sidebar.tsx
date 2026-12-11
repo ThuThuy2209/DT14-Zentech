@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
+  BarChart3,
   Sparkles,
   Receipt,
   Users,
@@ -82,7 +83,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     {
       key: 'overview',
       title: 'TỔNG QUAN',
-      items: [{ id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard }],
+      items: [
+        { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
+        { id: 'reports', label: 'Báo cáo & Xuất Excel', icon: BarChart3 },
+      ],
     },
     {
       key: 'business',

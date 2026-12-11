@@ -1,6 +1,7 @@
 // src/routes/routeConfig.ts
 export const VALID_TABS = [
   'dashboard',
+  'reports',
   // KINH DOANH
   'customers',
   'services',
