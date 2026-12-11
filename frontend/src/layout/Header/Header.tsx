@@ -18,20 +18,17 @@ import {
   Zap,
   Sparkles,
   Command,
+  FolderOpen,
+  CheckSquare,
 } from 'lucide-react';
 import type { NotificationItemData } from '../../services/notificationService';
+import {
+  QUICK_SEARCH_SUGGESTIONS,
+  searchWorkspace,
+  type GlobalSearchItem,
+} from '../../services/searchService';
 import { formatVnDateTime } from '../../utils/dateVn';
 import './Header.css';
-
-interface SearchItem {
-  id: string;
-  category: 'action' | 'invoice' | 'customer' | 'contract' | 'finance';
-  categoryLabel: string;
-  title: string;
-  subtitle: string;
-  targetTab: string;
-  isAction?: boolean;
-}
 
 interface HeaderProps {
   onUploadInvoiceClick: () => void;
@@ -67,132 +64,57 @@ export const Header: React.FC<HeaderProps> = ({
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [searchResults, setSearchResults] = useState<GlobalSearchItem[]>(
+    QUICK_SEARCH_SUGGESTIONS.slice(0, 6)
+  );
+  const [isSearching, setIsSearching] = useState<boolean>(false);
+  const [activeResultIndex, setActiveResultIndex] = useState<number>(0);
   const searchRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  const searchDatabase: SearchItem[] = [
-    {
-      id: 'act-upload',
-      category: 'action',
-      categoryLabel: 'Thao tác nhanh',
-      title: 'Tải lên hóa đơn / chứng từ mới',
-      subtitle: 'Tải tệp PDF/ảnh để AI trích xuất OCR tự động',
-      targetTab: 'invoices',
-      isAction: true,
-    },
-    {
-      id: 'act-smartca',
-      category: 'action',
-      categoryLabel: 'Thao tác nhanh',
-      title: 'Ký số hợp đồng qua VNPT SmartCA Sandbox',
-      subtitle: 'Xác thực chữ ký số từ xa không cần USB Token',
-      targetTab: 'customers',
-    },
-    {
-      id: 'act-debt-email',
-      category: 'action',
-      categoryLabel: 'Thao tác nhanh',
-      title: 'Soạn email tự động nhắc nợ quá hạn',
-      subtitle: 'HITL AI: Sinh thư nhắc nợ cần người duyệt trước khi gửi',
-      targetTab: 'finance',
-    },
-    {
-      id: 'act-bank-match',
-      category: 'action',
-      categoryLabel: 'Thao tác nhanh',
-      title: 'Đối soát sao kê ngân hàng tự động',
-      subtitle: 'Quét tự động và đề xuất khớp nối giao dịch ngân hàng',
-      targetTab: 'finance',
-    },
-    {
-      id: 'inv-000024',
-      category: 'invoice',
-      categoryLabel: 'Chứng từ & Hóa đơn',
-      title: 'Hóa đơn #000024 - Cty TM Hoàng Gia',
-      subtitle: '8.800.000 đ • Trùng lặp số hóa đơn (Cần duyệt)',
-      targetTab: 'invoices',
-    },
-    {
-      id: 'inv-000025',
-      category: 'invoice',
-      categoryLabel: 'Chứng từ & Hóa đơn',
-      title: 'Hóa đơn #000025 - Sai mã số thuế người mua',
-      subtitle: '12.500.000 đ • MST không khớp danh mục (Cần kiểm tra)',
-      targetTab: 'invoices',
-    },
-    {
-      id: 'inv-000001',
-      category: 'invoice',
-      categoryLabel: 'Chứng từ & Hóa đơn',
-      title: 'Hóa đơn #000001 - Mua bản quyền phần mềm',
-      subtitle: '15.000.000 đ • Đã thanh toán và ghi nhận chi phí',
-      targetTab: 'invoices',
-    },
-    {
-      id: 'cust-zen',
-      category: 'customer',
-      categoryLabel: 'Khách hàng',
-      title: 'Công ty Cổ phần Giải pháp Công nghệ ZEN',
-      subtitle: 'MST: 0316889988 • Khách hàng VIP • Đã xác minh',
-      targetTab: 'customers',
-    },
-    {
-      id: 'cust-hoang-gia',
-      category: 'customer',
-      categoryLabel: 'Khách hàng',
-      title: 'Công ty TNHH Thương mại Hoàng Gia',
-      subtitle: 'MST: 0317654321 • Nhà cung cấp thiết bị văn phòng',
-      targetTab: 'customers',
-    },
-    {
-      id: 'cust-xanh',
-      category: 'customer',
-      categoryLabel: 'Khách hàng',
-      title: 'Công ty TNHH Giải pháp Đổi mới Xanh',
-      subtitle: 'MST: 0315897645 • Đối tác tiềm năng dịch vụ phần mềm',
-      targetTab: 'customers',
-    },
-    {
-      id: 'ctr-22',
-      category: 'contract',
-      categoryLabel: 'Hợp đồng & Báo giá',
-      title: 'Hợp đồng HĐ-22/2026 - Triển khai phần mềm OPC',
-      subtitle: '55.000.000 đ • Trạng thái: Chờ ký số VNPT SmartCA',
-      targetTab: 'customers',
-    },
-    {
-      id: 'quote-01',
-      category: 'contract',
-      categoryLabel: 'Hợp đồng & Báo giá',
-      title: 'Báo giá BG-2026/01 - Dịch vụ bảo trì hệ thống',
-      subtitle: '18.000.000 đ • Đã gửi email cho khách hàng',
-      targetTab: 'customers',
-    },
-    {
-      id: 'fin-vcb',
-      category: 'finance',
-      categoryLabel: 'Tài chính & Ngân hàng',
-      title: 'Tài khoản Vietcombank (0071001234567)',
-      subtitle: 'Số dư khả dụng: 142.000.000 đ • Tài khoản chính',
-      targetTab: 'finance',
-    },
-    {
-      id: 'fin-expense-server',
-      category: 'finance',
-      categoryLabel: 'Tài chính & Ngân hàng',
-      title: 'Chi phí hạ tầng máy chủ Cloud & AI',
-      subtitle: '4.500.000 đ/tháng • Chi phí định kỳ hàng tháng',
-      targetTab: 'finance',
-    },
-  ];
+  useEffect(() => {
+    if (!isSearchOpen) return;
 
-  const filteredResults = searchQuery.trim() === ''
-    ? searchDatabase.slice(0, 5)
-    : searchDatabase.filter((item) =>
-        item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.subtitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.categoryLabel.toLowerCase().includes(searchQuery.toLowerCase())
-      );
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      const lower = trimmed.toLowerCase();
+      const filtered = lower
+        ? QUICK_SEARCH_SUGGESTIONS.filter(
+            (item) =>
+              item.title.toLowerCase().includes(lower) ||
+              item.subtitle.toLowerCase().includes(lower) ||
+              item.categoryLabel.toLowerCase().includes(lower)
+          )
+        : QUICK_SEARCH_SUGGESTIONS.slice(0, 6);
+      setSearchResults(filtered);
+      setActiveResultIndex(0);
+      setIsSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsSearching(true);
+
+    const timer = window.setTimeout(() => {
+      void searchWorkspace(trimmed)
+        .then((items) => {
+          if (!cancelled) {
+            setSearchResults(items);
+            setActiveResultIndex(0);
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setIsSearching(false);
+          }
+        });
+    }, 260);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, isSearchOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -236,13 +158,31 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [isNotificationOpen]);
 
-  const handleSelectSearchItem = (item: SearchItem) => {
+  const handleSelectSearchItem = (item: GlobalSearchItem) => {
     setIsSearchOpen(false);
     setSearchQuery('');
     if (item.isAction && item.id === 'act-upload') {
       onUploadInvoiceClick();
     } else if (onNavigate) {
       onNavigate(item.targetTab);
+    }
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isSearchOpen || searchResults.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveResultIndex((prev) => (prev + 1) % searchResults.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveResultIndex((prev) => (prev - 1 + searchResults.length) % searchResults.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = searchResults[activeResultIndex] || searchResults[0];
+      if (chosen) {
+        handleSelectSearchItem(chosen);
+      }
     }
   };
 
@@ -255,9 +195,13 @@ export const Header: React.FC<HeaderProps> = ({
             ref={searchInputRef}
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setIsSearchOpen(true);
+            }}
             onFocus={() => setIsSearchOpen(true)}
-            placeholder="Tìm kiếm hóa đơn, hợp đồng, khách hàng... (Ctrl+K)"
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Tìm kiếm hóa đơn, hợp đồng, khách hàng, tài liệu... (Ctrl+K)"
             className="header-search-input"
           />
           <div className="header-search-right">
@@ -285,18 +229,25 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="header-search-head">
               <span className="header-search-head-title">
                 <Sparkles className="header-icon-14 header-search-head-icon" />
-                {searchQuery.trim() === '' ? 'Gợi ý truy cập nhanh' : `Kết quả tìm kiếm (${filteredResults.length})`}
+                {isSearching
+                  ? 'Đang tìm kiếm dữ liệu...'
+                  : searchQuery.trim().length < 2
+                    ? 'Gợi ý truy cập nhanh'
+                    : `Kết quả tìm kiếm (${searchResults.length})`}
               </span>
               <span className="header-search-esc">Nhấn Esc để đóng</span>
             </div>
 
             <div className="header-search-list">
-              {filteredResults.length > 0 ? (
-                filteredResults.map((item) => (
+              {searchResults.length > 0 ? (
+                searchResults.map((item, idx) => (
                   <div
                     key={item.id}
+                    onMouseEnter={() => setActiveResultIndex(idx)}
                     onClick={() => handleSelectSearchItem(item)}
-                    className="header-search-item"
+                    className={`header-search-item ${
+                      idx === activeResultIndex ? 'header-search-item--active' : ''
+                    }`}
                   >
                     <div className="header-search-item-left">
                       <div className={`header-search-cat-icon header-search-cat-icon--${item.category}`}>
@@ -308,6 +259,10 @@ export const Header: React.FC<HeaderProps> = ({
                           <Users className="header-icon-16" />
                         ) : item.category === 'contract' ? (
                           <ShieldCheck className="header-icon-16" />
+                        ) : item.category === 'document' ? (
+                          <FolderOpen className="header-icon-16" />
+                        ) : item.category === 'approval' ? (
+                          <CheckSquare className="header-icon-16" />
                         ) : (
                           <Landmark className="header-icon-16" />
                         )}
@@ -328,9 +283,11 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="header-search-empty-icon">
                     <Search className="header-icon-20" />
                   </div>
-                  <p className="header-search-empty-title">Không tìm thấy kết quả nào</p>
+                  <p className="header-search-empty-title">
+                    {isSearching ? 'Đang tra cứu trên hệ thống...' : 'Không tìm thấy kết quả nào'}
+                  </p>
                   <p className="header-search-empty-sub">
-                    Thử tìm theo mã hóa đơn (#000024), tên khách hàng (ZEN, Hoàng Gia) hoặc hợp đồng.
+                    Thử tìm theo số hóa đơn, tên khách hàng, mã hợp đồng, báo giá hoặc tên tài liệu.
                   </p>
                 </div>
               )}

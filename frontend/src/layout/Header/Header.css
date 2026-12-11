@@ -197,8 +197,9 @@
   transition: background-color 0.15s ease;
 }
 
-.header-search-item:hover {
-  background-color: rgba(239, 246, 255, 0.55);
+.header-search-item:hover,
+.header-search-item--active {
+  background-color: rgba(239, 246, 255, 0.75);
 }
 
 .header-search-item-left {
@@ -243,6 +244,16 @@
   color: #059669;
 }
 
+.header-search-cat-icon--document {
+  background-color: #f0f9ff;
+  color: #0284c7;
+}
+
+.header-search-cat-icon--approval {
+  background-color: #eef2ff;
+  color: #4f46e5;
+}
+
 .header-search-item-body {
   min-width: 0;
 }
@@ -262,7 +273,8 @@
   white-space: nowrap;
 }
 
-.header-search-item:hover .header-search-item-title {
+.header-search-item:hover .header-search-item-title,
+.header-search-item--active .header-search-item-title {
   color: #2563eb;
 }
 
