@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { logout, getCompany, updateCompany, changePassword, getProfile } from '../../services/authService';
 import { ProfileContent } from '../../components/web/profile/ProfileContent';
+import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 
 interface ProfilePageProps {
   onNavigate?: (tab: string) => void;
@@ -12,7 +13,6 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLicenseModal, setShowLicenseModal] = useState(false);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const [fullName, setFullName] = useState('Nguyễn Văn Minh');
@@ -27,8 +27,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3000);
+    void notifySuccess(msg);
   };
 
   useEffect(() => {
@@ -66,17 +65,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
       setShowEditModal(false);
       showToast('Cập nhật thông tin doanh nghiệp thành công!');
     } else {
-      alert(res.message || 'Cập nhật thất bại');
+      void notifyError(res.message || 'Cập nhật thất bại');
     }
   };
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword) {
-      alert('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới');
+      void notifyError('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới');
       return;
     }
     if (newPassword !== confirmPassword) {
-      alert('Mật khẩu mới và xác nhận mật khẩu không khớp');
+      void notifyError('Mật khẩu mới và xác nhận mật khẩu không khớp');
       return;
     }
     setIsLoading(true);
@@ -89,12 +88,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
       setConfirmPassword('');
       showToast('Đã đổi mật khẩu thành công!');
     } else {
-      alert(res.message || 'Đổi mật khẩu thất bại, kiểm tra lại mật khẩu cũ');
+      void notifyError(res.message || 'Đổi mật khẩu thất bại, kiểm tra lại mật khẩu cũ');
     }
   };
 
   const handleLogout = async () => {
-    if (window.confirm('Bạn có chắc chắn muốn đăng xuất khỏi phiên làm việc hiện tại?')) {
+    const ok = await confirmAction({
+      title: 'Đăng xuất hệ thống?',
+      text: 'Bạn có chắc chắn muốn đăng xuất khỏi phiên làm việc hiện tại?',
+      confirmText: 'Đăng xuất',
+      isDanger: true,
+    });
+    if (ok) {
       await logout();
       if (onLogout) {
         onLogout();
@@ -119,7 +124,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
       address={address}
       setAddress={setAddress}
       isLoading={isLoading}
-      toastMsg={toastMsg}
+      toastMsg={null}
       showEditModal={showEditModal}
       setShowEditModal={setShowEditModal}
       showPasswordModal={showPasswordModal}

@@ -11,6 +11,7 @@ import {
 import type { ReportsBundle, ReportsFilterState, ReportTabKey } from './reports.types';
 import { ReportsContent } from '../../components/web/reports/ReportsContent';
 import { getTodayVnIso } from '../../utils/dateVn';
+import { notifyError, notifySuccess } from '../../utils/notify';
 
 interface ReportsPageProps {
   onNavigate?: (tab: string) => void;
@@ -34,11 +35,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    window.setTimeout(() => setToastMessage(null), 3500);
+    void notifySuccess(msg);
   };
 
   const loadActiveReport = useCallback(async () => {
@@ -157,7 +156,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
       if (res.success) {
         showToast(res.message || 'Xuất file Excel thành công!');
       } else {
-        setErrorMessage(res.message || 'Không thể xuất file Excel');
+        const errMsg = res.message || 'Không thể xuất file Excel';
+        setErrorMessage(errMsg);
+        void notifyError(errMsg);
       }
     } finally {
       setIsExporting(false);
@@ -176,7 +177,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
       isLoading={isLoading}
       isExporting={isExporting}
       errorMessage={errorMessage}
-      toastMessage={toastMessage}
+      toastMessage={null}
       data={data}
       onBackToDashboard={() => onNavigate?.('dashboard')}
     />

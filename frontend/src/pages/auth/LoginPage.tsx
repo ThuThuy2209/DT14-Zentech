@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { login } from '../../services/authService';
 import { LoginForm } from '../../components/web/auth/LoginForm';
+import { notifyError, notifySuccess } from '../../utils/notify';
 
 interface LoginPageProps {
   onLoginSuccess?: () => void;
@@ -25,9 +26,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     setIsLoading(false);
 
     if (res.success) {
+      void notifySuccess('Đăng nhập thành công!');
       if (onLoginSuccess) onLoginSuccess();
     } else {
-      setErrorMessage(res.message || 'Đăng nhập không thành công');
+      const msg = res.message || 'Đăng nhập không thành công';
+      setErrorMessage(msg);
+      void notifyError(msg);
     }
   };
 

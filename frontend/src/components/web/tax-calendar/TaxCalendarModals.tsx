@@ -3,6 +3,7 @@ import React from 'react';
 import { HeartPulse, Settings, CreditCard, QrCode, Check } from 'lucide-react';
 import type { FilingHistoryItem, InsuranceConfig, InsuranceHistoryItem } from '../../../pages/tax-calendar/tax.types';
 import { formatVND } from '../../../utils/format';
+import { notifySuccess } from '../../../utils/notify';
 import './TaxCalendarModals.css';
 
 interface TaxCalendarModalsProps {
@@ -181,7 +182,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 type="button"
                 onClick={() => {
                   onCloseInsuranceModal();
-                  alert('Đã lưu cấu hình nhắc nhở đóng bảo hiểm thành công!');
+                  void notifySuccess('Đã lưu cấu hình nhắc nhở đóng bảo hiểm thành công!');
                 }}
                 className="tcm-btn tcm-btn--primary"
               >

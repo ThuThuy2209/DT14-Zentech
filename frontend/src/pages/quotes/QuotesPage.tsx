@@ -9,6 +9,9 @@ import {
 } from '../../services/quoteService';
 import { getCustomers, type CustomerItem } from '../../services/customerService';
 import { getCatalogServices, type CatalogServiceItem } from '../../services/serviceCatalogService';
+import { useToast } from '../../hooks';
+import { getTodayVnIso } from '../../utils/dateVn';
+import { confirmAction } from '../../utils/notify';
 import {
   QuotesContent,
   type QuoteFormValues,
@@ -23,7 +26,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'DONE'>('ALL');
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast(3000);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -55,12 +58,6 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
   }, [loadQuotes]);
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3000);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  useEffect(() => {
     void getCustomers({ limit: 50 }).then((r) => {
       if (r.success && r.data) setCustomers(r.data.items || []);
     });
@@ -73,6 +70,11 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
     e.preventDefault();
     const svc = catalogServices.find((s) => String(s.id) === quoteForm.serviceId);
     if (!quoteForm.customerId || !svc || !quoteForm.validUntil) return;
+
+    if (quoteForm.validUntil < getTodayVnIso()) {
+      showToast('Ngày hết hạn báo giá phải bằng hoặc sau ngày hôm nay!', 'error');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -91,12 +93,12 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
       });
 
       if (res.success) {
-        setToast('Đã tạo báo giá mới thành công!');
+        showToast('Đã tạo báo giá mới thành công!', 'success');
         setIsCreateOpen(false);
         setQuoteForm({ customerId: '', serviceId: '', quantity: '1', validUntil: '', notes: '' });
         await loadQuotes();
       } else {
-        setToast(res.message || 'Không thể tạo báo giá mới!');
+        showToast(res.message || 'Không thể tạo báo giá mới!', 'error');
       }
     } finally {
       setIsSubmitting(false);
@@ -106,18 +108,27 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
   const handleSendEmail = async (q: QuotationItem) => {
     const res = await sendQuoteEmail(q.id);
     if (res.success) {
-      setToast(`Đã gửi báo giá ${q.quotationCode} qua email!`);
+      showToast(`Đã gửi báo giá ${q.quotationCode} qua email!`, 'success');
       await loadQuotes();
+    } else {
+      showToast(res.message || 'Không thể gửi báo giá qua email!', 'error');
     }
   };
 
   const handleConvertToContract = async (q: QuotationItem) => {
-    if (!window.confirm(`Chuyển báo giá ${q.quotationCode} thành Hợp đồng mới?`)) return;
+    const ok = await confirmAction({
+      title: 'Chuyển báo giá thành hợp đồng?',
+      text: `Hệ thống sẽ tạo hợp đồng mới từ báo giá ${q.quotationCode}.`,
+      confirmText: 'Chuyển đổi',
+    });
+    if (!ok) return;
     const res = await convertQuoteToContract(q.id);
     if (res.success) {
-      setToast(`Đã tạo hợp đồng mới từ báo giá ${q.quotationCode}!`);
+      showToast(`Đã tạo hợp đồng mới từ báo giá ${q.quotationCode}!`, 'success');
       await loadQuotes();
       onNavigate?.('contracts');
+    } else {
+      showToast(res.message || 'Không thể chuyển báo giá thành hợp đồng!', 'error');
     }
   };
 
@@ -136,7 +147,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
       onChangeSearch={setSearch}
       filter={filter}
       onChangeFilter={setFilter}
-      toast={toast}
+      toast={toast?.message || null}
       isCreateOpen={isCreateOpen}
       isSubmitting={isSubmitting}
       customers={customers}

@@ -9,6 +9,8 @@ import {
   updateCatalogServicePrice,
   type CatalogServiceItem,
 } from '../../services/serviceCatalogService';
+import { useToast } from '../../hooks';
+import { confirmAction, promptInput } from '../../utils/notify';
 import {
   ServicesContent,
   type ServiceFormValues,
@@ -24,7 +26,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast(3000);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<CatalogServiceItem | null>(null);
@@ -55,12 +57,6 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
   useEffect(() => {
     void loadServices();
   }, [loadServices]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3000);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   const openCreate = () => {
     setEditing(null);
@@ -94,41 +90,61 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
       : await createCatalogService(payload);
 
     if (res.success) {
-      setToast(editing ? 'Đã cập nhật dịch vụ!' : 'Đã thêm dịch vụ mới!');
+      showToast(editing ? 'Đã cập nhật dịch vụ!' : 'Đã thêm dịch vụ mới!', 'success');
       setIsModalOpen(false);
       await loadServices();
+    } else {
+      showToast(res.message || 'Không thể lưu thông tin dịch vụ!', 'error');
     }
   };
 
   const handleQuickPrice = async (item: CatalogServiceItem) => {
-    const val = window.prompt(
-      `Nhập đơn giá mới cho "${item.serviceName}" (VNĐ):`,
-      String(item.unitPrice)
-    );
+    const val = await promptInput({
+      title: 'Cập nhật nhanh đơn giá',
+      inputLabel: `Nhập đơn giá mới cho "${item.serviceName}" (VNĐ)`,
+      defaultValue: String(item.unitPrice),
+      inputType: 'number',
+      confirmText: 'Cập nhật',
+    });
     if (val === null) return;
     const price = Number(val);
-    if (Number.isNaN(price) || price < 0) return;
+    if (Number.isNaN(price) || price < 0) {
+      showToast('Đơn giá phải là số lớn hơn hoặc bằng 0!', 'error');
+      return;
+    }
     const res = await updateCatalogServicePrice(item.id, price);
     if (res.success) {
-      setToast('Đã cập nhật đơn giá!');
+      showToast('Đã cập nhật đơn giá!', 'success');
       await loadServices();
+    } else {
+      showToast(res.message || 'Không thể cập nhật đơn giá!', 'error');
     }
   };
 
   const handleToggleStatus = async (item: CatalogServiceItem) => {
     const res = await toggleCatalogServiceStatus(item.id);
     if (res.success) {
-      setToast('Đã đổi trạng thái dịch vụ!');
+      showToast('Đã đổi trạng thái dịch vụ!', 'success');
       await loadServices();
+    } else {
+      showToast(res.message || 'Không thể đổi trạng thái dịch vụ!', 'error');
     }
   };
 
   const handleDelete = async (item: CatalogServiceItem) => {
-    if (!window.confirm(`Xóa dịch vụ "${item.serviceName}"?`)) return;
+    const ok = await confirmAction({
+      title: 'Xóa dịch vụ?',
+      text: `Bạn có chắc chắn muốn xóa dịch vụ "${item.serviceName}"?`,
+      confirmText: 'Xóa dịch vụ',
+      isDanger: true,
+    });
+    if (!ok) return;
     const res = await deleteCatalogService(item.id);
     if (res.success) {
-      setToast('Đã xóa dịch vụ!');
+      showToast('Đã xóa dịch vụ!', 'success');
       await loadServices();
+    } else {
+      showToast(res.message || 'Không thể xóa dịch vụ!', 'error');
     }
   };
 
@@ -141,7 +157,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
       onChangeSearch={setSearch}
       filter={filter}
       onChangeFilter={setFilter}
-      toast={toast}
+      toast={toast?.message || null}
       isModalOpen={isModalOpen}
       editing={editing}
       form={form}

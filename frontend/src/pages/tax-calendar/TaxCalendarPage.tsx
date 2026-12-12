@@ -12,6 +12,7 @@ import {
   getQuarter,
   stepMonth,
 } from '../../utils/dateVn';
+import { notifyError, notifySuccess } from '../../utils/notify';
 import { TaxCalendarContent } from '../../components/web/tax-calendar/TaxCalendarContent';
 import {
   approveTaxDeclaration,
@@ -101,7 +102,14 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
 
   const notifyTaxError = (message: string) => {
     setTaxError(message);
+    void notifyError(message);
     setTimeout(() => setTaxError(''), 5000);
+  };
+
+  const notifyTaxSuccess = (message: string) => {
+    setPaymentSuccessNotice(message);
+    void notifySuccess(message);
+    setTimeout(() => setPaymentSuccessNotice(''), 5000);
   };
 
   const loadLegalData = useCallback(async () => {
@@ -135,8 +143,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     try {
       const res = await completeLegalObligationPeriod(periodId);
       if (res.success) {
-        setPaymentSuccessNotice('Đã đánh dấu hoàn thành kỳ nghĩa vụ pháp lý!');
-        setTimeout(() => setPaymentSuccessNotice(''), 5000);
+        notifyTaxSuccess('Đã đánh dấu hoàn thành kỳ nghĩa vụ pháp lý!');
         await loadLegalData();
       } else {
         notifyTaxError(res.message || 'Không thể cập nhật kỳ nghĩa vụ');
@@ -173,8 +180,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
           dueDate: '',
           legalBasis: '',
         });
-        setPaymentSuccessNotice('Đã thêm nghĩa vụ pháp lý mới!');
-        setTimeout(() => setPaymentSuccessNotice(''), 5000);
+        notifyTaxSuccess('Đã thêm nghĩa vụ pháp lý mới!');
         await loadLegalData();
       } else {
         notifyTaxError(res.message || 'Không thể tạo nghĩa vụ pháp lý');
@@ -244,8 +250,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
         setSelectedDraftRejectionReason('');
         setTaxPreviewTab('indicators');
         setShowTaxPreviewModal(true);
-        setPaymentSuccessNotice(`Đã tạo bản nháp "${res.data.title}" và đưa vào danh sách chờ duyệt!`);
-        setTimeout(() => setPaymentSuccessNotice(''), 5000);
+        notifyTaxSuccess(`Đã tạo bản nháp "${res.data.title}" và đưa vào danh sách chờ duyệt!`);
         await loadTaxDrafts(viewYear);
       } else {
         notifyTaxError(res.message || 'Không thể tạo bản nháp tờ khai');
@@ -299,12 +304,11 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
         setSelectedDraftRejectionReason(status === 'REJECTED' ? rejectionReason?.trim() || '' : '');
         setRejectDraftId(null);
         setRejectReasonText('');
-        setPaymentSuccessNotice(
+        notifyTaxSuccess(
           status === 'APPROVED'
             ? 'Đã phê duyệt bản nháp tờ khai thuế GTGT!'
             : 'Đã từ chối bản nháp tờ khai thuế GTGT.'
         );
-        setTimeout(() => setPaymentSuccessNotice(''), 5000);
         await loadTaxDrafts(viewYear);
       } else {
         notifyTaxError(res.message || 'Không thể cập nhật trạng thái tờ khai');
@@ -331,6 +335,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      void notifySuccess(`Đã xuất tờ khai ToKhai_GTGT_Q${currentQuarter}_${viewYear}.xlsx!`);
     } catch (err: any) {
       notifyTaxError(err?.message || 'Xuất file Excel thất bại');
     }
@@ -383,10 +388,9 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       paidDate: d,
     }));
     setShowPaymentModal(false);
-    setPaymentSuccessNotice(
+    notifyTaxSuccess(
       `Đã xác nhận nộp thành công ${totalInsuranceAmount.toLocaleString('vi-VN')} đ tiền BHXH Tháng ${viewMonth}/${viewYear}!`
     );
-    setTimeout(() => setPaymentSuccessNotice(''), 6000);
   };
 
   return (

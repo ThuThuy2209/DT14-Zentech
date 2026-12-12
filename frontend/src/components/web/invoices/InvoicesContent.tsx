@@ -33,6 +33,7 @@ import { InvoiceDocument } from './InvoiceDocument';
 import { InvoiceExtracted } from './InvoiceExtracted';
 import { InvoiceEditModal } from './InvoiceEditModal';
 import { SalesInvoicesTab } from './SalesInvoicesTab';
+import { notifyInfo } from '../../../utils/notify';
 import './InvoicesContent.css';
 
 interface InvoicesContentProps {
@@ -360,7 +361,9 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => alert(`Tải xuống hóa đơn: HD_${currentInvoice.invoiceNumber}.pdf`)}
+                  onClick={() =>
+                    void notifyInfo(`Đang tải xuống hóa đơn: HD_${currentInvoice.invoiceNumber}.pdf`)
+                  }
                   className="inv-tool-btn flex items-center gap-1 text-[10px]"
                 >
                   <Download className="w-3 h-3" />

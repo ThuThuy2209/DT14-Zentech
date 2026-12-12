@@ -18,6 +18,7 @@ import {
 import { getCustomers, type CustomerItem } from '../../services/customerService';
 import { getContracts, type ContractItem as ApiContractItem } from '../../services/contractService';
 import { getTodayVnIso } from '../../utils/dateVn';
+import { confirmAction, notifyError, notifySuccess, promptInput } from '../../utils/notify';
 import type {
   InvoiceApiNotice,
   InvoiceTabCounts,
@@ -51,10 +52,19 @@ export const InvoicesPage: React.FC = () => {
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [apiNotice, setApiNotice] = useState<InvoiceApiNotice | null>(null);
 
+  useEffect(() => {
+    if (!apiNotice) return;
+    if (apiNotice.type === 'error') {
+      void notifyError(apiNotice.message);
+    } else {
+      void notifySuccess(apiNotice.message);
+    }
+  }, [apiNotice]);
+
   const [tabCounts, setTabCounts] = useState<InvoiceTabCounts>({
-    all: 25,
-    needsReview: 2,
-    valid: 23,
+    all: 0,
+    needsReview: 0,
+    valid: 0,
     rejected: 0,
   });
 
@@ -160,7 +170,12 @@ export const InvoicesPage: React.FC = () => {
   };
 
   const handleIssueSalesInvoice = async (inv: SalesInvoiceItem) => {
-    if (!window.confirm(`Phát hành chính thức hóa đơn ${inv.invoiceNumber}?`)) return;
+    const ok = await confirmAction({
+      title: 'Phát hành hóa đơn?',
+      text: `Xác nhận phát hành chính thức hóa đơn ${inv.invoiceNumber}?`,
+      confirmText: 'Phát hành',
+    });
+    if (!ok) return;
     setIsProcessingSalesAction(true);
     try {
       const res = await issueSalesInvoice(inv.id);
@@ -179,7 +194,12 @@ export const InvoicesPage: React.FC = () => {
   };
 
   const handleCancelSalesInvoice = async (inv: SalesInvoiceItem) => {
-    const reason = window.prompt(`Nhập lý do hủy hóa đơn ${inv.invoiceNumber}:`, 'Sai thông tin hóa đơn');
+    const reason = await promptInput({
+      title: `Hủy hóa đơn ${inv.invoiceNumber}`,
+      inputLabel: 'Nhập lý do hủy hóa đơn',
+      defaultValue: 'Sai thông tin hóa đơn',
+      confirmText: 'Xác nhận hủy',
+    });
     if (reason === null) return;
     setIsProcessingSalesAction(true);
     try {
@@ -286,10 +306,10 @@ export const InvoicesPage: React.FC = () => {
           message: `Tải lên hóa đơn "${file.name}" và bóc tách AI thành công! Hệ thống đã tự động chuyển đến hóa đơn mới vừa tải.`,
         });
       } else {
-        alert(res.message || 'Tải file thất bại');
+        void notifyError(res.message || 'Tải file thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi tải file hóa đơn!');
+      void notifyError('Lỗi kết nối khi tải file hóa đơn!');
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -307,10 +327,10 @@ export const InvoicesPage: React.FC = () => {
         });
         fetchInvoices();
       } else {
-        alert(res.message || 'Đồng bộ thất bại');
+        void notifyError(res.message || 'Đồng bộ thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi đồng bộ hóa đơn mẫu!');
+      void notifyError('Lỗi kết nối khi đồng bộ hóa đơn mẫu!');
     } finally {
       setIsSyncing(false);
     }
@@ -328,10 +348,10 @@ export const InvoicesPage: React.FC = () => {
         });
         fetchInvoices();
       } else {
-        alert(res.message || 'Phê duyệt thất bại');
+        void notifyError(res.message || 'Phê duyệt thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi phê duyệt hóa đơn!');
+      void notifyError('Lỗi kết nối khi phê duyệt hóa đơn!');
     } finally {
       setIsProcessingAction(false);
     }
@@ -339,7 +359,12 @@ export const InvoicesPage: React.FC = () => {
 
   const handleReject = async () => {
     if (!currentInvoice) return;
-    const reason = prompt('Nhập lý do từ chối hóa đơn:', 'Hóa đơn trùng lặp hoặc sai mã số thuế');
+    const reason = await promptInput({
+      title: `Từ chối hóa đơn ${currentInvoice.invoiceNumber}`,
+      inputLabel: 'Nhập lý do từ chối hóa đơn',
+      defaultValue: 'Hóa đơn trùng lặp hoặc sai mã số thuế',
+      confirmText: 'Từ chối',
+    });
     if (reason === null) return;
 
     setIsProcessingAction(true);
@@ -352,10 +377,10 @@ export const InvoicesPage: React.FC = () => {
         });
         fetchInvoices();
       } else {
-        alert(res.message || 'Từ chối thất bại');
+        void notifyError(res.message || 'Từ chối thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi từ chối hóa đơn!');
+      void notifyError('Lỗi kết nối khi từ chối hóa đơn!');
     } finally {
       setIsProcessingAction(false);
     }
@@ -395,10 +420,10 @@ export const InvoicesPage: React.FC = () => {
         setEditingInvoice(null);
         fetchInvoices();
       } else {
-        alert(res.message || 'Cập nhật thất bại');
+        void notifyError(res.message || 'Cập nhật thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi cập nhật hóa đơn!');
+      void notifyError('Lỗi kết nối khi cập nhật hóa đơn!');
     } finally {
       setIsProcessingAction(false);
     }
