@@ -1,0 +1,92 @@
+/* src/components/common/BrandLogo/BrandLogo.css */
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-logo-icon {
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.22);
+}
+
+.brand-logo-icon--sm {
+  width: 32px;
+  height: 32px;
+}
+
+.brand-logo-icon--md {
+  width: 36px;
+  height: 36px;
+}
+
+.brand-logo-icon--lg {
+  width: 40px;
+  height: 40px;
+}
+
+.brand-logo-text {
+  min-width: 0;
+}
+
+.brand-logo-title-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
+
+.brand-logo-opc {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+.brand-logo-smart {
+  font-weight: 600;
+  color: #2563eb;
+}
+
+.brand-logo--sm .brand-logo-opc,
+.brand-logo--sm .brand-logo-smart {
+  font-size: 14px;
+}
+
+.brand-logo--md .brand-logo-opc,
+.brand-logo--md .brand-logo-smart {
+  font-size: 15px;
+}
+
+.brand-logo--lg .brand-logo-opc,
+.brand-logo--lg .brand-logo-smart {
+  font-size: 19px;
+}
+
+.brand-logo-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #dbeafe;
+  white-space: nowrap;
+}
+
+.brand-logo-sub {
+  margin: 1px 0 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
