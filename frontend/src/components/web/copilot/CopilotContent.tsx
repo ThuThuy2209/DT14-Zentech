@@ -3,15 +3,18 @@ import React from 'react';
 import { Sparkles, History, Settings, Trash2, Lock } from 'lucide-react';
 import type {
   AiCopilotSettings,
+  CopilotLiveSnapshot,
   CopilotMessage,
   CopilotSettingsTab,
   HistorySession,
 } from '../../../pages/copilot/copilot.types';
+import { formatVND } from '../../../utils/format';
 import { CopilotModals } from './CopilotModals';
 import './CopilotContent.css';
 
 interface CopilotContentProps {
   onNavigate?: (tab: string) => void;
+  snapshot: CopilotLiveSnapshot;
   messages: CopilotMessage[];
   inputValue: string;
   onChangeInputValue: (val: string) => void;
@@ -26,6 +29,8 @@ interface CopilotContentProps {
   onOpenHistoryModal: () => void;
   onOpenSettingsModal: () => void;
   modalProps: {
+    companyName: string;
+    totalBankBalance: number;
     showHistoryModal: boolean;
     onCloseHistoryModal: () => void;
     historySearch: string;
@@ -53,6 +58,7 @@ interface CopilotContentProps {
 
 export const CopilotContent: React.FC<CopilotContentProps> = ({
   onNavigate,
+  snapshot,
   messages,
   inputValue,
   onChangeInputValue,
@@ -145,8 +151,8 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 {msg.type === 'finance_summary' && (
                   <div className="cp-stack-sm">
                     <p className="cp-intro-text">
-                      Dạ, chào anh Minh. Báo cáo tình hình tài chính tuần này của{' '}
-                      <strong className="text-blue-700">Minh Software</strong> như sau:
+                      Dạ, chào {snapshot.representativeName}. Báo cáo tình hình tài chính hiện tại của{' '}
+                      <strong className="text-blue-700">{snapshot.companyName}</strong> như sau:
                     </p>
 
                     <div className="cp-info-card cp-info-card--emerald">
@@ -154,11 +160,12 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                       <div>
                         <div className="cp-info-title--emerald">
                           Dòng tiền khả dụng:{' '}
-                          <span className="cp-info-val--emerald">142.000.000 đ</span>
+                          <span className="cp-info-val--emerald">
+                            {formatVND(snapshot.totalBankBalance)}
+                          </span>
                         </div>
                         <p className="cp-info-sub--emerald">
-                          Trạng thái an toàn, đủ chi trả vận hành trong 4 tháng tới (Burn rate
-                          ~35tr/tháng).
+                          Tổng chi phí đã ghi nhận trong năm: {formatVND(snapshot.totalExpenses)}.
                         </p>
                       </div>
                     </div>
@@ -167,11 +174,11 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                       <div className="cp-info-icon cp-info-icon--blue">📈</div>
                       <div>
                         <div className="cp-info-title--blue">
-                          Doanh thu ghi nhận tuần:{' '}
-                          <span className="cp-info-val--blue">25.000.000 đ</span>
+                          Tổng giá trị hợp đồng:{' '}
+                          <span className="cp-info-val--blue">{formatVND(snapshot.totalRevenue)}</span>
                         </div>
                         <p className="cp-info-sub--blue">
-                          Ghi nhận từ 2 hợp đồng phát triển phần mềm vừa hoàn tất sprint nghiệm thu.
+                          Tổng hợp từ {snapshot.totalContractsCount} hợp đồng đang quản lý trên hệ thống.
                         </p>
                       </div>
                     </div>
@@ -180,62 +187,68 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                       <div className="cp-info-icon cp-info-icon--rose">⚠️</div>
                       <div>
                         <div className="cp-info-title--rose">
-                          Cảnh báo nợ quá hạn:{' '}
-                          <span className="cp-info-val--rose">Công ty CP ABC</span>
+                          Cảnh báo công nợ quá hạn:{' '}
+                          <span className="cp-info-val--rose">
+                            {snapshot.overdueCount > 0
+                              ? `${snapshot.overdueCount} khoản (${formatVND(snapshot.totalOverdueDebt)})`
+                              : 'Không có nợ quá hạn'}
+                          </span>
                         </div>
                         <p className="cp-info-sub--rose">
-                          Còn nợ <strong className="text-rose-900 font-bold">18.000.000 đ</strong>{' '}
-                          đã quá hạn <strong>30 ngày</strong> (Hợp đồng HĐ-02).
+                          {snapshot.topOverdueCustomer
+                            ? `Đối tác quá hạn nổi bật: ${snapshot.topOverdueCustomer} (${snapshot.topOverdueCode}) — còn nợ ${formatVND(snapshot.topOverdueAmount)}${snapshot.topOverdueDays ? ` quá hạn ${snapshot.topOverdueDays} ngày` : ''}.`
+                            : 'Các khoản phải thu hiện đang trong hạn thanh toán.'}
                         </p>
                       </div>
                     </div>
 
-                    <p className="cp-intro-text pt-1">
-                      Em đã tự động soạn sẵn bản nháp email nhắc nợ lịch sự nhưng kiên quyết theo
-                      quy định, anh xem và duyệt nhé:
-                    </p>
+                    {snapshot.topOverdueCustomer && (
+                      <>
+                        <p className="cp-intro-text pt-1">
+                          Em đã soạn sẵn bản nháp email nhắc nợ theo dữ liệu thực tế, anh kiểm tra trước khi gửi nhé:
+                        </p>
 
-                    <div className="cp-draft-card">
-                      <div className="cp-draft-head">
-                        <div className="cp-draft-title-row">
-                          <span className="text-blue-600">✉️</span>
-                          <span className="cp-draft-title">
-                            Bản nháp Email nhắc nợ HĐ-02 gửi ketoan@abc.com
-                          </span>
+                        <div className="cp-draft-card">
+                          <div className="cp-draft-head">
+                            <div className="cp-draft-title-row">
+                              <span className="text-blue-600">✉️</span>
+                              <span className="cp-draft-title">
+                                Bản nháp Email nhắc nợ {snapshot.topOverdueCode}{' '}
+                                {snapshot.topOverdueEmail ? `gửi ${snapshot.topOverdueEmail}` : ''}
+                              </span>
+                            </div>
+                            <span className="cp-ai-draft-pill">AI Draft</span>
+                          </div>
+                          <div className="cp-draft-template-note">
+                            Mẫu: Đối soát công nợ chuẩn thông lệ doanh nghiệp
+                          </div>
+                          <div className="cp-draft-preview">
+                            &quot;Kính gửi Ban Kế toán {snapshot.topOverdueCustomer}, {snapshot.companyName} xin gửi thông báo đối soát công nợ số tiền{' '}
+                            <strong>{formatVND(snapshot.topOverdueAmount)}</strong> theo {snapshot.topOverdueCode}. Kính đề nghị Quý công ty sắp xếp thanh toán sớm...&quot;
+                          </div>
+
+                          <div className="cp-draft-actions">
+                            <button type="button" onClick={onOpenEmailModal} className="cp-btn-secondary">
+                              <span>Xem &amp; Chỉnh sửa lời văn</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={onSendEmailNow}
+                              className={`cp-btn-primary ${
+                                emailStatus === 'sent' ? 'cp-btn-primary--sent' : ''
+                              }`}
+                            >
+                              <span>
+                                {emailStatus === 'sent'
+                                  ? '✓ Đã phê duyệt & Gửi'
+                                  : 'Phê duyệt & Gửi ngay'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
-                        <span className="cp-ai-draft-pill">AI Draft</span>
-                      </div>
-                      <div className="cp-draft-template-note">
-                        Mẫu: Đối soát công nợ chuẩn thông lệ doanh nghiệp
-                      </div>
-                      <div className="cp-draft-preview">
-                        &quot;Kính gửi Ban Kế toán Công ty CP ABC, Minh Software xin gửi thông báo
-                        đối soát công nợ kỳ hạn tháng 10/2026 với số tiền{' '}
-                        <strong>18.000.000 đ</strong> đã đến hạn theo điều khoản Mục 4.2 HĐ-02.
-                        Kính đề nghị Quý công ty thu xếp thanh toán trước ngày 20/11 để tránh gián
-                        đoạn dịch vụ...&quot;
-                      </div>
-
-                      <div className="cp-draft-actions">
-                        <button type="button" onClick={onOpenEmailModal} className="cp-btn-secondary">
-                          <span>Xem &amp; Chỉnh sửa lời văn</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={onSendEmailNow}
-                          className={`cp-btn-primary ${
-                            emailStatus === 'sent' ? 'cp-btn-primary--sent' : ''
-                          }`}
-                        >
-                          <span>
-                            {emailStatus === 'sent'
-                              ? '✓ Đã phê duyệt & Gửi'
-                              : 'Phê duyệt & Gửi ngay'}
-                          </span>
-                        </button>
-                      </div>
-                    </div>
+                      </>
+                    )}
                   </div>
                 )}
 

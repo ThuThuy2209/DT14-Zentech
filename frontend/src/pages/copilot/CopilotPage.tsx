@@ -1,7 +1,15 @@
 // src/pages/copilot/CopilotPage.tsx
 import React, { useState, useRef, useEffect } from 'react';
+import { getCompany } from '../../services/authService';
+import { getContracts } from '../../services/contractService';
+import { getBankAccounts, getExpenseStatistics } from '../../services/financeService';
+import { getPurchaseInvoices } from '../../services/invoiceService';
+import { getReceivables, getReceivableSummary } from '../../services/receivableService';
+import { formatVND } from '../../utils/format';
+import { confirmAction, notifySuccess } from '../../utils/notify';
 import type {
   AiCopilotSettings,
+  CopilotLiveSnapshot,
   CopilotMessage,
   CopilotSettingsTab,
   HistorySession,
@@ -11,6 +19,23 @@ import { CopilotContent } from '../../components/web/copilot/CopilotContent';
 interface CopilotPageProps {
   onNavigate?: (tab: string) => void;
 }
+
+const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
+  companyName: 'Doanh nghiệp OPC',
+  representativeName: 'Anh Minh',
+  totalBankBalance: 0,
+  totalRevenue: 0,
+  totalExpenses: 0,
+  totalOverdueDebt: 0,
+  overdueCount: 0,
+  needsReviewInvoicesCount: 0,
+  totalContractsCount: 0,
+  topOverdueCustomer: '',
+  topOverdueCode: '',
+  topOverdueEmail: '',
+  topOverdueAmount: 0,
+  topOverdueDays: 0,
+};
 
 const DEFAULT_AI_SETTINGS: AiCopilotSettings = {
   sourceInvoices: true,
@@ -36,80 +61,13 @@ const DEFAULT_MESSAGES: CopilotMessage[] = [
 const INITIAL_HISTORY: HistorySession[] = [
   {
     id: 'h1',
-    title: 'Tóm tắt tình hình tài chính tuần và kiểm tra công nợ',
-    date: 'Hôm nay, 09:15',
+    title: 'Tóm tắt tình hình tài chính & kiểm tra công nợ hiện tại',
+    date: 'Phiên mặc định',
     category: 'Tài chính',
     badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     messageCount: 4,
-    preview: 'Dòng tiền khả dụng: 142.000.000 đ. Đủ chi trả vận hành trong 4 tháng tới...',
+    preview: 'Tổng hợp số dư ngân hàng, doanh thu hợp đồng, công nợ và nghĩa vụ thuế...',
     messages: DEFAULT_MESSAGES,
-  },
-  {
-    id: 'h2',
-    title: 'Ước tính thuế GTGT Quý 4/2026 theo Mẫu 01/GTGT',
-    date: 'Hôm nay, 09:18',
-    category: 'Thuế eTax',
-    badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
-    messageCount: 2,
-    preview: 'Ước tính số thuế phát sinh Quý 4 khoảng 3.500.000 đ từ 23 hóa đơn hợp lệ...',
-    messages: [
-      { id: 'h2-1', sender: 'user', time: '09:18', text: 'Thuế GTGT quý 4 này ước tính phải nộp bao nhiêu?' },
-      { id: 'h2-2', sender: 'ai', time: '09:19', type: 'tax_estimate' },
-    ],
-  },
-  {
-    id: 'h3',
-    title: 'Phân tích biên lợi nhuận hợp đồng Công ty Hoàng Gia',
-    date: 'Hôm qua, 15:30',
-    category: 'Hợp đồng',
-    badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
-    messageCount: 2,
-    preview: 'Hợp đồng thiết kế website 8.800.000 đ đạt tỷ suất lợi nhuận ròng 68%...',
-    messages: [
-      { id: 'h3-1', sender: 'user', time: '15:30', text: 'Phân tích biên lợi nhuận hợp đồng Công ty Hoàng Gia giúp tôi.' },
-      {
-        id: 'h3-2',
-        sender: 'ai',
-        time: '15:31',
-        text: 'Dạ anh Minh, Hợp đồng Hoàng Gia (8.800.000 đ đã VAT) có chi phí máy chủ và nhân sự trực tiếp là 2.800.000 đ. Lợi nhuận gộp đạt 5.200.000 đ (biên lợi nhuận 65%), cao hơn trung bình ngành 12%.',
-      },
-    ],
-  },
-  {
-    id: 'h4',
-    title: 'Rà soát 25 hóa đơn đầu vào quý 3 tìm lỗi rủi ro',
-    date: '14/11/2026',
-    category: 'Hóa đơn',
-    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
-    messageCount: 2,
-    preview: 'Phát hiện 1 hóa đơn nghi vấn trùng số từ NCC máy chủ và 1 hóa đơn sai MST...',
-    messages: [
-      { id: 'h4-1', sender: 'user', time: '10:05', text: 'Rà soát 25 hóa đơn đầu vào xem có hóa đơn nào bị rủi ro thuế không?' },
-      {
-        id: 'h4-2',
-        sender: 'ai',
-        time: '10:06',
-        text: 'Hệ thống đã quét 25 hóa đơn: 23 hóa đơn hợp lệ. Phát hiện hóa đơn #000001 NCC máy chủ nghi vấn trùng số khấu trừ và hóa đơn #000025 sai lệch MST bên mua. Đã gắn cờ Cần duyệt.',
-      },
-    ],
-  },
-  {
-    id: 'h5',
-    title: 'Soạn thảo email đôn đốc công nợ đối tác ABC (18 triệu)',
-    date: '12/11/2026',
-    category: 'Công nợ',
-    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-    messageCount: 2,
-    preview: 'Đã tạo bản thảo email nhắc nợ quá hạn 30 ngày với văn phong lịch sự, kiên quyết...',
-    messages: [
-      { id: 'h5-1', sender: 'user', time: '14:20', text: 'Soạn giúp tôi email đôn đốc công nợ Công ty ABC số tiền 18 triệu.' },
-      {
-        id: 'h5-2',
-        sender: 'ai',
-        time: '14:21',
-        text: 'Dạ, em đã tạo sẵn thư nhắc nợ HĐ-02 gửi đến ketoan@abc.com, số tiền 18.000.000 đ, gia hạn trước ngày 20/11. Anh có thể xem lại và duyệt phát hành ngay.',
-      },
-    ],
   },
 ];
 
@@ -135,6 +93,66 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
   const [aiSettings, setAiSettings] = useState<AiCopilotSettings>(DEFAULT_AI_SETTINGS);
   const [messages, setMessages] = useState<CopilotMessage[]>(DEFAULT_MESSAGES);
   const [chatHistory, setChatHistory] = useState<HistorySession[]>(INITIAL_HISTORY);
+  const [snapshot, setSnapshot] = useState<CopilotLiveSnapshot>(EMPTY_SNAPSHOT);
+
+  useEffect(() => {
+    const year = new Date().getFullYear();
+    void Promise.allSettled([
+      getCompany(),
+      getBankAccounts(),
+      getExpenseStatistics(year),
+      getReceivableSummary(),
+      getReceivables({ page: 1, limit: 20 }),
+      getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 1 }),
+      getContracts({ page: 1, limit: 50 }),
+    ]).then(
+      ([compRes, bankRes, expRes, recSumRes, recListRes, invRes, ctrRes]) => {
+        const next: CopilotLiveSnapshot = { ...EMPTY_SNAPSHOT };
+
+        if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
+          next.companyName = compRes.value.data.companyName || next.companyName;
+          next.representativeName = compRes.value.data.representative || next.representativeName;
+        }
+        if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
+          next.totalBankBalance = (bankRes.value.data.items || []).reduce(
+            (sum, acc) => sum + (Number(acc.currentBalance) || 0),
+            0
+          );
+        }
+        if (expRes.status === 'fulfilled' && expRes.value.success && expRes.value.data) {
+          next.totalExpenses = Number(expRes.value.data.totalAmount) || 0;
+        }
+        if (recSumRes.status === 'fulfilled' && recSumRes.value.success && recSumRes.value.data) {
+          next.totalOverdueDebt = Number(
+            recSumRes.value.data.totalOverdue || recSumRes.value.data.totalOutstanding || 0
+          );
+          next.overdueCount = recSumRes.value.data.counts?.overdueCount ?? 0;
+        }
+        if (recListRes.status === 'fulfilled' && recListRes.value.success && recListRes.value.data) {
+          const overdue = (recListRes.value.data.items || []).find(
+            (r) => r.agingStatus === 'OVERDUE' || (r.overdueDays ?? 0) > 0
+          );
+          if (overdue) {
+            next.topOverdueCustomer = overdue.customer?.customerName || '';
+            next.topOverdueCode = overdue.contract?.contractCode || overdue.invoiceNumber;
+            next.topOverdueEmail = overdue.customer?.email || '';
+            next.topOverdueAmount = Number(overdue.outstandingAmount) || 0;
+            next.topOverdueDays = overdue.overdueDays || 0;
+          }
+        }
+        if (invRes.status === 'fulfilled' && invRes.value.success && invRes.value.data) {
+          next.needsReviewInvoicesCount = invRes.value.data.total ?? 0;
+        }
+        if (ctrRes.status === 'fulfilled' && ctrRes.value.success && ctrRes.value.data) {
+          const items = ctrRes.value.data.items || [];
+          next.totalContractsCount = ctrRes.value.data.total ?? items.length;
+          next.totalRevenue = items.reduce((s, c) => s + (Number(c.contractValue) || 0), 0);
+        }
+
+        setSnapshot(next);
+      }
+    );
+  }, []);
 
   useEffect(() => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -165,30 +183,50 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
           id: (Date.now() + 1).toString(),
           sender: 'ai',
           time: replyTime,
-          text: 'Dạ anh Minh, tổng dòng tiền khả dụng hiện tại là 142.000.000 đ. Chi phí vận hành tháng 11 ước tính 35.000.000 đ, tỷ lệ an toàn vốn đạt 4.0 tháng dự phòng.',
+          text: `Dạ ${snapshot.representativeName}, số dư ngân hàng khả dụng hiện tại của ${snapshot.companyName} là ${formatVND(snapshot.totalBankBalance)}. Tổng chi phí ghi nhận trong năm là ${formatVND(snapshot.totalExpenses)} và tổng doanh thu hợp đồng đạt ${formatVND(snapshot.totalRevenue)}.`,
         };
       } else if (lower.includes('mã cqt') || lower.includes('hóa đơn')) {
         aiResponse = {
           id: (Date.now() + 1).toString(),
           sender: 'ai',
           time: replyTime,
-          text: 'Hệ thống đã rà soát 25 hóa đơn: Có 23 hóa đơn đã được cấp mã CQT hợp lệ. Riêng hóa đơn #000001 NCC máy chủ đang chờ giải trình trùng số và hóa đơn #000025 lệch mã số thuế.',
+          text:
+            snapshot.needsReviewInvoicesCount > 0
+              ? `Hệ thống ghi nhận ${snapshot.needsReviewInvoicesCount} hóa đơn mua vào đang cần kiểm tra/duyệt (trùng số hoặc lệch MST). Anh có thể mở mục Hóa đơn & Chứng từ để xử lý ngay.`
+              : 'Tất cả hóa đơn đầu vào hiện đã hợp lệ và không có chứng từ chờ duyệt.',
+        };
+      } else if (lower.includes('công nợ') || lower.includes('đối tác')) {
+        aiResponse = {
+          id: (Date.now() + 1).toString(),
+          sender: 'ai',
+          time: replyTime,
+          text:
+            snapshot.overdueCount > 0
+              ? `Hiện có ${snapshot.overdueCount} khoản công nợ quá hạn với tổng giá trị ${formatVND(snapshot.totalOverdueDebt)}. Anh có thể duyệt gửi email nhắc nợ trong mục Công nợ & Nhắc nợ.`
+              : 'Hiện không có khoản công nợ quá hạn nào cần xử lý.',
         };
       } else {
         aiResponse = {
           id: (Date.now() + 1).toString(),
           sender: 'ai',
           time: replyTime,
-          text: `Dạ em đã ghi nhận yêu cầu: "${text}". Dữ liệu kế toán thời gian thực của Minh Software đang được đồng bộ và phản hồi ngay theo chuẩn Thông tư 133.`,
+          text: `Đã ghi nhận yêu cầu: "${text}". Dữ liệu thực tế của ${snapshot.companyName} (${snapshot.totalContractsCount} hợp đồng, số dư ${formatVND(snapshot.totalBankBalance)}) đã được tổng hợp theo Thông tư 133.`,
         };
       }
       setMessages((prev) => [...prev, aiResponse]);
-    }, 700);
+    }, 500);
   };
 
-  const handleClearChat = () => {
-    if (window.confirm('Bạn có chắc muốn xóa lịch sử đoạn chat phiên làm việc hiện tại?')) {
+  const handleClearChat = async () => {
+    const ok = await confirmAction({
+      title: 'Xóa lịch sử đoạn chat?',
+      text: 'Bạn có chắc muốn xóa lịch sử đoạn chat phiên làm việc hiện tại?',
+      confirmText: 'Xóa lịch sử',
+      isDanger: true,
+    });
+    if (ok) {
       setMessages([]);
+      void notifySuccess('Đã xóa lịch sử đoạn chat hiện tại!');
     }
   };
 
@@ -216,6 +254,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
 
   const handleSaveSettings = () => {
     setSaveSuccessMsg('Đã lưu cấu hình AI Copilot thành công!');
+    void notifySuccess('Đã lưu cấu hình AI Copilot thành công!');
     setTimeout(() => {
       setSaveSuccessMsg('');
       setShowSettingsModal(false);
@@ -231,6 +270,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
   return (
     <CopilotContent
       onNavigate={onNavigate}
+      snapshot={snapshot}
       messages={messages}
       inputValue={inputValue}
       onChangeInputValue={setInputValue}
@@ -241,13 +281,17 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       emailStatus={emailStatus}
       onSendEmailNow={() => {
         setEmailStatus('sent');
-        alert('Đã gửi email nhắc nợ thành công tới ketoan@abc.com!');
+        void notifySuccess(
+          `Đã gửi email nhắc nợ thành công${snapshot.topOverdueEmail ? ` tới ${snapshot.topOverdueEmail}` : ''}!`
+        );
       }}
       onOpenEmailModal={() => setShowEmailModal(true)}
       historyCount={chatHistory.length}
       onOpenHistoryModal={() => setShowHistoryModal(true)}
       onOpenSettingsModal={() => setShowSettingsModal(true)}
       modalProps={{
+        companyName: snapshot.companyName,
+        totalBankBalance: snapshot.totalBankBalance,
         showHistoryModal,
         onCloseHistoryModal: () => setShowHistoryModal(false),
         historySearch,
@@ -257,9 +301,16 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         onStartNewChat: handleStartNewChat,
         onLoadSession: handleLoadSession,
         onDeleteHistorySession: handleDeleteHistorySession,
-        onClearAllHistory: () => {
-          if (window.confirm('Bạn có chắc muốn xóa toàn bộ lịch sử câu hỏi?')) {
+        onClearAllHistory: async () => {
+          const ok = await confirmAction({
+            title: 'Xóa toàn bộ lịch sử?',
+            text: 'Bạn có chắc muốn xóa toàn bộ lịch sử câu hỏi đã lưu?',
+            confirmText: 'Xóa tất cả',
+            isDanger: true,
+          });
+          if (ok) {
             setChatHistory([]);
+            void notifySuccess('Đã xóa toàn bộ lịch sử câu hỏi!');
           }
         },
         showSettingsModal,
@@ -276,7 +327,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         onConfirmSendEmail: () => {
           setShowEmailModal(false);
           setEmailStatus('sent');
-          alert('Đã cập nhật lời văn và gửi email nhắc nợ thành công!');
+          void notifySuccess('Đã cập nhật lời văn và gửi email nhắc nợ thành công!');
         },
       }}
     />

@@ -27,10 +27,13 @@ import './DashboardContent.css';
 interface DashboardContentProps {
   onNavigate?: (tab: string) => void;
   representativeName: string;
+  companyName?: string;
   isLoading: boolean;
   isExportingReport?: boolean;
+  isUploadingInvoice?: boolean;
   onRefresh: () => void;
   onExportReport?: () => void;
+  onUploadInvoiceFile?: (file: File) => void | Promise<void>;
   showCalendar: boolean;
   onToggleCalendar: (value: boolean) => void;
   selectedPeriod: string;
@@ -66,10 +69,13 @@ interface DashboardContentProps {
 export const DashboardContent: React.FC<DashboardContentProps> = ({
   onNavigate,
   representativeName,
+  companyName = 'Doanh nghiệp OPC',
   isLoading,
   isExportingReport = false,
+  isUploadingInvoice = false,
   onRefresh,
   onExportReport,
+  onUploadInvoiceFile,
   showCalendar,
   onToggleCalendar,
   selectedPeriod,
@@ -93,7 +99,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   totalBankBalance,
   bankAccounts,
   totalOverdueDebt,
-  overdueDebtCount = 1,
+  overdueDebtCount = 0,
   needsReviewInvoices,
   pendingApprovals = [],
   pendingApprovalsCount = 0,
@@ -103,7 +109,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
 }) => {
   const realPendingTotal =
     needsReviewInvoices.length + (pendingApprovalsCount || pendingApprovals.length);
-  const pendingAiCount = realPendingTotal > 0 ? realPendingTotal : 3;
+  const pendingAiCount = realPendingTotal;
   const hasRealHitlItems = needsReviewInvoices.length > 0 || pendingApprovals.length > 0;
   const totalExp = expenseStats?.totalAmount || 0;
   const categoryItems = expenseStats?.categoryBreakdown || [];
@@ -118,6 +124,8 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           representativeName={representativeName}
           isLoading={isLoading}
           onRefresh={onRefresh}
+          onUploadInvoiceFile={onUploadInvoiceFile}
+          isUploadingInvoice={isUploadingInvoice}
           totalRevenue={totalRevenue}
           totalContractsCount={totalContractsCount}
           totalBankBalance={totalBankBalance}
@@ -145,7 +153,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             </h1>
             <p className="text-xs text-slate-500 mt-1">
               Tình hình vận hành{' '}
-              <span className="font-semibold text-slate-700">Minh Software (OPC)</span> • Dữ liệu
+              <span className="font-semibold text-slate-700">{companyName}</span> • Dữ liệu
               đồng bộ hôm nay
             </p>
           </div>
@@ -288,13 +296,13 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                               <span>{day}</span>
                               {isTaxDeadline && !isSelected && (
                                 <span
-                                  className="absolute bottom-1 w-1.5 h-1.5 bg-rose-500 rounded-full"
+                                  className="absolute bottom-1 w-1.5 h-1.5 bg-rose-500 rounded-sm"
                                   title="Hạn nộp tờ khai thuế GTGT"
                                 />
                               )}
                               {isTNDNDeadline && !isSelected && (
                                 <span
-                                  className="absolute bottom-1 w-1.5 h-1.5 bg-amber-500 rounded-full"
+                                  className="absolute bottom-1 w-1.5 h-1.5 bg-amber-500 rounded-sm"
                                   title={`Hạn tạm nộp thuế TNDN Q${getQuarter(viewMonth)}`}
                                 />
                               )}
@@ -307,7 +315,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                     <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px]">
                       <div className="flex items-center justify-between text-slate-600">
                         <div className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-rose-500" />
+                          <span className="w-2 h-2 rounded-sm bg-rose-500" />
                           <span>20/{viewMonth}: Hạn nộp thuế &amp; Đóng BHXH</span>
                         </div>
                         <span className="text-rose-600 font-bold">
@@ -318,7 +326,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                       {(viewMonth === 11 || [1, 4, 7, 10].includes(viewMonth)) && (
                         <div className="flex items-center justify-between text-slate-600">
                           <div className="flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-amber-500" />
+                            <span className="w-2 h-2 rounded-sm bg-amber-500" />
                             <span>30/{viewMonth}: Hạn tạm nộp TNDN</span>
                           </div>
                           <span className="text-slate-500">
@@ -357,31 +365,33 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         </div>
 
         {/* Banner cảnh báo Human-in-the-Loop */}
-        <div className="dashboard-alert-banner">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="dashboard-alert-icon">
-              <AlertTriangle className="w-5 h-5" />
+        {(pendingAiCount > 0 || upcomingLegal.length > 0) && (
+          <div className="dashboard-alert-banner">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="dashboard-alert-icon">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900">
+                  Có {pendingAiCount} việc cần phê duyệt &amp; {upcomingLegal.length} hạn pháp lý
+                  đang mở
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Hóa đơn đầu vào có bất thường và các khoản công nợ/nghĩa vụ pháp lý đang chờ bạn phê
+                  duyệt.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-slate-900">
-                Có {pendingAiCount} đề xuất AI &amp; {upcomingLegal.length || 1} hạn thuế cần xử lý
-                trong tuần này
-              </p>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Hóa đơn đầu vào có bất thường và các khoản công nợ/nghĩa vụ pháp lý đang chờ bạn phê
-                duyệt.
-              </p>
-            </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate?.('invoices')}
-            className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer shrink-0"
-          >
-            Xử lý ngay ({pendingAiCount})
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => onNavigate?.(pendingAiCount > 0 ? 'invoices' : 'tax-calendar')}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer shrink-0"
+            >
+              Xử lý ngay ({pendingAiCount > 0 ? pendingAiCount : upcomingLegal.length})
+            </button>
+          </div>
+        )}
 
         {/* 4 KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -424,7 +434,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                 {formatVND(totalBankBalance)}
               </span>
               <p className="mt-2 text-xs text-slate-500">
-                {bankAccounts.length || 1} tài khoản ngân hàng
+                {bankAccounts.length} tài khoản ngân hàng
               </p>
             </div>
           </div>
@@ -467,12 +477,12 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             </div>
             <div className="mt-3">
               <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                {nearestLegal ? formatVnDate(nearestLegal.dueDate) : 'Còn 5 ngày'}
+                {nearestLegal ? formatVnDate(nearestLegal.dueDate) : 'Chưa có hạn'}
               </span>
               <p className="mt-2 text-xs text-slate-500 truncate">
                 {nearestLegal
                   ? nearestLegal.obligation?.obligationName || nearestLegal.periodName
-                  : 'Thuế GTGT & TNCN Quý 4 (20/12)'}
+                  : 'Không có kỳ nghĩa vụ sắp đến hạn'}
               </p>
             </div>
           </div>
@@ -616,107 +626,15 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                     })}
                   </>
                 ) : (
-                  <>
-                    <div className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
-                              Khẩn cấp
-                            </span>
-                            <span className="text-xs font-bold text-slate-900">
-                              Hóa đơn #000001
-                            </span>
-                            <span className="text-xs text-slate-400">• Cty TNHH TM Hoàng Gia</span>
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            <span className="font-semibold text-slate-700">8.800.000 đ</span> • Phát
-                            hiện trùng số hóa đơn với chứng từ Quý 3
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onNavigate?.('invoices')}
-                          className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold rounded-lg shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
-                        >
-                          Kiểm tra &amp; Duyệt
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                          <FileText className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
-                              Sai MST
-                            </span>
-                            <span className="text-xs font-bold text-slate-900">
-                              Hóa đơn #000018
-                            </span>
-                            <span className="text-xs text-slate-400">
-                              • Cty TNHH Cơ khí Tiến Đạt
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            <span className="font-semibold text-slate-700">12.650.000 đ</span> • Mã
-                            số thuế người mua không khớp Minh Software
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onNavigate?.('invoices')}
-                          className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 active:scale-95 text-slate-700 text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
-                        >
-                          Xem &amp; Sửa
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                          <Mail className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                              Nhắc nợ AI
-                            </span>
-                            <span className="text-xs font-bold text-slate-900">
-                              Hóa đơn #000020
-                            </span>
-                            <span className="text-xs text-slate-400">
-                              • Cty CP Phát triển Hoàng Phúc
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-500 mt-1">
-                            <span className="font-semibold text-rose-600">Nợ 18.700.000 đ</span> •
-                            Quá hạn 30 ngày — AI đã soạn sẵn bản nháp email nhắc nợ
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onNavigate?.('debt-reminders')}
-                          className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
-                        >
-                          Duyệt gửi email
-                        </button>
-                      </div>
-                    </div>
-                  </>
+                  <div className="p-8 text-center">
+                    <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto mb-2" />
+                    <p className="text-xs font-semibold text-slate-700">
+                      Hiện không có hóa đơn bất thường hay yêu cầu phê duyệt nào đang chờ.
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Mọi hóa đơn mua vào và đề xuất công nợ đều đã được xử lý.
+                    </p>
+                  </div>
                 )}
               </div>
 
@@ -760,16 +678,16 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             <div className="bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900">
-                  Cơ cấu chi phí tháng {currentMonth}
+                  Cơ cấu chi phí năm {currentYear}
                 </h2>
                 <span className="text-sm font-extrabold text-slate-900">
-                  {formatVND(expenseStats?.totalAmount || 32500000)}
+                  {formatVND(totalExp)}
                 </span>
               </div>
 
               {categoryItems.length > 0 && totalExp > 0 ? (
                 <>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 mt-4 flex overflow-hidden">
+                  <div className="w-full h-2.5 rounded-md bg-slate-100 mt-4 flex overflow-hidden">
                     {categoryItems.map((cat, idx) => {
                       const colors = ['bg-blue-600', 'bg-amber-600', 'bg-emerald-500', 'bg-purple-600'];
                       const pct = Math.round((cat.amount / totalExp) * 100);
@@ -790,7 +708,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                       return (
                         <div key={cat.category} className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <span className={`w-2.5 h-2.5 rounded-full ${dots[idx % dots.length]}`} />
+                            <span className={`w-2.5 h-2.5 rounded-sm ${dots[idx % dots.length]}`} />
                             <span className="text-slate-600">{cat.category}</span>
                           </div>
                           <div className="text-right">
@@ -805,73 +723,11 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   </div>
                 </>
               ) : (
-                <>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 mt-4 flex overflow-hidden">
-                    <div
-                      style={{ width: '35%' }}
-                      className="bg-blue-600"
-                      title="Hosting & Hạ tầng Cloud: 35%"
-                    />
-                    <div
-                      style={{ width: '25%' }}
-                      className="bg-amber-600"
-                      title="Thuê văn phòng ảo: 25%"
-                    />
-                    <div
-                      style={{ width: '20%' }}
-                      className="bg-emerald-500"
-                      title="Phần mềm bản quyền & AI: 20%"
-                    />
-                    <div
-                      style={{ width: '20%' }}
-                      className="bg-purple-600"
-                      title="Tiếp khách & Marketing: 20%"
-                    />
-                  </div>
-
-                  <div className="mt-4 space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                        <span className="text-slate-600">Hosting &amp; Hạ tầng Cloud (TK 6427)</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-semibold text-slate-900">11.375.000 đ</span>
-                        <span className="text-[11px] text-slate-400 ml-1.5">(35%)</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-600" />
-                        <span className="text-slate-600">Thuê văn phòng ảo</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-semibold text-slate-900">8.125.000 đ</span>
-                        <span className="text-[11px] text-slate-400 ml-1.5">(25%)</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                        <span className="text-slate-600">Phần mềm bản quyền &amp; AI</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-semibold text-slate-900">6.500.000 đ</span>
-                        <span className="text-[11px] text-slate-400 ml-1.5">(20%)</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-                        <span className="text-slate-600">Tiếp khách &amp; Marketing</span>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-semibold text-slate-900">6.500.000 đ</span>
-                        <span className="text-[11px] text-slate-400 ml-1.5">(20%)</span>
-                      </div>
-                    </div>
-                  </div>
-                </>
+                <div className="mt-4 p-5 rounded-md bg-slate-50 border border-dashed border-slate-200 text-center">
+                  <p className="text-xs font-medium text-slate-500">
+                    Chưa có khoản chi phí nào ghi nhận trong năm {currentYear}.
+                  </p>
+                </div>
               )}
 
               <div className="mt-4 pt-3 border-t border-slate-100">
@@ -923,56 +779,11 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                     </div>
                   ))
                 ) : (
-                  <>
-                    <div
-                      onClick={() => onNavigate?.('tax-calendar')}
-                      className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
-                          Thuế GTGT, TNCN &amp; BHXH
-                        </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">Hạn chót: 20/12/2026</p>
-                      </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                        Còn 5 ngày
-                      </span>
-                    </div>
-
-                    <div
-                      onClick={() => onNavigate?.('tax-calendar')}
-                      className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
-                          Tạm nộp thuế TNDN Quý 4
-                        </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Hạn chót: 30/12/2026 • ~4.500.000 đ
-                        </p>
-                      </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded bg-white text-slate-600 border border-slate-200 shrink-0">
-                        Còn 15 ngày
-                      </span>
-                    </div>
-
-                    <div
-                      onClick={() => onNavigate?.('bank-reconcile')}
-                      className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100 transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
-                          Đối soát sao kê định kỳ
-                        </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Đồng bộ tài khoản ngân hàng của OPC
-                        </p>
-                      </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded bg-white text-slate-600 border border-slate-200 shrink-0">
-                        Định kỳ
-                      </span>
-                    </div>
-                  </>
+                  <div className="p-5 rounded-md bg-slate-50 border border-dashed border-slate-200 text-center">
+                    <p className="text-xs font-medium text-slate-500">
+                      Chưa có kỳ nghĩa vụ pháp lý nào sắp đến hạn.
+                    </p>
+                  </div>
                 )}
               </div>
             </div>

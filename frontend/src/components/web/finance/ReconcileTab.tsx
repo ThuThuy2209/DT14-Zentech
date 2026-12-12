@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { AutoMatchSuggestion, ReconciliationItem } from '../../../services/financeService';
 import type { ReconcileFilterType, ReconcileRecord } from '../../../pages/finance/finance.types';
+import { notifyInfo } from '../../../utils/notify';
 import './ReconcileTab.css';
 
 interface ReconcileTabProps {
@@ -148,7 +149,9 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 </select>
               </div>
               <button
-                onClick={() => alert('Xuất Biên bản Đối chiếu Công nợ PDF / Excel chuẩn kế toán.')}
+                onClick={() =>
+                  void notifyInfo('Xuất Biên bản Đối chiếu Công nợ PDF / Excel chuẩn kế toán.')
+                }
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -344,7 +347,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                             </strong>
                           </span>
                         </div>
-                        <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-1.5 bg-slate-100 rounded-sm overflow-hidden">
                           <div
                             className={`h-full rounded-md transition-all duration-500 ${
                               record.status === 'fully_paid'
@@ -390,7 +393,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                       <div key={p.id} className="flex items-center justify-between gap-2 text-[11px]">
                         <div className="flex items-center gap-2">
                           <div
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            className={`w-1.5 h-1.5 rounded-sm shrink-0 ${
                               p.verified ? 'bg-emerald-500' : 'bg-amber-400'
                             }`}
                           />
@@ -446,7 +449,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               </div>
               <button
                 onClick={onCloseDetail}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4 text-slate-600" />
               </button>
@@ -513,7 +516,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                         className="flex items-start justify-between gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100"
                       >
                         <div className="flex items-start gap-3">
-                          <div className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                          <div className="w-6 h-6 rounded-md bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
                             {idx + 1}
                           </div>
                           <div>
@@ -599,7 +602,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               </div>
               <button
                 onClick={onCloseAddPayment}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4 text-slate-600" />
               </button>

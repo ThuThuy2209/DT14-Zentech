@@ -1,5 +1,5 @@
 // src/components/mobile/MobileDashboardView/MobileDashboardView.tsx
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import {
   BarChart3,
   Camera,
@@ -13,12 +13,10 @@ import {
   TrendingUp,
   Zap,
 } from 'lucide-react';
-import { Toast } from '../../common';
 import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type { ExpenseStatistics } from '../../../services/financeService';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import type { LegalObligationPeriodData } from '../../../services/legalService';
-import { uploadPurchaseInvoice } from '../../../services/invoiceService';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
 import './MobileDashboardView.css';
@@ -28,6 +26,8 @@ interface MobileDashboardViewProps {
   representativeName?: string;
   isLoading?: boolean;
   onRefresh?: () => void;
+  onUploadInvoiceFile?: (file: File) => void | Promise<void>;
+  isUploadingInvoice?: boolean;
   totalRevenue?: number;
   totalContractsCount?: number;
   totalBankBalance?: number;
@@ -47,6 +47,8 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
   representativeName = 'Anh Minh',
   isLoading = false,
   onRefresh,
+  onUploadInvoiceFile,
+  isUploadingInvoice = false,
   totalRevenue = 0,
   totalContractsCount = 0,
   totalBankBalance = 0,
@@ -62,35 +64,14 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
 }) => {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [isUploading, setIsUploading] = useState<boolean>(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setIsUploading(true);
     try {
-      const res = await uploadPurchaseInvoice(file);
-      if (res.success) {
-        setToast({
-          message: `Đã tải lên và bắt đầu trích xuất hóa đơn: ${file.name}`,
-          type: 'success',
-        });
-        onNavigate?.('invoices');
-      } else {
-        setToast({ message: res.message || 'Lỗi tải lên hóa đơn', type: 'error' });
-      }
-    } catch {
-      setToast({ message: 'Lỗi kết nối khi gửi tệp hóa đơn.', type: 'error' });
+      await onUploadInvoiceFile?.(file);
     } finally {
-      setIsUploading(false);
       if (cameraInputRef.current) cameraInputRef.current.value = '';
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
@@ -104,7 +85,6 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
 
   return (
     <div className="mdv-wrap">
-      {toast && <Toast message={toast.message} type={toast.type} />}
 
       <input
         ref={cameraInputRef}
@@ -236,21 +216,21 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
         <button
           type="button"
           onClick={() => cameraInputRef.current?.click()}
-          disabled={isUploading}
+          disabled={isUploadingInvoice}
           className="mdv-btn-primary"
         >
-          {isUploading ? (
+          {isUploadingInvoice ? (
             <RefreshCw className="w-4 h-4 animate-spin" />
           ) : (
             <Camera className="w-4 h-4" />
           )}
-          <span>{isUploading ? 'Đang trích xuất chứng từ...' : 'Chụp hóa đơn từ Camera'}</span>
+          <span>{isUploadingInvoice ? 'Đang trích xuất chứng từ...' : 'Chụp hóa đơn từ Camera'}</span>
         </button>
 
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          disabled={isUploading}
+          disabled={isUploadingInvoice}
           className="mdv-btn-secondary"
         >
           <FileText className="w-3.5 h-3.5 text-slate-500" />

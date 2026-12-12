@@ -50,62 +50,12 @@ import { ExpensesTab } from '../../components/web/finance/ExpensesTab';
 import { BankTab } from '../../components/web/finance/BankTab';
 import { formatVND } from '../../utils/format';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
+import { confirmAction, notifyError, notifyInfo, notifySuccess } from '../../utils/notify';
 
 interface FinancePageProps {
   initialTab?: MainTabType;
   onNavigate?: (tab: string) => void;
 }
-
-const FALLBACK_DEBTS: DebtRecord[] = [
-  {
-    id: '1',
-    avatarText: 'HG',
-    avatarBg: 'bg-rose-100 text-rose-700',
-    companyName: 'Công ty TNHH Thương mại Hoàng Gia',
-    taxId: '9900000001',
-    city: '15 Nguyễn Trãi, P. Bến Thành, TP.HCM',
-    contractCode: 'HĐ-01',
-    contractName: 'Thiết kế website doanh nghiệp',
-    totalValue: 8800000,
-    paidValue: 8800000,
-    remainingDebt: 0,
-    isOverdue: false,
-    dueDateText: 'Đã thanh toán',
-    overdueDays: 0,
-  },
-  {
-    id: '2',
-    avatarText: 'ĐV',
-    avatarBg: 'bg-blue-100 text-blue-700',
-    companyName: 'Công ty CP Công nghệ Đại Việt',
-    taxId: '9900000002',
-    city: '28 Điện Biên Phủ, P. Gia Định, TP.HCM',
-    contractCode: 'HĐ-02',
-    contractName: 'Phát triển phần mềm quản lý',
-    totalValue: 16500000,
-    paidValue: 8500000,
-    remainingDebt: 8000000,
-    isOverdue: true,
-    overdueDays: 30,
-    dueDateText: 'Quá hạn (30 ngày - 02/12/2026)',
-    recipientEmail: 'ketoan@daiviet.example',
-  },
-  {
-    id: '3',
-    avatarText: 'PN',
-    avatarBg: 'bg-purple-100 text-purple-700',
-    companyName: 'Công ty TNHH Nội thất Phương Nam',
-    taxId: '9900000003',
-    city: '45 Lê Văn Sỹ, P. Nhiêu Lộc, TP.HCM',
-    contractCode: 'HĐ-03',
-    contractName: 'Thiết kế website bán hàng',
-    totalValue: 10450000,
-    paidValue: 8000000,
-    remainingDebt: 2450000,
-    isOverdue: false,
-    dueDateText: 'Trong hạn (Hạn: 05/12/2026)',
-  },
-];
 
 function buildInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -148,6 +98,78 @@ function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
   };
 }
 
+function mapReceivableToReconcile(item: ReceivableItem): ReconcileRecord {
+  const companyName = item.customer?.customerName || `Khách hàng #${item.id}`;
+  const totalValue = Number(item.totalAmount) || 0;
+  const paidAmount = Number(item.paidAmount) || 0;
+  const outstandingAmount = Number(item.outstandingAmount) || 0;
+  const isOverdue =
+    item.agingStatus === 'OVERDUE' ||
+    item.paymentStatus === 'OVERDUE' ||
+    (item.overdueDays ?? 0) > 0;
+
+  let status: ReconcileRecord['status'] = 'unpaid';
+  if (outstandingAmount <= 0 || item.agingStatus === 'PAID') {
+    status = 'fully_paid';
+  } else if (isOverdue) {
+    status = 'overdue';
+  } else if (paidAmount > 0) {
+    status = 'partial';
+  }
+
+  const mappedPayments = (item.payments || []).map((p) => ({
+    id: String(p.id),
+    date: formatVnDate(p.paymentDate),
+    amount: Number(p.amount) || 0,
+    method:
+      p.paymentMethod === 'CASH'
+        ? ('cash' as const)
+        : p.paymentMethod === 'BANK_TRANSFER'
+          ? ('bank_transfer' as const)
+          : ('other' as const),
+    referenceNo: p.transactionReference || `TT-${p.id}`,
+    note: p.note || '',
+    verified: p.status === 'CONFIRMED' || p.status === 'COMPLETED' || true,
+  }));
+
+  if (mappedPayments.length === 0 && paidAmount > 0) {
+    mappedPayments.push({
+      id: `SUM-${item.id}`,
+      date: formatVnDate(item.invoiceDate),
+      amount: paidAmount,
+      method: 'bank_transfer',
+      referenceNo: item.invoiceNumber,
+      note: 'Tổng thanh toán đã ghi nhận',
+      verified: true,
+    });
+  }
+
+  return {
+    id: String(item.id),
+    avatarText: buildInitials(companyName),
+    avatarBg: isOverdue
+      ? 'bg-rose-100 text-rose-700'
+      : status === 'fully_paid'
+        ? 'bg-emerald-100 text-emerald-700'
+        : 'bg-blue-100 text-blue-700',
+    companyName,
+    taxId: item.customer?.taxCode || '—',
+    contractCode: item.contract?.contractCode || item.invoiceNumber,
+    contractName: item.contract?.contractName || `Hóa đơn ${item.invoiceNumber}`,
+    invoiceNo: item.invoiceNumber,
+    invoiceDate: formatVnDate(item.invoiceDate),
+    dueDate: formatVnDate(item.dueDate),
+    totalValue,
+    status,
+    note: isOverdue
+      ? `Quá hạn ${item.overdueDays || 0} ngày`
+      : status === 'fully_paid'
+        ? 'Đã quyết toán đủ'
+        : undefined,
+    payments: mappedPayments,
+  };
+}
+
 export const FinancePage: React.FC<FinancePageProps> = ({
   initialTab = 'debt',
   onNavigate,
@@ -156,12 +178,21 @@ export const FinancePage: React.FC<FinancePageProps> = ({
   const [apiNotice, setApiNotice] = useState<ApiNoticeState | null>(null);
 
   useEffect(() => {
+    if (!apiNotice) return;
+    if (apiNotice.type === 'error') {
+      void notifyError(apiNotice.message);
+    } else {
+      void notifySuccess(apiNotice.message);
+    }
+  }, [apiNotice]);
+
+  useEffect(() => {
     setMainTab(initialTab);
   }, [initialTab]);
 
   // ================= 1. State Quản lý Công nợ =================
   const [debtTab, setDebtTab] = useState<DebtTabType>('all');
-  const [debts, setDebts] = useState<DebtRecord[]>(FALLBACK_DEBTS);
+  const [debts, setDebts] = useState<DebtRecord[]>([]);
   const [receivableSummary, setReceivableSummary] = useState<ReceivableSummary | null>(null);
   const [isLoadingDebts, setIsLoadingDebts] = useState<boolean>(false);
 
@@ -266,7 +297,10 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   const [selectedReconcile, setSelectedReconcile] = useState<ReconcileRecord | null>(null);
   const [showReconcileDetail, setShowReconcileDetail] = useState<boolean>(false);
   const [showAddPaymentModal, setShowAddPaymentModal] = useState<boolean>(false);
-  const [reconcileMonth, setReconcileMonth] = useState<string>('11/2026');
+  const nowDate = new Date();
+  const [reconcileMonth, setReconcileMonth] = useState<string>(
+    `${String(nowDate.getMonth() + 1).padStart(2, '0')}/${nowDate.getFullYear()}`
+  );
   const [newPayment, setNewPayment] = useState<{
     amount: string;
     method: 'bank_transfer' | 'cash' | 'other';
@@ -281,120 +315,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   const [isLoadingReconcile, setIsLoadingReconcile] = useState<boolean>(false);
   const [autoMatchSuggestions, setAutoMatchSuggestions] = useState<AutoMatchSuggestion[]>([]);
   const [apiReconcileItems, setApiReconcileItems] = useState<ReconciliationItem[]>([]);
-
-  const [reconcileRecords, setReconcileRecords] = useState<ReconcileRecord[]>([
-    {
-      id: 'R001',
-      avatarText: 'Hoang Gia',
-      avatarBg: 'bg-rose-100 text-rose-700',
-      companyName: 'Công ty TNHH Thương mại Hoàng Gia',
-      taxId: '9900000001',
-      contractCode: 'HĐ-01',
-      contractName: 'Thiết kế website doanh nghiệp',
-      invoiceNo: 'HD-2026-0041',
-      invoiceDate: '01/10/2026',
-      dueDate: '01/11/2026',
-      totalValue: 8800000,
-      status: 'fully_paid',
-      note: 'Đã thanh toán đủ 2 đợt',
-      payments: [
-        {
-          id: 'P001',
-          date: '15/10/2026',
-          amount: 4400000,
-          method: 'bank_transfer',
-          referenceNo: 'FT26101512345',
-          note: 'Đợt 1 - 50% theo HĐ',
-          verified: true,
-        },
-        {
-          id: 'P002',
-          date: '01/11/2026',
-          amount: 4400000,
-          method: 'bank_transfer',
-          referenceNo: 'FT26110100987',
-          note: 'Đợt 2 - Quyết toán',
-          verified: true,
-        },
-      ],
-    },
-    {
-      id: 'R002',
-      avatarText: 'ABC Corp',
-      avatarBg: 'bg-blue-100 text-blue-700',
-      companyName: 'Công ty CP Công nghệ Đại Việt',
-      taxId: '9900000002',
-      contractCode: 'HĐ-02',
-      contractName: 'Phát triển phần mềm quản lý',
-      invoiceNo: 'HD-2026-0042',
-      invoiceDate: '01/10/2026',
-      dueDate: '01/11/2026',
-      totalValue: 16500000,
-      status: 'overdue',
-      note: 'Quá hạn 30 ngày – chưa thanh toán đủ',
-      payments: [
-        {
-          id: 'P003',
-          date: '05/10/2026',
-          amount: 8500000,
-          method: 'bank_transfer',
-          referenceNo: 'FT26100588899',
-          note: 'Tạm ứng 50%',
-          verified: true,
-        },
-      ],
-    },
-    {
-      id: 'R003',
-      avatarText: 'Phuong Nam',
-      avatarBg: 'bg-purple-100 text-purple-700',
-      companyName: 'Công ty TNHH Nội thất Phương Nam',
-      taxId: '9900000003',
-      contractCode: 'HĐ-03',
-      contractName: 'Thiết kế website bán hàng',
-      invoiceNo: 'HD-2026-0043',
-      invoiceDate: '05/10/2026',
-      dueDate: '05/12/2026',
-      totalValue: 10450000,
-      status: 'partial',
-      note: 'Còn thiếu 1 đợt cuối',
-      payments: [
-        {
-          id: 'P004',
-          date: '10/10/2026',
-          amount: 5000000,
-          method: 'bank_transfer',
-          referenceNo: 'FT26101000112',
-          note: 'Đặt cọc',
-          verified: true,
-        },
-        {
-          id: 'P005',
-          date: '01/11/2026',
-          amount: 3000000,
-          method: 'cash',
-          referenceNo: 'PC-2026-011',
-          note: 'Tiền mặt lần 2',
-          verified: true,
-        },
-      ],
-    },
-    {
-      id: 'R004',
-      avatarText: 'Green Tech',
-      avatarBg: 'bg-emerald-100 text-emerald-700',
-      companyName: 'Công ty CP Giải pháp Xanh',
-      taxId: '9900000004',
-      contractCode: 'HĐ-04',
-      contractName: 'Tư vấn chuyển đổi số OPC',
-      invoiceNo: 'HD-2026-0044',
-      invoiceDate: '15/11/2026',
-      dueDate: '15/12/2026',
-      totalValue: 12000000,
-      status: 'unpaid',
-      payments: [],
-    },
-  ]);
+  const [reconcileRecords, setReconcileRecords] = useState<ReconcileRecord[]>([]);
 
   const getPaidTotal = (record: ReconcileRecord) =>
     record.payments.reduce((s, p) => s + p.amount, 0);
@@ -487,12 +408,16 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   const fetchReconcileData = useCallback(async () => {
     setIsLoadingReconcile(true);
     try {
-      const [histRes, autoRes] = await Promise.all([
+      const [histRes, autoRes, recRes] = await Promise.all([
         getReconciliationHistory({ page: 1, limit: 50 }),
         getAutoMatch(),
+        getReceivables({ page: 1, limit: 50 }),
       ]);
       if (histRes.success && histRes.data) setApiReconcileItems(histRes.data.items || []);
       if (autoRes.success && autoRes.data) setAutoMatchSuggestions(autoRes.data || []);
+      if (recRes.success && recRes.data) {
+        setReconcileRecords((recRes.data.items || []).map(mapReceivableToReconcile));
+      }
     } catch {
       setApiNotice({ type: 'error', message: 'Không thể tải lịch sử đối chiếu từ máy chủ' });
     } finally {
@@ -510,13 +435,13 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
       if (summaryRes.success && summaryRes.data) {
         setReceivableSummary(summaryRes.data);
       }
-      if (listRes.success && listRes.data?.items && listRes.data.items.length > 0) {
-        setDebts(listRes.data.items.map(mapReceivableToDebt));
+      if (listRes.success && listRes.data) {
+        setDebts((listRes.data.items || []).map(mapReceivableToDebt));
       } else {
-        setDebts(FALLBACK_DEBTS);
+        setDebts([]);
       }
     } catch {
-      setDebts(FALLBACK_DEBTS);
+      setDebts([]);
     } finally {
       setIsLoadingDebts(false);
     }
@@ -611,60 +536,39 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   // ================= 6. Action Handlers =================
   const handleAddPayment = async () => {
     if (!selectedReconcile || !newPayment.amount || Number(newPayment.amount) <= 0) return;
-    const paidSoFar = getPaidTotal(selectedReconcile) + Number(newPayment.amount);
-    const newStatus: ReconcileRecord['status'] =
-      paidSoFar >= selectedReconcile.totalValue
-        ? 'fully_paid'
-        : paidSoFar > 0
-          ? 'partial'
-          : 'unpaid';
 
-    const transactionId = Number(selectedReconcile.id.replace('R', '')) || 0;
-    if (transactionId > 0) {
+    const salesInvoiceId = Number(selectedReconcile.id);
+    if (!Number.isNaN(salesInvoiceId) && salesInvoiceId > 0) {
       try {
-        const res = await confirmReconciliation({
-          transactionId,
-          matchedAmount: Number(newPayment.amount),
-          note: newPayment.note || `${newPayment.method} - ${newPayment.referenceNo}`,
+        const res = await recordReceivablePayment({
+          salesInvoiceId,
+          amount: Number(newPayment.amount),
+          paymentDate: getTodayVnIso(),
+          paymentMethod:
+            newPayment.method === 'cash'
+              ? 'CASH'
+              : newPayment.method === 'bank_transfer'
+                ? 'BANK_TRANSFER'
+                : 'OTHER',
+          transactionReference: newPayment.referenceNo.trim() || undefined,
+          note: newPayment.note.trim() || undefined,
         });
         if (!res.success) {
-          setApiNotice({ type: 'error', message: res.message || 'Xác nhận đối chiếu thất bại' });
+          setApiNotice({ type: 'error', message: res.message || 'Ghi nhận thanh toán thất bại' });
           return;
         }
-        fetchReconcileData();
+        setShowAddPaymentModal(false);
+        setShowReconcileDetail(false);
+        setNewPayment({ amount: '', method: 'bank_transfer', referenceNo: '', note: '' });
+        setApiNotice({
+          type: 'success',
+          message: `Ghi nhận thanh toán ${formatVND(Number(newPayment.amount))} từ ${selectedReconcile.companyName} thành công!`,
+        });
+        await fetchReconcileData();
       } catch {
-        setApiNotice({ type: 'error', message: 'Lỗi kết nối khi xác nhận đối chiếu!' });
-        return;
+        setApiNotice({ type: 'error', message: 'Lỗi kết nối khi ghi nhận thanh toán!' });
       }
     }
-
-    const updatedRecord: ReconcileRecord = {
-      ...selectedReconcile,
-      status: newStatus,
-      payments: [
-        ...selectedReconcile.payments,
-        {
-          id: `P${Date.now()}`,
-          date: formatVnDate(new Date()),
-          amount: Number(newPayment.amount),
-          method: newPayment.method,
-          referenceNo: newPayment.referenceNo || `TM-${Date.now()}`,
-          note: newPayment.note,
-          verified: false,
-        },
-      ],
-    };
-
-    setReconcileRecords((prev) =>
-      prev.map((r) => (r.id === selectedReconcile.id ? updatedRecord : r))
-    );
-    setSelectedReconcile(updatedRecord);
-    setShowAddPaymentModal(false);
-    setNewPayment({ amount: '', method: 'bank_transfer', referenceNo: '', note: '' });
-    setApiNotice({
-      type: 'success',
-      message: `Ghi nhận thanh toán ${formatVND(Number(newPayment.amount))} từ ${selectedReconcile.companyName} thành công!`,
-    });
   };
 
   const handleToggleVerify = async (recordId: string, paymentId: string) => {
@@ -733,7 +637,13 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   };
 
   const handleRollbackReconciliation = async (id: number) => {
-    if (!window.confirm('Bạn có muốn hủy kết quả đối chiếu này (rollback)?')) return;
+    const ok = await confirmAction({
+      title: 'Hủy kết quả đối chiếu?',
+      text: 'Bạn có chắc chắn muốn hoàn tác kết quả đối chiếu giao dịch này?',
+      confirmText: 'Hủy đối chiếu',
+      isDanger: true,
+    });
+    if (!ok) return;
     try {
       const res = await deleteReconciliation(id);
       if (res.success) {
@@ -750,7 +660,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   const handleCreateExpenseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (expenseForm.amount <= 0) {
-      alert('Vui lòng nhập số tiền chi lớn hơn 0');
+      void notifyError('Vui lòng nhập số tiền chi lớn hơn 0');
       return;
     }
     setIsSubmittingExpense(true);
@@ -777,27 +687,33 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         });
         fetchExpensesData();
       } else {
-        alert(res.message || 'Ghi nhận chi phí thất bại');
+        void notifyError(res.message || 'Ghi nhận chi phí thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi ghi nhận chi phí!');
+      void notifyError('Lỗi kết nối khi ghi nhận chi phí!');
     } finally {
       setIsSubmittingExpense(false);
     }
   };
 
   const handleDeleteExpense = async (id: number) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa khoản chi phí này?')) return;
+    const ok = await confirmAction({
+      title: 'Xóa khoản chi phí?',
+      text: 'Bạn có chắc chắn muốn xóa khoản chi phí này?',
+      confirmText: 'Xóa chi phí',
+      isDanger: true,
+    });
+    if (!ok) return;
     try {
       const res = await deleteExpense(id);
       if (res.success) {
         setApiNotice({ type: 'success', message: `Đã xóa khoản chi phí #${id}` });
         fetchExpensesData();
       } else {
-        alert(res.message || 'Xóa chi phí thất bại');
+        void notifyError(res.message || 'Xóa chi phí thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi xóa chi phí!');
+      void notifyError('Lỗi kết nối khi xóa chi phí!');
     }
   };
 
@@ -830,7 +746,13 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   };
 
   const handleDeleteStatement = async (id: number) => {
-    if (!window.confirm('Bạn có chắc chắn muốn xóa đợt sao kê này?')) return;
+    const ok = await confirmAction({
+      title: 'Xóa đợt sao kê?',
+      text: 'Bạn có chắc chắn muốn xóa đợt sao kê ngân hàng này?',
+      confirmText: 'Xóa sao kê',
+      isDanger: true,
+    });
+    if (!ok) return;
     try {
       const res = await deleteBankStatement(id);
       if (res.success) {
@@ -860,7 +782,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           setShowUploadModal(true);
         }}
         onExportExcel={() =>
-          alert('Xuất sổ phụ sao kê Excel định dạng chuẩn kế toán Việt Nam.')
+          void notifyInfo('Xuất sổ phụ sao kê Excel định dạng chuẩn kế toán Việt Nam.')
         }
         formatVND={formatVND}
       />

@@ -25,6 +25,7 @@ import {
 import { createSalesInvoiceFromAcceptance } from '../../services/invoiceService';
 import { AcceptanceResult } from '../../constants/status.constant';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
+import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
   AcceptanceFormState,
   ContractCreateForm,
@@ -56,139 +57,6 @@ const INITIAL_CONTRACT_CREATE_FORM: ContractCreateForm = {
   contractContent: '',
 };
 
-const INITIAL_CONTRACTS: ContractItem[] = [
-  {
-    id: '1',
-    code: 'HĐ-04/2026/MS-VNPT',
-    customerName: 'Công ty TNHH Dịch vụ An Khang',
-    taxId: '9900000004',
-    representative: 'Nguyễn Văn An',
-    phone: '028 3500 0004',
-    email: 'muahang04@company.example',
-    service: 'Bảo trì hệ thống phần mềm 3 tháng',
-    value: 6600000,
-    paid: 4000000,
-    debt: 2600000,
-    status: 'cho_duyet',
-    statusText: 'Chờ duyệt điều khoản & Ký số',
-    createdAt: '03/11/2026',
-    milestone: {
-      name: 'Giai đoạn 1: Thiết lập hạ tầng',
-      percent: 50,
-      subtext: 'Chờ ký số để kích hoạt',
-    },
-    aiInsight:
-      '✓ Điều khoản phạt hợp đồng phù hợp, cam kết SLA 99.9% hợp chuẩn, chưa phát hiện rủi ro pháp lý.',
-  },
-  {
-    id: '2',
-    code: 'HĐ-22/2026/MS-FPT',
-    customerName: 'Công ty TNHH Giải pháp Số Việt',
-    taxId: '9900000022',
-    representative: 'Nguyễn Văn An',
-    phone: '028 3500 0022',
-    email: 'muahang22@company.example',
-    service: 'Tư vấn chuyển đổi số',
-    value: 22000000,
-    paid: 0,
-    debt: 22000000,
-    status: 'cho_duyet',
-    statusText: 'Chờ duyệt nghiệm thu Giai đoạn 1',
-    createdAt: '12/11/2026',
-    milestone: {
-      name: 'Nghiệm thu phần mềm kho',
-      percent: 60,
-      subtext: 'Đã có biên bản bàn giao',
-    },
-    attachment:
-      'Biên bản bàn giao kỹ thuật đợt 1 đã có chữ ký số khách hàng, sẵn sàng ký đối soát.',
-  },
-  {
-    id: '3',
-    code: 'HĐ-02/2026/MS-ĐV',
-    customerName: 'Công ty CP Công nghệ Đại Việt',
-    taxId: '9900000002',
-    representative: 'Nguyễn Văn An',
-    phone: '028 3500 0004',
-    email: 'muahang02@company.example',
-    service: 'Phát triển phần mềm quản lý',
-    value: 16500000,
-    paid: 12000000,
-    debt: 4500000,
-    status: 'dang_thuc_hien',
-    statusText: 'Đang triển khai - Quá hạn 30 ngày',
-    createdAt: '02/11/2026',
-    milestone: {
-      name: 'Đợt 1: Nghiệm thu hoàn tất 100%',
-      percent: 100,
-      subtext: 'Giá trị đợt: 30.000.000 đ',
-    },
-  },
-  {
-    id: '4',
-    code: 'HĐ-01/2026/MS-HG',
-    customerName: 'Công ty TNHH Thương mại Hoàng Gia',
-    taxId: '9900000001',
-    representative: 'Nguyễn Văn An',
-    phone: '028 3500 0001',
-    email: 'muahang01@company.example',
-    service: 'Thiết kế website doanh nghiệp',
-    value: 8800000,
-    paid: 8800000,
-    debt: 0,
-    status: 'hoan_tat',
-    statusText: 'Đã quyết toán đủ 100%',
-    createdAt: '01/11/2026',
-    milestone: {
-      name: 'Bàn giao & Nghiệm thu 100%',
-      percent: 100,
-      subtext: 'Biên bản số: BB-01/MS-HG',
-    },
-  },
-  {
-    id: '5',
-    code: 'HĐ-05/2026/MS-TC',
-    customerName: 'Công ty CP Đầu tư Thành Công',
-    taxId: '9900000005',
-    representative: 'Nguyễn Văn An',
-    phone: '028 3500 0005',
-    email: 'muahang05@company.example',
-    service: 'Phần mềm quản lý nhân sự',
-    value: 13200000,
-    paid: 8200000,
-    debt: 5000000,
-    status: 'dang_thuc_hien',
-    statusText: 'Đang chạy thử nghiệm',
-    createdAt: '03/11/2026',
-    milestone: {
-      name: 'Giai đoạn 2: Đang chạy thử nghiệm 60%',
-      percent: 60,
-      subtext: 'Hạn chót: 03/12/2026',
-    },
-  },
-  {
-    id: '6',
-    code: 'HĐ-04/2026/MS-PN',
-    customerName: 'Công ty TNHH Nội thất Phương Nam',
-    taxId: '9900000003',
-    representative: 'Nguyễn Văn An',
-    phone: '028 3500 0003',
-    email: 'muahang03@company.example',
-    service: 'Thiết kế website bán hàng',
-    value: 10450000,
-    paid: 0,
-    debt: 10450000,
-    status: 'cho_nghiem_thu',
-    statusText: 'Đã duyệt wireframe',
-    createdAt: '02/11/2026',
-    milestone: {
-      name: 'Giai đoạn 1: Đã duyệt wireframe 25%',
-      percent: 25,
-      subtext: 'Khởi tạo mốc đợt 1',
-    },
-  },
-];
-
 interface CustomersPageProps {
   initialMode?: CustomersMainMode;
   onNavigate?: (tab: string) => void;
@@ -213,6 +81,15 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   const [totalPages, setTotalPages] = useState<number>(1);
   const [apiNotice, setApiNotice] = useState<CustomerApiNotice | null>(null);
 
+  useEffect(() => {
+    if (!apiNotice) return;
+    if (apiNotice.type === 'error') {
+      void notifyError(apiNotice.message);
+    } else {
+      void notifySuccess(apiNotice.message);
+    }
+  }, [apiNotice]);
+
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [createForm, setCreateForm] = useState<CreateCustomerPayload>(INITIAL_CUSTOMER_FORM);
   const [isSubmittingCreate, setIsSubmittingCreate] = useState<boolean>(false);
@@ -227,7 +104,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
 
   const [activeTab, setActiveTab] = useState<string>('tat_ca');
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [contracts, setContracts] = useState<ContractItem[]>(INITIAL_CONTRACTS);
+  const [contracts, setContracts] = useState<ContractItem[]>([]);
   const [selectedContractForSign, setSelectedContractForSign] = useState<ContractItem | null>(null);
   const [selectedContractForEdit, setSelectedContractForEdit] = useState<ContractItem | null>(null);
   const [editForm, setEditForm] = useState<ContractEditForm>({
@@ -299,15 +176,15 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   const fetchContractList = useCallback(async () => {
     try {
       const res = await getContracts({ page: 1, limit: 50 });
-      if (res.success && res.data && res.data.items.length > 0) {
-        const mapped: ContractItem[] = res.data.items.map((c) => ({
+      if (res.success && res.data) {
+        const mapped: ContractItem[] = (res.data.items || []).map((c) => ({
           id: String(c.id),
           isFromApi: true,
           customerId: c.customerId,
           code: c.contractCode,
           customerName: c.customer?.customerName || `Khách hàng #${c.customerId}`,
           taxId: c.customer?.taxCode || '—',
-          representative: 'Nguyễn Văn An',
+          representative: c.customer?.customerName || '—',
           phone: c.customer?.phone || '—',
           email: c.customer?.email || '—',
           service: c.contractName,
@@ -335,7 +212,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
         setContracts(mapped);
       }
     } catch {
-      // Giữ fallback INITIAL_CONTRACTS nếu backend chưa sẵn sàng
+      setContracts([]);
     }
   }, []);
 
@@ -365,7 +242,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   const handleCreateCustomerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!createForm.customerName.trim()) {
-      alert('Vui lòng nhập tên khách hàng');
+      void notifyError('Vui lòng nhập tên khách hàng');
       return;
     }
     setIsSubmittingCreate(true);
@@ -388,10 +265,10 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
         setCreateForm(INITIAL_CUSTOMER_FORM);
         fetchCustomerList();
       } else {
-        alert(res.message || 'Thêm khách hàng thất bại');
+        void notifyError(res.message || 'Thêm khách hàng thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi thêm khách hàng!');
+      void notifyError('Lỗi kết nối khi thêm khách hàng!');
     } finally {
       setIsSubmittingCreate(false);
     }
@@ -432,10 +309,10 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
         setEditingCustomer(null);
         fetchCustomerList();
       } else {
-        alert(res.message || 'Cập nhật thất bại');
+        void notifyError(res.message || 'Cập nhật thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi cập nhật khách hàng!');
+      void notifyError('Lỗi kết nối khi cập nhật khách hàng!');
     } finally {
       setIsSubmittingEdit(false);
     }
@@ -454,10 +331,10 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
         setDeletingCustomer(null);
         fetchCustomerList();
       } else {
-        alert(res.message || 'Xóa thất bại');
+        void notifyError(res.message || 'Xóa thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi xóa khách hàng!');
+      void notifyError('Lỗi kết nối khi xóa khách hàng!');
     } finally {
       setIsDeleting(false);
     }
@@ -734,7 +611,12 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   };
 
   const handleCreateInvoiceFromAcceptance = async (acceptance: AcceptanceRecordItem) => {
-    if (!window.confirm(`Xuất hóa đơn bán ra từ biên bản nghiệm thu ${acceptance.acceptanceCode}?`)) {
+    const ok = await confirmAction({
+      title: 'Xuất hóa đơn bán ra?',
+      text: `Hệ thống sẽ lập hóa đơn bán ra từ biên bản nghiệm thu ${acceptance.acceptanceCode}.`,
+      confirmText: 'Xuất hóa đơn',
+    });
+    if (!ok) {
       return;
     }
     try {

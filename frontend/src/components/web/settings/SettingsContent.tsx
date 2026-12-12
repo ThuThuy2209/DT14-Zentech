@@ -76,6 +76,8 @@ interface SettingsContentProps {
   setEmail: (v: string) => void;
   bankAccount: string;
   setBankAccount: (v: string) => void;
+  isSavingCompany?: boolean;
+  onSaveCompany?: () => void;
   toastMessage: string | null;
   onShowToast: (msg: string) => void;
   onCopyToClipboard: (text: string) => void;
@@ -108,6 +110,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   setEmail,
   bankAccount,
   setBankAccount,
+  isSavingCompany = false,
+  onSaveCompany,
   toastMessage,
   onShowToast,
   onCopyToClipboard,
@@ -359,11 +363,12 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           <div className="st-panel-footer">
             <button
               type="button"
-              onClick={() => onShowToast('Đã lưu thay đổi hồ sơ doanh nghiệp!')}
+              disabled={isSavingCompany}
+              onClick={() => (onSaveCompany ? onSaveCompany() : onShowToast('Đã lưu thay đổi hồ sơ doanh nghiệp!'))}
               className="st-btn st-btn--primary st-btn--primary-lg"
             >
               <span>✔</span>
-              <span>Lưu thay đổi hồ sơ</span>
+              <span>{isSavingCompany ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ'}</span>
             </button>
           </div>
         </div>

@@ -2,7 +2,6 @@
 import React from 'react';
 import {
   FileText,
-  CheckCircle2,
   Search,
   Calendar,
   ShieldCheck,
@@ -51,9 +50,10 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
   onUploadAcceptanceEvidence,
   onCreateInvoiceFromAcceptance,
 }) => {
+  const pendingContracts = contracts.filter((c) => c.status === 'cho_duyet');
   const statusTabs = [
     { key: 'tat_ca', label: 'Tất cả trạng thái', count: contracts.length },
-    { key: 'cho_duyet', label: 'Chờ duyệt', count: contracts.filter((c) => c.status === 'cho_duyet').length, alert: true },
+    { key: 'cho_duyet', label: 'Chờ duyệt', count: pendingContracts.length, alert: true },
     { key: 'dang_thuc_hien', label: 'Đang thực hiện', count: contracts.filter((c) => c.status === 'dang_thuc_hien').length },
     { key: 'hoan_tat', label: 'Đã hoàn tất', count: contracts.filter((c) => c.status === 'hoan_tat').length },
     { key: 'cho_nghiem_thu', label: 'Chờ nghiệm thu', count: contracts.filter((c) => c.status === 'cho_nghiem_thu').length },
@@ -69,94 +69,71 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
             </div>
             <div>
               <div className="ct-pending-title-row">
-                <h2 className="ct-pending-title">Hợp đồng chờ Anh Minh phê duyệt &amp; Ký số</h2>
+                <h2 className="ct-pending-title">Hợp đồng chờ phê duyệt &amp; Ký số</h2>
                 <span className="ct-pending-count">
-                  {contracts.filter((c) => c.status === 'cho_duyet').length} cần xử lý
+                  {pendingContracts.length} cần xử lý
                 </span>
               </div>
               <p className="ct-pending-sub">
-                Tích hợp thẩm định điều khoản tự động bởi AI Copilot &amp; Chứng thư số VNPT-CA Sandbox
+                Tích hợp thẩm định điều khoản &amp; Chứng thư số VNPT-CA Sandbox
               </p>
             </div>
           </div>
-          <button type="button" className="ct-btn ct-btn--primary">
-            <span>⚡ Ký duyệt hàng loạt</span>
-          </button>
+          {pendingContracts[0] && (
+            <button
+              type="button"
+              onClick={() => onSelectForSign(pendingContracts[0])}
+              className="ct-btn ct-btn--primary"
+            >
+              <span>⚡ Ký duyệt nhanh</span>
+            </button>
+          )}
         </div>
 
         <div className="ct-pending-list">
-          {contracts[0] && (
-            <div className="ct-pending-item">
-              <div className="ct-pending-item-left">
-                <div className="ct-doc-icon ct-doc-icon--blue">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="ct-item-meta">
-                    <span className="ct-code">{contracts[0].code}</span>
-                    <span className="ct-company">• {contracts[0].customerName}</span>
-                    <span className="ct-pill ct-pill--amber">{contracts[0].statusText}</span>
-                  </div>
-                  <p className="ct-item-desc">
-                    Dịch vụ: {contracts[0].service} • Giá trị:{' '}
-                    <strong className="text-slate-900">{formatVND(contracts[0].value)}</strong> • Ngày tạo:{' '}
-                    {contracts[0].createdAt}
-                  </p>
-                  <div className="ct-note-box ct-note-box--emerald">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>
-                      AI Copilot soát xét: {contracts[0].aiInsight || 'Điều khoản hợp chuẩn, chưa phát hiện rủi ro pháp lý.'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="ct-item-actions">
-                <button type="button" onClick={() => onSelectForSign(contracts[0]!)} className="ct-btn ct-btn--primary">
-                  <span>⚡ Duyệt &amp; Ký số VNPT-CA</span>
-                </button>
-                <button type="button" onClick={() => onOpenEdit(contracts[0]!)} className="ct-btn ct-btn--secondary">
-                  <Edit className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Yêu cầu sửa đổi</span>
-                </button>
-              </div>
+          {pendingContracts.length === 0 ? (
+            <div className="p-5 text-center text-xs text-slate-500">
+              Hiện không có hợp đồng nào đang chờ phê duyệt &amp; ký số.
             </div>
-          )}
-
-          {contracts[1] && (
-            <div className="ct-pending-item">
-              <div className="ct-pending-item-left">
-                <div className="ct-doc-icon ct-doc-icon--purple">
-                  <FileText className="w-5 h-5" />
+          ) : (
+            pendingContracts.slice(0, 3).map((item, idx) => (
+              <div key={item.id} className="ct-pending-item">
+                <div className="ct-pending-item-left">
+                  <div className={`ct-doc-icon ${idx % 2 === 0 ? 'ct-doc-icon--blue' : 'ct-doc-icon--purple'}`}>
+                    <FileText className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="ct-item-meta">
+                      <span className="ct-code">{item.code}</span>
+                      <span className="ct-company">• {item.customerName}</span>
+                      <span className={`ct-pill ${idx % 2 === 0 ? 'ct-pill--amber' : 'ct-pill--blue'}`}>
+                        {item.statusText}
+                      </span>
+                    </div>
+                    <p className="ct-item-desc">
+                      Dịch vụ: {item.service} • Giá trị:{' '}
+                      <strong className="text-slate-900">{formatVND(item.value)}</strong> • Ngày tạo:{' '}
+                      {item.createdAt}
+                    </p>
+                    <div className="ct-note-box ct-note-box--emerald">
+                      <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>
+                        {item.aiInsight || 'Hồ sơ hợp đồng sẵn sàng rà soát và ký số xác thực.'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div className="ct-item-meta">
-                    <span className="ct-code">{contracts[1].code}</span>
-                    <span className="ct-company">• {contracts[1].customerName}</span>
-                    <span className="ct-pill ct-pill--blue">{contracts[1].statusText}</span>
-                  </div>
-                  <p className="ct-item-desc">
-                    Dịch vụ: {contracts[1].service} • Giá trị:{' '}
-                    <strong className="text-slate-900">{formatVND(contracts[1].value)}</strong> • Ngày tạo:{' '}
-                    {contracts[1].createdAt}
-                  </p>
-                  <div className="ct-note-box ct-note-box--slate">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>
-                      Hồ sơ kèm theo: {contracts[1].attachment || 'Biên bản bàn giao kỹ thuật sẵn sàng ký đối soát.'}
-                    </span>
-                  </div>
+                <div className="ct-item-actions">
+                  <button type="button" onClick={() => onSelectForSign(item)} className="ct-btn ct-btn--primary">
+                    <span>⚡ Duyệt &amp; Ký số VNPT-CA</span>
+                  </button>
+                  <button type="button" onClick={() => onOpenEdit(item)} className="ct-btn ct-btn--secondary">
+                    <Edit className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Chỉnh sửa</span>
+                  </button>
                 </div>
               </div>
-              <div className="ct-item-actions">
-                <button type="button" onClick={() => onSelectForSign(contracts[1]!)} className="ct-btn ct-btn--primary">
-                  <span>⚡ Duyệt &amp; Ký số VNPT-CA</span>
-                </button>
-                <button type="button" onClick={() => onOpenEdit(contracts[1]!)} className="ct-btn ct-btn--secondary">
-                  <Edit className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Xem chi tiết</span>
-                </button>
-              </div>
-            </div>
+            ))
           )}
         </div>
       </div>

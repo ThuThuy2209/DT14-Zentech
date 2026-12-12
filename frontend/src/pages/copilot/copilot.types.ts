@@ -34,3 +34,20 @@ export interface AiCopilotSettings {
   requireHITL: boolean;
   auditLogging: boolean;
 }
+
+export interface CopilotLiveSnapshot {
+  companyName: string;
+  representativeName: string;
+  totalBankBalance: number;
+  totalRevenue: number;
+  totalExpenses: number;
+  totalOverdueDebt: number;
+  overdueCount: number;
+  needsReviewInvoicesCount: number;
+  totalContractsCount: number;
+  topOverdueCustomer: string;
+  topOverdueCode: string;
+  topOverdueEmail: string;
+  topOverdueAmount: number;
+  topOverdueDays: number;
+}

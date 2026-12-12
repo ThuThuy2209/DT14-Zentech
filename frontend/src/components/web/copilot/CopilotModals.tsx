@@ -23,9 +23,12 @@ import type {
   CopilotSettingsTab,
   HistorySession,
 } from '../../../pages/copilot/copilot.types';
+import { formatVND } from '../../../utils/format';
 import './CopilotModals.css';
 
 interface CopilotModalsProps {
+  companyName?: string;
+  totalBankBalance?: number;
   showHistoryModal: boolean;
   onCloseHistoryModal: () => void;
   historySearch: string;
@@ -53,6 +56,8 @@ interface CopilotModalsProps {
 }
 
 export const CopilotModals: React.FC<CopilotModalsProps> = ({
+  companyName = 'Doanh nghiệp OPC',
+  totalBankBalance = 0,
   showHistoryModal,
   onCloseHistoryModal,
   historySearch,
@@ -247,7 +252,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 <div className="cpm-stack">
                   <div className="cpm-zero-leak-note">
                     💡 <strong>Cơ chế Zero-Leakage:</strong> AI chỉ truy cập dữ liệu nội bộ của{' '}
-                    <strong>Minh Software</strong> được cấp phép dưới đây để trả lời câu hỏi,
+                    <strong>{companyName}</strong> được cấp phép dưới đây để trả lời câu hỏi,
                     không sử dụng dữ liệu doanh nghiệp để đào tạo mô hình công cộng.
                   </div>
 
@@ -273,7 +278,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-md peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
                     </label>
                   </div>
 
@@ -287,8 +292,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                           Tài khoản ngân hàng &amp; Dòng tiền thu chi
                         </p>
                         <p className="cpm-toggle-desc">
-                          Số dư khả dụng 142.000.000 đ, lịch sử giao dịch tuần để phân tích
-                          burn-rate và quỹ dự phòng
+                          Số dư khả dụng hiện tại {formatVND(totalBankBalance)}, lịch sử giao dịch ngân hàng để phân tích dòng tiền
                         </p>
                       </div>
                     </div>
@@ -301,7 +305,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-md peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
                     </label>
                   </div>
 
@@ -329,7 +333,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-md peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
                     </label>
                   </div>
 
@@ -357,7 +361,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-md peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
                     </label>
                   </div>
                 </div>
@@ -470,7 +474,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-md peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
                     </label>
                   </div>
 
@@ -496,7 +500,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-md peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
                     </label>
                   </div>
 
@@ -524,7 +528,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         }
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-hidden rounded-md peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
                     </label>
                   </div>
                 </div>

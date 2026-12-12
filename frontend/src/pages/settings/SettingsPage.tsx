@@ -14,12 +14,15 @@ import {
   getActivityLogs,
   type ActivityLogItem,
 } from '../../services/activityLogService';
+import { getCompany, updateCompany } from '../../services/authService';
+import { getBankAccounts } from '../../services/financeService';
 import type {
   ServiceFormState,
   ServiceStatusFilter,
   SettingsTab,
 } from './settings.types';
 import { SettingsContent } from '../../components/web/settings/SettingsContent';
+import { notifyError, notifySuccess } from '../../utils/notify';
 
 const INITIAL_SERVICE_FORM: ServiceFormState = {
   serviceName: '',
@@ -44,14 +47,57 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
   const [debtThreshold, setDebtThreshold] = useState(30);
   const [vatRate, setVatRate] = useState('10% (Dịch vụ & Sản phẩm CNTT)');
   const [reconcileFrequency, setReconcileFrequency] = useState('Hàng ngày lúc 08:00 sáng');
-  const [companyName, setCompanyName] = useState('Công ty TNHH Một thành viên Minh Software');
-  const [representative, setRepresentative] = useState('Nguyễn Văn Minh');
+  const [companyName, setCompanyName] = useState('');
+  const [representative, setRepresentative] = useState('');
   const [position, setPosition] = useState('Giám đốc');
-  const [phone, setPhone] = useState('028 3512 2001');
-  const [address, setAddress] = useState('Số 2 Võ Oanh, P. Thạnh Mỹ Tây, TP.HCM');
-  const [email, setEmail] = useState('ketoan@minhsoftware.example');
-  const [bankAccount, setBankAccount] = useState('102099000001 - Vietcombank CN TP.HCM');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [email, setEmail] = useState('');
+  const [bankAccount, setBankAccount] = useState('');
+  const [isSavingCompany, setIsSavingCompany] = useState(false);
+
+  useEffect(() => {
+    void Promise.allSettled([getCompany(), getBankAccounts()]).then(([compRes, bankRes]) => {
+      if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
+        const c = compRes.value.data;
+        setCompanyName(c.companyName || '');
+        setRepresentative(c.representative || '');
+        setPhone(c.phone || '');
+        setAddress(c.address || '');
+        setEmail(c.email || '');
+        localStorage.setItem('company', JSON.stringify(c));
+      }
+      if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
+        const firstAcc = bankRes.value.data.items?.[0];
+        if (firstAcc) {
+          setBankAccount(`${firstAcc.accountNumber} - ${firstAcc.bankName}`);
+        }
+      }
+    });
+  }, []);
+
+  const handleSaveCompany = async () => {
+    setIsSavingCompany(true);
+    try {
+      const res = await updateCompany({
+        companyName: companyName.trim() || undefined,
+        representative: representative.trim() || undefined,
+        phone: phone.trim() || undefined,
+        address: address.trim() || undefined,
+        email: email.trim() || undefined,
+      });
+      if (res.success && res.data) {
+        localStorage.setItem('company', JSON.stringify(res.data));
+        showToast('Đã lưu hồ sơ doanh nghiệp thành công!');
+      } else {
+        void notifyError(res.message || 'Không thể lưu hồ sơ doanh nghiệp!');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối máy chủ khi lưu hồ sơ doanh nghiệp.');
+    } finally {
+      setIsSavingCompany(false);
+    }
+  };
 
   // State Quản lý Dịch vụ & Đơn giá
   const [services, setServices] = useState<CatalogServiceItem[]>([]);
@@ -129,16 +175,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
       if (res.success && res.data) {
         setSelectedLog(res.data);
       } else {
-        showToast(res.message || 'Không thể tải chi tiết nhật ký.');
+        void notifyError(res.message || 'Không thể tải chi tiết nhật ký.');
       }
     } catch {
-      showToast('Lỗi kết nối máy chủ khi tải chi tiết nhật ký.');
+      void notifyError('Lỗi kết nối máy chủ khi tải chi tiết nhật ký.');
     }
   };
 
   const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    void notifySuccess(msg);
   };
 
   const copyToClipboard = (text: string) => {
@@ -210,11 +255,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
     const numericPrice = Number(serviceForm.unitPrice);
 
     if (trimmedName.length < 3) {
-      alert('Tên dịch vụ phải có ít nhất 3 ký tự');
+      void notifyError('Tên dịch vụ phải có ít nhất 3 ký tự');
       return;
     }
     if (Number.isNaN(numericPrice) || numericPrice < 0) {
-      alert('Đơn giá phải là số không âm');
+      void notifyError('Đơn giá phải là số không âm');
       return;
     }
 
@@ -241,10 +286,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         );
         fetchServices();
       } else {
-        alert(res.message || 'Thao tác lưu dịch vụ thất bại');
+        void notifyError(res.message || 'Thao tác lưu dịch vụ thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi lưu dịch vụ!');
+      void notifyError('Lỗi kết nối khi lưu dịch vụ!');
     } finally {
       setIsSubmittingService(false);
     }
@@ -260,7 +305,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
     if (!priceEditTarget) return;
     const numericPrice = Number(quickPriceValue);
     if (Number.isNaN(numericPrice) || numericPrice < 0) {
-      alert('Đơn giá mới phải là số không âm');
+      void notifyError('Đơn giá mới phải là số không âm');
       return;
     }
 
@@ -272,10 +317,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         showToast(res.message || 'Cập nhật đơn giá thành công!');
         fetchServices();
       } else {
-        alert(res.message || 'Cập nhật đơn giá thất bại');
+        void notifyError(res.message || 'Cập nhật đơn giá thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi cập nhật đơn giá!');
+      void notifyError('Lỗi kết nối khi cập nhật đơn giá!');
     } finally {
       setIsSubmittingPrice(false);
     }
@@ -289,10 +334,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         showToast(res.message || 'Đã cập nhật trạng thái dịch vụ!');
         fetchServices();
       } else {
-        alert(res.message || 'Đổi trạng thái thất bại');
+        void notifyError(res.message || 'Đổi trạng thái thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi đổi trạng thái dịch vụ!');
+      void notifyError('Lỗi kết nối khi đổi trạng thái dịch vụ!');
     }
   };
 
@@ -306,10 +351,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         showToast(res.message || 'Đã xóa dịch vụ thành công!');
         fetchServices();
       } else {
-        alert(res.message || 'Xóa dịch vụ thất bại');
+        void notifyError(res.message || 'Xóa dịch vụ thất bại');
       }
     } catch {
-      alert('Lỗi kết nối khi xóa dịch vụ!');
+      void notifyError('Lỗi kết nối khi xóa dịch vụ!');
     } finally {
       setIsDeletingService(false);
     }
@@ -341,7 +386,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
       setEmail={setEmail}
       bankAccount={bankAccount}
       setBankAccount={setBankAccount}
-      toastMessage={toastMessage}
+      isSavingCompany={isSavingCompany}
+      onSaveCompany={handleSaveCompany}
+      toastMessage={null}
       onShowToast={showToast}
       onCopyToClipboard={copyToClipboard}
       servicesTabProps={{
