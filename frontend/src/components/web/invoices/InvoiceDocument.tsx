@@ -3,7 +3,7 @@ import React from 'react';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import { getInvoiceItemInfo } from '../../../pages/invoices/invoices.data';
 import { formatVnDate } from '../../../utils/dateVn';
-import { formatVND } from '../../../utils/format';
+import { formatNumber, formatVND } from '../../../utils/format';
 import './InvoiceDocument.css';
 
 interface InvoiceDocumentProps {
@@ -126,9 +126,9 @@ export const InvoiceDocument: React.FC<InvoiceDocumentProps> = ({ inv }) => {
             <td className="inv-doc-cell-medium">{itemInfo.name}</td>
             <td className="inv-doc-cell-center">{itemInfo.unit}</td>
             <td className="inv-doc-cell-center">{itemInfo.qty}</td>
-            <td className="inv-doc-cell-right">{itemInfo.unitPrice.toLocaleString('vi-VN')}</td>
+            <td className="inv-doc-cell-right">{formatNumber(itemInfo.unitPrice)}</td>
             <td className="inv-doc-cell-right inv-doc-cell-semi">
-              {itemInfo.subtotal.toLocaleString('vi-VN')}
+              {formatNumber(itemInfo.subtotal)}
             </td>
           </tr>
         </tbody>

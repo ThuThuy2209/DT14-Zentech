@@ -1,5 +1,5 @@
 // src/components/mobile/MobileBottomNav/MobileBottomNav.tsx
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
@@ -25,14 +25,14 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { Toast } from '../../common';
-import { uploadPurchaseInvoice } from '../../../services/invoiceService';
 import './MobileBottomNav.css';
 
 interface MobileBottomNavProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   badgeCounts?: Record<string, number>;
+  onUploadInvoice?: (file: File) => void | Promise<void>;
+  isUploadingInvoice?: boolean;
 }
 
 interface NavDrawerGroup {
@@ -90,38 +90,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   setActiveTab,
   badgeCounts,
+  onUploadInvoice,
+  isUploadingInvoice = false,
 }) => {
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
-  const [isScanning, setIsScanning] = useState<boolean>(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const handleCameraCapture = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setIsScanning(true);
     try {
-      const res = await uploadPurchaseInvoice(file);
-      if (res.success) {
-        setToast({
-          message: `Đã tải lên và bắt đầu trích xuất hóa đơn: ${file.name}`,
-          type: 'success',
-        });
-        setActiveTab('invoices');
-      } else {
-        setToast({ message: res.message || 'Lỗi khi tải ảnh hóa đơn', type: 'error' });
-      }
-    } catch {
-      setToast({ message: 'Lỗi kết nối khi gửi ảnh hóa đơn.', type: 'error' });
+      await onUploadInvoice?.(file);
     } finally {
-      setIsScanning(false);
       if (cameraInputRef.current) cameraInputRef.current.value = '';
     }
   };
@@ -136,8 +117,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   return (
     <>
-      {toast && <Toast message={toast.message} type={toast.type} />}
-
       <input
         ref={cameraInputRef}
         type="file"
@@ -170,18 +149,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           <div className="mbn-fab-wrap">
             <button
               type="button"
-              disabled={isScanning}
+              disabled={isUploadingInvoice}
               onClick={() => cameraInputRef.current?.click()}
               className="mbn-fab"
               title="Chụp ảnh hóa đơn hoặc tải tệp"
             >
-              {isScanning ? (
+              {isUploadingInvoice ? (
                 <RefreshCw className="w-6 h-6 animate-spin" />
               ) : (
                 <Camera className="w-6 h-6" />
               )}
             </button>
-            <span className="mbn-fab-label">{isScanning ? 'Đang xử lý' : 'Quét HĐ'}</span>
+            <span className="mbn-fab-label">{isUploadingInvoice ? 'Đang xử lý' : 'Quét HĐ'}</span>
           </div>
 
           <button

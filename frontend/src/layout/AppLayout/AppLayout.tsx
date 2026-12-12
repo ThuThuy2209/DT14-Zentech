@@ -17,9 +17,11 @@ import {
 import { getQuotes } from '../../services/quoteService';
 import { getContracts } from '../../services/contractService';
 import { getReceivableSummary } from '../../services/receivableService';
-import { getPurchaseInvoices } from '../../services/invoiceService';
+import { getPurchaseInvoices, uploadPurchaseInvoice } from '../../services/invoiceService';
 import { getLegalObligationPeriods } from '../../services/legalService';
 import { getApprovals } from '../../services/approvalService';
+import { Toast } from '../../components/common';
+import { useToast } from '../../hooks';
 import './AppLayout.css';
 
 const getInitialTab = (): string => {
@@ -38,8 +40,9 @@ interface AppLayoutProps {
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const [activeTab, setActiveTabState] = useState<string>(getInitialTab);
-  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const mainRef = useRef<HTMLElement | null>(null);
+  const { toast, showToast } = useToast();
+  const [isQuickUploading, setIsQuickUploading] = useState<boolean>(false);
 
   const [notifications, setNotifications] = useState<NotificationItemData[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -254,8 +257,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     }
   };
 
+  const handleQuickUploadInvoice = useCallback(
+    async (file: File) => {
+      setIsQuickUploading(true);
+      try {
+        const res = await uploadPurchaseInvoice(file);
+        if (res.success) {
+          showToast(`Đã tải lên và bắt đầu trích xuất hóa đơn: ${file.name}`, 'success');
+          setActiveTab('invoices');
+        } else {
+          showToast(res.message || 'Lỗi khi tải ảnh hóa đơn', 'error');
+        }
+      } catch {
+        showToast('Lỗi kết nối khi gửi tệp hóa đơn.', 'error');
+      } finally {
+        setIsQuickUploading(false);
+      }
+    },
+    [setActiveTab, showToast]
+  );
+
   return (
     <div className="app-layout-shell flex min-h-screen bg-[#F8FAFC]">
+      {toast && <Toast message={toast.message} type={toast.type} />}
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -321,63 +345,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
             activeTab={activeTab}
             setActiveTab={setActiveTab}
             badgeCounts={badgeCounts}
+            onUploadInvoice={handleQuickUploadInvoice}
+            isUploadingInvoice={isQuickUploading}
           />
         </div>
       </div>
-
-      {showProfileModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900">Hồ sơ người dùng • Anh Minh</h3>
-              <button
-                onClick={() => setShowProfileModal(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-semibold p-1"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="pt-4 space-y-4">
-              <div className="flex items-center gap-4">
-                <img
-                  src="avatar.jpg"
-                  alt="Anh Minh"
-                  className="w-16 h-16 rounded-full object-cover ring-4 ring-blue-50"
-                />
-                <div>
-                  <h4 className="font-bold text-slate-900 text-base">Nguyễn Văn Minh</h4>
-                  <p className="text-xs text-blue-600 font-semibold">Giám đốc • Minh Software Studio</p>
-                  <p className="text-xs text-slate-500 mt-0.5">Doanh nghiệp một người (OPC)</p>
-                </div>
-              </div>
-              <div className="bg-slate-50 rounded-lg p-3.5 space-y-2 text-xs text-slate-700 border border-slate-100">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Mã số thuế:</span>
-                  <span className="font-semibold text-slate-900">0319002001</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Địa chỉ trụ sở:</span>
-                  <span className="font-semibold text-slate-900 text-right">Số 2 Võ Oanh, P. Thạnh Mỹ Tây, TP.HCM</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Gói bản quyền:</span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-700">
-                    OPC Enterprise v2.4
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="mt-6 flex justify-end">
-              <button
-                onClick={() => setShowProfileModal(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition-colors"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

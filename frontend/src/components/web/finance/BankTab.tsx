@@ -6,6 +6,7 @@ import type {
   BankStatementItem,
   BankTransactionItem,
 } from '../../../services/financeService';
+import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
 import './BankTab.css';
 
 interface BankTabProps {
@@ -122,7 +123,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                   transactions.map((tx) => (
                     <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-3.5 px-4 font-mono text-slate-500">
-                        {new Date(tx.transactionDate).toLocaleDateString('vi-VN')}
+                        {formatVnDate(tx.transactionDate)}
                       </td>
                       <td className="py-3.5 px-4 font-medium text-slate-900">{tx.description}</td>
                       <td
@@ -179,7 +180,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                       <p className="font-bold text-slate-800">{stmt.fileName}</p>
                       <p className="text-[11px] text-slate-500">
                         TK #{stmt.bankAccountId} • {stmt.totalTransactions} giao dịch •{' '}
-                        {new Date(stmt.uploadedAt).toLocaleString('vi-VN')}
+                        {formatVnDateTime(stmt.uploadedAt)}
                       </p>
                     </div>
                   </div>

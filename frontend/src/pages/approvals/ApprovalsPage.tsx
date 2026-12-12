@@ -9,10 +9,10 @@ import {
   type ApprovalEmailLogItem,
   type ApprovalRequestItem,
 } from '../../services/approvalService';
+import { useToast } from '../../hooks';
 import type {
   ApprovalsMainTab,
   ApprovalStatusFilter,
-  ApprovalToastState,
   ApprovalTypeFilter,
   EmailSendStatusFilter,
   SendApprovalEmailForm,
@@ -25,7 +25,7 @@ interface ApprovalsPageProps {
 
 export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
   const [mainTab, setMainTab] = useState<ApprovalsMainTab>('requests');
-  const [toast, setToast] = useState<ApprovalToastState | null>(null);
+  const { toast, showToast } = useToast();
 
   // Tab 1: Yêu cầu phê duyệt
   const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
@@ -82,20 +82,14 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
         setTotalApprovals(res.data.total || 0);
         setApprovalTotalPages(res.data.totalPages || 1);
       } else {
-        setToast({
-          type: 'error',
-          message: res.message || 'Không thể tải danh sách yêu cầu phê duyệt',
-        });
+        showToast(res.message || 'Không thể tải danh sách yêu cầu phê duyệt', 'error');
       }
     } catch {
-      setToast({
-        type: 'error',
-        message: 'Không thể kết nối tới máy chủ để tải phê duyệt.',
-      });
+      showToast('Không thể kết nối tới máy chủ để tải phê duyệt.', 'error');
     } finally {
       setIsLoadingApprovals(false);
     }
-  }, [approvalPage, statusFilter, typeFilter, approvalSearch]);
+  }, [approvalPage, statusFilter, typeFilter, approvalSearch, showToast]);
 
   const fetchEmailLogs = useCallback(async () => {
     setIsLoadingLogs(true);
@@ -114,20 +108,14 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
         setTotalEmailLogs(res.data.total || 0);
         setEmailLogTotalPages(res.data.totalPages || 1);
       } else {
-        setToast({
-          type: 'error',
-          message: res.message || 'Không thể tải nhật ký gửi email',
-        });
+        showToast(res.message || 'Không thể tải nhật ký gửi email', 'error');
       }
     } catch {
-      setToast({
-        type: 'error',
-        message: 'Không thể kết nối tới máy chủ để tải nhật ký email.',
-      });
+      showToast('Không thể kết nối tới máy chủ để tải nhật ký email.', 'error');
     } finally {
       setIsLoadingLogs(false);
     }
-  }, [emailLogPage, sendStatusFilter, logSearch, fromDate, toDate]);
+  }, [emailLogPage, sendStatusFilter, logSearch, fromDate, toDate, showToast]);
 
   useEffect(() => {
     if (mainTab === 'requests') {
@@ -137,30 +125,18 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
     }
   }, [mainTab, fetchApprovals, fetchEmailLogs]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
   const handleApprove = async (item: ApprovalRequestItem) => {
     setProcessingId(item.id);
     try {
       const res = await approveRequest(item.id);
       if (res.success) {
-        setToast({
-          type: 'success',
-          message: res.message || `Đã phê duyệt yêu cầu "${item.title}"`,
-        });
+        showToast(res.message || `Đã phê duyệt yêu cầu "${item.title}"`, 'success');
         await fetchApprovals();
       } else {
-        setToast({
-          type: 'error',
-          message: res.message || 'Không thể phê duyệt yêu cầu này',
-        });
+        showToast(res.message || 'Không thể phê duyệt yêu cầu này', 'error');
       }
     } catch {
-      setToast({ type: 'error', message: 'Lỗi kết nối khi phê duyệt yêu cầu.' });
+      showToast('Lỗi kết nối khi phê duyệt yêu cầu.', 'error');
     } finally {
       setProcessingId(null);
     }
@@ -175,7 +151,7 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
     e.preventDefault();
     if (!rejectTarget) return;
     if (!rejectionReason.trim()) {
-      setToast({ type: 'error', message: 'Vui lòng nhập lý do từ chối.' });
+      showToast('Vui lòng nhập lý do từ chối.', 'error');
       return;
     }
 
@@ -183,20 +159,14 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
     try {
       const res = await rejectRequest(rejectTarget.id, rejectionReason.trim());
       if (res.success) {
-        setToast({
-          type: 'success',
-          message: res.message || `Đã từ chối yêu cầu "${rejectTarget.title}"`,
-        });
+        showToast(res.message || `Đã từ chối yêu cầu "${rejectTarget.title}"`, 'success');
         setRejectTarget(null);
         await fetchApprovals();
       } else {
-        setToast({
-          type: 'error',
-          message: res.message || 'Không thể từ chối yêu cầu',
-        });
+        showToast(res.message || 'Không thể từ chối yêu cầu', 'error');
       }
     } catch {
-      setToast({ type: 'error', message: 'Lỗi kết nối khi từ chối yêu cầu.' });
+      showToast('Lỗi kết nối khi từ chối yêu cầu.', 'error');
     } finally {
       setIsRejecting(false);
     }
@@ -215,7 +185,7 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
     e.preventDefault();
     if (!emailTarget) return;
     if (!emailForm.recipient.trim()) {
-      setToast({ type: 'error', message: 'Vui lòng nhập email người nhận.' });
+      showToast('Vui lòng nhập email người nhận.', 'error');
       return;
     }
 
@@ -227,20 +197,17 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
         content: emailForm.content.trim() || undefined,
       });
       if (res.success) {
-        setToast({
-          type: 'success',
-          message: res.message || `Đã gửi email thông báo tới ${emailForm.recipient.trim()}`,
-        });
+        showToast(
+          res.message || `Đã gửi email thông báo tới ${emailForm.recipient.trim()}`,
+          'success'
+        );
         setEmailTarget(null);
         await fetchApprovals();
       } else {
-        setToast({
-          type: 'error',
-          message: res.message || 'Không thể gửi email từ yêu cầu phê duyệt này',
-        });
+        showToast(res.message || 'Không thể gửi email từ yêu cầu phê duyệt này', 'error');
       }
     } catch {
-      setToast({ type: 'error', message: 'Lỗi kết nối khi gửi email.' });
+      showToast('Lỗi kết nối khi gửi email.', 'error');
     } finally {
       setIsSendingEmail(false);
     }

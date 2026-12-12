@@ -560,11 +560,11 @@
   background-color: transparent;
 }
 
-/* Ngoại lệ: nút tròn ngày trên lịch */
+/* Ô ngày trên lịch (bo tối đa 8px) */
 .tax-calendar-day {
   width: 28px;
   height: 28px;
-  border-radius: 9999px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -629,7 +629,7 @@
 .tax-dot {
   width: 4px;
   height: 4px;
-  border-radius: 9999px;
+  border-radius: 2px;
 }
 
 .tax-dot--blue {
@@ -671,7 +671,7 @@
 .tax-legend-dot {
   width: 8px;
   height: 8px;
-  border-radius: 9999px;
+  border-radius: 4px;
 }
 
 .tax-legend-dot--rose {
@@ -693,7 +693,7 @@
 .tax-pulse-dot {
   width: 6px;
   height: 6px;
-  border-radius: 9999px;
+  border-radius: 3px;
   background-color: #10b981;
 }
 

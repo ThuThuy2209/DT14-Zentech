@@ -1,6 +1,7 @@
 // src/components/auth/LoginForm.tsx
 import React from 'react';
-import { Lock, AtSign, Eye, EyeOff, ShieldCheck, ArrowRight, Zap, AlertCircle } from 'lucide-react';
+import { Lock, AtSign, Eye, EyeOff, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react';
+import { BrandLogo } from '../../common';
 import './LoginForm.css';
 
 interface LoginFormProps {
@@ -33,23 +34,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   return (
     <div className="login-page-wrapper w-full bg-gradient-to-br from-slate-50 via-blue-50/20 to-slate-100 flex flex-col justify-between p-6 sm:p-10 font-sans antialiased text-slate-800">
       <header className="flex items-center justify-between w-full max-w-7xl mx-auto">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-            <Zap className="w-5 h-5 fill-current" />
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-xl font-bold tracking-tight text-slate-900">
-              OPC <span className="text-blue-600">SmartOffice</span>
-            </span>
-            <span className="text-[11px] font-semibold text-blue-700 bg-blue-100/70 px-2.5 py-0.5 rounded-md border border-blue-200/50">
-              Dành cho OPC
-            </span>
-          </div>
-        </div>
+        <BrandLogo size="lg" badge="Dành cho OPC" />
 
         <div className="flex items-center gap-6 text-xs text-slate-500">
           <div className="hidden sm:flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span className="w-2 h-2 rounded-sm bg-emerald-500 animate-pulse"></span>
             <span>Máy chủ Cục Thuế &amp; eTax: <strong className="text-slate-700">Sẵn sàng</strong></span>
           </div>
           <a href="#support" onClick={(e) => e.preventDefault()} className="hover:text-blue-600 transition-colors">

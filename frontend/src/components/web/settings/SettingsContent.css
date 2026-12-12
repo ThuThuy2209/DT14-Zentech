@@ -173,7 +173,7 @@
 .st-tab-dot {
   width: 8px;
   height: 8px;
-  border-radius: 9999px;
+  border-radius: 4px;
   background-color: #10b981;
   display: inline-block;
 }

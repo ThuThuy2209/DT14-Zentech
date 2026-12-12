@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { BrandLogo, UserAvatar } from '../../common';
 import type { NotificationItemData } from '../../../services/notificationService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
 import './MobileTopBar.css';
@@ -48,18 +49,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   return (
     <header className="mtb-header">
       <div className="mtb-top-row">
-        <div className="mtb-brand">
-          <div className="mtb-logo-box">
-            <ShieldCheck className="w-4 h-4" />
-          </div>
-          <div>
-            <div className="mtb-brand-row">
-              <span className="mtb-brand-name">OPC SmartOffice</span>
-              <span className="mtb-brand-tag">OPC</span>
-            </div>
-            <p className="mtb-brand-sub">Minh Software Studio</p>
-          </div>
-        </div>
+        <BrandLogo size="sm" subtitle="Minh Software (OPC)" badge="OPC" />
 
         <div className="mtb-actions">
           {onReloadPage && (
@@ -87,17 +77,9 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             type="button"
             onClick={onOpenProfile}
             className="mtb-avatar-btn"
-            title="Hồ sơ cá nhân"
+            title="Hồ sơ cá nhân Anh Minh"
           >
-            <img
-              src="avatar.jpg"
-              alt="Hồ sơ cá nhân"
-              className="mtb-avatar-img"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src =
-                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop';
-              }}
-            />
+            <UserAvatar size="sm" title="Anh Minh" />
           </button>
         </div>
       </div>

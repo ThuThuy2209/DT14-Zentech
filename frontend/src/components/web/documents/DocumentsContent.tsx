@@ -9,12 +9,13 @@ import {
 } from 'lucide-react';
 import { Button, Modal, PageShell, Toast } from '../../common';
 import type { DocumentItem } from '../../../services/documentService';
+import type { ToastState } from '../../../hooks';
 import type {
-  DocumentToastState,
   DocumentTypeFilter,
   DocumentUploadForm,
 } from '../../../pages/documents/documents.types';
 import { formatVnDate } from '../../../utils/dateVn';
+import { formatFileSize } from '../../../utils/format';
 import './DocumentsContent.css';
 
 interface DocumentsContentProps {
@@ -30,7 +31,7 @@ interface DocumentsContentProps {
   totalPages: number;
   onChangePage: (page: number) => void;
   onRefresh: () => void;
-  toast: DocumentToastState | null;
+  toast: ToastState | null;
   isUploadOpen: boolean;
   uploadForm: DocumentUploadForm;
   isUploading: boolean;
@@ -70,13 +71,6 @@ const getDocumentTypeMeta = (type?: string | null) => {
     default:
       return { label: type || 'Khác', badgeClass: 'doc-badge' };
   }
-};
-
-const formatFileSize = (bytes?: number | null): string => {
-  if (bytes === null || bytes === undefined || Number.isNaN(bytes)) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
 
 export const DocumentsContent: React.FC<DocumentsContentProps> = ({

@@ -16,10 +16,10 @@ import type {
   ApprovalEmailLogItem,
   ApprovalRequestItem,
 } from '../../../services/approvalService';
+import type { ToastState } from '../../../hooks';
 import type {
   ApprovalsMainTab,
   ApprovalStatusFilter,
-  ApprovalToastState,
   ApprovalTypeFilter,
   EmailSendStatusFilter,
   SendApprovalEmailForm,
@@ -31,7 +31,7 @@ interface ApprovalsContentProps {
   onNavigate?: (tab: string) => void;
   mainTab: ApprovalsMainTab;
   onChangeMainTab: (tab: ApprovalsMainTab) => void;
-  toast: ApprovalToastState | null;
+  toast: ToastState | null;
 
   approvals: ApprovalRequestItem[];
   pendingCount: number;

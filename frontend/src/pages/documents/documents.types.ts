@@ -12,8 +12,3 @@ export interface DocumentUploadForm {
   documentName: string;
   documentType: string;
 }
-
-export interface DocumentToastState {
-  type: 'success' | 'error';
-  message: string;
-}

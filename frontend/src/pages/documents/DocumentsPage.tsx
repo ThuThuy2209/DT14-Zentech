@@ -7,8 +7,8 @@ import {
   uploadDocument,
   type DocumentItem,
 } from '../../services/documentService';
+import { useToast } from '../../hooks';
 import type {
-  DocumentToastState,
   DocumentTypeFilter,
   DocumentUploadForm,
 } from './documents.types';
@@ -32,7 +32,7 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
   const [page, setPage] = useState<number>(1);
   const [total, setTotal] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(1);
-  const [toast, setToast] = useState<DocumentToastState | null>(null);
+  const { toast, showToast } = useToast();
 
   const [isUploadOpen, setIsUploadOpen] = useState<boolean>(false);
   const [uploadForm, setUploadForm] = useState<DocumentUploadForm>(INITIAL_UPLOAD_FORM);
@@ -57,30 +57,18 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
         setTotal(res.data.total || 0);
         setTotalPages(res.data.totalPages || 1);
       } else {
-        setToast({
-          type: 'error',
-          message: res.message || 'Không thể tải danh sách tài liệu',
-        });
+        showToast(res.message || 'Không thể tải danh sách tài liệu', 'error');
       }
     } catch {
-      setToast({
-        type: 'error',
-        message: 'Không thể kết nối tới máy chủ để tải kho tài liệu.',
-      });
+      showToast('Không thể kết nối tới máy chủ để tải kho tài liệu.', 'error');
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, documentTypeFilter]);
+  }, [page, search, documentTypeFilter, showToast]);
 
   useEffect(() => {
     void fetchDocuments();
   }, [fetchDocuments]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const handleOpenUpload = () => {
     setUploadForm(INITIAL_UPLOAD_FORM);
@@ -98,7 +86,7 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadForm.file) {
-      setToast({ type: 'error', message: 'Vui lòng chọn tệp tài liệu trước khi tải lên.' });
+      showToast('Vui lòng chọn tệp tài liệu trước khi tải lên.', 'error');
       return;
     }
 
@@ -111,16 +99,16 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
       });
 
       if (res.success) {
-        setToast({ type: 'success', message: 'Tải lên tài liệu vào kho lưu trữ thành công!' });
+        showToast('Tải lên tài liệu vào kho lưu trữ thành công!', 'success');
         setIsUploadOpen(false);
         setUploadForm(INITIAL_UPLOAD_FORM);
         setPage(1);
         await fetchDocuments();
       } else {
-        setToast({ type: 'error', message: res.message || 'Không thể tải lên tài liệu' });
+        showToast(res.message || 'Không thể tải lên tài liệu', 'error');
       }
     } catch {
-      setToast({ type: 'error', message: 'Lỗi kết nối khi tải lên tài liệu.' });
+      showToast('Lỗi kết nối khi tải lên tài liệu.', 'error');
     } finally {
       setIsUploading(false);
     }
@@ -131,12 +119,12 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
     try {
       const res = await downloadDocument(doc.id, doc.documentName || `tai-lieu-${doc.id}`);
       if (res.success) {
-        setToast({ type: 'success', message: `Đã tải xuống tệp ${res.data?.filename || doc.documentName}` });
+        showToast(`Đã tải xuống tệp ${res.data?.filename || doc.documentName}`, 'success');
       } else {
-        setToast({ type: 'error', message: res.message || 'Không thể tải xuống tài liệu' });
+        showToast(res.message || 'Không thể tải xuống tài liệu', 'error');
       }
     } catch {
-      setToast({ type: 'error', message: 'Lỗi kết nối khi tải xuống tài liệu.' });
+      showToast('Lỗi kết nối khi tải xuống tài liệu.', 'error');
     } finally {
       setDownloadingId(null);
     }
@@ -148,14 +136,14 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
     try {
       const res = await deleteDocument(deleteTarget.id);
       if (res.success) {
-        setToast({ type: 'success', message: `Đã xóa tài liệu "${deleteTarget.documentName}"` });
+        showToast(`Đã xóa tài liệu "${deleteTarget.documentName}"`, 'success');
         setDeleteTarget(null);
         await fetchDocuments();
       } else {
-        setToast({ type: 'error', message: res.message || 'Không thể xóa tài liệu' });
+        showToast(res.message || 'Không thể xóa tài liệu', 'error');
       }
     } catch {
-      setToast({ type: 'error', message: 'Lỗi kết nối khi xóa tài liệu.' });
+      showToast('Lỗi kết nối khi xóa tài liệu.', 'error');
     } finally {
       setIsDeleting(false);
     }

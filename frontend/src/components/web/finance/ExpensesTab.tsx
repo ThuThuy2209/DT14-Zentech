@@ -2,6 +2,7 @@
 import React from 'react';
 import { RefreshCw, Receipt, Trash2, X } from 'lucide-react';
 import type { CreateExpensePayload, ExpenseItem } from '../../../services/financeService';
+import { formatVnDate } from '../../../utils/dateVn';
 import './ExpensesTab.css';
 
 interface ExpensesTabProps {
@@ -89,7 +90,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                         {formatVND(exp.amount)}
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono text-slate-500">
-                        {new Date(exp.expenseDate).toLocaleDateString('vi-VN')}
+                        {formatVnDate(exp.expenseDate)}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {exp.status === 'PAID' ? (

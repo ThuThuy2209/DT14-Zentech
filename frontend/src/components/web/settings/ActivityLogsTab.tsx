@@ -3,6 +3,7 @@ import React from 'react';
 import { History, RefreshCw } from 'lucide-react';
 import { Button, Modal } from '../../common';
 import type { ActivityLogItem } from '../../../services/activityLogService';
+import { formatVnDateTime } from '../../../utils/dateVn';
 import './ActivityLogsTab.css';
 
 export interface ActivityLogsTabProps {
@@ -48,11 +49,7 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
   onSelectLog,
   onCloseDetail,
 }) => {
-  const formatTime = (iso: string) => {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString('vi-VN');
-  };
+  const formatTime = (iso: string) => formatVnDateTime(iso);
 
   return (
     <div className="logs-card">

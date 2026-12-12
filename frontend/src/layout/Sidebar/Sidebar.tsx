@@ -21,9 +21,9 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
-  ShieldCheck,
   User,
 } from 'lucide-react';
+import { BrandLogo, UserAvatar } from '../../components/common';
 import { logout } from '../../services/authService';
 import './Sidebar.css';
 
@@ -187,20 +187,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex flex-col flex-1 min-h-0">
           {/* Header Logo + Nút Thu gọn / Mở rộng tất cả nhóm */}
           <div className="p-4 flex items-center justify-between gap-2 border-b border-slate-100">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 shrink-0 rounded-lg bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1 leading-tight">
-                  <span className="font-extrabold text-sm tracking-tight text-slate-900">OPC</span>
-                  <span className="text-sm font-semibold text-blue-600">SmartOffice</span>
-                </div>
-                <p className="text-[11px] text-slate-400 font-medium truncate">
-                  Minh Software (OPC)
-                </p>
-              </div>
-            </div>
+            <BrandLogo size="md" subtitle="Minh Software (OPC)" />
 
             <button
               type="button"
@@ -262,7 +249,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                             {typeof resolvedBadge === 'number' && resolvedBadge > 0 && (
                               <span
-                                className={`ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-full leading-none ${getBadgeClass(
+                                className={`ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-md leading-none ${getBadgeClass(
                                   item.badgeVariant,
                                   isActive
                                 )}`}
@@ -336,18 +323,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
               title="Bấm để xem hồ sơ cá nhân Anh Minh"
             >
-              <div className="relative shrink-0">
-                <img
-                  src="avatar.jpg"
-                  alt="Anh Minh"
-                  className="w-9 h-9 rounded-full object-cover ring-2 ring-blue-500/20 group-hover:ring-blue-500/40 transition-all"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src =
-                      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop';
-                  }}
-                />
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full"></span>
-              </div>
+              <UserAvatar size="md" showOnlineDot title="Anh Minh" />
               <div className="text-left truncate">
                 <p className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors truncate">
                   Anh Minh
@@ -380,7 +356,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {showLogoutConfirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-lg max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95">
-            <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4 ring-8 ring-rose-50/50">
+            <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center mx-auto mb-4 border border-rose-100">
               <LogOut className="w-6 h-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900 mb-1.5">Xác nhận đăng xuất</h3>

@@ -11,11 +11,6 @@ export type ApprovalTypeFilter =
 
 export type EmailSendStatusFilter = 'ALL' | 'SENT' | 'PENDING' | 'FAILED';
 
-export interface ApprovalToastState {
-  type: 'success' | 'error';
-  message: string;
-}
-
 export interface SendApprovalEmailForm {
   recipient: string;
   subject: string;

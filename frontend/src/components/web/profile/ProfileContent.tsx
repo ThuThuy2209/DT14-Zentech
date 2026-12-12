@@ -1,6 +1,6 @@
 // src/components/web/profile/ProfileContent.tsx
 import React from 'react';
-import { Toast } from '../../common/Toast/Toast';
+import { Toast, UserAvatar } from '../../common';
 import './ProfileContent.css';
 
 interface ProfileContentProps {
@@ -73,15 +73,12 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
       {/* 1. Header Banner Thông Tin Cá Nhân */}
       <div className="profile-card profile-banner">
         <div className="profile-identity">
-          <div className="profile-avatar-wrap">
-            <div className="profile-avatar">AM</div>
-            <span className="profile-avatar-badge">✔</span>
-          </div>
+          <UserAvatar size="lg" showVerifiedBadge title={fullName} />
 
           <div>
             <div className="profile-name-row">
               <h1 className="profile-name">{fullName}</h1>
-              {isLoading && <span className="profile-sync-tag">(Đang đồng bộ BE...)</span>}
+              {isLoading && <span className="profile-sync-tag">(Đang đồng bộ...)</span>}
             </div>
             <p className="profile-role-text">Chủ sở hữu &amp; Giám đốc tại {companyName}</p>
 
