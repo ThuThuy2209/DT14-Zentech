@@ -83,7 +83,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('dashboard')}
-              className="px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer"
+              className="px-3.5 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer"
             >
               ← Về Tổng quan
             </button>
@@ -94,7 +94,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
               <button
                 type="button"
                 onClick={onExportExcel}
-                className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-slate-500" />
                 <span>Xuất Excel</span>
@@ -102,7 +102,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenCreateExpense}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>Tạo phiếu chi mới</span>
@@ -114,7 +114,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenUploadModal}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>Tải file sao kê (.xlsx/.csv)</span>
@@ -125,7 +125,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenUploadModal}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Nhập sao kê mới</span>
@@ -137,7 +137,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
       {/* Thông báo API Toast */}
       {apiNotice && (
         <div
-          className={`p-3.5 rounded-lg text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-200 ${
+          className={`p-3.5 rounded-md text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-200 ${
             apiNotice.type === 'success'
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
               : 'bg-rose-50 text-rose-800 border border-rose-200'
@@ -163,7 +163,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
 
       {/* 2. Hàng 3 Thẻ chỉ số riêng theo từng màn hình */}
       {mainTab === 'expenses' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-blue-600 shadow-sm">
             <p className="text-xs font-semibold text-slate-500">Tổng chi phí ghi sổ</p>
             <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
@@ -184,7 +184,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-blue-600 shadow-sm">
             <p className="text-xs font-semibold text-slate-500">Tổng công nợ phải thu</p>
             <p className="text-2xl font-extrabold text-slate-900 mt-1.5">45.000.000 đ</p>

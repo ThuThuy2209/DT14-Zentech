@@ -262,7 +262,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           <div className="debt-modal-box">
             <div className="flex items-start justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-md bg-purple-50 text-purple-600 flex items-center justify-center">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
@@ -282,7 +282,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               <button
                 type="button"
                 onClick={onCloseEmailModal}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -295,7 +295,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               </div>
             ) : (
               <div className="py-4 space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-100 text-xs">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-md border border-slate-100 text-xs">
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 uppercase">
                       NGƯỜI NHẬN CHÍNH (TO):
@@ -339,7 +339,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       className="debt-input mt-1"
                     />
                   ) : (
-                    <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-lg mt-1">
+                    <div className="flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-md mt-1">
                       <span className="text-xs font-bold text-slate-900">{emailDraft.subject}</span>
                     </div>
                   )}
@@ -362,7 +362,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-start gap-2.5 p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-900">
+                <div className="flex items-start gap-2.5 p-3 rounded-md bg-blue-50/70 border border-blue-200 text-xs text-blue-900">
                   <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-bold text-blue-900">Cơ chế bảo vệ Human-in-the-loop</p>
@@ -378,7 +378,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditingDraft((prev) => !prev)}
-                className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>{isEditingDraft ? 'Xem trước văn bản' : 'Sửa lời văn'}</span>
@@ -387,7 +387,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <button
                   type="button"
                   onClick={onCloseEmailModal}
-                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md transition-colors cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
@@ -395,7 +395,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   type="button"
                   onClick={onSendEmail}
                   disabled={isCreatingDraft || isSendingEmail}
-                  className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+                  className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-md shadow-sm transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>
@@ -422,7 +422,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               <button
                 type="button"
                 onClick={onClosePaymentModal}
-                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -492,14 +492,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               <button
                 type="button"
                 onClick={onClosePaymentModal}
-                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="px-4 py-2 border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
                 disabled={isSubmittingPayment}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-bold disabled:opacity-50 cursor-pointer"
               >
                 {isSubmittingPayment ? 'Đang lưu...' : 'Xác nhận đã thu'}
               </button>

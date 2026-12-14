@@ -6,25 +6,19 @@
   gap: 16px;
 }
 
-@media (min-width: 1024px) {
-  .rep-charts-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-}
-
-.rep-chart-col-7 {
-  grid-column: span 1 / span 1;
-}
-
-.rep-chart-col-5 {
-  grid-column: span 1 / span 1;
-}
-
+.rep-chart-col-7,
+.rep-chart-col-5,
 .rep-chart-col-6 {
   grid-column: span 1 / span 1;
+  min-width: 0;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1198px) {
+  .rep-charts-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 18px;
+  }
+
   .rep-chart-col-7 {
     grid-column: span 7 / span 7;
   }
@@ -35,6 +29,12 @@
 
   .rep-chart-col-6 {
     grid-column: span 6 / span 6;
+  }
+}
+
+@media (min-width: 1300px) {
+  .rep-charts-grid {
+    gap: 20px;
   }
 }
 
@@ -51,6 +51,7 @@
 
 .rep-chart-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
@@ -98,10 +99,16 @@
 
 .rep-chart-legend {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 8px 12px;
   padding-top: 8px;
   border-top: 1px solid #f1f5f9;
+}
+
+@media (min-width: 576px) {
+  .rep-chart-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .rep-chart-legend-item {

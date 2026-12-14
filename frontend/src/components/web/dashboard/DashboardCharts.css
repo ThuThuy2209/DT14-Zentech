@@ -3,30 +3,39 @@
 .dash-charts-grid {
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 24px;
+  gap: 16px;
 }
 
-@media (min-width: 1024px) {
+.dash-chart-col-main,
+.dash-chart-col-side {
+  grid-column: span 1 / span 1;
+  min-width: 0;
+}
+
+@media (min-width: 992px) {
   .dash-charts-grid {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 20px;
   }
 }
 
-.dash-chart-col-main {
-  grid-column: span 1 / span 1;
-}
+@media (min-width: 1198px) {
+  .dash-charts-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 22px;
+  }
 
-.dash-chart-col-side {
-  grid-column: span 1 / span 1;
-}
-
-@media (min-width: 1024px) {
   .dash-chart-col-main {
     grid-column: span 7 / span 7;
   }
 
   .dash-chart-col-side {
     grid-column: span 5 / span 5;
+  }
+}
+
+@media (min-width: 1300px) {
+  .dash-charts-grid {
+    gap: 24px;
   }
 }
 
@@ -154,11 +163,18 @@
 
 .dash-chart-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 8px;
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid #f1f5f9;
+}
+
+@media (min-width: 576px) {
+  .dash-chart-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
 }
 
 .dash-chart-metric-item {

@@ -48,7 +48,7 @@ export const BankTab: React.FC<BankTabProps> = ({
     <>
       <div className="space-y-4">
         {/* Danh sách tài khoản ngân hàng */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {isLoading ? (
             <div className="p-8 text-center bg-white rounded-lg border col-span-2">
               <RefreshCw className="w-6 h-6 animate-spin text-blue-600 mx-auto mb-2" />
@@ -94,7 +94,7 @@ export const BankTab: React.FC<BankTabProps> = ({
             </div>
             <button
               onClick={onOpenUploadModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 text-white rounded-md text-xs font-semibold hover:bg-blue-700 transition-colors cursor-pointer"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Tải lên sao kê</span>
@@ -173,7 +173,7 @@ export const BankTab: React.FC<BankTabProps> = ({
               bankStatements.map((stmt) => (
                 <div key={stmt.id} className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 text-xs">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <div className="w-8 h-8 rounded-md bg-emerald-50 text-emerald-600 flex items-center justify-center">
                       <FileSpreadsheet className="w-4 h-4" />
                     </div>
                     <div>
@@ -190,7 +190,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                     </span>
                     <button
                       onClick={() => onDeleteStatement(stmt.id)}
-                      className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                      className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors"
                       title="Xóa đợt sao kê"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -209,7 +209,7 @@ export const BankTab: React.FC<BankTabProps> = ({
           <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center">
                   <FileSpreadsheet className="w-4 h-4" />
                 </div>
                 <div>
@@ -217,7 +217,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                   <p className="text-xs text-slate-400">Hỗ trợ định dạng .xlsx, .xls, .csv</p>
                 </div>
               </div>
-              <button onClick={onCloseUploadModal} className="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+              <button onClick={onCloseUploadModal} className="text-slate-400 hover:text-slate-600 p-1 rounded">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -231,7 +231,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                   value={uploadAccountId}
                   onChange={(e) => onChangeUploadAccountId(e.target.value)}
                   required
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                 >
                   {bankAccounts.length === 0 ? (
                     <option value="1">Tài khoản mặc định (#1)</option>
@@ -254,7 +254,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                   accept=".xlsx,.xls,.csv"
                   required
                   onChange={(e) => onChangeUploadFile(e.target.files?.[0] || null)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                 />
               </div>
 
@@ -262,14 +262,14 @@ export const BankTab: React.FC<BankTabProps> = ({
                 <button
                   type="button"
                   onClick={onCloseUploadModal}
-                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg"
+                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isUploadingStatement || !uploadFile}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg shadow-sm flex items-center gap-1.5"
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold rounded-md shadow-sm flex items-center gap-1.5"
                 >
                   {isUploadingStatement && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isUploadingStatement ? 'Đang tải lên...' : 'Tải lên & Bóc tách'}</span>

@@ -136,7 +136,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg font-medium">
+              <div className="flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-md font-medium">
                 <span>Kỳ đối chiếu:</span>
                 <select
                   value={reconcileMonth}
@@ -152,7 +152,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 onClick={() =>
                   void notifyInfo('Xuất Biên bản Đối chiếu Công nợ PDF / Excel chuẩn kế toán.')
                 }
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-md shadow-sm transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Xuất Biên bản</span>
@@ -160,7 +160,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               <button
                 onClick={onRefresh}
                 disabled={isLoading}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-md transition-colors disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
                 <span>{isLoading ? 'Đang tải...' : 'Làm mới'}</span>
@@ -169,7 +169,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
           </div>
 
           {autoMatchSuggestions.length > 0 && (
-            <div className="mt-3 p-4 bg-blue-50/70 border border-blue-200 rounded-lg space-y-2.5">
+            <div className="mt-3 p-4 bg-blue-50/70 border border-blue-200 rounded-md space-y-2.5">
               <div className="flex items-center gap-2 text-xs">
                 <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
                 <span className="font-bold text-blue-900">
@@ -180,7 +180,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 {autoMatchSuggestions.map((item) => (
                   <div
                     key={item.transactionId}
-                    className="bg-white p-3 rounded-lg border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    className="bg-white p-3 rounded-md border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
                     <div>
                       <p className="font-bold text-slate-800">
@@ -196,7 +196,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     {item.suggestions?.[0] && (
                       <button
                         onClick={() => onConfirmAutoMatch(item.transactionId, item.suggestions[0])}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg transition-colors shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-md transition-colors shrink-0 cursor-pointer"
                       >
                         Xác nhận gạch nợ
                       </button>
@@ -208,7 +208,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
           )}
 
           {apiReconcileItems.length > 0 && (
-            <div className="mt-3 p-4 bg-emerald-50/60 border border-emerald-200 rounded-lg space-y-2">
+            <div className="mt-3 p-4 bg-emerald-50/60 border border-emerald-200 rounded-md space-y-2">
               <div className="flex items-center gap-2 text-xs text-emerald-800 font-bold">
                 <CheckCheck className="w-4 h-4 shrink-0" />
                 <span>Lịch sử đối chiếu đã ghi nhận trên hệ thống ({apiReconcileItems.length})</span>
@@ -217,7 +217,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 {apiReconcileItems.map((rec) => (
                   <div
                     key={rec.id}
-                    className="bg-white p-2.5 rounded-lg border border-emerald-100 flex items-center justify-between gap-2 text-xs"
+                    className="bg-white p-2.5 rounded-md border border-emerald-100 flex items-center justify-between gap-2 text-xs"
                   >
                     <div>
                       <span className="font-bold text-slate-800">
@@ -231,7 +231,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     </div>
                     <button
                       onClick={() => onRollbackReconciliation(rec.id)}
-                      className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold rounded-lg transition-colors shrink-0 cursor-pointer"
+                      className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold rounded transition-colors shrink-0 cursor-pointer"
                     >
                       Hủy đối chiếu
                     </button>
@@ -242,14 +242,14 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
           )}
 
           {/* 4 chỉ số tóm tắt cuối tháng */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 mt-4">
             {[
               { label: 'Tổng phát sinh', value: summary.totalValue, bg: 'bg-slate-50', cls: 'text-slate-800', icon: <CircleDollarSign className="w-4 h-4 text-slate-500" />, isCount: false },
               { label: 'Đã thu được', value: summary.totalPaid, bg: 'bg-emerald-50', cls: 'text-emerald-700', icon: <CheckCheck className="w-4 h-4 text-emerald-500" />, isCount: false },
               { label: 'Còn phải thu', value: summary.totalRemaining, bg: 'bg-amber-50', cls: 'text-amber-700', icon: <Banknote className="w-4 h-4 text-amber-500" />, isCount: false },
               { label: 'Quá hạn', value: summary.overdue, bg: 'bg-rose-50', cls: 'text-rose-700', icon: <AlertTriangle className="w-4 h-4 text-rose-500" />, isCount: true },
             ].map((s, i) => (
-              <div key={i} className={`${s.bg} rounded-lg p-3`}>
+              <div key={i} className={`${s.bg} rounded-md p-3`}>
                 <div className="flex items-center gap-1.5 mb-1">
                   {s.icon}
                   <span className="text-[10px] font-bold text-slate-500 uppercase">{s.label}</span>
@@ -271,10 +271,10 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               placeholder="Tìm khách hàng, hợp đồng, số hóa đơn..."
               value={search}
               onChange={(e) => onChangeSearch(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 text-xs bg-white border border-slate-200 rounded-lg outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all"
+              className="w-full pl-9 pr-4 py-2.5 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 transition-all"
             />
           </div>
-          <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 overflow-x-auto">
+          <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-md p-1 overflow-x-auto">
             {([
               { key: 'all', label: 'Tất cả' },
               { key: 'fully_paid', label: '✅ Đủ' },
@@ -285,7 +285,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               <button
                 key={f.key}
                 onClick={() => onChangeFilter(f.key)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   filter === f.key ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -311,7 +311,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 <div className="p-4 flex flex-col md:flex-row md:items-center gap-4">
                   <div className="flex items-start gap-3 flex-1">
                     <div
-                      className={`w-10 h-10 rounded-lg flex items-center justify-center text-[11px] font-extrabold shrink-0 ${record.avatarBg}`}
+                      className={`w-10 h-10 rounded-md flex items-center justify-center text-[11px] font-extrabold shrink-0 ${record.avatarBg}`}
                     >
                       {record.avatarText.substring(0, 2).toUpperCase()}
                     </div>
@@ -370,7 +370,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       onClick={() => onOpenDetail(record)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       Chi tiết
@@ -378,7 +378,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     {record.status !== 'fully_paid' && (
                       <button
                         onClick={() => onOpenAddPayment(record)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition-colors cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md shadow-sm transition-colors cursor-pointer"
                       >
                         <ArrowDownLeft className="w-3.5 h-3.5" />
                         Ghi nhận TT
@@ -449,13 +449,13 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               </div>
               <button
                 onClick={onCloseDetail}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4 text-slate-600" />
               </button>
             </div>
             <div className="overflow-y-auto flex-1 p-5 space-y-4">
-              <div className="bg-slate-50 rounded-lg p-4 grid grid-cols-2 gap-3 text-xs">
+              <div className="bg-slate-50 rounded-md p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 {[
                   { label: 'Hóa đơn số', value: selectedReconcile.invoiceNo },
                   { label: 'Mã hợp đồng', value: selectedReconcile.contractCode },
@@ -470,7 +470,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {[
                   { label: 'Tổng HĐ', v: selectedReconcile.totalValue, cls: 'text-slate-800', bg: 'bg-slate-50' },
                   { label: 'Đã thu', v: getPaidTotal(selectedReconcile), cls: 'text-emerald-700', bg: 'bg-emerald-50' },
@@ -481,7 +481,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     bg: getRemaining(selectedReconcile) > 0 ? 'bg-amber-50' : 'bg-emerald-50',
                   },
                 ].map((s, i) => (
-                  <div key={i} className={`${s.bg} rounded-lg p-3 text-center`}>
+                  <div key={i} className={`${s.bg} rounded-md p-3 text-center`}>
                     <p className="text-[10px] text-slate-500 font-medium">{s.label}</p>
                     <p className={`text-sm font-extrabold mt-0.5 ${s.cls}`}>{s.v.toLocaleString('vi-VN')} đ</p>
                   </div>
@@ -505,7 +505,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                   )}
                 </div>
                 {selectedReconcile.payments.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-lg">
+                  <div className="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-md">
                     Chưa có lần thanh toán nào được ghi nhận
                   </div>
                 ) : (
@@ -513,7 +513,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     {selectedReconcile.payments.map((p, idx) => (
                       <div
                         key={p.id}
-                        className="flex items-start justify-between gap-3 p-3 bg-slate-50 rounded-lg border border-slate-100"
+                        className="flex items-start justify-between gap-3 p-3 bg-slate-50 rounded-md border border-slate-100"
                       >
                         <div className="flex items-start gap-3">
                           <div className="w-6 h-6 rounded-md bg-slate-200 text-slate-600 flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
@@ -547,7 +547,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                         </div>
                         <button
                           onClick={() => onToggleVerify(selectedReconcile.id, p.id)}
-                          className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          className={`shrink-0 flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer ${
                             p.verified
                               ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
                               : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
@@ -569,7 +569,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 )}
               </div>
               {selectedReconcile.note && (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800">
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-800">
                   <strong>Ghi chú:</strong> {selectedReconcile.note}
                 </div>
               )}
@@ -577,7 +577,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
             <div className="p-4 border-t border-slate-100 flex justify-end">
               <button
                 onClick={onCloseDetail}
-                className="px-5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="px-5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
               >
                 Đóng
               </button>
@@ -602,13 +602,13 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               </div>
               <button
                 onClick={onCloseAddPayment}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4 text-slate-600" />
               </button>
             </div>
             <div className="p-5 space-y-4">
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 flex items-center justify-between">
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-800 flex items-center justify-between">
                 <span>Còn phải thu:</span>
                 <strong className="text-sm">{getRemaining(selectedReconcile).toLocaleString('vi-VN')} đ</strong>
               </div>
@@ -624,7 +624,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     value={newPayment.amount}
                     onChange={(e) => onChangeNewPayment((p) => ({ ...p, amount: e.target.value }))}
                     placeholder="VD: 5000000"
-                    className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 font-bold"
+                    className="w-full pl-9 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-md outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 font-bold"
                   />
                 </div>
               </div>
@@ -642,7 +642,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                       key={opt.v}
                       type="button"
                       onClick={() => onChangeNewPayment((p) => ({ ...p, method: opt.v }))}
-                      className={`flex flex-col items-center gap-1 p-2.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                      className={`flex flex-col items-center gap-1 p-2.5 rounded-md text-xs font-semibold border transition-all cursor-pointer ${
                         newPayment.method === opt.v
                           ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
                           : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
@@ -663,7 +663,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                   value={newPayment.referenceNo}
                   onChange={(e) => onChangeNewPayment((p) => ({ ...p, referenceNo: e.target.value }))}
                   placeholder="VD: FT26112345678 hoặc PC-2026-055"
-                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-md outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
                 />
               </div>
               <div>
@@ -675,21 +675,21 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                   value={newPayment.note}
                   onChange={(e) => onChangeNewPayment((p) => ({ ...p, note: e.target.value }))}
                   placeholder="VD: Thanh toán đợt 2 theo điều khoản HĐ"
-                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+                  className="w-full px-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-md outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
                 />
               </div>
             </div>
             <div className="p-4 border-t border-slate-100 flex gap-2.5">
               <button
                 onClick={onCloseAddPayment}
-                className="flex-1 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="flex-1 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 onClick={onAddPayment}
                 disabled={!newPayment.amount || Number(newPayment.amount) <= 0}
-                className="flex-1 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors shadow-sm shadow-emerald-600/30 cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-md transition-colors shadow-sm shadow-emerald-600/30 cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 Ghi nhận & Đối chiếu

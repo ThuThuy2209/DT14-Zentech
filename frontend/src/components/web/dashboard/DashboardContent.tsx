@@ -145,8 +145,8 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
 
       <div className="hidden md:block space-y-6">
         {/* Header Dashboard */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+        <div className="dashboard-header">
+          <div className="min-w-0">
             <div className="text-xs font-semibold text-slate-400 mb-1">
               Tổng quan / <span className="text-slate-600">Bảng điều khiển</span>
             </div>
@@ -160,12 +160,12 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-3 relative">
+          <div className="dashboard-header-actions">
             <button
               type="button"
               onClick={onRefresh}
               disabled={isLoading}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
               title="Làm mới số liệu"
             >
               <RefreshCw
@@ -174,20 +174,20 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               <span>Làm mới</span>
             </button>
 
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => onToggleCalendar(!showCalendar)}
-                className={`flex items-center gap-2 px-3.5 py-2 border rounded-lg text-xs font-semibold shadow-xs transition-all cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-2 border rounded-md text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap ${
                   showCalendar
                     ? 'bg-blue-50 border-blue-500 text-blue-700 ring-2 ring-blue-500/10'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                 <span>{selectedPeriod}</span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 ml-1 transition-transform duration-200 ${
+                  className={`w-3.5 h-3.5 text-slate-400 ml-1 shrink-0 transition-transform duration-200 ${
                     showCalendar ? 'rotate-180 text-blue-600' : ''
                   }`}
                 />
@@ -196,19 +196,19 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               {showCalendar && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => onToggleCalendar(false)} />
-                  <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-slate-200 rounded-lg p-5 shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-150 space-y-4">
-                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-lg text-[11px] font-semibold text-slate-600 text-center">
+                  <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-32px)] bg-white border border-slate-200 rounded-lg p-4 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150 space-y-4">
+                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-md text-[11px] font-semibold text-slate-600 text-center">
                       <button
                         type="button"
                         onClick={onSelectToday}
-                        className="py-1 px-2 rounded-lg hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all cursor-pointer"
+                        className="py-1 px-2 rounded hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all cursor-pointer"
                       >
                         Hôm nay
                       </button>
                       <button
                         type="button"
                         onClick={onSelectCurrentMonth}
-                        className={`py-1 px-2 rounded-lg transition-all cursor-pointer ${
+                        className={`py-1 px-2 rounded transition-all cursor-pointer ${
                           viewMonth === currentMonth && viewYear === currentYear
                             ? 'bg-white text-blue-600 shadow-2xs font-bold'
                             : 'hover:bg-white hover:text-blue-600'
@@ -219,7 +219,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                       <button
                         type="button"
                         onClick={onSelectCurrentQuarter}
-                        className="py-1 px-2 rounded-lg hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all cursor-pointer"
+                        className="py-1 px-2 rounded hover:bg-white hover:text-blue-600 hover:shadow-2xs transition-all cursor-pointer"
                       >
                         Quý {getQuarter(viewMonth)}
                       </button>
@@ -230,7 +230,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                         <button
                           type="button"
                           onClick={onPrevMonth}
-                          className="p-1 rounded-md border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="p-1 rounded border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
                           title="Tháng trước"
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
@@ -241,13 +241,13 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                         <button
                           type="button"
                           onClick={onNextMonth}
-                          className="p-1 rounded-md border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                          className="p-1 rounded border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
                           title="Tháng sau"
                         >
                           <ChevronRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                         Tài khóa Q{getQuarter(viewMonth)}
                       </span>
                     </div>
@@ -287,9 +287,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                                 onChangePeriod(`Ngày ${day}/${viewMonth}/${viewYear}`);
                                 onToggleCalendar(false);
                               }}
-                              className={`h-8 w-8 mx-auto rounded-lg flex flex-col items-center justify-center font-semibold relative transition-all cursor-pointer ${
+                              className={`h-8 w-8 mx-auto rounded flex flex-col items-center justify-center font-semibold relative transition-all cursor-pointer ${
                                 isSelected
-                                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30 font-bold scale-105'
+                                  ? 'bg-blue-600 text-white shadow-sm font-bold'
                                   : isToday
                                     ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200'
                                     : 'text-slate-700 hover:bg-slate-100'
@@ -344,7 +344,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                         onToggleCalendar(false);
                         onNavigate?.('tax-calendar');
                       }}
-                      className="w-full py-2 bg-slate-50 hover:bg-blue-50 text-blue-700 border border-slate-200 hover:border-blue-300 rounded-lg text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full py-2 bg-slate-50 hover:bg-blue-50 text-blue-700 border border-slate-200 hover:border-blue-300 rounded-md text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <span>📅</span>
                       <span>Mở Lịch Nghĩa Vụ Thuế Chi Tiết →</span>
@@ -358,7 +358,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               type="button"
               disabled={isExportingReport}
               onClick={() => (onExportReport ? onExportReport() : onNavigate?.('reports'))}
-              className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />
               <span>{isExportingReport ? 'Đang xuất...' : 'Xuất báo cáo'}</span>
@@ -388,7 +388,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             <button
               type="button"
               onClick={() => onNavigate?.(pendingAiCount > 0 ? 'invoices' : 'tax-calendar')}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors cursor-pointer shrink-0"
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors cursor-pointer shrink-0"
             >
               Xử lý ngay ({pendingAiCount > 0 ? pendingAiCount : upcomingLegal.length})
             </button>
@@ -396,7 +396,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         )}
 
         {/* 4 KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="dashboard-kpi-grid">
           <div
             onClick={() => onNavigate?.('contracts')}
             className="dashboard-kpi-card dashboard-kpi-card--blue bg-white p-5 rounded-lg border border-slate-200 shadow-sm cursor-pointer"
@@ -501,9 +501,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         />
 
         {/* Nội dung 2 cột */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="dashboard-bottom-grid">
           {/* Cột trái: Việc AI đề xuất cần phê duyệt */}
-          <div className="lg:col-span-7 space-y-6">
+          <div className="dashboard-bottom-main space-y-6">
             <div className="bg-white rounded-lg border border-slate-200/80 shadow-sm overflow-hidden">
               <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
                 <div>
@@ -515,7 +515,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                     duyệt.
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-100 shrink-0">
+                <span className="px-2.5 py-1 rounded text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-100 shrink-0">
                   {pendingAiCount} chờ duyệt
                 </span>
               </div>
@@ -530,7 +530,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                       >
                         <div className="flex items-start gap-3">
                           <div
-                            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                            className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${
                               inv.duplicateStatus === 'DUPLICATE'
                                 ? 'bg-rose-50 text-rose-500'
                                 : 'bg-blue-50 text-blue-600'
@@ -577,7 +577,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                           <button
                             type="button"
                             onClick={() => onNavigate?.('invoices')}
-                            className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold rounded-lg shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+                            className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-semibold rounded-md shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
                           >
                             Kiểm tra &amp; Duyệt
                           </button>
@@ -605,7 +605,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                           className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                         >
                           <div className="flex items-start gap-3">
-                            <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                            <div className="w-9 h-9 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                               <Mail className="w-4 h-4" />
                             </div>
                             <div>
@@ -626,7 +626,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                             <button
                               type="button"
                               onClick={() => onNavigate?.(targetTab)}
-                              className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-sm transition-all cursor-pointer"
+                              className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md shadow-sm transition-all cursor-pointer"
                             >
                               {apr.approvalType === 'DEBT_REMINDER'
                                 ? 'Duyệt gửi email'
@@ -668,7 +668,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           </div>
 
           {/* Cột phải: Lịch nghĩa vụ pháp lý + Tuân thủ thuế OPC */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="dashboard-bottom-side space-y-6">
             <div className="bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900">Lịch nghĩa vụ pháp lý sắp tới</h2>
@@ -687,7 +687,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                     <div
                       key={item.id}
                       onClick={() => onNavigate?.('tax-calendar')}
-                      className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100 transition-colors"
+                      className="flex items-center justify-between gap-3 p-3 rounded-md bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100 transition-colors"
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-900 truncate">{item.obligation?.obligationName || item.periodName}</p>
@@ -718,7 +718,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
 
             <div className="bg-white rounded-lg border border-slate-200/80 p-4 shadow-sm flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
@@ -728,7 +728,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                 Đồng bộ CQT
               </span>
