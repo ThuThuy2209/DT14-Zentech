@@ -2,6 +2,50 @@
 .app-layout-shell {
   min-height: 100vh;
   background-color: #f8fafc;
+  max-width: 100%;
+}
+
+.app-main-content {
+  padding: 12px 12px 88px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-main-inner {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+@media (min-width: 576px) {
+  .app-main-content {
+    padding: 16px 16px 88px;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-main-content {
+    padding: 18px 20px 28px;
+  }
+}
+
+@media (min-width: 992px) {
+  .app-main-content {
+    padding: 20px 24px 32px;
+  }
+}
+
+@media (min-width: 1198px) {
+  .app-main-content {
+    padding: 24px 28px 32px;
+  }
+}
+
+@media (min-width: 1300px) {
+  .app-main-content {
+    padding: 28px 32px 36px;
+  }
 }
 
 .app-scroll-reload-btn {
@@ -16,7 +60,7 @@
   background-color: #2563eb;
   color: #ffffff;
   border: 1px solid #1d4ed8;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
@@ -43,9 +87,11 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .app-scroll-reload-btn {
-    right: 16px;
+    right: 12px;
     bottom: 76px;
+    padding: 8px 12px;
+    font-size: 11px;
   }
 }

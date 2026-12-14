@@ -321,8 +321,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           onDeleteNotification={handleDeleteNotification}
         />
 
-        <main ref={mainRef} className="flex-1 p-4 md:p-8 pb-24 md:pb-8 overflow-y-auto">
-          <div key={`${activeTab}-${pageRefreshKey}`}>
+        <main ref={mainRef} className="app-main-content flex-1 overflow-y-auto">
+          <div key={`${activeTab}-${pageRefreshKey}`} className="app-main-inner">
             {children({ activeTab, setActiveTab })}
           </div>
         </main>

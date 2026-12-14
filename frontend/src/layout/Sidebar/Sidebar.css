@@ -1,6 +1,26 @@
 /* src/layout/Sidebar/Sidebar.css */
 .layout-sidebar {
+  width: 212px;
+  flex-shrink: 0;
   transition: width 0.2s ease;
+}
+
+@media (min-width: 992px) {
+  .layout-sidebar {
+    width: 232px;
+  }
+}
+
+@media (min-width: 1198px) {
+  .layout-sidebar {
+    width: 248px;
+  }
+}
+
+@media (min-width: 1300px) {
+  .layout-sidebar {
+    width: 256px;
+  }
 }
 
 .sidebar-nav-scroll {

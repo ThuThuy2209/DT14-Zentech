@@ -183,7 +183,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="layout-sidebar hidden md:flex w-64 bg-white border-r border-slate-200 flex-col justify-between h-screen sticky top-0 z-30 select-none">
+      <aside className="layout-sidebar hidden md:flex bg-white border-r border-slate-200 flex-col justify-between h-screen sticky top-0 z-30 select-none">
         <div className="flex flex-col flex-1 min-h-0">
           {/* Header Logo + Nút Thu gọn / Mở rộng tất cả nhóm */}
           <div className="p-4 flex items-center justify-between gap-2 border-b border-slate-100">
@@ -192,7 +192,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               onClick={handleToggleAllGroups}
-              className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 rounded-md transition-colors cursor-pointer shrink-0 flex items-center gap-1"
+              className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 rounded transition-colors cursor-pointer shrink-0 flex items-center gap-1"
               title={areAllGroupsCollapsed ? 'Mở rộng tất cả nhóm' : 'Thu gọn tất cả nhóm'}
             >
               <span>{areAllGroupsCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
@@ -232,7 +232,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             key={item.id}
                             type="button"
                             onClick={() => setActiveTab(item.id)}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-[13px] font-medium transition-all cursor-pointer ${
+                            className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-medium transition-all cursor-pointer ${
                               isActive
                                 ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30'
                                 : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
@@ -249,7 +249,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                             {typeof resolvedBadge === 'number' && resolvedBadge > 0 && (
                               <span
-                                className={`ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-md leading-none ${getBadgeClass(
+                                className={`ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded leading-none ${getBadgeClass(
                                   item.badgeVariant,
                                   isActive
                                 )}`}
@@ -283,7 +283,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setShowLogoutMenu(false);
                   onOpenProfile();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-md transition-colors cursor-pointer text-left"
               >
                 <User className="w-4 h-4 text-slate-400" />
                 <span>Xem hồ sơ cá nhân</span>
@@ -295,7 +295,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setShowLogoutMenu(false);
                   setActiveTab('settings');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-md transition-colors cursor-pointer text-left"
               >
                 <Settings className="w-4 h-4 text-slate-400" />
                 <span>Cài đặt hệ thống</span>
@@ -309,7 +309,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setShowLogoutMenu(false);
                   setShowLogoutConfirmModal(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer text-left"
               >
                 <LogOut className="w-4 h-4 text-rose-500" />
                 <span>Đăng xuất tài khoản</span>
@@ -317,7 +317,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
 
-          <div className="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 transition-colors group">
+          <div className="flex items-center justify-between p-2 rounded-md hover:bg-slate-50 transition-colors group">
             <div
               onClick={onOpenProfile}
               className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
@@ -340,7 +340,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 e.stopPropagation();
                 setShowLogoutMenu((prev) => !prev);
               }}
-              className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              className={`p-1.5 rounded-md transition-all cursor-pointer ${
                 showLogoutMenu
                   ? 'bg-rose-100 text-rose-600 ring-2 ring-rose-200'
                   : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50/80'
@@ -356,7 +356,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {showLogoutConfirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white rounded-lg max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95">
-            <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center mx-auto mb-4 border border-rose-100">
+            <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-md flex items-center justify-center mx-auto mb-4 border border-rose-100">
               <LogOut className="w-6 h-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900 mb-1.5">Xác nhận đăng xuất</h3>
@@ -369,14 +369,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={() => setShowLogoutConfirmModal(false)}
-                className="flex-1 px-4 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                className="flex-1 px-4 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
                 onClick={handleConfirmLogout}
-                className="flex-1 px-4 py-2.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-lg transition-colors shadow-sm shadow-rose-600/30 cursor-pointer"
+                className="flex-1 px-4 py-2.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-md transition-colors shadow-sm shadow-rose-600/30 cursor-pointer"
               >
                 Đăng xuất ngay
               </button>

@@ -75,7 +75,7 @@
 .mtb-icon-btn {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 4px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   display: flex;
@@ -256,7 +256,7 @@
   padding: 12px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -314,7 +314,7 @@
   padding: 9px;
   background-color: #f1f5f9;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #334155;
   font-size: 12px;
   font-weight: 700;
