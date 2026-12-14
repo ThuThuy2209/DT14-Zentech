@@ -21,6 +21,7 @@ import type {
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
 import { Button, Toast } from '../../common';
+import { ReportsCharts } from './ReportsCharts';
 import './ReportsContent.css';
 
 interface ReportsContentProps {
@@ -283,6 +284,8 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             </div>
           </div>
 
+          <ReportsCharts activeTab="OVERVIEW" data={data} isLoading={isLoading} />
+
           <div className="rep-card">
             <div className="rep-card-head">
               <h2 className="rep-card-title">Chi tiết Tổng hợp Toàn hệ thống</h2>
@@ -345,6 +348,11 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             )}
           </div>
         </>
+      )}
+
+      {/* Biểu đồ trực quan theo từng nhóm báo cáo */}
+      {activeTab !== 'OVERVIEW' && (
+        <ReportsCharts activeTab={activeTab} data={data} isLoading={isLoading} />
       )}
 
       {/* TAB 2: INVOICES */}
