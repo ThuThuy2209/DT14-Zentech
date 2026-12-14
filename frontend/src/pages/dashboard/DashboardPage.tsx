@@ -17,7 +17,11 @@ import { getLegalObligationPeriods, type LegalObligationPeriodData } from '../..
 import { getReceivableSummary } from '../../services/receivableService';
 import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import { getCompany } from '../../services/authService';
-import { exportReportExcel } from '../../services/reportService';
+import {
+  exportReportExcel,
+  getOverviewReport,
+  type OverviewReportData,
+} from '../../services/reportService';
 import { Toast } from '../../components/common';
 import { useToast } from '../../hooks';
 import {
@@ -68,6 +72,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [totalContractsCount, setTotalContractsCount] = useState<number>(0);
   const [totalCustomersCount, setTotalCustomersCount] = useState<number>(0);
   const [legalPeriods, setLegalPeriods] = useState<LegalObligationPeriodData[]>([]);
+  const [overviewReport, setOverviewReport] = useState<OverviewReportData | null>(null);
 
   const cachedCompany =
     typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('company') || '{}') : {};
@@ -91,6 +96,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         receivableRes,
         approvalRes,
         companyRes,
+        overviewRes,
       ] = await Promise.allSettled([
         getBankAccounts(),
         getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 10 }),
@@ -101,6 +107,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         getReceivableSummary(),
         getApprovals({ status: 'PENDING', page: 1, limit: 5 }),
         getCompany(),
+        getOverviewReport(),
       ]);
 
       if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
@@ -160,6 +167,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         if (comp.representative) setRepresentativeName(comp.representative);
         if (comp.companyName) setCompanyName(comp.companyName);
         localStorage.setItem('company', JSON.stringify(comp));
+      }
+
+      if (
+        overviewRes.status === 'fulfilled' &&
+        overviewRes.value.success &&
+        overviewRes.value.data
+      ) {
+        setOverviewReport(overviewRes.value.data);
       }
     } finally {
       setIsLoading(false);
@@ -273,6 +288,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
         totalCustomersCount={totalCustomersCount}
         expenseStats={expenseStats}
         legalPeriods={legalPeriods}
+        overviewReport={overviewReport}
       />
     </>
   );

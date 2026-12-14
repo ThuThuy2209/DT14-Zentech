@@ -19,9 +19,11 @@ import type { BankAccountItem, ExpenseStatistics } from '../../../services/finan
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import type { LegalObligationPeriodData } from '../../../services/legalService';
 import type { ApprovalRequestItem } from '../../../services/approvalService';
+import type { OverviewReportData } from '../../../services/reportService';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate, getDaysRemainingText, getQuarter } from '../../../utils/dateVn';
 import { MobileDashboardView } from '../../mobile/MobileDashboardView/MobileDashboardView';
+import { DashboardCharts } from './DashboardCharts';
 import './DashboardContent.css';
 
 interface DashboardContentProps {
@@ -64,6 +66,7 @@ interface DashboardContentProps {
   totalCustomersCount: number;
   expenseStats: ExpenseStatistics | null;
   legalPeriods: LegalObligationPeriodData[];
+  overviewReport?: OverviewReportData | null;
 }
 
 export const DashboardContent: React.FC<DashboardContentProps> = ({
@@ -106,13 +109,12 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   totalCustomersCount,
   expenseStats,
   legalPeriods,
+  overviewReport = null,
 }) => {
   const realPendingTotal =
     needsReviewInvoices.length + (pendingApprovalsCount || pendingApprovals.length);
   const pendingAiCount = realPendingTotal;
   const hasRealHitlItems = needsReviewInvoices.length > 0 || pendingApprovals.length > 0;
-  const totalExp = expenseStats?.totalAmount || 0;
-  const categoryItems = expenseStats?.categoryBreakdown || [];
   const upcomingLegal = legalPeriods.filter((p) => p.computedStatus !== 'COMPLETED').slice(0, 3);
   const nearestLegal = upcomingLegal[0];
 
@@ -488,6 +490,16 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           </div>
         </div>
 
+        {/* Biểu đồ trực quan Tài chính & Chi phí */}
+        <DashboardCharts
+          currentYear={currentYear}
+          totalRevenue={totalRevenue}
+          totalOverdueDebt={totalOverdueDebt}
+          expenseStats={expenseStats}
+          overviewReport={overviewReport}
+          onNavigate={onNavigate}
+        />
+
         {/* Nội dung 2 cột */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Cột trái: Việc AI đề xuất cần phê duyệt */}
@@ -653,94 +665,10 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                 </button>
               </div>
             </div>
-
-            <div className="bg-white rounded-lg border border-slate-200/80 p-4 shadow-sm flex items-center justify-between">
-              <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900">Tuân thủ thuế &amp; Pháp lý OPC</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Tất cả hóa đơn và hợp đồng đã được ký số VNPT SmartCA Sandbox hợp lệ.
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Đồng bộ 100% CQT
-              </span>
-            </div>
           </div>
 
-          {/* Cột phải: Cơ cấu chi phí + Lịch nghĩa vụ pháp lý */}
+          {/* Cột phải: Lịch nghĩa vụ pháp lý + Tuân thủ thuế OPC */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Cơ cấu chi phí năm {currentYear}
-                </h2>
-                <span className="text-sm font-extrabold text-slate-900">
-                  {formatVND(totalExp)}
-                </span>
-              </div>
-
-              {categoryItems.length > 0 && totalExp > 0 ? (
-                <>
-                  <div className="w-full h-2.5 rounded-md bg-slate-100 mt-4 flex overflow-hidden">
-                    {categoryItems.map((cat, idx) => {
-                      const colors = ['bg-blue-600', 'bg-amber-600', 'bg-emerald-500', 'bg-purple-600'];
-                      const pct = Math.round((cat.amount / totalExp) * 100);
-                      return (
-                        <div
-                          key={cat.category}
-                          style={{ width: `${pct}%` }}
-                          className={colors[idx % colors.length]}
-                          title={`${cat.category}: ${pct}%`}
-                        />
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 space-y-2.5 text-xs">
-                    {categoryItems.map((cat, idx) => {
-                      const dots = ['bg-blue-600', 'bg-amber-600', 'bg-emerald-500', 'bg-purple-600'];
-                      const pct = Math.round((cat.amount / totalExp) * 100);
-                      return (
-                        <div key={cat.category} className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className={`w-2.5 h-2.5 rounded-sm ${dots[idx % dots.length]}`} />
-                            <span className="text-slate-600">{cat.category}</span>
-                          </div>
-                          <div className="text-right">
-                            <span className="font-semibold text-slate-900">
-                              {formatVND(cat.amount)}
-                            </span>
-                            <span className="text-[11px] text-slate-400 ml-1.5">({pct}%)</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              ) : (
-                <div className="mt-4 p-5 rounded-md bg-slate-50 border border-dashed border-slate-200 text-center">
-                  <p className="text-xs font-medium text-slate-500">
-                    Chưa có khoản chi phí nào ghi nhận trong năm {currentYear}.
-                  </p>
-                </div>
-              )}
-
-              <div className="mt-4 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.('expenses')}
-                  className="text-blue-600 hover:text-blue-700 font-semibold text-xs flex items-center gap-1 cursor-pointer"
-                >
-                  Xem chi tiết sổ chi phí <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
             <div className="bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-slate-900">Lịch nghĩa vụ pháp lý sắp tới</h2>
@@ -786,6 +714,24 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   </div>
                 )}
               </div>
+            </div>
+
+            <div className="bg-white rounded-lg border border-slate-200/80 p-4 shadow-sm flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-slate-900">Tuân thủ thuế &amp; Pháp lý OPC</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Hóa đơn &amp; hợp đồng ký số chuẩn hóa theo quy định.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                Đồng bộ CQT
+              </span>
             </div>
           </div>
         </div>
