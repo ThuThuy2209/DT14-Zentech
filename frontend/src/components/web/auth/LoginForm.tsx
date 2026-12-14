@@ -49,7 +49,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
 
       <main className="flex-1 flex items-center justify-center my-8">
         <div className="login-card w-full max-w-md bg-white/80 p-8 sm:p-10 rounded-lg border border-slate-200/80 shadow-2xl shadow-blue-500/5 transition-all">
-          <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mx-auto mb-6 shadow-sm border border-blue-100/50">
+          <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-md flex items-center justify-center mx-auto mb-6 shadow-sm border border-blue-100/50">
             <Lock className="w-6 h-6 stroke-[2.2]" />
           </div>
 
@@ -63,7 +63,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           </div>
 
           {errorMessage && (
-            <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2.5 text-xs text-rose-700 animate-in fade-in">
+            <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-md flex items-center gap-2.5 text-xs text-rose-700 animate-in fade-in">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <div className="flex-1 font-medium">{errorMessage}</div>
             </div>
@@ -84,7 +84,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   value={email}
                   onChange={(e) => onChangeEmail(e.target.value)}
                   placeholder="admin hoặc ketoan@minhsoftware.example"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-sm text-slate-800 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-sm text-slate-800 rounded-md border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
                 />
               </div>
             </div>
@@ -103,7 +103,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   value={password}
                   onChange={(e) => onChangePassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-11 py-3 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-sm text-slate-800 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                  className="w-full pl-10 pr-11 py-3 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-sm text-slate-800 rounded-md border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
                 />
                 <button
                   type="button"
@@ -130,7 +130,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold rounded-lg shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none mt-2"
+              className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold rounded-md shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none mt-2"
             >
               {isLoading ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
