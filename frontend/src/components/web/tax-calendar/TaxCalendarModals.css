@@ -51,7 +51,7 @@
 
 .tcm-icon-badge {
   padding: 8px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -101,7 +101,7 @@
   padding: 16px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -142,7 +142,7 @@
   padding: 8px 10px;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   color: #1e293b;
@@ -209,7 +209,7 @@
 .tcm-table-wrap {
   overflow-x: auto;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .tcm-table-wrap--scroll {
@@ -310,7 +310,7 @@
   padding: 16px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -369,7 +369,7 @@
   padding: 12px;
   background-color: #eff6ff;
   border: 1px solid #bfdbfe;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 11px;
   color: #1e40af;
 }
@@ -397,7 +397,7 @@
 
 .tcm-btn {
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   border: none;

@@ -112,7 +112,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   border: 1px solid transparent;
@@ -170,7 +170,7 @@
   gap: 24px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1198px) {
   .profile-grid {
     grid-template-columns: 8fr 4fr;
   }
@@ -220,7 +220,7 @@
   gap: 16px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .profile-fields-2col {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -229,7 +229,7 @@
 .profile-field-box {
   background-color: #f8fafc;
   padding: 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #f1f5f9;
 }
 
@@ -292,7 +292,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #f8fafc;
   border: 1px solid #f1f5f9;
 }
@@ -306,7 +306,7 @@
 .profile-security-icon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -414,7 +414,7 @@
 .profile-hitl-box {
   background: linear-gradient(135deg, #eff6ff, #eef2ff);
   border: 1px solid #bfdbfe;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -526,7 +526,7 @@
   padding: 10px;
   background-color: #f8fafc;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: #0f172a;
   outline: none;

@@ -33,7 +33,7 @@
 .logs-icon-box {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #eff6ff;
   color: #2563eb;
   display: flex;
@@ -68,7 +68,13 @@
   gap: 10px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 576px) {
+  .logs-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1198px) {
   .logs-filters {
     grid-template-columns: 2fr 1fr 1fr 1fr;
   }
@@ -81,7 +87,7 @@
   color: #1e293b;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   outline: none;
 }
 
@@ -94,7 +100,7 @@
   padding: 10px 14px;
   background-color: #fff1f2;
   border: 1px solid #fecdd3;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: #be123c;
 }
@@ -197,7 +203,7 @@
   padding: 10px 12px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -218,7 +224,7 @@
   padding: 12px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #1e293b;
   line-height: 1.5;
 }

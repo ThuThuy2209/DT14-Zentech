@@ -124,8 +124,14 @@
 
 .svc-form-grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
+}
+
+@media (min-width: 576px) {
+  .svc-form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .svc-label {
@@ -141,7 +147,7 @@
   padding: 8px 12px;
   font-size: 13px;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #0f172a;
   outline: none;
 }

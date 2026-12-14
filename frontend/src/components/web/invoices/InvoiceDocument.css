@@ -27,7 +27,7 @@
 .inv-doc-logo {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #1d4ed8;
   color: #ffffff;
   font-weight: 800;
@@ -218,7 +218,7 @@
 .inv-doc-sign-box {
   margin-top: 16px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #ecfdf5;
   border: 1px solid #a7f3d0;
   font-size: 12px;

@@ -33,7 +33,7 @@
 .st-title-icon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #dbeafe;
   color: #2563eb;
   display: flex;
@@ -67,7 +67,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -129,7 +129,7 @@
 .st-tabs {
   background-color: rgba(241, 245, 249, 0.8);
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -143,7 +143,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 20px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
   color: #475569;
@@ -213,7 +213,7 @@
 .st-panel-icon {
   width: 40px;
   height: 40px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -273,7 +273,7 @@
   gap: 16px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .st-grid-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -349,7 +349,7 @@
   padding: 10px 16px 10px 36px;
   background-color: #f8fafc;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 14px;
   font-weight: 500;
   color: #0f172a;
@@ -405,7 +405,7 @@
 .st-hitl-box {
   background-color: rgba(239, 246, 255, 0.6);
   border: 1px solid #bfdbfe;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
   display: flex;
   align-items: center;
@@ -422,7 +422,7 @@
 .st-hitl-icon {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #2563eb;
   color: #ffffff;
   display: flex;
@@ -518,7 +518,13 @@
   gap: 20px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
+  .st-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1198px) {
   .st-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -527,7 +533,7 @@
 .st-rule-card {
   background-color: rgba(248, 250, 252, 0.8);
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -550,7 +556,7 @@
   gap: 8px;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 6px 12px;
   box-shadow: 0 1px 1px rgba(15, 23, 42, 0.03);
 }
@@ -572,7 +578,7 @@
   width: 100%;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 600;
@@ -598,7 +604,7 @@
 .st-sandbox-banner {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 24px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   display: flex;
@@ -632,7 +638,7 @@
 .st-sandbox-card {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   display: flex;
@@ -750,7 +756,7 @@
   justify-content: space-between;
   background-color: #ffffff;
   border: 1px solid #ddd6fe;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 6px 10px;
   box-shadow: 0 1px 1px rgba(15, 23, 42, 0.03);
 }
@@ -787,7 +793,7 @@
 .st-token-card {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 20px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   display: flex;
@@ -812,7 +818,7 @@
 .st-token-icon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #f1f5f9;
   color: #334155;
   display: flex;
@@ -849,7 +855,7 @@
   color: #94a3b8;
   background-color: #f1f5f9;
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #e2e8f0;
   user-select: none;
 }
@@ -861,7 +867,7 @@
   color: #334155;
   background-color: #f1f5f9;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }

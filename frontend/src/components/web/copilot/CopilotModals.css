@@ -63,7 +63,7 @@
 .cpm-header-icon {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -104,7 +104,7 @@
   padding: 4px;
   font-size: 18px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
   transition: color 0.15s ease;
 }
@@ -122,7 +122,7 @@
   font-weight: 700;
   color: #ffffff;
   background-color: #2563eb;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -158,7 +158,7 @@
   padding: 8px 16px 8px 36px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: #1e293b;
   outline: none;
@@ -192,7 +192,7 @@
 
 .cpm-history-item {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid transparent;
   display: flex;
   align-items: flex-start;
@@ -277,7 +277,7 @@
   font-weight: 600;
   color: #2563eb;
   background-color: #eff6ff;
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -288,7 +288,7 @@
 .cpm-trash-btn {
   padding: 4px;
   color: #94a3b8;
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -354,7 +354,7 @@
   padding: 12px;
   background-color: rgba(239, 246, 255, 0.7);
   border: 1px solid #bfdbfe;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: #1e3a8a;
   line-height: 1.6;
@@ -367,7 +367,7 @@
   padding: 14px;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   transition: border-color 0.15s ease;
 }
 
@@ -384,7 +384,7 @@
 .cpm-toggle-icon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -444,7 +444,7 @@
   padding: 10px;
   background-color: #f8fafc;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   color: #1e293b;
@@ -460,7 +460,7 @@
   padding: 14px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -503,13 +503,20 @@
 
 .cpm-std-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 576px) {
+  .cpm-std-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 
 .cpm-std-card {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #e2e8f0;
   background-color: #ffffff;
   color: #475569;
@@ -537,7 +544,7 @@
   padding: 10px;
   background-color: #ecfdf5;
   border: 1px solid #a7f3d0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #065f46;
   font-size: 12px;
   font-weight: 700;
@@ -578,7 +585,7 @@
   padding: 6px 12px;
   font-size: 12px;
   color: #e11d48;
-  border-radius: 8px;
+  border-radius: 6px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -607,7 +614,7 @@
   color: #334155;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -620,7 +627,7 @@
   font-size: 12px;
   font-weight: 600;
   color: #475569;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -634,7 +641,7 @@
   font-weight: 700;
   color: #ffffff;
   background-color: #2563eb;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
@@ -653,12 +660,19 @@
 
 .cpm-email-meta {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: 1fr;
+  gap: 10px;
   background-color: #f8fafc;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #e2e8f0;
+}
+
+@media (min-width: 576px) {
+  .cpm-email-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
 }
 
 .cpm-email-meta-label {
@@ -683,7 +697,7 @@
   padding: 8px 12px;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #1e293b;
   font-weight: 500;
   outline: none;
@@ -694,7 +708,7 @@
   padding: 12px;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #1e293b;
   line-height: 1.6;
   outline: none;
@@ -704,7 +718,7 @@
   padding: 12px;
   background-color: #eff6ff;
   border: 1px solid #bfdbfe;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 11px;
   color: #1e40af;
   display: flex;

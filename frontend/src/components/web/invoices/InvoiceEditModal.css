@@ -39,7 +39,7 @@
 .inv-modal-icon-box {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #eff6ff;
   color: #2563eb;
   display: flex;
@@ -65,7 +65,7 @@
   background: transparent;
   color: #94a3b8;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -83,8 +83,14 @@
 
 .inv-modal-grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
+}
+
+@media (min-width: 576px) {
+  .inv-modal-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .inv-modal-label {
@@ -104,7 +110,7 @@
   padding: 8px 14px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   color: #0f172a;
@@ -130,7 +136,7 @@
 }
 
 .inv-modal-btn {
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   cursor: pointer;
   display: inline-flex;
