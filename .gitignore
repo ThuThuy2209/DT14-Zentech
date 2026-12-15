@@ -70,5 +70,10 @@ skills-lock.json
 backend/uploads/documents/*
 !backend/uploads/documents/.gitkeep
 
+# Database backups (chứa dữ liệu tài chính, tuyệt đối không commit lên Git)
+backups/
+*.dump
+*.sql.gz
+
 dist
 *.tsbuildinfo
