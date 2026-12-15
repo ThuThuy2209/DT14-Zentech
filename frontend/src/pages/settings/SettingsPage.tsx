@@ -14,7 +14,12 @@ import {
   getActivityLogs,
   type ActivityLogItem,
 } from '../../services/activityLogService';
-import { getCompany, updateCompany } from '../../services/authService';
+import {
+  getCompany,
+  getSystemConfig,
+  updateCompany,
+  type SystemConfigData,
+} from '../../services/authService';
 import { getBankAccounts } from '../../services/financeService';
 import type {
   ServiceFormState,
@@ -22,7 +27,7 @@ import type {
   SettingsTab,
 } from './settings.types';
 import { SettingsContent } from '../../components/web/settings/SettingsContent';
-import { notifyError, notifySuccess } from '../../utils/notify';
+import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 
 const INITIAL_SERVICE_FORM: ServiceFormState = {
   serviceName: '',
@@ -48,6 +53,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
   const [vatRate, setVatRate] = useState('10% (Dịch vụ & Sản phẩm CNTT)');
   const [reconcileFrequency, setReconcileFrequency] = useState('Hàng ngày lúc 08:00 sáng');
   const [companyName, setCompanyName] = useState('');
+  const [taxCode, setTaxCode] = useState('');
   const [representative, setRepresentative] = useState('');
   const [position, setPosition] = useState('Giám đốc');
   const [phone, setPhone] = useState('');
@@ -55,25 +61,56 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
   const [email, setEmail] = useState('');
   const [bankAccount, setBankAccount] = useState('');
   const [isSavingCompany, setIsSavingCompany] = useState(false);
+  const [systemConfig, setSystemConfig] = useState<SystemConfigData | null>(null);
+  const [isLoadingSystemConfig, setIsLoadingSystemConfig] = useState(false);
+
+  const loadSystemConfig = useCallback(async (notifyResult = false) => {
+    setIsLoadingSystemConfig(true);
+    try {
+      const res = await getSystemConfig();
+      if (res.success && res.data) {
+        setSystemConfig(res.data);
+        if (notifyResult) {
+          void notifySuccess(
+            `Hệ thống ${res.data.systemName} v${res.data.version} (Năm tài chính ${res.data.fiscalYear}) đang hoạt động ổn định!`
+          );
+        }
+      } else if (notifyResult) {
+        void notifyError(res.message || 'Không thể kiểm tra cấu hình hệ thống.');
+      }
+    } catch {
+      if (notifyResult) {
+        void notifyError('Không thể kết nối máy chủ để kiểm tra cấu hình.');
+      }
+    } finally {
+      setIsLoadingSystemConfig(false);
+    }
+  }, []);
 
   useEffect(() => {
-    void Promise.allSettled([getCompany(), getBankAccounts()]).then(([compRes, bankRes]) => {
-      if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
-        const c = compRes.value.data;
-        setCompanyName(c.companyName || '');
-        setRepresentative(c.representative || '');
-        setPhone(c.phone || '');
-        setAddress(c.address || '');
-        setEmail(c.email || '');
-        localStorage.setItem('company', JSON.stringify(c));
-      }
-      if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
-        const firstAcc = bankRes.value.data.items?.[0];
-        if (firstAcc) {
-          setBankAccount(`${firstAcc.accountNumber} - ${firstAcc.bankName}`);
+    void Promise.allSettled([getCompany(), getBankAccounts(), getSystemConfig()]).then(
+      ([compRes, bankRes, sysRes]) => {
+        if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
+          const c = compRes.value.data;
+          setCompanyName(c.companyName || '');
+          setTaxCode(c.taxCode || '');
+          setRepresentative(c.representative || '');
+          setPhone(c.phone || '');
+          setAddress(c.address || '');
+          setEmail(c.email || '');
+          localStorage.setItem('company', JSON.stringify(c));
+        }
+        if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
+          const firstAcc = bankRes.value.data.items?.[0];
+          if (firstAcc) {
+            setBankAccount(`${firstAcc.accountNumber} - ${firstAcc.bankName}`);
+          }
+        }
+        if (sysRes.status === 'fulfilled' && sysRes.value.success && sysRes.value.data) {
+          setSystemConfig(sysRes.value.data);
         }
       }
-    });
+    );
   }, []);
 
   const handleSaveCompany = async () => {
@@ -118,9 +155,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
   const [priceEditTarget, setPriceEditTarget] = useState<CatalogServiceItem | null>(null);
   const [quickPriceValue, setQuickPriceValue] = useState('');
   const [isSubmittingPrice, setIsSubmittingPrice] = useState(false);
-
-  const [deleteTarget, setDeleteTarget] = useState<CatalogServiceItem | null>(null);
-  const [isDeletingService, setIsDeletingService] = useState(false);
 
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
@@ -341,22 +375,28 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
     }
   };
 
-  const handleConfirmDeleteService = async () => {
-    if (!deleteTarget) return;
-    setIsDeletingService(true);
+  const handleDeleteService = async (item: CatalogServiceItem) => {
+    const usedInQuotes = (item._count?.quotationItems ?? 0) > 0;
+    const ok = await confirmAction({
+      title: `Xóa dịch vụ "${item.serviceName}"?`,
+      text: usedInQuotes
+        ? 'Dịch vụ này đã dùng trong báo giá, hệ thống sẽ tự động chuyển sang trạng thái Ngừng kinh doanh.'
+        : 'Dịch vụ này sẽ bị xóa khỏi danh mục chuẩn của hệ thống.',
+      confirmText: 'Xác nhận xóa',
+      isDanger: true,
+    });
+    if (!ok) return;
+
     try {
-      const res = await deleteCatalogService(deleteTarget.id);
+      const res = await deleteCatalogService(item.id);
       if (res.success) {
-        setDeleteTarget(null);
         showToast(res.message || 'Đã xóa dịch vụ thành công!');
-        fetchServices();
+        void fetchServices();
       } else {
         void notifyError(res.message || 'Xóa dịch vụ thất bại');
       }
     } catch {
       void notifyError('Lỗi kết nối khi xóa dịch vụ!');
-    } finally {
-      setIsDeletingService(false);
     }
   };
 
@@ -374,6 +414,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
       setReconcileFrequency={setReconcileFrequency}
       companyName={companyName}
       setCompanyName={setCompanyName}
+      taxCode={taxCode}
       representative={representative}
       setRepresentative={setRepresentative}
       position={position}
@@ -388,7 +429,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
       setBankAccount={setBankAccount}
       isSavingCompany={isSavingCompany}
       onSaveCompany={handleSaveCompany}
-      toastMessage={null}
+      systemConfig={systemConfig}
+      isLoadingSystemConfig={isLoadingSystemConfig}
+      onReloadSystemConfig={() => void loadSystemConfig(true)}
       onShowToast={showToast}
       onCopyToClipboard={copyToClipboard}
       servicesTabProps={{
@@ -433,11 +476,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         onSubmitQuickPrice: handleSubmitQuickPrice,
         isSubmittingPrice: isSubmittingPrice,
         onToggleStatus: handleToggleServiceStatus,
-        deleteTarget,
-        onOpenDelete: setDeleteTarget,
-        onCloseDelete: () => setDeleteTarget(null),
-        onConfirmDelete: handleConfirmDeleteService,
-        isDeleting: isDeletingService,
+        onDeleteService: (item) => void handleDeleteService(item),
       }}
       logsTabProps={{
         logs,

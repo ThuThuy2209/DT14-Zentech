@@ -14,12 +14,12 @@ import {
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
 import type { ServiceFormState, ServiceStatusFilter } from '../../../pages/settings/settings.types';
 import { formatVND } from '../../../utils/format';
-import { Button, Modal } from '../../common';
+import { Button, LoadingState, Modal } from '../../common';
 import './ServicesManagerTab.css';
 
 const UNIT_PRESETS = ['Gói', 'Tháng', 'Năm', 'Giờ', 'Ngày', 'Lần', 'Dự án'];
 
-interface ServicesManagerTabProps {
+export interface ServicesManagerTabProps {
   services: CatalogServiceItem[];
   isLoading: boolean;
   errorMessage: string | null;
@@ -56,13 +56,9 @@ interface ServicesManagerTabProps {
   onSubmitQuickPrice: (e: React.FormEvent) => void;
   isSubmittingPrice: boolean;
 
-  // Toggle status & Delete modal
+  // Toggle status & Delete (SweetAlert2 confirm)
   onToggleStatus: (item: CatalogServiceItem) => void;
-  deleteTarget: CatalogServiceItem | null;
-  onOpenDelete: (item: CatalogServiceItem) => void;
-  onCloseDelete: () => void;
-  onConfirmDelete: () => void;
-  isDeleting: boolean;
+  onDeleteService: (item: CatalogServiceItem) => void;
 }
 
 export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
@@ -98,11 +94,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
   onSubmitQuickPrice,
   isSubmittingPrice,
   onToggleStatus,
-  deleteTarget,
-  onOpenDelete,
-  onCloseDelete,
-  onConfirmDelete,
-  isDeleting,
+  onDeleteService,
 }) => {
   return (
     <div className="svc-mgr-card">
@@ -209,8 +201,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="svc-mgr-state-cell">
-                    <RefreshCw className="w-5 h-5 animate-spin text-[#197a42] mx-auto mb-2" />
-                    <span>Đang tải danh mục dịch vụ...</span>
+                    <LoadingState message="Đang tải danh mục dịch vụ..." />
                   </td>
                 </tr>
               ) : services.length === 0 ? (
@@ -284,7 +275,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onOpenDelete(item)}
+                            onClick={() => onDeleteService(item)}
                             className="svc-mgr-icon-action svc-mgr-icon-action--delete"
                             title="Xóa dịch vụ"
                           >
@@ -432,8 +423,8 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
               }
               className="svc-mgr-input svc-mgr-input--semibold"
             >
-              <option value="ACTIVE">Đang kinh doanh (ACTIVE)</option>
-              <option value="INACTIVE">Ngừng kinh doanh (INACTIVE)</option>
+              <option value="ACTIVE">Đang kinh doanh</option>
+              <option value="INACTIVE">Ngừng kinh doanh</option>
             </select>
           </div>
 
@@ -487,36 +478,6 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
             </Button>
           </div>
         </form>
-      </Modal>
-
-      {/* Modal Xác nhận Xóa */}
-      <Modal
-        isOpen={Boolean(deleteTarget)}
-        onClose={onCloseDelete}
-        title="Xác nhận xóa dịch vụ"
-        subtitle={deleteTarget ? `Dịch vụ #${deleteTarget.id}` : undefined}
-        maxWidthClass="max-w-md"
-      >
-        <div className="svc-mgr-delete-body">
-          <p className="svc-mgr-delete-text">
-            Bạn có chắc chắn muốn xóa dịch vụ{' '}
-            <strong>&quot;{deleteTarget?.serviceName}&quot;</strong>?
-            {deleteTarget && (deleteTarget._count?.quotationItems ?? 0) > 0 && (
-              <span className="svc-mgr-delete-warn">
-                Dịch vụ này đã từng được sử dụng trong báo giá, hệ thống sẽ tự động chuyển sang
-                trạng thái Ngừng kinh doanh (xóa mềm).
-              </span>
-            )}
-          </p>
-          <div className="svc-mgr-modal-footer">
-            <Button variant="secondary" onClick={onCloseDelete}>
-              Hủy bỏ
-            </Button>
-            <Button variant="danger" onClick={onConfirmDelete} isLoading={isDeleting}>
-              {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa'}
-            </Button>
-          </div>
-        </div>
       </Modal>
     </div>
   );

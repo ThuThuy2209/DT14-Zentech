@@ -77,7 +77,8 @@
 .profile-tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  white-space: nowrap;
   padding: 2px 12px;
   border-radius: 6px;
   font-size: 12px;
@@ -92,9 +93,9 @@
 }
 
 .profile-tag--violet {
-  background-color: #f5f3ff;
-  color: #6d28d9;
-  border-color: #ddd6fe;
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
 }
 
 .profile-banner-actions {
@@ -167,7 +168,7 @@
   gap: 24px;
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .profile-grid {
     grid-template-columns: 8fr 4fr;
   }
@@ -356,6 +357,9 @@
 }
 
 .profile-kpi-tag {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
   color: #197a42;

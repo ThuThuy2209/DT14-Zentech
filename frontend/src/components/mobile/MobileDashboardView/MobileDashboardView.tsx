@@ -19,6 +19,7 @@ import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import type { LegalObligationPeriodData } from '../../../services/legalService';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
+import { LoadingState } from '../../common';
 import './MobileDashboardView.css';
 
 interface MobileDashboardViewProps {
@@ -123,12 +124,16 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
             type="button"
             onClick={() => onNavigate?.('copilot')}
             className="mdv-ai-btn"
-            title="Mở Trợ lý AI"
+            title="Mở Trợ lý OPC"
           >
             <Zap className="w-4 h-4" />
           </button>
         </div>
       </div>
+
+      {isLoading && totalRevenue === 0 && totalBankBalance === 0 && (
+        <LoadingState variant="inline" message="Đang đồng bộ số liệu doanh nghiệp..." />
+      )}
 
       <div className="mdv-kpi-section">
         <div className="mdv-section-head">

@@ -51,6 +51,9 @@
 }
 
 .mtb-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 9px;
   font-weight: 800;
   padding: 2px 6px;
@@ -132,6 +135,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   padding: 4px 10px;
   border-radius: 6px;
   flex-shrink: 0;
@@ -168,7 +172,7 @@
   padding: 12px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .mtb-modal-overlay {
     align-items: center;
   }

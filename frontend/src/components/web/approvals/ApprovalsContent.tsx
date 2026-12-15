@@ -5,18 +5,18 @@ import {
   CheckCircle2,
   Eye,
   Mail,
+  Pencil,
   RefreshCw,
   Search,
   Send,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { Button, Modal, Toast } from '../../common';
+import { Button, LoadingState, Modal } from '../../common';
 import type {
   ApprovalEmailLogItem,
   ApprovalRequestItem,
 } from '../../../services/approvalService';
-import type { ToastState } from '../../../hooks';
 import type {
   ApprovalsMainTab,
   ApprovalStatusFilter,
@@ -31,7 +31,6 @@ interface ApprovalsContentProps {
   onNavigate?: (tab: string) => void;
   mainTab: ApprovalsMainTab;
   onChangeMainTab: (tab: ApprovalsMainTab) => void;
-  toast: ToastState | null;
 
   approvals: ApprovalRequestItem[];
   pendingCount: number;
@@ -52,6 +51,14 @@ interface ApprovalsContentProps {
   detailTarget: ApprovalRequestItem | null;
   onOpenDetail: (item: ApprovalRequestItem) => void;
   onCloseDetail: () => void;
+
+  editTarget: ApprovalRequestItem | null;
+  editForm: { title: string; content: string };
+  isUpdatingApproval: boolean;
+  onOpenEdit: (item: ApprovalRequestItem) => void;
+  onCloseEdit: () => void;
+  onChangeEditForm: (form: { title: string; content: string }) => void;
+  onSubmitEdit: (e: React.FormEvent) => void;
 
   rejectTarget: ApprovalRequestItem | null;
   rejectionReason: string;
@@ -130,7 +137,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   onNavigate,
   mainTab,
   onChangeMainTab,
-  toast,
   approvals,
   pendingCount,
   totalApprovals,
@@ -150,6 +156,13 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   detailTarget,
   onOpenDetail,
   onCloseDetail,
+  editTarget,
+  editForm,
+  isUpdatingApproval,
+  onOpenEdit,
+  onCloseEdit,
+  onChangeEditForm,
+  onSubmitEdit,
   rejectTarget,
   rejectionReason,
   isRejecting,
@@ -187,8 +200,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
 
   return (
     <div className="apr-page">
-      {toast && <Toast message={toast.message} type={toast.type} />}
-
       <div className="apr-header">
         <div>
           <div className="apr-breadcrumb">
@@ -316,7 +327,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                 {isLoadingApprovals ? (
                   <tr>
                     <td colSpan={6} className="apr-empty">
-                      Đang tải danh sách yêu cầu phê duyệt...
+                      <LoadingState message="Đang tải danh sách yêu cầu phê duyệt..." />
                     </td>
                   </tr>
                 ) : approvals.length === 0 ? (
@@ -361,6 +372,18 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                               <Eye className="w-3.5 h-3.5" />
                               <span>Xem</span>
                             </button>
+
+                            {(isPending || isApproved) && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenEdit(item)}
+                                className="apr-btn-xs"
+                                title="Chỉnh sửa bản nháp phê duyệt"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Sửa</span>
+                              </button>
+                            )}
 
                             {isPending && (
                               <>
@@ -488,7 +511,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                 {isLoadingLogs ? (
                   <tr>
                     <td colSpan={7} className="apr-empty">
-                      Đang tải nhật ký gửi email...
+                      <LoadingState message="Đang tải nhật ký gửi email..." />
                     </td>
                   </tr>
                 ) : emailLogs.length === 0 ? (
@@ -588,6 +611,48 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             </Button>
           </div>
         </div>
+      </Modal>
+
+      {/* Modal chỉnh sửa bản nháp phê duyệt */}
+      <Modal
+        isOpen={!!editTarget}
+        onClose={onCloseEdit}
+        title="Chỉnh sửa bản nháp yêu cầu phê duyệt"
+        subtitle={
+          editTarget?.status === 'APPROVED'
+            ? 'Lưu ý: Chỉnh sửa nội dung sau khi duyệt sẽ tự động chuyển trạng thái về Chờ phê duyệt lại.'
+            : editTarget?.title
+        }
+      >
+        <form onSubmit={onSubmitEdit} className="apr-modal-form">
+          <div>
+            <label className="apr-field-label">Tiêu đề yêu cầu *</label>
+            <input
+              type="text"
+              required
+              value={editForm.title}
+              onChange={(e) => onChangeEditForm({ ...editForm, title: e.target.value })}
+              className="apr-input"
+            />
+          </div>
+          <div>
+            <label className="apr-field-label">Nội dung chi tiết</label>
+            <textarea
+              rows={5}
+              value={editForm.content}
+              onChange={(e) => onChangeEditForm({ ...editForm, content: e.target.value })}
+              className="apr-textarea"
+            />
+          </div>
+          <div className="apr-modal-footer">
+            <Button variant="secondary" onClick={onCloseEdit}>
+              Hủy bỏ
+            </Button>
+            <Button type="submit" variant="primary" isLoading={isUpdatingApproval}>
+              {isUpdatingApproval ? 'Đang lưu...' : 'Lưu thay đổi'}
+            </Button>
+          </div>
+        </form>
       </Modal>
 
       {/* Modal nhập lý do từ chối */}

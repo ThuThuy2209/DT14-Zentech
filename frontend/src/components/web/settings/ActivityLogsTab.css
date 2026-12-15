@@ -74,7 +74,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .logs-filters {
     grid-template-columns: 2fr 1fr 1fr 1fr;
   }
@@ -141,7 +141,9 @@
 }
 
 .logs-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 6px;
   font-size: 10px;
@@ -155,6 +157,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   color: #475569;
+  white-space: nowrap;
 }
 
 .logs-desc {

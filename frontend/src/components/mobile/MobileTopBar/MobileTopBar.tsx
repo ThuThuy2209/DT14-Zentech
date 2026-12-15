@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { BrandLogo, UserAvatar } from '../../common';
+import { BrandLogo, LoadingState, UserAvatar } from '../../common';
 import type { NotificationItemData } from '../../../services/notificationService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
 import './MobileTopBar.css';
@@ -136,7 +136,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
 
             <div className="mtb-notif-list">
               {notifLoading ? (
-                <div className="mtb-notif-empty">Đang tải thông báo...</div>
+                <LoadingState variant="inline" message="Đang tải thông báo..." />
               ) : notifications.length === 0 ? (
                 <div className="mtb-notif-empty">
                   Chưa có thông báo nào. Nhấn <strong>Đồng bộ</strong> để quét cảnh báo mới.

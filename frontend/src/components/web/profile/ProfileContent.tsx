@@ -1,6 +1,17 @@
 // src/components/web/profile/ProfileContent.tsx
 import React from 'react';
-import { Toast, UserAvatar } from '../../common';
+import {
+  BadgeCheck,
+  Check,
+  FileText,
+  KeyRound,
+  Monitor,
+  Pencil,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { LoadingState, UserAvatar } from '../../common';
 import './ProfileContent.css';
 
 interface ProfileContentProps {
@@ -16,8 +27,8 @@ interface ProfileContentProps {
   setEmail: (v: string) => void;
   address: string;
   setAddress: (v: string) => void;
-  isLoading: boolean;
-  toastMsg: string | null;
+  isInitialLoading: boolean;
+  isSubmitting: boolean;
   showEditModal: boolean;
   setShowEditModal: (v: boolean) => void;
   showPasswordModal: boolean;
@@ -48,8 +59,8 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
   setEmail,
   address,
   setAddress,
-  isLoading,
-  toastMsg,
+  isInitialLoading,
+  isSubmitting,
   showEditModal,
   setShowEditModal,
   showPasswordModal,
@@ -66,10 +77,18 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
   onChangePassword,
   onLogout,
 }) => {
+  if (isInitialLoading) {
+    return (
+      <div className="profile-page">
+        <div className="profile-card">
+          <LoadingState message="Đang tải hồ sơ doanh nghiệp..." />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="profile-page">
-      <Toast message={toastMsg} />
-
       {/* 1. Header Banner Thông Tin Cá Nhân */}
       <div className="profile-card profile-banner">
         <div className="profile-identity">
@@ -78,15 +97,14 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
           <div>
             <div className="profile-name-row">
               <h1 className="profile-name">{fullName}</h1>
-              {isLoading && <span className="profile-sync-tag">(Đang đồng bộ...)</span>}
             </div>
             <p className="profile-role-text">Chủ sở hữu &amp; Giám đốc tại {companyName}</p>
 
             <div className="profile-tags">
-              <span className="profile-tag profile-tag--blue">● Chủ doanh nghiệp một người (OPC)</span>
+              <span className="profile-tag profile-tag--blue">Chủ doanh nghiệp một thành viên (OPC)</span>
               <span className="profile-tag profile-tag--violet">
-                <span>✨</span>
-                <span>Trợ lý AI Copilot đang kích hoạt</span>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Hệ thống OPC SmartOffice đang hoạt động</span>
               </span>
             </div>
           </div>
@@ -94,12 +112,12 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
 
         <div className="profile-banner-actions">
           <button type="button" onClick={() => setShowEditModal(true)} className="profile-btn profile-btn--secondary">
-            <span>📝</span>
+            <Pencil className="w-3.5 h-3.5" />
             <span>Chỉnh sửa thông tin</span>
           </button>
 
           <button type="button" onClick={() => setShowLicenseModal(true)} className="profile-btn profile-btn--primary">
-            <span>📄</span>
+            <FileText className="w-3.5 h-3.5" />
             <span>Xem giấy phép ĐKKD điện tử</span>
           </button>
         </div>
@@ -112,10 +130,10 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
           <div className="profile-card profile-card--stack">
             <div className="profile-section-head">
               <div className="profile-section-title-group">
-                <span>🪪</span>
+                <BadgeCheck className="w-4 h-4 text-[#197a42]" />
                 <h2 className="profile-section-title">Thông tin cá nhân &amp; Người đại diện pháp luật</h2>
               </div>
-              <span className="profile-badge-emerald">✓ Đã xác thực thông tin</span>
+              <span className="profile-badge-emerald">Đã xác thực thông tin</span>
             </div>
 
             <div className="profile-fields-2col">
@@ -134,7 +152,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 <label className="profile-field-label">SỐ CCCD / MÃ ĐỊNH DANH CÁ NHÂN</label>
                 <div className="profile-field-value profile-field-value--mono">07909500****</div>
               </div>
-              <span className="profile-badge-emerald">● Đã xác thực điện tử qua VNeID</span>
+              <span className="profile-badge-emerald">Đã xác thực điện tử qua VNeID</span>
             </div>
 
             <div className="profile-fields-2col">
@@ -166,14 +184,16 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
           <div className="profile-card profile-card--stack">
             <div className="profile-section-head">
               <div className="profile-section-title-group">
-                <span>🛡️</span>
+                <ShieldCheck className="w-4 h-4 text-[#197a42]" />
                 <h2 className="profile-section-title">Bảo mật &amp; Phê duyệt tài chính</h2>
               </div>
             </div>
 
             <div className="profile-security-item">
               <div className="profile-security-left">
-                <span className="profile-security-icon profile-security-icon--slate">•••</span>
+                <span className="profile-security-icon profile-security-icon--slate">
+                  <KeyRound className="w-4 h-4" />
+                </span>
                 <div>
                   <h4 className="profile-security-title">Mật khẩu tài khoản quản trị</h4>
                   <p className="profile-security-sub">Đổi mật khẩu định kỳ để bảo vệ tài khoản</p>
@@ -190,13 +210,15 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
 
             <div className="profile-security-item">
               <div className="profile-security-left">
-                <span className="profile-security-icon profile-security-icon--blue">💻</span>
+                <span className="profile-security-icon profile-security-icon--blue">
+                  <Monitor className="w-4 h-4" />
+                </span>
                 <div>
                   <div className="profile-company-row">
                     <h4 className="profile-security-title">Phiên làm việc hiện tại</h4>
-                    <span className="profile-badge-emerald">● Đang hoạt động</span>
+                    <span className="profile-badge-emerald">Đang hoạt động</span>
                   </div>
-                  <p className="profile-security-sub">Xác thực qua JWT Token • TP. Hồ Chí Minh</p>
+                  <p className="profile-security-sub">Phiên đăng nhập bảo mật • TP. Hồ Chí Minh</p>
                 </div>
               </div>
               <button type="button" onClick={onLogout} className="profile-btn profile-btn--danger">
@@ -211,10 +233,10 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
           <div className="profile-card profile-card--stack">
             <div className="profile-kpi-head">
               <span className="profile-kpi-label">CHỈ SỐ NĂNG SUẤT OPC</span>
-              <span className="profile-kpi-tag">Mục tiêu BRD</span>
+              <span className="profile-kpi-tag">Hiệu quả vận hành</span>
             </div>
             <div>
-              <p className="profile-role-text">Thời gian dôi dư nhờ Trợ lý AI</p>
+              <p className="profile-role-text">Thời gian tiết kiệm nhờ tự động hóa</p>
               <div className="profile-kpi-number-row">
                 <span className="profile-kpi-big">2.8</span>
                 <span className="profile-kpi-unit">Ngày</span>
@@ -236,22 +258,22 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             </div>
             <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs">
               <div className="flex items-center space-x-1.5 text-emerald-700 font-bold text-[11px]">
-                <span>✔</span>
-                <span>Đạt tiêu chuẩn kiểm định KPI01 SoloTech</span>
+                <Check className="w-3.5 h-3.5" />
+                <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
               </div>
               <p className="profile-hitl-desc">
-                AI tự động bóc tách hoá đơn GTGT, tính nháp bảng kê thuế tạm tính và chủ động soạn thảo email nhắc nợ định kỳ.
+                Hệ thống tự động bóc tách hóa đơn GTGT, tính nháp bảng kê thuế tạm tính và soạn thảo email nhắc nợ định kỳ.
               </p>
             </div>
           </div>
 
           <div className="profile-hitl-box">
             <div className="profile-hitl-title">
-              <span>🛡️</span>
-              <span>Cơ chế Human-in-the-loop (HITL)</span>
+              <ShieldCheck className="w-4 h-4 text-[#197a42]" />
+              <span>Quy trình kiểm soát &amp; phê duyệt bắt buộc</span>
             </div>
             <p className="profile-hitl-desc">
-              100% quyết định pháp lý và giao dịch tài chính đều qua tay Giám đốc Minh duyệt. Cơ chế AI chỉ hỗ trợ tổng hợp, bảo đảm an toàn pháp lý cao nhất cho chủ doanh nghiệp một người.
+              100% quyết định pháp lý và giao dịch tài chính đều qua bước duyệt của chủ doanh nghiệp ({fullName}), bảo đảm an toàn pháp lý cao nhất cho doanh nghiệp một thành viên.
             </p>
           </div>
         </div>
@@ -267,7 +289,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 <p className="profile-modal-sub">Cập nhật thông tin hiển thị trên chứng từ và hóa đơn</p>
               </div>
               <button type="button" onClick={() => setShowEditModal(false)} className="profile-modal-close">
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="profile-form-stack">
@@ -307,8 +329,8 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <button type="button" onClick={() => setShowEditModal(false)} className="profile-btn profile-btn--ghost">
                 Hủy bỏ
               </button>
-              <button type="button" disabled={isLoading} onClick={onUpdateCompany} className="profile-btn profile-btn--primary">
-                {isLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
+              <button type="button" disabled={isSubmitting} onClick={onUpdateCompany} className="profile-btn profile-btn--primary">
+                {isSubmitting ? 'Đang lưu...' : 'Lưu thay đổi'}
               </button>
             </div>
           </div>
@@ -322,7 +344,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             <div className="profile-modal-head">
               <h3 className="profile-modal-title">Đổi mật khẩu tài khoản quản trị</h3>
               <button type="button" onClick={() => setShowPasswordModal(false)} className="profile-modal-close">
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="profile-form-stack">
@@ -361,8 +383,8 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <button type="button" onClick={() => setShowPasswordModal(false)} className="profile-btn profile-btn--ghost">
                 Hủy bỏ
               </button>
-              <button type="button" disabled={isLoading} onClick={onChangePassword} className="profile-btn profile-btn--primary">
-                {isLoading ? 'Đang xử lý...' : 'Cập nhật mật khẩu'}
+              <button type="button" disabled={isSubmitting} onClick={onChangePassword} className="profile-btn profile-btn--primary">
+                {isSubmitting ? 'Đang xử lý...' : 'Cập nhật mật khẩu'}
               </button>
             </div>
           </div>
@@ -387,7 +409,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <p><strong>Ngành nghề chính:</strong> Lập trình máy vi tính, dịch vụ tư vấn CNTT (Mã ngành: 6201)</p>
             </div>
             <div className="profile-modal-footer profile-modal-footer--between">
-              <span className="profile-valid-note">✔ Bản sao điện tử hợp lệ từ Cổng Dịch vụ công Quốc gia</span>
+              <span className="profile-valid-note">Bản sao điện tử hợp lệ từ Cổng Dịch vụ công Quốc gia</span>
               <button type="button" onClick={() => setShowLicenseModal(false)} className="profile-btn profile-btn--primary">
                 Đóng
               </button>
