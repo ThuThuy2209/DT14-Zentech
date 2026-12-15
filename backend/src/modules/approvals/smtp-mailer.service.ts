@@ -134,11 +134,13 @@ export class SmtpMailerService {
     const connectHost = await this.resolveIpv4Host(config.host);
 
     /*
-    Nếu khác nhau connectHost !== config.host -> đúng
-    trình gửi mail kết nối thẳng tới cái IP kia và kt chỉ SSL có được cấp cho cái IP "142.250.4.108" hay không
-    Thực tế, Google chỉ cấp chứng chỉ cho tên miền "https://gmail.com", không cấp cho IP thô
-    --> tls: thuộc cơ chế Server Name Indication(chỉ định) -> thông báo cho mail biết tên miền gốc sử dụng vì 1 địa chỉ ip có nhiều dịch vụ khác nhau
-    */
+     * Cấu hình kết nối tới Gmail của thư viện Nodemailer:
+     * - Khi kết nối bằng IP thô, thư viện sẽ kiểm tra chứng chỉ SSL của server Google có khớp với IP thô không.
+     * - Thực tế, Google chỉ cấp chứng chỉ SSL cho tên miền "https://gmail.com" (không cấp cho IP thô) -> thư viện sẽ báo lỗi.
+     * - Cấu hình tls.servername (cơ chế SNI - Server Name Indication) giúp thư viện báo cho server Google biết
+     *   tên miền gốc đang gọi tới là "https://gmail.com" thay vì IP thô, từ đó lấy đúng chứng chỉ SSL để xác thực.
+     */
+
     const transporter = createTransport({
       host: connectHost,
       port: config.port,

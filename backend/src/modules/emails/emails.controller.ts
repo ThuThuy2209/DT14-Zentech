@@ -1,0 +1,214 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import type { Response } from 'express';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { EmailsService } from './emails.service.js';
+import { ConnectEmailAccountDto } from './dto/connect-email-account.dto.js';
+import {
+  FilterEmailMessageDto,
+  SyncEmailDto,
+  UpdateEmailCategoryDto,
+} from './dto/filter-email.dto.js';
+
+@ApiTags('Emails')
+@Controller('emails')
+export class EmailsController {
+  constructor(private readonly service: EmailsService) {}
+
+  @ApiOperation({
+    summary: 'Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (IMAP)',
+    description:
+      'Có thể bỏ trống emailAddress/password (hoặc gửi {}) để dùng tài khoản mặc định trong .env, hoặc bỏ trống password khi cập nhật tài khoản đã lưu để giữ lại mật khẩu cũ.',
+  })
+  @Post('accounts')
+  @HttpCode(HttpStatus.CREATED)
+  async connectAccount(
+    @Body() dto: ConnectEmailAccountDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.connectAccount(dto, user?.id);
+    return {
+      success: true,
+      message: data.connected
+        ? 'Kết nối tài khoản email thành công'
+        : `Đã lưu cấu hình nhưng kết nối IMAP thất bại: ${data.errorMessage}`,
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Lấy danh sách tài khoản email đã kết nối' })
+  @Get('accounts')
+  async findAllAccounts() {
+    const data = await this.service.findAllAccounts();
+    return {
+      success: true,
+      message: 'Lấy danh sách tài khoản email thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Kiểm tra kết nối IMAP của tài khoản email' })
+  @Post('accounts/:id/test-connection')
+  @HttpCode(HttpStatus.OK)
+  async testConnection(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.testConnection(id, user?.id);
+    return {
+      success: true,
+      message: 'Kết nối tài khoản email hoạt động bình thường',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Đồng bộ email mới và tệp đính kèm từ hộp thư IMAP' })
+  @Post('accounts/:id/sync')
+  @HttpCode(HttpStatus.OK)
+  async syncAccount(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: SyncEmailDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.syncAccount(id, dto, user?.id);
+    return {
+      success: true,
+      message: `Đồng bộ thành công ${data.newlySyncedCount} email mới`,
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Ngắt kết nối tài khoản email và xóa mật khẩu đã lưu' })
+  @Post('accounts/:id/disconnect')
+  @HttpCode(HttpStatus.OK)
+  async disconnectAccount(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.disconnectAccount(id, user?.id);
+    return {
+      success: true,
+      message: 'Ngắt kết nối tài khoản email thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Xóa tài khoản email (khi chưa có email đồng bộ)',
+  })
+  @Delete('accounts/:id')
+  async removeAccount(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.removeAccount(id, user?.id);
+    return {
+      success: true,
+      message: 'Xóa tài khoản email thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Tra cứu danh sách email đã đồng bộ (lọc phân loại, đính kèm, từ khóa, ngày nhận)',
+  })
+  @Get('messages')
+  async findAllMessages(@Query() query: FilterEmailMessageDto) {
+    const data = await this.service.findAllMessages(query);
+    return {
+      success: true,
+      message: 'Lấy danh sách email đã đồng bộ thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Xem chi tiết nội dung email và danh sách tệp đính kèm' })
+  @Get('messages/:id')
+  async findOneMessage(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.service.findOneMessage(id);
+    return {
+      success: true,
+      message: 'Lấy chi tiết email thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Cập nhật phân loại của email (INVOICE, CUSTOMER, CONTRACT, OTHER)' })
+  @Patch('messages/:id/category')
+  async updateCategory(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateEmailCategoryDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.updateCategory(id, dto, user?.id);
+    return {
+      success: true,
+      message: 'Cập nhật phân loại email thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Tải xuống tệp đính kèm từ email' })
+  @Get('attachments/:attachmentId/download')
+  async downloadAttachment(
+    @Param('attachmentId', ParseIntPipe) attachmentId: number,
+    @Res() res: Response,
+  ) {
+    const { absPath, fileName } =
+      await this.service.getAttachmentForDownload(attachmentId);
+    res.download(absPath, fileName);
+  }
+
+  @ApiOperation({
+    summary: 'Lưu tệp đính kèm email vào kho Tài liệu (documents) gắn liên kết email nguồn',
+  })
+  @Post('attachments/:attachmentId/save-document')
+  @HttpCode(HttpStatus.CREATED)
+  async saveAttachmentAsDocument(
+    @Param('attachmentId', ParseIntPipe) attachmentId: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.saveAttachmentAsDocument(
+      attachmentId,
+      user?.id,
+    );
+    return {
+      success: true,
+      message: 'Lưu tệp đính kèm vào kho tài liệu thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Đẩy tệp đính kèm hóa đơn từ email sang OCR tạo Hóa đơn đầu vào (FR-20)',
+  })
+  @Post('attachments/:attachmentId/import-invoice')
+  @HttpCode(HttpStatus.CREATED)
+  async importAttachmentAsInvoice(
+    @Param('attachmentId', ParseIntPipe) attachmentId: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.importAttachmentAsInvoice(
+      attachmentId,
+      user?.id,
+    );
+    return {
+      success: true,
+      message: 'Tiếp nhận và bóc tách hóa đơn từ email thành công',
+      data,
+    };
+  }
+}

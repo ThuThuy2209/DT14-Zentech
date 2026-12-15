@@ -19,6 +19,7 @@ import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module
 import { DocumentsModule } from './modules/documents/documents.module.js';
 import { ApprovalsModule } from './modules/approvals/approvals.module.js';
 import { DashboardReportsModule } from './modules/dashboard-reports/dashboard-reports.module.js';
+import { EmailsModule } from './modules/emails/emails.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
@@ -63,6 +64,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     DocumentsModule,
     ApprovalsModule,
     DashboardReportsModule,
+    EmailsModule,
     PrismaModule,
   ],
   controllers: [AppController],
