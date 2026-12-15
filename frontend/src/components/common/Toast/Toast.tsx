@@ -17,7 +17,7 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'success' }) => {
     type === 'error'
       ? 'bg-rose-600 text-white'
       : type === 'info'
-        ? 'bg-blue-600 text-white'
+        ? 'bg-[#197a42] text-white'
         : 'bg-emerald-600 text-white';
 
   const icon = type === 'error' ? '✕' : type === 'info' ? 'ℹ' : '✔';

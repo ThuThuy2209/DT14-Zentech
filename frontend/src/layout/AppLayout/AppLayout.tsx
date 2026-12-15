@@ -278,7 +278,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   );
 
   return (
-    <div className="app-layout-shell flex min-h-screen bg-[#F8FAFC]">
+    <div className="app-layout-shell flex min-h-screen bg-[#F7F9F8]">
       {toast && <Toast message={toast.message} type={toast.type} />}
       <Sidebar
         activeTab={activeTab}

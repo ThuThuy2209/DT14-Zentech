@@ -162,10 +162,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const getBadgeClass = (variant: BadgeVariant = 'blue', isActive: boolean) => {
-    if (isActive) return 'bg-white/20 text-white';
+    if (isActive) return 'bg-white/20 text-white border border-white/25';
     if (variant === 'red') return 'bg-rose-500 text-white';
     if (variant === 'amber') return 'bg-amber-500 text-white';
-    return 'bg-blue-600 text-white';
+    return 'bg-white/20 text-white';
   };
 
   const handleConfirmLogout = async () => {
@@ -183,16 +183,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="layout-sidebar hidden md:flex bg-white border-r border-slate-200 flex-col justify-between h-screen sticky top-0 z-30 select-none">
+      <aside className="layout-sidebar hidden md:flex flex-col justify-between h-screen sticky top-0 z-30 select-none">
         <div className="flex flex-col flex-1 min-h-0">
           {/* Header Logo + Nút Thu gọn / Mở rộng tất cả nhóm */}
-          <div className="p-4 flex items-center justify-between gap-2 border-b border-slate-100">
-            <BrandLogo size="md" subtitle="Minh Software (OPC)" />
+          <div className="sidebar-header flex items-center justify-between gap-1.5 border-b border-white/10">
+            <BrandLogo size="md" theme="dark" subtitle="Minh Software (OPC)" />
 
             <button
               type="button"
               onClick={handleToggleAllGroups}
-              className="px-2 py-1 text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200 rounded transition-colors cursor-pointer shrink-0 flex items-center gap-1"
+              className="sidebar-collapse-btn font-medium text-emerald-100/80 hover:text-white hover:bg-white/10 border border-white/20 rounded transition-colors cursor-pointer shrink-0 flex items-center gap-1"
               title={areAllGroupsCollapsed ? 'Mở rộng tất cả nhóm' : 'Thu gọn tất cả nhóm'}
             >
               <span>{areAllGroupsCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
@@ -208,7 +208,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.key)}
-                    className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-bold tracking-wider text-slate-400 hover:text-slate-600 uppercase cursor-pointer"
+                    className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold tracking-wider text-emerald-100/55 hover:text-emerald-100/85 uppercase cursor-pointer"
                   >
                     <span>{group.title}</span>
                     {isGroupCollapsed ? (
@@ -234,14 +234,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             onClick={() => setActiveTab(item.id)}
                             className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-medium transition-all cursor-pointer ${
                               isActive
-                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30'
-                                : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                                ? 'sidebar-nav-item--active'
+                                : 'sidebar-nav-item--idle'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <Icon
                                 className={`w-4 h-4 shrink-0 ${
-                                  isActive ? 'text-white' : 'text-slate-500'
+                                  isActive ? 'text-green-200' : 'text-emerald-100/70'
                                 }`}
                               />
                               <span className="truncate">{item.label}</span>
@@ -269,12 +269,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Footer User */}
-        <div className="p-3 border-t border-slate-100 relative" ref={menuRef}>
+        <div className="p-3 border-t border-white/10 relative" ref={menuRef}>
           {showLogoutMenu && (
-            <div className="absolute bottom-full left-3 right-3 mb-2 bg-white rounded-lg shadow-xl border border-slate-200 p-2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
-              <div className="p-2 border-b border-slate-100 mb-1">
-                <p className="text-xs font-bold text-slate-800">Anh Minh</p>
-                <p className="text-[11px] text-slate-500 truncate">minh@software.opc • Giám đốc</p>
+            <div className="absolute bottom-full left-3 right-3 mb-2 bg-[#104929] rounded-lg shadow-xl border border-white/15 p-2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
+              <div className="p-2 border-b border-white/10 mb-1">
+                <p className="text-xs font-bold text-white">Anh Minh</p>
+                <p className="text-[11px] text-emerald-100/70 truncate">minh@software.opc • Giám đốc</p>
               </div>
 
               <button
@@ -283,9 +283,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setShowLogoutMenu(false);
                   onOpenProfile();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-md transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
               >
-                <User className="w-4 h-4 text-slate-400" />
+                <User className="w-4 h-4 text-emerald-200/75" />
                 <span>Xem hồ sơ cá nhân</span>
               </button>
 
@@ -295,13 +295,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setShowLogoutMenu(false);
                   setActiveTab('settings');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-blue-600 hover:bg-slate-50 rounded-md transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
               >
-                <Settings className="w-4 h-4 text-slate-400" />
+                <Settings className="w-4 h-4 text-emerald-200/75" />
                 <span>Cài đặt hệ thống</span>
               </button>
 
-              <div className="my-1 border-t border-slate-100"></div>
+              <div className="my-1 border-t border-white/10"></div>
 
               <button
                 type="button"
@@ -309,15 +309,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   setShowLogoutMenu(false);
                   setShowLogoutConfirmModal(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 rounded-md transition-colors cursor-pointer text-left"
               >
-                <LogOut className="w-4 h-4 text-rose-500" />
+                <LogOut className="w-4 h-4 text-rose-300" />
                 <span>Đăng xuất tài khoản</span>
               </button>
             </div>
           )}
 
-          <div className="flex items-center justify-between p-2 rounded-md hover:bg-slate-50 transition-colors group">
+          <div className="flex items-center justify-between p-2 rounded-md hover:bg-white/10 transition-colors group">
             <div
               onClick={onOpenProfile}
               className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
@@ -325,10 +325,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             >
               <UserAvatar size="md" showOnlineDot title="Anh Minh" />
               <div className="text-left truncate">
-                <p className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors truncate">
+                <p className="text-xs font-bold text-white group-hover:text-green-200 transition-colors truncate">
                   Anh Minh
                 </p>
-                <p className="text-[11px] text-slate-400 truncate max-w-[110px]">
+                <p className="text-[11px] text-emerald-100/70 truncate max-w-[110px]">
                   Minh Software (OPC)
                 </p>
               </div>
@@ -342,8 +342,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               className={`p-1.5 rounded-md transition-all cursor-pointer ${
                 showLogoutMenu
-                  ? 'bg-rose-100 text-rose-600 ring-2 ring-rose-200'
-                  : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50/80'
+                  ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-300/40'
+                  : 'text-emerald-100/70 hover:text-rose-200 hover:bg-rose-500/15'
               }`}
               title="Bấm vào để hiện menu đăng xuất"
             >

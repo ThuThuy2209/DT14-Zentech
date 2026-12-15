@@ -15,13 +15,18 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#2563EB',
-          50: '#EFF6FF',
-          100: '#DBEAFE',
-          500: '#3B82F6',
-          600: '#2563EB',
-          700: '#1D4ED8',
-        }
+          DEFAULT: '#197A42',
+          50: '#E8F5EE',
+          100: '#D1ECDC',
+          500: '#229954',
+          600: '#197A42',
+          700: '#145A32',
+        },
+        forest: {
+          DEFAULT: '#145A32',
+          800: '#1B6B3D',
+          700: '#197A42',
+        },
       },
       borderRadius: {
         xl: '8px',

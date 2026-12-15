@@ -141,8 +141,8 @@
 
 .header-search-input:focus {
   background-color: #ffffff;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  border-color: #229954;
+  box-shadow: 0 0 0 2px rgba(34, 153, 84, 0.2);
 }
 
 .header-search-right {
@@ -216,7 +216,7 @@
 }
 
 .header-search-head-icon {
-  color: #2563eb;
+  color: #197a42;
 }
 
 .header-search-esc {
@@ -242,7 +242,7 @@
 
 .header-search-item:hover,
 .header-search-item--active {
-  background-color: rgba(239, 246, 255, 0.75);
+  background-color: rgba(232, 245, 238, 0.75);
 }
 
 .header-search-item-left {
@@ -273,8 +273,8 @@
 }
 
 .header-search-cat-icon--customer {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .header-search-cat-icon--contract {
@@ -293,8 +293,8 @@
 }
 
 .header-search-cat-icon--approval {
-  background-color: #eef2ff;
-  color: #4f46e5;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .header-search-item-body {
@@ -318,7 +318,7 @@
 
 .header-search-item:hover .header-search-item-title,
 .header-search-item--active .header-search-item-title {
-  color: #2563eb;
+  color: #197a42;
 }
 
 .header-search-item-badge {
@@ -348,7 +348,7 @@
 }
 
 .header-search-item:hover .header-search-arrow {
-  color: #2563eb;
+  color: #197a42;
   transform: translateX(2px);
 }
 
@@ -489,9 +489,9 @@
 }
 
 .header-bell-btn--open {
-  background-color: #eff6ff;
-  color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  background-color: #e8f5ee;
+  color: #197a42;
+  box-shadow: 0 0 0 2px rgba(34, 153, 84, 0.2);
 }
 
 .header-bell-badge {
@@ -515,7 +515,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
   border: none;
   border-radius: 6px;
@@ -524,7 +524,7 @@
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 1px 2px rgba(25, 122, 66, 0.3);
   transition: background-color 0.15s ease;
 }
 
@@ -536,7 +536,7 @@
 }
 
 .header-upload-btn:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 /* Notification Dropdown */
@@ -609,13 +609,13 @@
   border-radius: 4px;
   font-size: 11px;
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
   cursor: pointer;
 }
 
 .header-notif-action-btn:hover {
-  color: #1d4ed8;
-  background-color: #eff6ff;
+  color: #145a32;
+  background-color: #e8f5ee;
 }
 
 .header-notif-action-btn:disabled {
@@ -643,7 +643,7 @@
 }
 
 .header-notif-item--unread {
-  background-color: rgba(239, 246, 255, 0.35);
+  background-color: rgba(232, 245, 238, 0.35);
 }
 
 .header-notif-icon {
@@ -668,8 +668,8 @@
 }
 
 .header-notif-icon--blue {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .header-notif-body {
@@ -702,7 +702,7 @@
   width: 6px;
   height: 6px;
   border-radius: 3px;
-  background-color: #2563eb;
+  background-color: #197a42;
   flex-shrink: 0;
 }
 
@@ -783,5 +783,5 @@
 .header-reload-btn:hover {
   background-color: #f8fafc;
   border-color: #cbd5e1;
-  color: #1d4ed8;
+  color: #145a32;
 }
