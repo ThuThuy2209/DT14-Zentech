@@ -29,6 +29,24 @@
   }
 }
 
+.dashboard-calendar-popover {
+  position: absolute;
+  left: 0;
+  right: auto;
+  top: 100%;
+  margin-top: 8px;
+  width: min(320px, calc(100vw - 260px));
+  min-width: 280px;
+}
+
+@media (min-width: 992px) {
+  .dashboard-calendar-popover {
+    left: auto;
+    right: 0;
+    width: 320px;
+  }
+}
+
 .dashboard-kpi-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -81,30 +99,22 @@
 }
 
 .dashboard-kpi-card {
-  border-top-width: 3px;
+  border-color: #e4e4e7;
   min-width: 0;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .dashboard-kpi-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.18), 0 8px 20px -6px rgba(20, 90, 50, 0.14);
 }
 
-.dashboard-kpi-card--blue {
-  border-top-color: #2563eb;
-}
-
-.dashboard-kpi-card--green {
-  border-top-color: #16a34a;
-}
-
-.dashboard-kpi-card--red {
-  border-top-color: #dc2626;
-}
-
+.dashboard-kpi-card--blue,
+.dashboard-kpi-card--green,
+.dashboard-kpi-card--red,
 .dashboard-kpi-card--amber {
-  border-top-color: #d97706;
+  border-top-width: 1px;
 }
 
 .dashboard-alert-banner {

@@ -33,7 +33,7 @@ interface TooltipPayloadEntry {
   payload?: { label?: string; name?: string; percentText?: string };
 }
 
-const CHART_PALETTE = ['#2563eb', '#d97706', '#10b981', '#7c3aed', '#0891b2', '#e11d48'];
+const CHART_PALETTE = ['#197a42', '#b45309', '#145a32', '#229954', '#64748b', '#be123c'];
 
 const VndTooltip: React.FC<{
   active?: boolean;
@@ -73,15 +73,15 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
   const debtVal = overviewReport ? overviewReport.receivables.totalOutstanding : totalOverdueDebt;
 
   const financialBars = [
-    { label: 'Doanh thu', value: revenueVal, color: '#2563eb' },
-    { label: 'Đã thu', value: collectedVal, color: '#10b981' },
-    { label: 'Tổng chi', value: expenseVal, color: '#f59e0b' },
+    { label: 'Doanh thu', value: revenueVal, color: '#197a42' },
+    { label: 'Đã thu', value: collectedVal, color: '#229954' },
+    { label: 'Tổng chi', value: expenseVal, color: '#b45309' },
     {
       label: 'Lợi nhuận',
       value: profitVal,
-      color: profitVal >= 0 ? '#0d9488' : '#e11d48',
+      color: profitVal >= 0 ? '#145a32' : '#be123c',
     },
-    { label: 'Công nợ', value: debtVal, color: '#e11d48' },
+    { label: 'Công nợ', value: debtVal, color: '#be123c' },
   ];
 
   const hasFinancialData = financialBars.some((item) => item.value !== 0);

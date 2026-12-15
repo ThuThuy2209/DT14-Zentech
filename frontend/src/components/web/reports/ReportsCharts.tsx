@@ -31,12 +31,12 @@ interface TooltipItem {
 }
 
 const CONTRACT_STATUS_LABELS: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: 'Bản nháp', color: '#64748b' },
-  PENDING_SIGN: { label: 'Chờ ký số', color: '#f59e0b' },
-  SIGNING: { label: 'Đang ký', color: '#0284c7' },
-  SIGNED: { label: 'Đã ký', color: '#10b981' },
-  COMPLETED: { label: 'Hoàn tất', color: '#059669' },
-  CANCELLED: { label: 'Đã hủy', color: '#e11d48' },
+  DRAFT: { label: 'Bản nháp', color: '#71717a' },
+  PENDING_SIGN: { label: 'Chờ ký số', color: '#b45309' },
+  SIGNING: { label: 'Đang ký', color: '#229954' },
+  SIGNED: { label: 'Đã ký', color: '#197a42' },
+  COMPLETED: { label: 'Hoàn tất', color: '#145a32' },
+  CANCELLED: { label: 'Đã hủy', color: '#be123c' },
 };
 
 const CurrencyTooltip: React.FC<{
@@ -51,7 +51,7 @@ const CurrencyTooltip: React.FC<{
       {header && <div className="rep-chart-tooltip-title">{header}</div>}
       {payload.map((entry, idx) => (
         <div key={`${entry.name || idx}`} className="rep-chart-tooltip-line">
-          <span style={{ color: entry.color || '#2563eb' }}>{entry.name || 'Giá trị'}:</span>
+          <span style={{ color: entry.color || '#197a42' }}>{entry.name || 'Giá trị'}:</span>
           <span>{formatVND(Number(entry.value) || 0)}</span>
         </div>
       ))}
@@ -88,21 +88,21 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
     if (!overview) return null;
 
     const financialData = [
-      { label: 'Doanh thu', value: overview.financial.totalRevenue, color: '#2563eb' },
-      { label: 'Đã thu', value: overview.financial.totalCollected, color: '#10b981' },
-      { label: 'Chi mua vào', value: overview.financial.totalPurchaseCost, color: '#f59e0b' },
-      { label: 'Chi vận hành', value: overview.financial.totalOperatingExpense, color: '#8b5cf6' },
+      { label: 'Doanh thu', value: overview.financial.totalRevenue, color: '#197a42' },
+      { label: 'Đã thu', value: overview.financial.totalCollected, color: '#229954' },
+      { label: 'Chi mua vào', value: overview.financial.totalPurchaseCost, color: '#b45309' },
+      { label: 'Chi vận hành', value: overview.financial.totalOperatingExpense, color: '#52525b' },
       {
         label: 'Lợi nhuận',
         value: overview.financial.estimatedProfit,
-        color: overview.financial.estimatedProfit >= 0 ? '#0d9488' : '#e11d48',
+        color: overview.financial.estimatedProfit >= 0 ? '#145a32' : '#be123c',
       },
     ];
     const hasFinanceBars = financialData.some((item) => item.value !== 0);
 
     const receivableSlices = [
       { name: 'Đã thu đủ', value: overview.receivables.paidCount, color: '#10b981', unit: 'khoản' },
-      { name: 'Chưa đến hạn', value: overview.receivables.notDueCount, color: '#2563eb', unit: 'khoản' },
+      { name: 'Chưa đến hạn', value: overview.receivables.notDueCount, color: '#197a42', unit: 'khoản' },
       { name: 'Sắp đến hạn', value: overview.receivables.dueSoonCount, color: '#f59e0b', unit: 'khoản' },
       { name: 'Quá hạn', value: overview.receivables.overdueCount, color: '#e11d48', unit: 'khoản' },
     ];
@@ -289,8 +289,8 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
                     cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
                   />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="sales" name="Bán ra" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={36} />
-                  <Bar dataKey="purchase" name="Mua vào" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                  <Bar dataKey="sales" name="Bán ra" fill="#197a42" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                  <Bar dataKey="purchase" name="Mua vào" fill="#b45309" radius={[4, 4, 0, 0]} maxBarSize={36} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -375,7 +375,7 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
 
     const agingSlices = [
       { name: 'Đã thu đủ', value: receivables.summary.paidCount, color: '#10b981', unit: 'khoản' },
-      { name: 'Chưa đến hạn', value: receivables.summary.notDueCount, color: '#2563eb', unit: 'khoản' },
+      { name: 'Chưa đến hạn', value: receivables.summary.notDueCount, color: '#197a42', unit: 'khoản' },
       { name: 'Sắp đến hạn', value: receivables.summary.dueSoonCount, color: '#f59e0b', unit: 'khoản' },
       { name: 'Quá hạn', value: receivables.summary.overdueCount, color: '#e11d48', unit: 'khoản' },
     ];
@@ -423,7 +423,7 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
                       content={<CurrencyTooltip />}
                       cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
                     />
-                    <Bar dataKey="value" name="Còn phải thu" fill="#e11d48" radius={[0, 4, 4, 0]} maxBarSize={26} />
+                    <Bar dataKey="value" name="Còn phải thu" fill="#be123c" radius={[0, 4, 4, 0]} maxBarSize={26} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -493,7 +493,7 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
     if (isLoading || !contracts?.hasData) return null;
 
     const statusRows = Object.entries(contracts.summary.byStatus || {}).map(([status, info]) => {
-      const meta = CONTRACT_STATUS_LABELS[status] || { label: status, color: '#2563eb' };
+      const meta = CONTRACT_STATUS_LABELS[status] || { label: status, color: '#197a42' };
       return {
         status,
         label: meta.label,
@@ -608,7 +608,7 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
 
   const legalRows = [
     { name: 'Hoàn thành', label: 'Hoàn thành', value: legal.summary.completedCount, color: '#10b981', unit: 'kỳ' },
-    { name: 'Đang thực hiện', label: 'Đang làm', value: legal.summary.inProgressCount, color: '#2563eb', unit: 'kỳ' },
+    { name: 'Đang thực hiện', label: 'Đang làm', value: legal.summary.inProgressCount, color: '#197a42', unit: 'kỳ' },
     { name: 'Sắp đến hạn', label: 'Sắp hạn', value: legal.summary.upcomingCount, color: '#f59e0b', unit: 'kỳ' },
     { name: 'Chờ thực hiện', label: 'Chờ xử lý', value: legal.summary.pendingCount, color: '#64748b', unit: 'kỳ' },
     { name: 'Quá hạn', label: 'Quá hạn', value: legal.summary.overdueCount, color: '#e11d48', unit: 'kỳ' },

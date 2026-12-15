@@ -119,7 +119,7 @@
 
 .rep-tab-btn--active {
   background-color: #ffffff;
-  color: #1d4ed8;
+  color: #145a32;
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
@@ -163,8 +163,8 @@
 
 .rep-input:focus {
   background-color: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.12);
 }
 
 .rep-presets {
@@ -187,9 +187,9 @@
 }
 
 .rep-preset-btn:hover {
-  background-color: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  border-color: #bce3cc;
+  color: #145a32;
 }
 
 /* KPI Grid */
@@ -219,27 +219,24 @@
 
 .rep-kpi-card {
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-top-width: 3px;
+  border: 1px solid #e4e4e7;
   border-radius: 8px;
   padding: 16px 18px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.rep-kpi-card--blue {
-  border-top-color: #2563eb;
+.rep-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.18), 0 8px 20px -6px rgba(20, 90, 50, 0.14);
 }
 
-.rep-kpi-card--green {
-  border-top-color: #10b981;
-}
-
-.rep-kpi-card--amber {
-  border-top-color: #f59e0b;
-}
-
+.rep-kpi-card--blue,
+.rep-kpi-card--green,
+.rep-kpi-card--amber,
 .rep-kpi-card--rose {
-  border-top-color: #e11d48;
+  border-top-width: 1px;
 }
 
 .rep-kpi-label {
@@ -298,9 +295,9 @@
 
 .rep-period-chip {
   padding: 3px 10px;
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
@@ -422,9 +419,9 @@
 }
 
 .rep-badge--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #bce3cc;
 }
 
 .rep-empty {

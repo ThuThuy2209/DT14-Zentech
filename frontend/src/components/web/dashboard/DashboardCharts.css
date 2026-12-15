@@ -77,7 +77,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
   background: transparent;
   border: none;
   padding: 0;
@@ -87,7 +87,7 @@
 }
 
 .dash-chart-link:hover {
-  color: #1d4ed8;
+  color: #145a32;
 }
 
 .dash-chart-total {
@@ -245,5 +245,5 @@
 
 .dash-chart-tooltip-val {
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
 }

@@ -202,9 +202,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   };
 
   const handleSelectCurrentMonth = () => {
-    setViewYear(currentYear);
-    setViewMonth(currentMonth);
-    setSelectedPeriod(`Tháng ${currentMonth}/${currentYear}`);
+    setSelectedPeriod(`Tháng ${viewMonth}/${viewYear}`);
     setShowCalendar(false);
   };
 
