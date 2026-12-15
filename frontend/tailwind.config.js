@@ -9,10 +9,14 @@ export default {
       sm: '576px',
       md: '768px',
       lg: '992px',
-      xl: '1198px',
+      xl: '1200px',
       '2xl': '1300px',
     },
     extend: {
+      fontFamily: {
+        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+      },
       colors: {
         primary: {
           DEFAULT: '#197A42',
@@ -32,8 +36,8 @@ export default {
         xl: '8px',
         '2xl': '8px',
         '3xl': '8px',
-      }
+      },
     },
   },
   plugins: [],
-}
+};

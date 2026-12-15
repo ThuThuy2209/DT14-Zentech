@@ -1,0 +1,44 @@
+/* src/components/common/LoadingState/LoadingState.css */
+
+.opc-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 16px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.opc-loading--inline {
+  flex-direction: row;
+  padding: 8px 12px;
+  gap: 8px;
+  font-size: var(--text-xs);
+}
+
+.opc-loading--card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 40px 20px;
+}
+
+.opc-loading-spinner {
+  width: 22px;
+  height: 22px;
+  color: var(--brand-primary);
+  animation: opc-loading-spin 0.8s linear infinite;
+}
+
+.opc-loading--inline .opc-loading-spinner {
+  width: 16px;
+  height: 16px;
+}
+
+@keyframes opc-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
