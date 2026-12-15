@@ -1,12 +1,13 @@
 // src/components/web/tax-calendar/TaxCalendarModals.tsx
 import React from 'react';
-import { HeartPulse, Settings, CreditCard, QrCode, Check } from 'lucide-react';
+import { HeartPulse, Settings, CreditCard, QrCode, Check, History } from 'lucide-react';
 import type { FilingHistoryItem, InsuranceConfig, InsuranceHistoryItem } from '../../../pages/tax-calendar/tax.types';
 import { formatVND } from '../../../utils/format';
 import { notifySuccess } from '../../../utils/notify';
 import './TaxCalendarModals.css';
 
 interface TaxCalendarModalsProps {
+  companyName?: string;
   showInsuranceModal: boolean;
   onCloseInsuranceModal: () => void;
   insuranceConfig: InsuranceConfig;
@@ -24,6 +25,7 @@ interface TaxCalendarModalsProps {
 }
 
 export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
+  companyName,
   showInsuranceModal,
   onCloseInsuranceModal,
   insuranceConfig,
@@ -267,10 +269,14 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
           <div className="tcm-dialog tcm-dialog--lg">
             <div className="tcm-header">
               <div className="tcm-header-left">
-                <span className="tcm-icon-badge tcm-icon-badge--blue">🕒</span>
+                <span className="tcm-icon-badge tcm-icon-badge--blue">
+                  <History className="w-5 h-5" />
+                </span>
                 <div>
-                  <h3 className="tcm-title">Lịch sử nộp tờ khai điện tử (eTax)</h3>
-                  <p className="tcm-subtitle">Tra cứu các kỳ khai thuế đã gửi lên Tổng cục Thuế của Minh Software</p>
+                  <h3 className="tcm-title">Lịch sử tờ khai thuế GTGT</h3>
+                  <p className="tcm-subtitle">
+                    Tra cứu các kỳ khai thuế đã lập và phê duyệt của {companyName || 'doanh nghiệp'}
+                  </p>
                 </div>
               </div>
               <button type="button" onClick={onCloseHistoryModal} className="tcm-close-btn">
@@ -283,34 +289,44 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 <thead>
                   <tr>
                     <th>Tờ khai &amp; Kỳ kê khai</th>
-                    <th>Mã GD / Ngày nộp</th>
-                    <th className="tcm-text-right">Thuế phát sinh</th>
-                    <th className="tcm-text-center">Trạng thái CQT</th>
+                    <th>Mã hồ sơ / Thời điểm</th>
+                    <th className="tcm-text-right">Thuế phải nộp [40]</th>
+                    <th className="tcm-text-center">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filingHistory.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <span className="tcm-cell-strong">{item.formName}</span>
-                        <span className="tcm-cell-period">{item.period}</span>
-                      </td>
-                      <td>
-                        <span className="tcm-cell-mono">{item.txnCode}</span>
-                        <span className="tcm-cell-sub">{item.submitDate}</span>
-                      </td>
-                      <td className="tcm-amount-cell">{item.payableAmount}</td>
-                      <td className="tcm-text-center">
-                        <span className={`tcm-status-badge ${item.statusColor}`}>{item.status}</span>
+                  {filingHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="tcm-text-center py-6 text-xs text-slate-500">
+                        Chưa có bản nháp tờ khai nào được lưu trong năm đã chọn.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filingHistory.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <span className="tcm-cell-strong">{item.formName}</span>
+                          <span className="tcm-cell-period">{item.period}</span>
+                        </td>
+                        <td>
+                          <span className="tcm-cell-mono">{item.txnCode}</span>
+                          <span className="tcm-cell-sub">{item.submitDate}</span>
+                        </td>
+                        <td className="tcm-amount-cell">{item.payableAmount}</td>
+                        <td className="tcm-text-center">
+                          <span className={`tcm-status-badge ${item.statusColor}`}>{item.status}</span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
 
             <div className="tcm-footer">
-              <span className="tcm-footer-note">Dữ liệu đồng bộ trực tiếp từ cổng thuedientu.gdt.gov.vn</span>
+              <span className="tcm-footer-note">
+                Danh sách tổng hợp từ các bản nháp tờ khai đã lưu trong hệ thống
+              </span>
               <button type="button" onClick={onCloseHistoryModal} className="tcm-btn tcm-btn--secondary">
                 Đóng
               </button>

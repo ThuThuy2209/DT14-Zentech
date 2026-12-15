@@ -1,5 +1,5 @@
 // src/components/web/tax-calendar/TaxCalendarContent.tsx
-import React from 'react';
+import React, { useRef } from 'react';
 import { LegalObligationsSection } from './LegalObligationsSection';
 import type {
   CreateLegalObligationPayload,
@@ -42,12 +42,14 @@ import {
   TaxDeclarationPreviewModal,
   type TaxPreviewTab,
 } from './TaxDeclarationPreviewModal';
+import { OfficialVat01Form, printOfficialVat01Element } from './OfficialVat01Form';
 import { Button, SkeletonCardList, SkeletonTableRows } from '../../common';
 import { ApprovalStatus } from '../../../constants/status.constant';
 import type {
   TaxDeclarationCalculationResult,
   TaxDeclarationStatus,
   TaxDeclarationSummary,
+  TaxPeriodType,
 } from '../../../services/taxService';
 import './TaxCalendarContent.css';
 
@@ -110,9 +112,16 @@ interface TaxCalendarContentProps {
   onSubmitEditLegalPeriod: (e: React.FormEvent) => void;
   insuranceHistory: InsuranceHistoryItem[];
   filingHistory: FilingHistoryItem[];
+  taxPeriodType: TaxPeriodType;
+  taxPeriodValue: number;
+  taxYear: number;
+  onChangeTaxPeriodType: (type: TaxPeriodType) => void;
+  onChangeTaxPeriodValue: (val: number) => void;
+  onChangeTaxYear: (year: number) => void;
   taxCalculation: TaxDeclarationCalculationResult | null;
   taxDrafts: TaxDeclarationSummary[];
   selectedDraftId: number | null;
+  approvedDraftForPeriodId: number | null;
   selectedDraftTitle: string;
   selectedDraftStatus: TaxDeclarationStatus | null;
   selectedDraftRejectionReason: string;
@@ -192,9 +201,16 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   onSubmitEditLegalPeriod,
   insuranceHistory,
   filingHistory,
+  taxPeriodType,
+  taxPeriodValue,
+  taxYear,
+  onChangeTaxPeriodType,
+  onChangeTaxPeriodValue,
+  onChangeTaxYear,
   taxCalculation,
   taxDrafts,
   selectedDraftId,
+  approvedDraftForPeriodId,
   selectedDraftTitle,
   selectedDraftStatus,
   selectedDraftRejectionReason,
@@ -220,6 +236,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   onApproveDraft,
   onExportTaxExcel,
 }) => {
+  const mainSheetRef = useRef<HTMLDivElement>(null);
   const ind = taxCalculation?.indicators;
   const inSummary = taxCalculation?.inputInvoicesSummary;
   const outSummary = taxCalculation?.outputInvoicesSummary;
@@ -701,7 +718,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div>
                   <div className="tax-row-inline tax-row-inline--wrap">
                     <h2 className="tax-card-title">
-                      Bản nháp Tờ khai thuế {taxCalculation?.periodName || `Quý ${currentQuarter}/${viewYear}`}
+                      Bản nháp Tờ khai thuế{' '}
+                      {taxCalculation?.periodName ||
+                        (taxPeriodType === 'MONTH'
+                          ? `Tháng ${taxPeriodValue}/${taxYear}`
+                          : `Quý ${taxPeriodValue}/${taxYear}`)}
                     </h2>
                     {selectedStatusMeta && (
                       <span className={selectedStatusMeta.className}>{selectedStatusMeta.label}</span>
@@ -715,9 +736,51 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               </div>
 
               <div className="tax-decl-actions">
+                <div className="tax-period-picker" role="group" aria-label="Chọn kỳ tính thuế">
+                  <select
+                    value={taxPeriodType}
+                    onChange={(e) => onChangeTaxPeriodType(e.target.value as TaxPeriodType)}
+                    className="tax-period-select"
+                    aria-label="Loại kỳ tính thuế"
+                  >
+                    <option value="QUARTER">Theo Quý</option>
+                    <option value="MONTH">Theo Tháng</option>
+                  </select>
+                  <select
+                    value={taxPeriodValue}
+                    onChange={(e) => onChangeTaxPeriodValue(Number(e.target.value))}
+                    className="tax-period-select"
+                    aria-label="Giá trị kỳ tính thuế"
+                  >
+                    {taxPeriodType === 'QUARTER'
+                      ? [1, 2, 3, 4].map((q) => (
+                          <option key={q} value={q}>
+                            Quý {q}
+                          </option>
+                        ))
+                      : Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
+                          <option key={m} value={m}>
+                            Tháng {m}
+                          </option>
+                        ))}
+                  </select>
+                  <select
+                    value={taxYear}
+                    onChange={(e) => onChangeTaxYear(Number(e.target.value))}
+                    className="tax-period-select"
+                    aria-label="Năm tính thuế"
+                  >
+                    {[todayYear - 2, todayYear - 1, todayYear, todayYear + 1].map((yr) => (
+                      <option key={yr} value={yr}>
+                        Năm {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <Button variant="secondary" isLoading={taxLoading} onClick={onPreviewTax}>
                   <RefreshCw className={`w-3.5 h-3.5 ${taxLoading ? 'animate-spin' : ''}`} />
-                  <span>Tính lại số liệu</span>
+                  <span>{approvedDraftForPeriodId ? 'Đối chiếu HĐ hiện tại' : 'Tính lại số liệu'}</span>
                 </Button>
                 <Button variant="secondary" onClick={onToggleFormulaBox}>
                   <Calculator className="w-3.5 h-3.5" />
@@ -725,16 +788,38 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 </Button>
                 <Button variant="secondary" onClick={onOpenTaxPreviewModal} disabled={!taxCalculation}>
                   <Eye className="w-3.5 h-3.5" />
-                  <span>Xem mẫu 01/GTGT</span>
+                  <span>Bảng kê HĐ &amp; Xem in</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={!taxCalculation}
+                  onClick={() =>
+                    printOfficialVat01Element(
+                      mainSheetRef.current,
+                      selectedDraftTitle || `To-khai-01-GTGT-${taxCalculation?.periodName || ''}`
+                    )
+                  }
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>In A4</span>
                 </Button>
                 <Button
                   variant="primary"
                   isLoading={taxSubmitting}
-                  disabled={selectedDraftStatus === ApprovalStatus.APPROVED}
+                  disabled={
+                    selectedDraftStatus === ApprovalStatus.APPROVED ||
+                    Boolean(approvedDraftForPeriodId)
+                  }
                   onClick={onGenerateDraft}
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{taxSubmitting ? 'Đang lưu...' : 'Lưu bản nháp'}</span>
+                  <span>
+                    {taxSubmitting
+                      ? 'Đang lưu...'
+                      : approvedDraftForPeriodId
+                        ? 'Đã phê duyệt'
+                        : 'Lưu bản nháp'}
+                  </span>
                 </Button>
               </div>
             </div>
@@ -747,103 +832,90 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               </div>
             )}
 
-            <div className="tax-table-wrap">
-              <table className="tax-table">
-                <thead>
-                  <tr>
-                    <th className="tax-th-code">Chỉ tiêu</th>
-                    <th>Nội dung chỉ tiêu theo Mẫu 01/GTGT</th>
-                    <th className="tax-text-center">Đối soát / Ghi chú</th>
-                    <th className="tax-text-right">Giá trị tính thuế (VND)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {taxLoading && !taxCalculation ? (
-                    <SkeletonTableRows rows={5} cols={4} />
-                  ) : (
-                    <>
-                      <tr>
-                    <td className="tax-code-cell">[22]</td>
-                    <td className="tax-cell-title">Thuế GTGT còn được khấu trừ kỳ trước chuyển sang</td>
-                    <td className="tax-text-center">
-                      <input
-                        type="number"
-                        min={0}
-                        value={item22Input}
-                        onChange={(e) => onChangeItem22Input(Math.max(0, Number(e.target.value) || 0))}
-                        className="tax-input-number"
-                      />
-                    </td>
-                    <td className="tax-cell-amount">{formatVND(ind?.item22_previousVatDeduction)}</td>
-                  </tr>
+            {taxLoading && !taxCalculation ? (
+              <div className="tax-table-wrap">
+                <table className="tax-table">
+                  <thead>
+                    <tr>
+                      <th className="tax-th-code">Chỉ tiêu</th>
+                      <th>Nội dung chỉ tiêu theo Mẫu 01/GTGT</th>
+                      <th className="tax-text-center">Giá trị HHDV</th>
+                      <th className="tax-text-right">Thuế GTGT (VND)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <SkeletonTableRows rows={8} cols={4} />
+                  </tbody>
+                </table>
+              </div>
+            ) : taxCalculation ? (
+              <>
+                <div className="tax-quick-strip">
+                  <div className="tax-quick-strip-badges">
+                    <span className="tax-badge tax-badge--emerald">
+                      [25] Khấu trừ: {formatVND(ind?.item25_deductibleInputTax)} ({validInputCount} HĐ hợp lệ)
+                    </span>
+                    <span className="tax-badge tax-badge--slate">
+                      [35] Đầu ra: {formatVND(ind?.item35_totalOutputTax)} ({outSummary?.totalInvoicesCount ?? 0} HĐ)
+                    </span>
+                    <span className="tax-status-pill">
+                      {(ind?.item40_taxPayable || 0) > 0
+                        ? `[40] Phải nộp: ${formatVND(ind?.item40_taxPayable)}`
+                        : `[43] Chuyển kỳ sau: ${formatVND(ind?.item43_taxCarriedForward)}`}
+                    </span>
+                  </div>
+                  <p className="tax-quick-strip-hint">
+                    {selectedDraftId && selectedDraftStatus === ApprovalStatus.APPROVED ? (
+                      <>
+                        Kỳ này đã <strong>phê duyệt chính thức (#{selectedDraftId})</strong> — số
+                        liệu in A4 và xuất Excel đồng nhất theo bản đã chốt.
+                      </>
+                    ) : approvedDraftForPeriodId ? (
+                      <>
+                        Đang xem số liệu <strong>đối chiếu hóa đơn hiện tại</strong> (chưa lưu) — Kỳ
+                        này đã chốt hồ sơ #{approvedDraftForPeriodId}.{' '}
+                        <button
+                          type="button"
+                          onClick={() => onSelectDraft(approvedDraftForPeriodId)}
+                          className="tax-link-btn"
+                        >
+                          Quay lại bản đã duyệt (#{approvedDraftForPeriodId})
+                        </button>
+                      </>
+                    ) : selectedDraftId ? (
+                      <>
+                        Đang xem bản nháp đã lưu (#{selectedDraftId}) — bấm{' '}
+                        <strong>Tính lại số liệu</strong> để cập nhật theo hóa đơn mới nhất.
+                      </>
+                    ) : (
+                      <>
+                        Nhập trực tiếp chỉ tiêu <strong>[22]</strong> hoặc chọn{' '}
+                        <strong>[01a] / [02] / [03]</strong> ngay trên tờ khai — số liệu tự động
+                        cập nhật.
+                      </>
+                    )}
+                  </p>
+                </div>
 
-                  <tr>
-                    <td className="tax-code-cell">[34]</td>
-                    <td>
-                      <span className="tax-cell-title">Tổng doanh thu hàng hóa, dịch vụ bán ra</span>
-                      <p className="tax-cell-sub">
-                        Tổng hợp từ {outSummary?.totalInvoicesCount ?? 0} hóa đơn đầu ra
-                      </p>
-                    </td>
-                    <td className="tax-text-center">
-                      <span className="tax-badge tax-badge--slate">
-                        Chịu thuế [27]: {formatVND(ind?.item27_taxableRevenue)}
-                      </span>
-                    </td>
-                    <td className="tax-cell-amount">{formatVND(ind?.item34_totalRevenue)}</td>
-                  </tr>
-
-                  <tr>
-                    <td className="tax-code-cell">[35]</td>
-                    <td>
-                      <span className="tax-cell-title">Tổng thuế GTGT của HHDV bán ra</span>
-                      <p className="tax-cell-sub">
-                        Thuế 5%: {formatVND(ind?.item31_fivePercentTax)} • Thuế 10%: {formatVND(ind?.item33_tenPercentTax)}
-                      </p>
-                    </td>
-                    <td className="tax-cell-output-tag">Đầu ra</td>
-                    <td className="tax-cell-amount tax-cell-amount--blue">{formatVND(ind?.item35_totalOutputTax)}</td>
-                  </tr>
-
-                  <tr>
-                    <td className="tax-code-cell">[25]</td>
-                    <td>
-                      <span className="tax-cell-title">Thuế GTGT mua vào được khấu trừ kỳ này</span>
-                      <p className="tax-cell-sub">
-                        Hợp lệ: {validInputCount} HĐ • Loại trừ: {invalidInputCount} HĐ
-                      </p>
-                    </td>
-                    <td className="tax-text-center">
-                      <span className="tax-badge tax-badge--emerald">{validInputCount} HĐ hợp lệ</span>
-                    </td>
-                    <td className="tax-cell-amount tax-cell-amount--emerald">{formatVND(ind?.item25_deductibleInputTax)}</td>
-                  </tr>
-
-                  <tr className="tax-row-total">
-                    <td className="tax-code-cell-total">[40]</td>
-                    <td>
-                      <span className="tax-total-label">Thuế GTGT còn phải nộp trong kỳ</span>
-                      <p className="tax-total-sub">
-                        Chỉ tiêu [43] chuyển kỳ sau: {formatVND(ind?.item43_taxCarriedForward)}
-                      </p>
-                    </td>
-                    <td className="tax-text-center">
-                      <span className="tax-status-pill">
-                        {(ind?.item40_taxPayable || 0) > 0 ? 'Phải nộp' : 'Khấu trừ chuyển kỳ'}
-                      </span>
-                    </td>
-                    <td className="tax-total-amount">{formatVND(ind?.item40_taxPayable)}</td>
-                  </tr>
-                    </>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                <OfficialVat01Form
+                  calculation={taxCalculation}
+                  sheetRef={mainSheetRef}
+                  variant="page"
+                  editableItem22={!selectedDraftId && !approvedDraftForPeriodId}
+                  item22Input={item22Input}
+                  onChangeItem22Input={onChangeItem22Input}
+                />
+              </>
+            ) : (
+              <div className="p-6 text-center text-xs text-slate-500">
+                Chưa tải được dữ liệu tờ khai thuế. Bấm &quot;Tính lại số liệu&quot; để đồng bộ.
+              </div>
+            )}
 
             <div className="tax-drafts-section">
               <div className="tax-drafts-header">
                 <h3 className="tax-drafts-heading">
-                  Danh sách bản nháp Tờ khai năm {viewYear} ({taxDrafts.length})
+                  Danh sách bản nháp Tờ khai năm {taxYear} ({taxDrafts.length})
                 </h3>
                 {selectedDraftId && selectedDraftStatus === ApprovalStatus.PENDING && (
                   <div className="tax-row-inline">
@@ -896,7 +968,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               {taxLoading && taxDrafts.length === 0 ? (
                 <SkeletonCardList count={2} cols={2} />
               ) : taxDrafts.length === 0 ? (
-                <p className="tax-drafts-empty">Chưa có bản nháp nào được lưu cho năm {viewYear}.</p>
+                <p className="tax-drafts-empty">Chưa có bản nháp nào được lưu cho năm {taxYear}.</p>
               ) : (
                 <div className="tax-drafts-grid">
                   {taxDrafts.map((draft) => {
@@ -908,9 +980,13 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         className={`tax-draft-card ${selectedDraftId === draft.id ? 'tax-draft-card--active' : ''}`}
                       >
                         <div className="tax-min-w-0">
-                          <p className="tax-draft-title">{draft.title}</p>
+                          <p className="tax-draft-title">
+                            #{draft.id} • {draft.title}
+                          </p>
                           <p className="tax-draft-meta">
-                            Phải nộp [40]: {formatVND(draft.item40_taxPayable)} • Hợp lệ: {draft.validInvoicesCount} • Loại: {draft.invalidInvoicesCount}
+                            Phải nộp [40]: {formatVND(draft.item40_taxPayable)} • Khấu trừ [43]:{' '}
+                            {formatVND(draft.item43_taxCarriedForward)} • Hợp lệ:{' '}
+                            {draft.validInvoicesCount} • Loại: {draft.invalidInvoicesCount}
                           </p>
                         </div>
                         <div className="tax-draft-actions">
@@ -1023,9 +1099,18 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <span>Phân tích số liệu cùng Trợ lý OPC</span>
               </button>
 
-              <Button variant="secondary" onClick={onOpenTaxPreviewModal} disabled={!taxCalculation}>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  printOfficialVat01Element(
+                    mainSheetRef.current,
+                    selectedDraftTitle || `To-khai-01-GTGT-${taxCalculation?.periodName || ''}`
+                  )
+                }
+                disabled={!taxCalculation}
+              >
                 <Printer className="w-3.5 h-3.5 text-slate-500" />
-                <span>Xem bản in Mẫu 01/GTGT</span>
+                <span>In Mẫu 01/GTGT (A4)</span>
               </Button>
 
               <Button variant="primary" onClick={() => onExportTaxExcel()}>
@@ -1038,6 +1123,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
       )}
 
       <TaxCalendarModals
+        companyName={taxCalculation?.company.name}
         showInsuranceModal={showInsuranceModal}
         onCloseInsuranceModal={onCloseInsuranceModal}
         insuranceConfig={insuranceConfig}
@@ -1057,6 +1143,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
         onClose={onCloseTaxPreviewModal}
         calculation={taxCalculation}
         draftId={selectedDraftId}
+        approvedDraftForPeriodId={approvedDraftForPeriodId}
         draftTitle={selectedDraftTitle}
         draftStatus={selectedDraftStatus}
         activeTab={taxPreviewTab}

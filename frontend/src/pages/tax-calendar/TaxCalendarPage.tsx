@@ -1,5 +1,6 @@
 // src/pages/tax-calendar/TaxCalendarPage.tsx
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ApprovalStatus } from '../../constants/status.constant';
 import type { TaxPreviewTab } from '../../components/web/tax-calendar/TaxDeclarationPreviewModal';
 import type {
   FilingHistoryItem,
@@ -8,10 +9,12 @@ import type {
 } from './tax.types';
 import {
   buildMonthGridCells,
+  formatVnDateTime,
   getDaysInMonth,
   getQuarter,
   stepMonth,
 } from '../../utils/dateVn';
+import { formatVND } from '../../utils/format';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import { TaxCalendarContent } from '../../components/web/tax-calendar/TaxCalendarContent';
 import {
@@ -24,6 +27,7 @@ import {
   type TaxDeclarationCalculationResult,
   type TaxDeclarationStatus,
   type TaxDeclarationSummary,
+  type TaxPeriodType,
 } from '../../services/taxService';
 import {
   completeLegalObligationPeriod,
@@ -48,13 +52,6 @@ const INSURANCE_HISTORY: InsuranceHistoryItem[] = [
   { id: 'BH-08', period: 'Tháng 08/2026', amount: '1.920.000 đ', payDate: '18/08/2026 14:05', bankRef: 'FT2623110293', status: 'Cơ quan BHXH đã ghi nhận', agency: 'BHXH TP.HCM' },
 ];
 
-const FILING_HISTORY: FilingHistoryItem[] = [
-  { id: 'TK-01', formName: 'Tờ khai thuế GTGT (Mẫu 01/GTGT)', period: 'Kỳ Quý 3/2026', submitDate: '20/10/2026 09:15:32', txnCode: '20261020091524881', payableAmount: '2.800.000 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-  { id: 'TK-02', formName: 'Tạm nộp thuế TNDN Quý 3/2026', period: 'Kỳ Quý 3/2026', submitDate: '30/10/2026 14:20:11', txnCode: '20261030142011204', payableAmount: '4.500.000 đ', status: 'Đã hoàn tất nộp tiền', statusColor: 'text-[#145a32] bg-[#e8f5ee] border-[#bce3cc]' },
-  { id: 'TK-03', formName: 'Tờ khai thuế GTGT (Mẫu 01/GTGT)', period: 'Kỳ Quý 2/2026', submitDate: '20/07/2026 10:05:40', txnCode: '20260720100540192', payableAmount: '3.100.000 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-  { id: 'TK-04', formName: 'Báo cáo tình hình sử dụng hóa đơn (BC26/AC)', period: 'Kỳ Quý 2/2026', submitDate: '20/07/2026 10:12:15', txnCode: '20260720101215550', payableAmount: '0 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-];
-
 export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   initialMode = 'calendar',
   onNavigate,
@@ -71,6 +68,9 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   const currentMonthLabel = `Tháng ${viewMonth}, ${viewYear}`;
   const currentQuarter = getQuarter(viewMonth);
 
+  const [taxPeriodType, setTaxPeriodType] = useState<TaxPeriodType>('QUARTER');
+  const [taxPeriodValue, setTaxPeriodValue] = useState<number>(getQuarter(now.getMonth() + 1));
+  const [taxYear, setTaxYear] = useState<number>(now.getFullYear());
   const [taxCalculation, setTaxCalculation] = useState<TaxDeclarationCalculationResult | null>(null);
   const [taxDrafts, setTaxDrafts] = useState<TaxDeclarationSummary[]>([]);
   const [selectedDraftId, setSelectedDraftId] = useState<number | null>(null);
@@ -78,6 +78,8 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   const [selectedDraftStatus, setSelectedDraftStatus] = useState<TaxDeclarationStatus | null>(null);
   const [selectedDraftRejectionReason, setSelectedDraftRejectionReason] = useState<string>('');
   const [item22Input, setItem22Input] = useState<number>(0);
+  const item22InputRef = useRef<number>(0);
+  const isFirstItem22EffectRef = useRef<boolean>(true);
   const [showFormulaBox, setShowFormulaBox] = useState<boolean>(false);
   const [showTaxPreviewModal, setShowTaxPreviewModal] = useState<boolean>(false);
   const [taxPreviewTab, setTaxPreviewTab] = useState<TaxPreviewTab>('indicators');
@@ -222,6 +224,16 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     }
   };
 
+  const targetPeriodName =
+    taxPeriodType === 'MONTH'
+      ? `Tháng ${taxPeriodValue}/${taxYear}`
+      : `Quý ${taxPeriodValue}/${taxYear}`;
+
+  const approvedDraftForPeriod =
+    taxDrafts.find(
+      (d) => d.status === ApprovalStatus.APPROVED && d.periodName === targetPeriodName
+    ) ?? null;
+
   const loadTaxDrafts = useCallback(async (year: number) => {
     const res = await getTaxDeclarations({ year });
     if (res.success && Array.isArray(res.data)) {
@@ -229,14 +241,19 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     }
   }, []);
 
+  const handleChangeTaxPeriodType = (nextType: TaxPeriodType) => {
+    setTaxPeriodType(nextType);
+    setTaxPeriodValue(nextType === 'MONTH' ? now.getMonth() + 1 : getQuarter(now.getMonth() + 1));
+  };
+
   const handlePreviewTax = useCallback(async () => {
     setTaxLoading(true);
     try {
       const res = await previewTaxDeclaration({
-        periodType: 'QUARTER',
-        periodValue: currentQuarter,
-        year: viewYear,
-        item22PreviousDeduction: item22Input,
+        periodType: taxPeriodType,
+        periodValue: taxPeriodValue,
+        year: taxYear,
+        item22PreviousDeduction: item22InputRef.current,
       });
       if (res.success && res.data) {
         setTaxCalculation(res.data);
@@ -250,26 +267,91 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     } finally {
       setTaxLoading(false);
     }
-  }, [currentQuarter, viewYear, item22Input]);
+  }, [taxPeriodType, taxPeriodValue, taxYear]);
 
+  // Đồng bộ kỳ tính thuế: ưu tiên tải bản Đã duyệt nếu kỳ này đã chốt để số liệu luôn nhất quán
   useEffect(() => {
+    let cancelled = false;
+    const syncTaxPeriod = async () => {
+      setTaxLoading(true);
+      try {
+        const draftsRes = await getTaxDeclarations({ year: taxYear });
+        const drafts = draftsRes.success && Array.isArray(draftsRes.data) ? draftsRes.data : [];
+        if (cancelled) return;
+        setTaxDrafts(drafts);
+
+        const approvedMatch = drafts.find(
+          (d) => d.status === ApprovalStatus.APPROVED && d.periodName === targetPeriodName
+        );
+
+        if (approvedMatch) {
+          const detailRes = await getTaxDeclarationById(approvedMatch.id);
+          if (cancelled) return;
+          if (detailRes.success && detailRes.data) {
+            setSelectedDraftId(detailRes.data.id);
+            setSelectedDraftTitle(detailRes.data.title);
+            setSelectedDraftStatus(detailRes.data.status);
+            setSelectedDraftRejectionReason(detailRes.data.rejectionReason || '');
+            setTaxCalculation(detailRes.data.calculation);
+            return;
+          }
+        }
+
+        const previewRes = await previewTaxDeclaration({
+          periodType: taxPeriodType,
+          periodValue: taxPeriodValue,
+          year: taxYear,
+          item22PreviousDeduction: item22InputRef.current,
+        });
+        if (cancelled) return;
+        if (previewRes.success && previewRes.data) {
+          setTaxCalculation(previewRes.data);
+          setSelectedDraftId(null);
+          setSelectedDraftTitle('');
+          setSelectedDraftStatus(null);
+          setSelectedDraftRejectionReason('');
+        } else {
+          void notifyError(previewRes.message || 'Không thể tải số liệu tính thuế GTGT');
+        }
+      } finally {
+        if (!cancelled) setTaxLoading(false);
+      }
+    };
+
+    void syncTaxPeriod();
+    return () => {
+      cancelled = true;
+    };
+  }, [taxPeriodType, taxPeriodValue, taxYear, targetPeriodName]);
+
+  // Tự tính lại khi người dùng sửa chỉ tiêu [22] ở chế độ xem trước trực tiếp
+  useEffect(() => {
+    item22InputRef.current = item22Input;
+    if (isFirstItem22EffectRef.current) {
+      isFirstItem22EffectRef.current = false;
+      return;
+    }
+    if (selectedDraftId !== null) return;
     const timer = setTimeout(() => {
       void handlePreviewTax();
     }, 300);
     return () => clearTimeout(timer);
-  }, [handlePreviewTax]);
-
-  useEffect(() => {
-    void loadTaxDrafts(viewYear);
-  }, [loadTaxDrafts, viewYear]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item22Input]);
 
   const handleGenerateDraft = async () => {
+    if (approvedDraftForPeriod) {
+      void notifyError(
+        `Kỳ ${targetPeriodName} đã có bản tờ khai phê duyệt chính thức (#${approvedDraftForPeriod.id}), không thể lưu đè.`
+      );
+      return;
+    }
     setTaxSubmitting(true);
     try {
       const res = await generateTaxDeclaration({
-        periodType: 'QUARTER',
-        periodValue: currentQuarter,
-        year: viewYear,
+        periodType: taxPeriodType,
+        periodValue: taxPeriodValue,
+        year: taxYear,
         item22PreviousDeduction: item22Input,
       });
       if (res.success && res.data) {
@@ -281,7 +363,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
         setTaxPreviewTab('indicators');
         setShowTaxPreviewModal(true);
         void notifySuccess(`Đã tạo bản nháp "${res.data.title}" và đưa vào danh sách chờ duyệt!`);
-        await loadTaxDrafts(viewYear);
+        await loadTaxDrafts(taxYear);
       } else {
         void notifyError(res.message || 'Không thể tạo bản nháp tờ khai');
       }
@@ -345,7 +427,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
             ? 'Đã phê duyệt bản nháp tờ khai thuế GTGT!'
             : 'Đã từ chối bản nháp tờ khai thuế GTGT.'
         );
-        await loadTaxDrafts(viewYear);
+        await loadTaxDrafts(taxYear);
       } else {
         void notifyError(res.message || 'Không thể cập nhật trạng thái tờ khai');
       }
@@ -355,7 +437,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   };
 
   const handleExportTaxExcel = async (id?: number) => {
-    const targetId = id || selectedDraftId;
+    const targetId = id || selectedDraftId || approvedDraftForPeriod?.id || null;
     if (!targetId) {
       void notifyError('Vui lòng nhấn "Lưu bản nháp" hoặc chọn một bản nháp đã lưu để xuất Excel (.xlsx)');
       return;
@@ -364,17 +446,43 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       const blob = await exportTaxDeclarationExcel(targetId);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
+      const periodTag = `${taxPeriodType === 'MONTH' ? 'T' : 'Q'}${taxPeriodValue}_${taxYear}`;
       link.href = url;
-      link.download = `ToKhai_GTGT_Q${currentQuarter}_${viewYear}.xlsx`;
+      link.download = `ToKhai_GTGT_${periodTag}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      void notifySuccess(`Đã xuất tờ khai ToKhai_GTGT_Q${currentQuarter}_${viewYear}.xlsx!`);
+      void notifySuccess(`Đã xuất tờ khai ToKhai_GTGT_${periodTag}.xlsx!`);
     } catch (err: any) {
       void notifyError(err?.message || 'Xuất file Excel thất bại');
     }
   };
+
+  const filingHistory: FilingHistoryItem[] = taxDrafts.map((draft) => {
+    const statusLabel =
+      draft.status === 'APPROVED'
+        ? 'Đã phê duyệt'
+        : draft.status === 'REJECTED'
+          ? 'Đã từ chối'
+          : 'Chờ phê duyệt';
+    const statusColor =
+      draft.status === 'APPROVED'
+        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+        : draft.status === 'REJECTED'
+          ? 'text-rose-700 bg-rose-50 border-rose-200'
+          : 'text-amber-700 bg-amber-50 border-amber-200';
+    return {
+      id: `TK-${draft.id}`,
+      formName: draft.title || `Tờ khai thuế GTGT (${draft.periodName})`,
+      period: `Kỳ ${draft.periodName}`,
+      submitDate: draft.reviewedAt ? formatVnDateTime(draft.reviewedAt) : 'Đã lưu trên hệ thống',
+      txnCode: `TK-${String(draft.id).padStart(6, '0')}`,
+      payableAmount: formatVND(draft.item40_taxPayable),
+      status: statusLabel,
+      statusColor,
+    };
+  });
 
   const [insuranceConfig, setInsuranceConfig] = useState<InsuranceConfig>({
     deadlineDay: 20,
@@ -481,10 +589,17 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       onChangeEditLegalPeriodForm={setEditLegalPeriodForm}
       onSubmitEditLegalPeriod={handleSubmitEditLegalPeriod}
       insuranceHistory={INSURANCE_HISTORY}
-      filingHistory={FILING_HISTORY}
+      filingHistory={filingHistory}
+      taxPeriodType={taxPeriodType}
+      taxPeriodValue={taxPeriodValue}
+      taxYear={taxYear}
+      onChangeTaxPeriodType={handleChangeTaxPeriodType}
+      onChangeTaxPeriodValue={setTaxPeriodValue}
+      onChangeTaxYear={setTaxYear}
       taxCalculation={taxCalculation}
       taxDrafts={taxDrafts}
       selectedDraftId={selectedDraftId}
+      approvedDraftForPeriodId={approvedDraftForPeriod?.id ?? null}
       selectedDraftTitle={selectedDraftTitle}
       selectedDraftStatus={selectedDraftStatus}
       selectedDraftRejectionReason={selectedDraftRejectionReason}
