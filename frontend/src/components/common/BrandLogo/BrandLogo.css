@@ -10,12 +10,23 @@
 .brand-logo-icon {
   flex-shrink: 0;
   border-radius: 8px;
-  background: linear-gradient(135deg, #1d4ed8, #3b82f6);
-  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.22);
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(20, 90, 50, 0.22);
+}
+
+.brand-logo--dark .brand-logo-icon {
+  background-color: transparent;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.brand-logo-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .brand-logo-icon--sm {
@@ -24,8 +35,8 @@
 }
 
 .brand-logo-icon--md {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
 }
 
 .brand-logo-icon--lg {
@@ -47,12 +58,25 @@
 .brand-logo-opc {
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #0f172a;
+  color: #197a42;
 }
 
 .brand-logo-smart {
-  font-weight: 600;
-  color: #2563eb;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #18181b;
+}
+
+.brand-logo--dark .brand-logo-opc {
+  color: #76e0b2;
+}
+
+.brand-logo--dark .brand-logo-smart {
+  color: #ffffff;
+}
+
+.brand-logo--dark .brand-logo-sub {
+  color: rgba(220, 252, 231, 0.72);
 }
 
 .brand-logo--sm .brand-logo-opc,
@@ -74,10 +98,10 @@
   font-size: 10px;
   font-weight: 700;
   padding: 2px 6px;
-  border-radius: 6px;
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #dbeafe;
+  border-radius: 4px;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #bce3cc;
   white-space: nowrap;
 }
 
