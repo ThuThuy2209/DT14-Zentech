@@ -185,6 +185,7 @@
 
 .si-right {
   text-align: right;
+  white-space: nowrap;
 }
 
 .si-center {
@@ -194,7 +195,9 @@
 .si-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 3px 8px;
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
@@ -228,6 +231,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+}
+
+.si-action-btn--edit {
+  background-color: #f8fafc;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.si-action-btn--edit:hover {
+  background-color: #e8f5ee;
+  color: #145a32;
+  border-color: #bce3cc;
 }
 
 .si-action-btn {
@@ -282,7 +298,7 @@
   gap: 12px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .si-grid-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

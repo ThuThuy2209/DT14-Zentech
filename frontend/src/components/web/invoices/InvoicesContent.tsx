@@ -9,30 +9,25 @@ import {
   RefreshCw,
   Download,
   CheckCircle2,
-  Sparkles,
   X,
   ScanLine,
-  Mail,
   AlertCircle,
 } from 'lucide-react';
+import { LoadingState } from '../../common';
 import type {
   PurchaseInvoiceItem,
-  SalesInvoiceItem,
   UpdatePurchaseInvoicePayload,
 } from '../../../services/invoiceService';
-import type { CustomerItem } from '../../../services/customerService';
-import type { ContractItem as ApiContractItem } from '../../../services/contractService';
 import type {
   InvoiceApiNotice,
   InvoiceTabCounts,
   InvoiceTabKey,
   InvoiceViewMode,
-  SalesInvoiceFormState,
 } from '../../../pages/invoices/invoices.types';
 import { InvoiceDocument } from './InvoiceDocument';
 import { InvoiceExtracted } from './InvoiceExtracted';
 import { InvoiceEditModal } from './InvoiceEditModal';
-import { SalesInvoicesTab } from './SalesInvoicesTab';
+import { SalesInvoicesTab, type SalesInvoicesTabProps } from './SalesInvoicesTab';
 import { notifyInfo } from '../../../utils/notify';
 import './InvoicesContent.css';
 
@@ -71,28 +66,7 @@ interface InvoicesContentProps {
   onChangeEditForm: (form: UpdatePurchaseInvoicePayload) => void;
   onCloseEdit: () => void;
   onSaveEdit: (e: React.FormEvent) => void;
-  salesTabProps: {
-    salesInvoices: SalesInvoiceItem[];
-    totalSalesInvoices: number;
-    isLoading: boolean;
-    search: string;
-    onChangeSearch: (val: string) => void;
-    statusFilter: string;
-    onChangeStatusFilter: (val: string) => void;
-    onRefresh: () => void;
-    onOpenCreate: () => void;
-    onIssueInvoice: (inv: SalesInvoiceItem) => void;
-    onCancelInvoice: (inv: SalesInvoiceItem) => void;
-    isProcessing: boolean;
-    isCreateOpen: boolean;
-    onCloseCreate: () => void;
-    form: SalesInvoiceFormState;
-    onChangeForm: (next: SalesInvoiceFormState) => void;
-    onSubmitCreate: (e: React.FormEvent) => void;
-    isSubmittingCreate: boolean;
-    customers: CustomerItem[];
-    contracts: ApiContractItem[];
-  };
+  salesTabProps: SalesInvoicesTabProps;
 }
 
 export const InvoicesContent: React.FC<InvoicesContentProps> = ({
@@ -209,36 +183,32 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
         </div>
         <div onClick={() => fileInputRef.current?.click()} className="inv-upload-text">
           <h3 className="inv-upload-title">
-            Kéo thả file ảnh hoặc PDF hóa đơn GTGT vào đây để AI tự động bóc tách (OCR)
+            Kéo thả file ảnh hoặc PDF hóa đơn GTGT vào đây để tự động bóc tách (OCR)
           </h3>
           <p className="inv-upload-sub">
             Hỗ trợ định dạng PDF, JPG, PNG, XML hóa đơn điện tử theo chuẩn Tổng cục Thuế Việt Nam (Nghị định 123/2020/NĐ-CP)
           </p>
         </div>
         <div className="inv-upload-actions">
-          <span className="inv-ocr-badge">
-            <Sparkles className="w-3 h-3" /> AI OCR v2.4
-          </span>
-
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="inv-btn inv-btn--secondary"
+            className="inv-btn inv-btn--primary"
           >
-            <Download className="w-3.5 h-3.5 rotate-180" />
-            <span>{isUploading ? 'Đang bóc tách...' : 'Chọn file từ máy'}</span>
+            <Upload className="w-3.5 h-3.5" />
+            <span>{isUploading ? 'Đang bóc tách...' : 'Tải lên hóa đơn'}</span>
           </button>
 
           <button
             type="button"
             onClick={onSyncDemo}
             disabled={isSyncing}
-            className="inv-btn inv-btn--primary"
-            title="Đồng bộ lại bộ 25 hóa đơn mẫu"
+            className="inv-btn inv-btn--secondary"
+            title="Xóa hóa đơn tải thủ công và khôi phục lại 25 hóa đơn mẫu ban đầu"
           >
-            {isSyncing ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-            <span>{isSyncing ? 'Đang đồng bộ...' : 'Đồng bộ 25 HĐ mẫu'}</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>{isSyncing ? 'Đang khôi phục...' : 'Khôi phục dữ liệu mẫu'}</span>
           </button>
         </div>
       </div>
@@ -280,7 +250,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
               ({currentInvoice.supplierName})
             </span>
             {(String(currentInvoice.id) === String(newlyUploadedId) || currentIndex === newlyUploadedIndex) && (
-              <span className="inv-new-pill">✨ Vừa tải lên</span>
+              <span className="inv-new-pill">Vừa tải lên</span>
             )}
 
             <div className="inv-pager">
@@ -335,8 +305,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
       {/* 3. SPLIT-VIEW */}
       {isLoading ? (
         <div className="inv-empty-state">
-          <RefreshCw className="w-8 h-8 text-[#197a42] animate-spin mx-auto mb-3" />
-          <p className="text-sm font-semibold text-slate-700">Đang tải dữ liệu hóa đơn...</p>
+          <LoadingState message="Đang tải dữ liệu hóa đơn..." />
         </div>
       ) : totalInvoices > 0 && currentInvoice ? (
         <div className="inv-split-grid">
@@ -390,14 +359,30 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
       ) : (
         <div className="inv-empty-state">
           <ScanLine className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-          <p className="text-slate-600 font-semibold">Chưa có hóa đơn nào trong tab này</p>
+          <p className="text-slate-600 font-semibold">Chưa có hóa đơn nào trong mục này</p>
           <p className="text-slate-400 text-xs mt-1 mb-4">
-            Bạn có thể bấm nút "Đồng bộ 25 HĐ mẫu" ở trên hoặc chọn file tải lên để bắt đầu đối chiếu.
+            Bạn có thể tải lên hóa đơn (PDF, ảnh, XML) hoặc khôi phục bộ dữ liệu mẫu để bắt đầu đối chiếu.
           </p>
-          <button type="button" onClick={onSyncDemo} disabled={isSyncing} className="inv-btn inv-btn--primary">
-            {isSyncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
-            <span>Đồng bộ 25 hóa đơn mẫu ngay</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              className="inv-btn inv-btn--primary"
+            >
+              <Upload className="w-4 h-4" />
+              <span>{isUploading ? 'Đang bóc tách...' : 'Tải lên hóa đơn'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSyncDemo}
+              disabled={isSyncing}
+              className="inv-btn inv-btn--secondary"
+            >
+              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>{isSyncing ? 'Đang khôi phục...' : 'Khôi phục dữ liệu mẫu'}</span>
+            </button>
+          </div>
         </div>
       )}
 

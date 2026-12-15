@@ -1,6 +1,5 @@
 // src/layout/AppLayout/AppLayout.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowUp, RefreshCw } from 'lucide-react';
 import { Sidebar } from '../Sidebar/Sidebar';
 import { Header } from '../Header/Header';
 import { MobileTopBar } from '../../components/mobile/MobileTopBar/MobileTopBar';
@@ -61,7 +60,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
   const [pageRefreshKey, setPageRefreshKey] = useState<number>(0);
   const [isPageReloading, setIsPageReloading] = useState<boolean>(false);
-  const [showFloatingReload, setShowFloatingReload] = useState<boolean>(false);
 
   const scrollToTop = useCallback((behavior: ScrollBehavior = 'smooth') => {
     if (typeof window !== 'undefined') {
@@ -171,25 +169,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     }
     scrollToTop('auto');
   }, [scrollToTop]);
-
-  // Theo dõi vị trí cuộn để hiện nút nổi "Tải lại & Lên đầu trang" khi cuộn xuống dưới
-  useEffect(() => {
-    const mainEl = mainRef.current;
-    const handleScroll = () => {
-      const winY = typeof window !== 'undefined' ? window.scrollY : 0;
-      const mainY = mainEl ? mainEl.scrollTop : 0;
-      setShowFloatingReload(winY > 200 || mainY > 200);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    mainEl?.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      mainEl?.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
 
   useEffect(() => {
     void loadNotifications();
@@ -350,19 +329,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
             {children({ activeTab, setActiveTab })}
           </div>
         </main>
-
-        {showFloatingReload && (
-          <button
-            type="button"
-            onClick={handleReloadPage}
-            className="app-scroll-reload-btn"
-            title="Tải lại dữ liệu & cuộn lên đầu trang"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isPageReloading ? 'app-scroll-reload-spin' : ''}`} />
-            <span>Tải lại &amp; Lên đầu</span>
-            <ArrowUp className="w-3.5 h-3.5" />
-          </button>
-        )}
 
         <div className="md:hidden">
           <MobileBottomNav

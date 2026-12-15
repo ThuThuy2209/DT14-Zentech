@@ -75,6 +75,8 @@
 .doc-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 11px;

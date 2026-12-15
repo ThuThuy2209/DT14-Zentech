@@ -1,7 +1,7 @@
-/* src/components/layout/AppLayout/AppLayout.css */
+/* src/layout/AppLayout/AppLayout.css */
 .app-layout-shell {
   min-height: 100vh;
-  background-color: #f7f9f8;
+  background-color: var(--surface-canvas);
   max-width: 100%;
 }
 
@@ -45,53 +45,5 @@
 @media (min-width: 1300px) {
   .app-main-content {
     padding: 28px 32px 36px;
-  }
-}
-
-.app-scroll-reload-btn {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 40;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background-color: #197a42;
-  color: #ffffff;
-  border: 1px solid #145a32;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  box-shadow: 0 8px 20px rgba(25, 122, 66, 0.26);
-  cursor: pointer;
-  transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.app-scroll-reload-btn:hover {
-  background-color: #145a32;
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(25, 122, 66, 0.34);
-}
-
-.app-scroll-reload-spin {
-  animation: app-layout-spin 0.8s linear infinite;
-}
-
-@keyframes app-layout-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 767.98px) {
-  .app-scroll-reload-btn {
-    right: 12px;
-    bottom: 76px;
-    padding: 8px 12px;
-    font-size: 11px;
   }
 }

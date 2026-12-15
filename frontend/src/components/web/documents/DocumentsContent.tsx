@@ -1,15 +1,8 @@
 // src/components/web/documents/DocumentsContent.tsx
 import React from 'react';
-import {
-  Download,
-  FileText,
-  RefreshCw,
-  Trash2,
-  Upload,
-} from 'lucide-react';
-import { Button, Modal, PageShell, Toast } from '../../common';
+import { Download, FileText, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Button, LoadingState, Modal, PageShell } from '../../common';
 import type { DocumentItem } from '../../../services/documentService';
-import type { ToastState } from '../../../hooks';
 import type {
   DocumentTypeFilter,
   DocumentUploadForm,
@@ -31,7 +24,6 @@ interface DocumentsContentProps {
   totalPages: number;
   onChangePage: (page: number) => void;
   onRefresh: () => void;
-  toast: ToastState | null;
   isUploadOpen: boolean;
   uploadForm: DocumentUploadForm;
   isUploading: boolean;
@@ -42,11 +34,7 @@ interface DocumentsContentProps {
   onSubmitUpload: (e: React.FormEvent) => void;
   downloadingId: number | null;
   onDownload: (doc: DocumentItem) => void;
-  deleteTarget: DocumentItem | null;
-  isDeleting: boolean;
-  onOpenDelete: (doc: DocumentItem) => void;
-  onCloseDelete: () => void;
-  onConfirmDelete: () => void;
+  onDelete: (doc: DocumentItem) => void;
 }
 
 const DOC_TYPE_OPTIONS: { key: DocumentTypeFilter; label: string }[] = [
@@ -86,7 +74,6 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
   totalPages,
   onChangePage,
   onRefresh,
-  toast,
   isUploadOpen,
   uploadForm,
   isUploading,
@@ -97,13 +84,11 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
   onSubmitUpload,
   downloadingId,
   onDownload,
-  deleteTarget,
-  isDeleting,
-  onOpenDelete,
-  onCloseDelete,
-  onConfirmDelete,
+  onDelete,
 }) => {
-  const contractCount = documents.filter((d) => (d.documentType || '').toUpperCase() === 'CONTRACT').length;
+  const contractCount = documents.filter(
+    (d) => (d.documentType || '').toUpperCase() === 'CONTRACT'
+  ).length;
   const invoiceTaxCount = documents.filter((d) => {
     const t = (d.documentType || '').toUpperCase();
     return t === 'INVOICE' || t === 'TAX';
@@ -111,8 +96,6 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
 
   return (
     <>
-      {toast && <Toast message={toast.message} type={toast.type} />}
-
       <PageShell
         groupLabel="KẾ TOÁN"
         title="Kho tài liệu"
@@ -158,14 +141,14 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="doc-empty-cell">
-                    Đang tải danh sách tài liệu...
+                  <td colSpan={7}>
+                    <LoadingState message="Đang tải danh sách tài liệu..." />
                   </td>
                 </tr>
               ) : documents.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="doc-empty-cell">
-                    Chưa có tài liệu nào phù hợp. Nhấn "Tải lên tài liệu" để bổ sung hồ sơ mới.
+                    Chưa có tài liệu nào phù hợp. Nhấn &quot;Tải lên tài liệu&quot; để bổ sung hồ sơ mới.
                   </td>
                 </tr>
               ) : (
@@ -190,10 +173,10 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
                       <td>
                         <span className={typeMeta.badgeClass}>{typeMeta.label}</span>
                       </td>
-                      <td>{doc.fileType || '—'}</td>
-                      <td>{formatFileSize(doc.fileSize)}</td>
+                      <td className="whitespace-nowrap">{doc.fileType || '—'}</td>
+                      <td className="whitespace-nowrap">{formatFileSize(doc.fileSize)}</td>
                       <td>{uploaderName}</td>
-                      <td>{dateText || '—'}</td>
+                      <td className="whitespace-nowrap">{dateText || '—'}</td>
                       <td>
                         <div className="doc-actions">
                           <button
@@ -207,7 +190,7 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onOpenDelete(doc)}
+                            onClick={() => onDelete(doc)}
                             className="doc-icon-btn doc-icon-btn--danger"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -260,7 +243,9 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
             <label className="doc-dropzone">
               <Upload className="w-5 h-5 text-[#197a42]" />
               <span className="font-semibold text-slate-700">
-                {uploadForm.file ? uploadForm.file.name : 'Nhấn để chọn tệp (PDF, DOCX, XLSX, PNG, JPG...)'}
+                {uploadForm.file
+                  ? uploadForm.file.name
+                  : 'Nhấn để chọn tệp (PDF, DOCX, XLSX, PNG, JPG...)'}
               </span>
               {uploadForm.file && (
                 <span className="text-[11px] text-slate-400">
@@ -314,25 +299,6 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
             </Button>
           </div>
         </form>
-      </Modal>
-
-      <Modal
-        isOpen={!!deleteTarget}
-        onClose={onCloseDelete}
-        title="Xác nhận xóa tài liệu"
-        maxWidthClass="max-w-md"
-      >
-        <p className="doc-confirm-text">
-          Bạn có chắc muốn xóa tài liệu <strong>{deleteTarget?.documentName}</strong> khỏi kho lưu trữ? Thao tác này chỉ xóa được khi tài liệu chưa gắn với chứng từ hoặc kỳ kê khai.
-        </p>
-        <div className="doc-modal-footer">
-          <Button variant="secondary" onClick={onCloseDelete}>
-            Đóng
-          </Button>
-          <Button variant="danger" isLoading={isDeleting} onClick={onConfirmDelete}>
-            {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa'}
-          </Button>
-        </div>
       </Modal>
     </>
   );

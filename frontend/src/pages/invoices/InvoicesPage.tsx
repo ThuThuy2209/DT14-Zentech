@@ -8,7 +8,9 @@ import {
   confirmPurchaseInvoice,
   rejectPurchaseInvoice,
   getSalesInvoices,
+  getSalesInvoiceById,
   createSalesInvoice,
+  updateSalesInvoice,
   issueSalesInvoice,
   cancelSalesInvoice,
   type PurchaseInvoiceItem,
@@ -86,6 +88,8 @@ export const InvoicesPage: React.FC = () => {
   const [salesSearch, setSalesSearch] = useState<string>('');
   const [salesStatusFilter, setSalesStatusFilter] = useState<string>('');
   const [isSalesCreateOpen, setIsSalesCreateOpen] = useState<boolean>(false);
+  const [editingSalesInvoice, setEditingSalesInvoice] = useState<SalesInvoiceItem | null>(null);
+  const [isLoadingSalesDetail, setIsLoadingSalesDetail] = useState<boolean>(false);
   const [isSubmittingSalesCreate, setIsSubmittingSalesCreate] = useState<boolean>(false);
   const [isProcessingSalesAction, setIsProcessingSalesAction] = useState<boolean>(false);
   const [salesForm, setSalesForm] = useState<SalesInvoiceFormState>(INITIAL_SALES_FORM);
@@ -128,9 +132,53 @@ export const InvoicesPage: React.FC = () => {
     });
   }, [viewMode]);
 
+  const handleOpenCreateSales = () => {
+    setEditingSalesInvoice(null);
+    setSalesForm({ ...INITIAL_SALES_FORM, invoiceDate: getTodayVnIso() });
+    setIsSalesCreateOpen(true);
+  };
+
+  const handleOpenEditSales = async (inv: SalesInvoiceItem) => {
+    const toDateInput = (iso?: string | null) => (iso ? iso.slice(0, 10) : '');
+    const calcRate = (sub: number, tax: number) =>
+      sub > 0 ? String(Math.round((tax / sub) * 100)) : '10';
+
+    setEditingSalesInvoice(inv);
+    setSalesForm({
+      customerId: String(inv.customerId),
+      contractId: inv.contractId ? String(inv.contractId) : '',
+      invoiceNumber: inv.invoiceNumber || '',
+      invoiceDate: toDateInput(inv.invoiceDate),
+      dueDate: toDateInput(inv.dueDate),
+      subtotal: String(Number(inv.subtotal) || ''),
+      taxRate: calcRate(Number(inv.subtotal) || 0, Number(inv.taxAmount) || 0),
+    });
+    setIsSalesCreateOpen(true);
+    setIsLoadingSalesDetail(true);
+
+    try {
+      const res = await getSalesInvoiceById(inv.id);
+      if (res.success && res.data) {
+        const fresh = res.data;
+        setEditingSalesInvoice(fresh);
+        setSalesForm({
+          customerId: String(fresh.customerId),
+          contractId: fresh.contractId ? String(fresh.contractId) : '',
+          invoiceNumber: fresh.invoiceNumber || '',
+          invoiceDate: toDateInput(fresh.invoiceDate),
+          dueDate: toDateInput(fresh.dueDate),
+          subtotal: String(Number(fresh.subtotal) || ''),
+          taxRate: calcRate(Number(fresh.subtotal) || 0, Number(fresh.taxAmount) || 0),
+        });
+      }
+    } finally {
+      setIsLoadingSalesDetail(false);
+    }
+  };
+
   const handleCreateSalesSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!salesForm.customerId || !salesForm.subtotal) return;
+    if ((!editingSalesInvoice && !salesForm.customerId) || !salesForm.subtotal) return;
 
     const subtotal = Number(salesForm.subtotal);
     const taxRate = Number(salesForm.taxRate) || 0;
@@ -139,31 +187,44 @@ export const InvoicesPage: React.FC = () => {
 
     setIsSubmittingSalesCreate(true);
     try {
-      const res = await createSalesInvoice({
-        customerId: Number(salesForm.customerId),
-        contractId: salesForm.contractId ? Number(salesForm.contractId) : undefined,
-        invoiceNumber: salesForm.invoiceNumber.trim() || undefined,
-        invoiceDate: salesForm.invoiceDate || undefined,
-        dueDate: salesForm.dueDate || undefined,
-        subtotal,
-        taxAmount,
-        totalAmount,
-      });
+      const res = editingSalesInvoice
+        ? await updateSalesInvoice(editingSalesInvoice.id, {
+            invoiceDate: salesForm.invoiceDate || undefined,
+            dueDate: salesForm.dueDate || undefined,
+            subtotal,
+            taxAmount,
+            totalAmount,
+          })
+        : await createSalesInvoice({
+            customerId: Number(salesForm.customerId),
+            contractId: salesForm.contractId ? Number(salesForm.contractId) : undefined,
+            invoiceNumber: salesForm.invoiceNumber.trim() || undefined,
+            invoiceDate: salesForm.invoiceDate || undefined,
+            dueDate: salesForm.dueDate || undefined,
+            subtotal,
+            taxAmount,
+            totalAmount,
+          });
 
       if (res.success) {
         setApiNotice({
           type: 'success',
-          message: `Đã lập hóa đơn bán ra ${res.data?.invoiceNumber || ''} thành công!`,
+          message: editingSalesInvoice
+            ? `Đã cập nhật hóa đơn ${editingSalesInvoice.invoiceNumber} thành công!`
+            : `Đã lập hóa đơn bán ra ${res.data?.invoiceNumber || ''} thành công!`,
         });
         setIsSalesCreateOpen(false);
+        setEditingSalesInvoice(null);
         setSalesForm({ ...INITIAL_SALES_FORM, invoiceDate: getTodayVnIso() });
         void fetchSalesInvoices();
       } else {
         setApiNotice({
           type: 'error',
-          message: res.message || 'Không thể lập hóa đơn bán ra',
+          message: res.message || 'Không thể lưu hóa đơn bán ra',
         });
       }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi lưu hóa đơn bán ra!' });
     } finally {
       setIsSubmittingSalesCreate(false);
     }
@@ -317,20 +378,31 @@ export const InvoicesPage: React.FC = () => {
   };
 
   const handleSyncDemo = async () => {
+    const ok = await confirmAction({
+      title: 'Khôi phục bộ 25 hóa đơn mẫu?',
+      text: 'Lưu ý: Thao tác này sẽ xóa các hóa đơn bạn đã tải lên thủ công và khôi phục lại bộ 25 hóa đơn mẫu ban đầu.',
+      confirmText: 'Khôi phục dữ liệu mẫu',
+      cancelText: 'Hủy bỏ',
+      isDanger: true,
+    });
+    if (!ok) return;
+
     setIsSyncing(true);
     try {
       const res = await syncDemoPurchaseInvoices();
       if (res.success) {
+        setNewlyUploadedId(null);
+        setNewlyUploadedIndex(null);
         setApiNotice({
           type: 'success',
-          message: 'Đã đồng bộ thành công bộ 25 hóa đơn mẫu từ kịch bản kiểm thử!',
+          message: 'Đã khôi phục bộ 25 hóa đơn mẫu ban đầu thành công!',
         });
         fetchInvoices();
       } else {
-        void notifyError(res.message || 'Đồng bộ thất bại');
+        void notifyError(res.message || 'Khôi phục dữ liệu mẫu thất bại.');
       }
     } catch {
-      void notifyError('Lỗi kết nối khi đồng bộ hóa đơn mẫu!');
+      void notifyError('Lỗi kết nối khi khôi phục dữ liệu mẫu.');
     } finally {
       setIsSyncing(false);
     }
@@ -479,12 +551,18 @@ export const InvoicesPage: React.FC = () => {
         statusFilter: salesStatusFilter,
         onChangeStatusFilter: setSalesStatusFilter,
         onRefresh: () => void fetchSalesInvoices(),
-        onOpenCreate: () => setIsSalesCreateOpen(true),
+        onOpenCreate: handleOpenCreateSales,
+        onOpenEdit: (inv) => void handleOpenEditSales(inv),
         onIssueInvoice: (inv) => void handleIssueSalesInvoice(inv),
         onCancelInvoice: (inv) => void handleCancelSalesInvoice(inv),
         isProcessing: isProcessingSalesAction,
         isCreateOpen: isSalesCreateOpen,
-        onCloseCreate: () => setIsSalesCreateOpen(false),
+        editingInvoice: editingSalesInvoice,
+        isLoadingDetail: isLoadingSalesDetail,
+        onCloseCreate: () => {
+          setIsSalesCreateOpen(false);
+          setEditingSalesInvoice(null);
+        },
         form: salesForm,
         onChangeForm: setSalesForm,
         onSubmitCreate: (e) => void handleCreateSalesSubmit(e),

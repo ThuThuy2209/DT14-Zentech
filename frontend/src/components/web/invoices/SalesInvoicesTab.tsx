@@ -1,6 +1,6 @@
 // src/components/web/invoices/SalesInvoicesTab.tsx
 import React from 'react';
-import { Plus, RefreshCw, Search, Send, XCircle } from 'lucide-react';
+import { Pencil, Plus, RefreshCw, Search, Send, XCircle } from 'lucide-react';
 import type { SalesInvoiceItem } from '../../../services/invoiceService';
 import type { CustomerItem } from '../../../services/customerService';
 import type { ContractItem as ApiContractItem } from '../../../services/contractService';
@@ -8,10 +8,10 @@ import type { SalesInvoiceFormState } from '../../../pages/invoices/invoices.typ
 import { SalesInvoiceStatus } from '../../../constants/status.constant';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
-import { Button, Modal } from '../../common';
+import { Button, LoadingState, Modal } from '../../common';
 import './SalesInvoicesTab.css';
 
-interface SalesInvoicesTabProps {
+export interface SalesInvoicesTabProps {
   salesInvoices: SalesInvoiceItem[];
   totalSalesInvoices: number;
   isLoading: boolean;
@@ -21,11 +21,14 @@ interface SalesInvoicesTabProps {
   onChangeStatusFilter: (val: string) => void;
   onRefresh: () => void;
   onOpenCreate: () => void;
+  onOpenEdit?: (inv: SalesInvoiceItem) => void;
   onIssueInvoice: (inv: SalesInvoiceItem) => void;
   onCancelInvoice: (inv: SalesInvoiceItem) => void;
   isProcessing: boolean;
 
   isCreateOpen: boolean;
+  editingInvoice?: SalesInvoiceItem | null;
+  isLoadingDetail?: boolean;
   onCloseCreate: () => void;
   form: SalesInvoiceFormState;
   onChangeForm: (next: SalesInvoiceFormState) => void;
@@ -34,6 +37,14 @@ interface SalesInvoicesTabProps {
   customers: CustomerItem[];
   contracts: ApiContractItem[];
 }
+
+const SALES_STATUS_LABELS: Record<string, string> = {
+  [SalesInvoiceStatus.DRAFT]: 'Bản nháp',
+  [SalesInvoiceStatus.ISSUED]: 'Đã phát hành',
+  [SalesInvoiceStatus.PARTIALLY_PAID]: 'Thu một phần',
+  [SalesInvoiceStatus.PAID]: 'Đã thu đủ',
+  [SalesInvoiceStatus.CANCELLED]: 'Đã hủy',
+};
 
 export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
   salesInvoices,
@@ -45,10 +56,13 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
   onChangeStatusFilter,
   onRefresh,
   onOpenCreate,
+  onOpenEdit,
   onIssueInvoice,
   onCancelInvoice,
   isProcessing,
   isCreateOpen,
+  editingInvoice = null,
+  isLoadingDetail = false,
   onCloseCreate,
   form,
   onChangeForm,
@@ -142,8 +156,8 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
             <tbody className="si-tbody">
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="si-empty">
-                    Đang tải danh sách hóa đơn bán ra...
+                  <td colSpan={7}>
+                    <LoadingState message="Đang tải danh sách hóa đơn bán ra..." />
                   </td>
                 </tr>
               ) : salesInvoices.length === 0 ? (
@@ -200,10 +214,23 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
                         {formatVND(Number(inv.outstandingAmount || 0))}
                       </td>
                       <td className="si-center">
-                        <span className={`si-badge ${statusBadgeClass}`}>{inv.invoiceStatus}</span>
+                        <span className={`si-badge ${statusBadgeClass}`}>
+                          {SALES_STATUS_LABELS[inv.invoiceStatus] || inv.invoiceStatus}
+                        </span>
                       </td>
                       <td className="si-center">
                         <div className="si-actions">
+                          {inv.invoiceStatus === SalesInvoiceStatus.DRAFT && onOpenEdit && (
+                            <button
+                              type="button"
+                              disabled={isProcessing}
+                              onClick={() => onOpenEdit(inv)}
+                              className="si-action-btn si-action-btn--edit"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Sửa</span>
+                            </button>
+                          )}
                           {inv.invoiceStatus === SalesInvoiceStatus.DRAFT && (
                             <button
                               type="button"
@@ -241,72 +268,102 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
       <Modal
         isOpen={isCreateOpen}
         onClose={onCloseCreate}
-        title="Lập hóa đơn bán ra mới"
-        subtitle="Xuất hóa đơn GTGT đầu ra và tự động cập nhật theo dõi công nợ khi phát hành"
+        title={
+          editingInvoice
+            ? `Cập nhật hóa đơn nháp ${editingInvoice.invoiceNumber}`
+            : 'Lập hóa đơn bán ra mới'
+        }
+        subtitle={
+          editingInvoice
+            ? 'Chỉ được điều chỉnh thông tin khi hóa đơn đang ở trạng thái Bản nháp'
+            : 'Xuất hóa đơn GTGT đầu ra và tự động cập nhật theo dõi công nợ khi phát hành'
+        }
       >
+        {isLoadingDetail ? (
+          <LoadingState message="Đang tải chi tiết hóa đơn..." />
+        ) : (
         <form onSubmit={onSubmitCreate} className="si-form">
-          <div className="si-grid-2">
-            <div>
-              <label className="si-label">
-                Khách hàng <span className="si-req">*</span>
-              </label>
-              <select
-                required
-                value={form.customerId}
-                onChange={(e) => onChangeForm({ ...form, customerId: e.target.value })}
-                className="si-input"
-              >
-                <option value="">-- Chọn khách hàng --</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.customerName}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {!editingInvoice && (
+            <>
+              <div className="si-grid-2">
+                <div>
+                  <label className="si-label">
+                    Khách hàng <span className="si-req">*</span>
+                  </label>
+                  <select
+                    required
+                    value={form.customerId}
+                    onChange={(e) => onChangeForm({ ...form, customerId: e.target.value })}
+                    className="si-input"
+                  >
+                    <option value="">-- Chọn khách hàng --</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.customerName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-            <div>
-              <label className="si-label">Hợp đồng liên kết (tùy chọn)</label>
-              <select
-                value={form.contractId}
-                onChange={(e) => {
-                  const nextContract = contracts.find((ct) => String(ct.id) === e.target.value);
-                  onChangeForm({
-                    ...form,
-                    contractId: e.target.value,
-                    customerId: nextContract?.customerId
-                      ? String(nextContract.customerId)
-                      : form.customerId,
-                    subtotal:
-                      nextContract && !form.subtotal
-                        ? String(Number(nextContract.contractValue) || '')
-                        : form.subtotal,
-                  });
-                }}
-                className="si-input"
-              >
-                <option value="">-- Không gắn hợp đồng --</option>
-                {contracts.map((ct) => (
-                  <option key={ct.id} value={ct.id}>
-                    {ct.contractCode} • {ct.contractName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+                <div>
+                  <label className="si-label">Hợp đồng liên kết (tùy chọn)</label>
+                  <select
+                    value={form.contractId}
+                    onChange={(e) => {
+                      const nextContract = contracts.find((ct) => String(ct.id) === e.target.value);
+                      onChangeForm({
+                        ...form,
+                        contractId: e.target.value,
+                        customerId: nextContract?.customerId
+                          ? String(nextContract.customerId)
+                          : form.customerId,
+                        subtotal:
+                          nextContract && !form.subtotal
+                            ? String(Number(nextContract.contractValue) || '')
+                            : form.subtotal,
+                      });
+                    }}
+                    className="si-input"
+                  >
+                    <option value="">-- Không gắn hợp đồng --</option>
+                    {contracts.map((ct) => (
+                      <option key={ct.id} value={ct.id}>
+                        {ct.contractCode} • {ct.contractName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-          <div className="si-grid-2">
-            <div>
-              <label className="si-label">Số hóa đơn (để trống để tự sinh)</label>
-              <input
-                type="text"
-                placeholder="VD: HD-202612-0001"
-                value={form.invoiceNumber}
-                onChange={(e) => onChangeForm({ ...form, invoiceNumber: e.target.value })}
-                className="si-input"
-              />
-            </div>
+              <div className="si-grid-2">
+                <div>
+                  <label className="si-label">Số hóa đơn (để trống để tự sinh)</label>
+                  <input
+                    type="text"
+                    placeholder="VD: HD-202612-0001"
+                    value={form.invoiceNumber}
+                    onChange={(e) => onChangeForm({ ...form, invoiceNumber: e.target.value })}
+                    className="si-input"
+                  />
+                </div>
 
+                <div>
+                  <label className="si-label">Thuế suất GTGT (%)</label>
+                  <select
+                    value={form.taxRate}
+                    onChange={(e) => onChangeForm({ ...form, taxRate: e.target.value })}
+                    className="si-input"
+                  >
+                    <option value="10">10%</option>
+                    <option value="8">8%</option>
+                    <option value="0">0%</option>
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
+
+          {editingInvoice && (
             <div>
               <label className="si-label">Thuế suất GTGT (%)</label>
               <select
@@ -319,7 +376,7 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
                 <option value="0">0%</option>
               </select>
             </div>
-          </div>
+          )}
 
           <div className="si-grid-2">
             <div>
@@ -373,10 +430,15 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
               Hủy bỏ
             </Button>
             <Button type="submit" variant="primary" isLoading={isSubmittingCreate}>
-              {isSubmittingCreate ? 'Đang tạo...' : 'Tạo hóa đơn nháp'}
+              {isSubmittingCreate
+                ? 'Đang lưu...'
+                : editingInvoice
+                  ? 'Lưu thay đổi'
+                  : 'Tạo hóa đơn nháp'}
             </Button>
           </div>
         </form>
+        )}
       </Modal>
     </div>
   );
