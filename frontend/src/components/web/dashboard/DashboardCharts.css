@@ -18,7 +18,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .dash-charts-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 22px;

@@ -20,7 +20,7 @@ import type {
 } from '../../../pages/reports/reports.types';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
-import { Button, Toast } from '../../common';
+import { Button, LoadingState } from '../../common';
 import { ReportsCharts } from './ReportsCharts';
 import './ReportsContent.css';
 
@@ -35,10 +35,35 @@ interface ReportsContentProps {
   isLoading: boolean;
   isExporting: boolean;
   errorMessage: string | null;
-  toastMessage: string | null;
   data: ReportsBundle;
   onBackToDashboard?: () => void;
 }
+
+const REPORT_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'Nháp',
+  ISSUED: 'Đã phát hành',
+  PAID: 'Đã thanh toán',
+  PARTIAL: 'Thanh toán một phần',
+  UNPAID: 'Chưa thanh toán',
+  CANCELLED: 'Đã hủy',
+  OVERDUE: 'Quá hạn',
+  DUE_SOON: 'Sắp đến hạn',
+  NOT_DUE: 'Trong hạn',
+  PENDING_SIGN: 'Chờ ký',
+  SIGNING: 'Đang ký',
+  SIGNED: 'Đã ký',
+  ACTIVE: 'Đang hiệu lực',
+  COMPLETED: 'Hoàn thành',
+  UPCOMING: 'Sắp đến hạn',
+  PENDING: 'Chờ thực hiện',
+  IN_PROGRESS: 'Đang thực hiện',
+  NEEDS_VERIFICATION: 'Cần xác minh',
+};
+
+const getStatusLabel = (status?: string | null): string => {
+  if (!status) return '—';
+  return REPORT_STATUS_LABELS[status] || status;
+};
 
 const REPORT_TABS: {
   key: ReportTabKey;
@@ -63,7 +88,6 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
   isLoading,
   isExporting,
   errorMessage,
-  toastMessage,
   data,
   onBackToDashboard,
 }) => {
@@ -75,8 +99,6 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
 
   return (
     <div className="rep-page">
-      <Toast message={toastMessage} type="success" />
-
       <div className="rep-header">
         <div>
           <div className="rep-breadcrumb">
@@ -100,7 +122,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             <span>Làm mới</span>
           </Button>
           <Button variant="primary" onClick={onExportExcel} isLoading={isExporting}>
-            <Download className="w-4 h-4" />
+            {!isExporting && <Download className="w-4 h-4" />}
             <span>{isExporting ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}</span>
           </Button>
         </div>
@@ -295,7 +317,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             </div>
 
             {isLoading && !overview ? (
-              <div className="rep-empty">Đang tổng hợp số liệu báo cáo...</div>
+              <LoadingState message="Đang tổng hợp số liệu báo cáo..." />
             ) : (
               <div className="rep-overview-grid">
                 <div className="rep-stat-panel">
@@ -337,7 +359,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                     </span>
                   </div>
                   <div className="rep-stat-row">
-                    <span>Đã hoàn thành / Chờ duyệt AI</span>
+                    <span>Đã hoàn thành / Chờ phê duyệt</span>
                     <span className="rep-stat-num">
                       {overview?.legalObligations.completedCount ?? 0} hoàn thành •{' '}
                       {overview?.system.pendingApprovals ?? 0} chờ duyệt
@@ -369,7 +391,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
           </div>
 
           {isLoading ? (
-            <div className="rep-empty">Đang tải báo cáo hóa đơn...</div>
+            <LoadingState message="Đang tải báo cáo hóa đơn..." />
           ) : !invoices?.hasData ? (
             <div className="rep-empty">Không có hóa đơn nào trong khoảng thời gian đã chọn.</div>
           ) : (
@@ -391,14 +413,16 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                       <td>
                         <span className="rep-badge rep-badge--blue">Bán ra</span>
                       </td>
-                      <td className="font-bold">{inv.invoiceNumber}</td>
+                      <td className="font-bold whitespace-nowrap">{inv.invoiceNumber}</td>
                       <td>{inv.customer?.customerName || '—'}</td>
-                      <td>{formatVnDate(inv.invoiceDate)}</td>
+                      <td className="whitespace-nowrap">{formatVnDate(inv.invoiceDate)}</td>
                       <td className="rep-text-right font-bold">
                         {formatVND(Number(inv.totalAmount))}
                       </td>
                       <td className="rep-text-center">
-                        <span className="rep-badge rep-badge--green">{inv.invoiceStatus}</span>
+                        <span className="rep-badge rep-badge--green">
+                          {getStatusLabel(inv.invoiceStatus)}
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -407,9 +431,9 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                       <td>
                         <span className="rep-badge rep-badge--amber">Mua vào</span>
                       </td>
-                      <td className="font-bold">{inv.invoiceNumber}</td>
+                      <td className="font-bold whitespace-nowrap">{inv.invoiceNumber}</td>
                       <td>{inv.supplierName}</td>
-                      <td>{formatVnDate(inv.invoiceDate)}</td>
+                      <td className="whitespace-nowrap">{formatVnDate(inv.invoiceDate)}</td>
                       <td className="rep-text-right font-bold">
                         {formatVND(Number(inv.totalAmount))}
                       </td>
@@ -421,7 +445,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                               : 'rep-badge--green'
                           }`}
                         >
-                          {inv.paymentStatus}
+                          {getStatusLabel(inv.paymentStatus)}
                         </span>
                       </td>
                     </tr>
@@ -447,7 +471,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
           </div>
 
           {isLoading ? (
-            <div className="rep-empty">Đang tải báo cáo công nợ...</div>
+            <LoadingState message="Đang tải báo cáo công nợ..." />
           ) : !receivables?.hasData ? (
             <div className="rep-empty">Không có dữ liệu công nợ trong khoảng thời gian đã chọn.</div>
           ) : (
@@ -467,12 +491,12 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                 <tbody className="rep-tbody">
                   {receivables.items.map((row) => (
                     <tr key={row.id}>
-                      <td className="font-bold">
+                      <td className="font-bold whitespace-nowrap">
                         {row.invoiceNumber}
                         {row.contract?.contractCode ? ` (${row.contract.contractCode})` : ''}
                       </td>
                       <td>{row.customer?.customerName || '—'}</td>
-                      <td>{formatVnDate(row.dueDate || row.invoiceDate)}</td>
+                      <td className="whitespace-nowrap">{formatVnDate(row.dueDate || row.invoiceDate)}</td>
                       <td className="rep-text-right">{formatVND(row.totalAmount)}</td>
                       <td className="rep-text-right">{formatVND(row.paidAmount)}</td>
                       <td className="rep-text-right font-bold">{formatVND(row.outstandingAmount)}</td>
@@ -488,7 +512,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                         >
                           {row.agingStatus === 'OVERDUE'
                             ? `Quá hạn ${row.overdueDays} ngày`
-                            : row.agingStatus}
+                            : getStatusLabel(row.agingStatus)}
                         </span>
                       </td>
                     </tr>
@@ -514,7 +538,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
           </div>
 
           {isLoading ? (
-            <div className="rep-empty">Đang tải báo cáo hợp đồng...</div>
+            <LoadingState message="Đang tải báo cáo hợp đồng..." />
           ) : !contracts?.hasData ? (
             <div className="rep-empty">Không có hợp đồng nào trong khoảng thời gian đã chọn.</div>
           ) : (
@@ -533,13 +557,13 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                 <tbody className="rep-tbody">
                   {contracts.items.map((c) => (
                     <tr key={c.id}>
-                      <td className="font-bold">{c.contractCode}</td>
+                      <td className="font-bold whitespace-nowrap">{c.contractCode}</td>
                       <td>{c.contractName}</td>
                       <td>{c.customer?.customerName || '—'}</td>
                       <td className="rep-text-right font-bold">{formatVND(c.contractValue)}</td>
-                      <td className="rep-text-center">{c.acceptanceCount} biên bản</td>
+                      <td className="rep-text-center whitespace-nowrap">{c.acceptanceCount} biên bản</td>
                       <td className="rep-text-center">
-                        <span className="rep-badge rep-badge--blue">{c.status}</span>
+                        <span className="rep-badge rep-badge--blue">{getStatusLabel(c.status)}</span>
                       </td>
                     </tr>
                   ))}
@@ -563,7 +587,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
           </div>
 
           {isLoading ? (
-            <div className="rep-empty">Đang tải báo cáo nghĩa vụ pháp lý...</div>
+            <LoadingState message="Đang tải báo cáo nghĩa vụ pháp lý..." />
           ) : !legal?.hasData ? (
             <div className="rep-empty">
               Không có kỳ nghĩa vụ pháp lý nào trong khoảng thời gian đã chọn.
@@ -584,8 +608,8 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                   {legal.items.map((p) => (
                     <tr key={p.id}>
                       <td className="font-bold">{p.obligationName}</td>
-                      <td>{p.periodName}</td>
-                      <td>{formatVnDate(p.dueDate)}</td>
+                      <td className="whitespace-nowrap">{p.periodName}</td>
+                      <td className="whitespace-nowrap">{formatVnDate(p.dueDate)}</td>
                       <td>{p.evidenceDocument?.documentName || 'Chưa đính kèm'}</td>
                       <td className="rep-text-center">
                         <span
@@ -597,7 +621,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                                 : 'rep-badge--amber'
                           }`}
                         >
-                          {p.computedStatus}
+                          {getStatusLabel(p.computedStatus)}
                         </span>
                       </td>
                     </tr>

@@ -205,7 +205,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .rep-kpi-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -294,6 +294,9 @@
 }
 
 .rep-period-chip {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   padding: 3px 10px;
   background-color: #e8f5ee;
   color: #145a32;
@@ -385,6 +388,7 @@
 
 .rep-text-right {
   text-align: right;
+  white-space: nowrap;
 }
 
 .rep-text-center {
@@ -394,7 +398,9 @@
 .rep-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 3px 8px;
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;

@@ -21,6 +21,7 @@ import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type { OverviewReportData } from '../../../services/reportService';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate, getDaysRemainingText, getQuarter } from '../../../utils/dateVn';
+import { LoadingState } from '../../common';
 import { MobileDashboardView } from '../../mobile/MobileDashboardView/MobileDashboardView';
 import { DashboardCharts } from './DashboardCharts';
 import './DashboardContent.css';
@@ -373,7 +374,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           </div>
         </div>
 
-        {/* Banner cảnh báo Human-in-the-Loop */}
+        {/* Banner cảnh báo việc cần phê duyệt & hạn pháp lý */}
         {(pendingAiCount > 0 || upcomingLegal.length > 0) && (
           <div className="dashboard-alert-banner">
             <div className="flex items-center gap-3 min-w-0">
@@ -527,7 +528,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               </div>
 
               <div className="divide-y divide-slate-100">
-                {hasRealHitlItems ? (
+                {isLoading && !hasRealHitlItems ? (
+                  <LoadingState message="Đang đồng bộ danh sách chờ phê duyệt..." />
+                ) : hasRealHitlItems ? (
                   <>
                     {needsReviewInvoices.slice(0, 3).map((inv) => (
                       <div
@@ -547,15 +550,15 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               {inv.duplicateStatus === 'DUPLICATE' ? (
-                                <span className="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
                                   Khẩn cấp
                                 </span>
                               ) : inv.buyerTaxStatus === 'MISMATCHED' ? (
-                                <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
                                   Sai MST
                                 </span>
                               ) : (
-                                <span className="text-[10px] font-bold text-[#197a42] bg-[#e8f5ee] px-2 py-0.5 rounded">
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-[#197a42] bg-[#e8f5ee] px-2 py-0.5 rounded">
                                   Cần duyệt
                                 </span>
                               )}
@@ -565,7 +568,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                               <span className="text-xs text-slate-400">• {inv.supplierName}</span>
                             </div>
                             <div className="flex items-center gap-2 mt-1">
-                              <span className="text-xs font-semibold text-slate-700">
+                              <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">
                                 {formatVND(inv.totalAmount)}
                               </span>
                               <span className="text-[11px] text-slate-400">
@@ -601,10 +604,10 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                               : 'invoices';
                       const typeLabel =
                         apr.approvalType === 'DEBT_REMINDER'
-                          ? 'Nhắc nợ AI'
+                          ? 'Nhắc nợ'
                           : apr.approvalType === 'CONTRACT'
                             ? 'Hợp đồng'
-                            : 'Đề xuất AI';
+                            : 'Đề xuất';
                       return (
                         <div
                           key={`apr-${apr.id}`}
@@ -616,7 +619,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                             </div>
                             <div>
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-[10px] font-bold text-[#197a42] bg-[#e8f5ee] px-2 py-0.5 rounded">
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-[#197a42] bg-[#e8f5ee] px-2 py-0.5 rounded">
                                   {typeLabel}
                                 </span>
                                 <span className="text-xs font-bold text-slate-900">
@@ -688,7 +691,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               </div>
 
               <div className="mt-4 space-y-3">
-                {upcomingLegal.length > 0 ? (
+                {isLoading && upcomingLegal.length === 0 ? (
+                  <LoadingState variant="inline" message="Đang tải lịch nghĩa vụ pháp lý..." />
+                ) : upcomingLegal.length > 0 ? (
                   upcomingLegal.map((item) => (
                     <div
                       key={item.id}
@@ -702,7 +707,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                         </p>
                       </div>
                       <span
-                        className={`text-[11px] font-bold px-2.5 py-1 rounded border shrink-0 ${
+                        className={`inline-flex items-center whitespace-nowrap text-[11px] font-bold px-2.5 py-1 rounded border shrink-0 ${
                           item.computedStatus === 'OVERDUE'
                             ? 'bg-rose-50 text-rose-700 border-rose-200'
                             : 'bg-amber-50 text-amber-700 border-amber-200'

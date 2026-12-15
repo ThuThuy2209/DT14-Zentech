@@ -22,7 +22,7 @@
   position: relative;
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .dashboard-header-actions {
     gap: 10px;
     flex-wrap: nowrap;
@@ -59,7 +59,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .dashboard-kpi-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
@@ -83,7 +83,7 @@
   min-width: 0;
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .dashboard-bottom-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 24px;
