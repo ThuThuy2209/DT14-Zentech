@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { login } from '../../services/authService';
 import { LoginForm } from '../../components/web/auth/LoginForm';
-import { notifyError, notifySuccess } from '../../utils/notify';
+import { notifyError, notifyInfo, notifySuccess } from '../../utils/notify';
 
 interface LoginPageProps {
   onLoginSuccess?: () => void;
@@ -35,6 +35,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     }
   };
 
+  const handleForgotPassword = () => {
+    void notifyInfo('Vui lòng liên hệ quản trị viên nội bộ để cấp lại mật khẩu.');
+  };
+
   return (
     <LoginForm
       email={email}
@@ -48,6 +52,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       isLoading={isLoading}
       errorMessage={errorMessage}
       onSubmit={handleSubmit}
+      onForgotPassword={handleForgotPassword}
     />
   );
 };
