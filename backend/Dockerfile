@@ -3,14 +3,14 @@ FROM node:22.24.0-alpine AS builder
 
 WORKDIR /app
 
-# 1. Copy file cấu hình gói & Prisma trước (vì npm ci tự chạy postinstall: prisma generate)
-COPY package*.json .npmrc prisma.config.ts ./
+# 1. Copy file cấu hình gói, TypeScript & Prisma trước (vì npm ci tự chạy postinstall: prisma generate cần tsconfig.json)
+COPY package*.json .npmrc prisma.config.ts tsconfig*.json ./
 COPY prisma ./prisma
 RUN npm ci
 
 # 2. Copy mã nguồn (uploads, test, .env đã bị loại qua .dockerignore) và build
 COPY . .
-RUN npx nest build
+RUN npm run build
 
 # ---- Stage 2: Production ----
 FROM node:22.24.0-alpine AS production
