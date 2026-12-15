@@ -15,7 +15,7 @@ export class CustomersService {
   /**
    * Tạo mới một khách hàng
    */
-  async create(createCustomerDto: CreateCustomerDto) {
+  async create(createCustomerDto: CreateCustomerDto, userId?: number) {
     // 1. Kiểm tra mã số thuế trùng lặp nếu có nhập
     if (createCustomerDto.taxCode) {
       const normalizedTaxCode = createCustomerDto.taxCode.trim();
@@ -31,7 +31,7 @@ export class CustomersService {
     }
 
     // 2. Tạo bản ghi khách hàng
-    return this.prisma.customer.create({
+    const created = await this.prisma.customer.create({
       data: {
         customerName: createCustomerDto.customerName.trim(),
         taxCode: createCustomerDto.taxCode?.trim() || null,
@@ -42,6 +42,18 @@ export class CustomersService {
         status: createCustomerDto.status ?? 'ACTIVE',
       },
     });
+
+    await this.prisma.activityLog.create({
+      data: {
+        userId: userId ?? null,
+        action: 'CREATE_CUSTOMER',
+        entityType: 'CUSTOMER',
+        entityId: created.id,
+        description: `Tạo mới khách hàng "${created.customerName}" (MST: ${created.taxCode ?? 'Không có'})`,
+      },
+    });
+
+    return created;
   }
 
   /**
@@ -127,7 +139,7 @@ export class CustomersService {
   /**
    * Cập nhật thông tin khách hàng
    */
-  async update(id: number, updateCustomerDto: UpdateCustomerDto) {
+  async update(id: number, updateCustomerDto: UpdateCustomerDto, userId?: number) {
     // 1. Kiểm tra tồn tại
     await this.findOne(id);
 
@@ -149,7 +161,7 @@ export class CustomersService {
     }
 
     // 3. Tiến hành cập nhật
-    return this.prisma.customer.update({
+    const updated = await this.prisma.customer.update({
       where: { id },
       data: {
         ...(updateCustomerDto.customerName && {
@@ -173,12 +185,24 @@ export class CustomersService {
         ...(updateCustomerDto.status && { status: updateCustomerDto.status }),
       },
     });
+
+    await this.prisma.activityLog.create({
+      data: {
+        userId: userId ?? null,
+        action: 'UPDATE_CUSTOMER',
+        entityType: 'CUSTOMER',
+        entityId: updated.id,
+        description: `Cập nhật thông tin khách hàng "${updated.customerName}" (ID #${updated.id})`,
+      },
+    });
+
+    return updated;
   }
 
   /**
    * Xóa khách hàng (Tự động xóa mềm nếu đã có dữ liệu giao dịch phát sinh)
    */
-  async remove(id: number) {
+  async remove(id: number, userId?: number) {
     const customer = await this.findOne(id);
 
     // Kiểm tra xem khách hàng đã phát sinh báo giá, hợp đồng hoặc hóa đơn chưa
@@ -194,6 +218,16 @@ export class CustomersService {
         data: { status: 'INACTIVE' },
       });
 
+      await this.prisma.activityLog.create({
+        data: {
+          userId: userId ?? null,
+          action: 'DEACTIVATE_CUSTOMER',
+          entityType: 'CUSTOMER',
+          entityId: id,
+          description: `Chuyển khách hàng "${customer.customerName}" sang trạng thái INACTIVE (đã phát sinh giao dịch)`,
+        },
+      });
+
       return {
         isSoftDeleted: true,
         message:
@@ -203,6 +237,16 @@ export class CustomersService {
 
     // Xóa cứng nếu chưa từng có giao dịch phát sinh
     await this.prisma.customer.delete({ where: { id } });
+
+    await this.prisma.activityLog.create({
+      data: {
+        userId: userId ?? null,
+        action: 'DELETE_CUSTOMER',
+        entityType: 'CUSTOMER',
+        entityId: id,
+        description: `Xóa khách hàng "${customer.customerName}" (ID #${id})`,
+      },
+    });
 
     return {
       isSoftDeleted: false,

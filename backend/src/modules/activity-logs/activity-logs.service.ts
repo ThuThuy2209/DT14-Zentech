@@ -2,13 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { FilterActivityLogDto } from './dto/filter-activity-log.dto.js';
 import { getVnDayRange } from '../../common/utils/date-vn.util.js';
+import { sanitizeSensitiveText } from '../../common/utils/security-sanitize.util.js';
 
 @Injectable()
 export class ActivityLogsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Hàm dùng chung để ghi activity-log
+   * Hàm dùng chung để ghi activity-log (tự động lọc bỏ dữ liệu nhạy cảm theo NFR-SEC-09)
    */
   async recordLog(params: {
     userId?: number | null;
@@ -17,14 +18,38 @@ export class ActivityLogsService {
     entityId: number;
     description?: string;
   }) {
+    const safeDescription = params.description
+      ? sanitizeSensitiveText(params.description)
+      : undefined;
+
     return this.prisma.activityLog.create({
       data: {
         userId: params.userId ?? null,
         action: params.action,
         entityType: params.entityType,
         entityId: params.entityId,
-        description: params.description,
+        description: safeDescription,
       },
+    });
+  }
+
+  /**
+   * Ghi nhận lỗi tích hợp hệ thống ngoài: Email, OCR, AI Service, Ký số Sandbox (FR-126)
+   */
+  async recordIntegrationError(params: {
+    userId?: number | null;
+    integration: 'EMAIL' | 'OCR' | 'AI_SERVICE' | 'SANDBOX_SIGN';
+    entityType: string;
+    entityId: number;
+    errorMessage: string;
+  }) {
+    const safeError = sanitizeSensitiveText(params.errorMessage);
+    return this.recordLog({
+      userId: params.userId ?? null,
+      action: `INTEGRATION_ERROR_${params.integration}`,
+      entityType: params.entityType,
+      entityId: params.entityId,
+      description: `[Lỗi tích hợp ${params.integration}] ${safeError}`,
     });
   }
 

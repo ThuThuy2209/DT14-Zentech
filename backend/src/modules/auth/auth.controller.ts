@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service.js';
@@ -14,6 +15,7 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateCompanyDto } from './dto/update-company.dto.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { LoginRateLimitGuard } from '../../common/guards/login-rate-limit.guard.js';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -21,10 +23,11 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   /**
-   * 1. Đăng nhập (Chủ doanh nghiệp)
+   * 1. Đăng nhập (Chủ doanh nghiệp) - bảo vệ chống brute-force bằng LoginRateLimitGuard
    */
   @ApiOperation({ summary: 'Đăng nhập' })
   @Public()
+  @UseGuards(LoginRateLimitGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() loginDto: LoginDto) {
@@ -42,7 +45,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Đăng xuất' })
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout() {
+  async logout(@CurrentUser() user: { id: number }) {
+    await this.authService.logout(user?.id);
     return {
       success: true,
       message: 'Đăng xuất thành công',
@@ -101,8 +105,14 @@ export class AuthController {
    */
   @ApiOperation({ summary: 'Cập nhật thông tin doanh nghiệp' })
   @Patch('company')
-  async updateCompany(@Body() updateCompanyDto: UpdateCompanyDto) {
-    const data = await this.authService.updateCompany(updateCompanyDto);
+  async updateCompany(
+    @Body() updateCompanyDto: UpdateCompanyDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.authService.updateCompany(
+      updateCompanyDto,
+      user?.id,
+    );
     return {
       success: true,
       message: 'Cập nhật thông tin doanh nghiệp thành công',

@@ -37,16 +37,44 @@ export class AuthService {
     });
 
     if (!user) {
+      // Ghi nhật ký đăng nhập thất bại (không ghi mật khẩu theo NFR-SEC-09)
+      await this.prisma.activityLog.create({
+        data: {
+          userId: null,
+          action: 'LOGIN_FAILED',
+          entityType: 'USER',
+          entityId: 0,
+          description: `Đăng nhập thất bại với tài khoản "${usernameOrEmail}" (không tồn tại)`,
+        },
+      });
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác!');
     }
 
     if (user.status !== RecordStatus.ACTIVE) {
+      await this.prisma.activityLog.create({
+        data: {
+          userId: user.id,
+          action: 'LOGIN_FAILED',
+          entityType: 'USER',
+          entityId: user.id,
+          description: `Đăng nhập bị từ chối cho tài khoản "${user.username}" do trạng thái ${user.status}`,
+        },
+      });
       throw new UnauthorizedException('Tài khoản của bạn hiện đang bị khóa!');
     }
 
     // So khớp mật khẩu băm
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
+      await this.prisma.activityLog.create({
+        data: {
+          userId: user.id,
+          action: 'LOGIN_FAILED',
+          entityType: 'USER',
+          entityId: user.id,
+          description: `Đăng nhập thất bại cho tài khoản "${user.username}" (sai mật khẩu)`,
+        },
+      });
       throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác!');
     }
 
@@ -62,6 +90,16 @@ export class AuthService {
 
     const accessToken = await this.jwtService.signAsync(payload);
 
+    await this.prisma.activityLog.create({
+      data: {
+        userId: user.id,
+        action: 'LOGIN_SUCCESS',
+        entityType: 'USER',
+        entityId: user.id,
+        description: `Tài khoản "${user.username}" đăng nhập hệ thống thành công`,
+      },
+    });
+
     return {
       accessToken,
       user: {
@@ -73,6 +111,22 @@ export class AuthService {
       },
       company: company || null,
     };
+  }
+
+  /**
+   * 1b. ĐĂNG XUẤT (Ghi nhật ký phiên làm việc)
+   */
+  async logout(userId?: number) {
+    if (!userId) return;
+    await this.prisma.activityLog.create({
+      data: {
+        userId,
+        action: 'LOGOUT',
+        entityType: 'USER',
+        entityId: userId,
+        description: `Người dùng ID #${userId} đăng xuất khỏi hệ thống`,
+      },
+    });
   }
 
   /**
@@ -136,6 +190,17 @@ export class AuthService {
       data: { passwordHash },
     });
 
+    // Ghi nhật ký đổi mật khẩu (tuyệt đối không lưu mật khẩu cũ/mới theo NFR-SEC-09)
+    await this.prisma.activityLog.create({
+      data: {
+        userId,
+        action: 'CHANGE_PASSWORD',
+        entityType: 'USER',
+        entityId: userId,
+        description: `Tài khoản "${user.username}" đã thay đổi mật khẩu thành công`,
+      },
+    });
+
     return {
       message: 'Đổi mật khẩu thành công! Vui lòng đăng nhập lại với mật khẩu mới.',
     };
@@ -155,7 +220,7 @@ export class AuthService {
   /**
    * 5. CẬP NHẬT THÔNG TIN DOANH NGHIỆP
    */
-  async updateCompany(dto: UpdateCompanyDto) {
+  async updateCompany(dto: UpdateCompanyDto, userId?: number) {
     let company = await this.prisma.company.findFirst();
 
     if (!company) {
@@ -170,11 +235,25 @@ export class AuthService {
           representative: dto.representative || null,
         },
       });
+
+      await this.prisma.activityLog.create({
+        data: {
+          userId: userId ?? null,
+          action: 'CREATE_COMPANY',
+          entityType: 'COMPANY',
+          entityId: company.id,
+          description: `Khởi tạo thông tin doanh nghiệp "${company.companyName}" (MST: ${company.taxCode})`,
+        },
+      });
+
       return company;
     }
 
+    const oldName = company.companyName;
+    const oldTaxCode = company.taxCode;
+
     // Cập nhật thông tin công ty hiện có
-    return this.prisma.company.update({
+    const updated = await this.prisma.company.update({
       where: { id: company.id },
       data: {
         ...(dto.companyName && { companyName: dto.companyName.trim() }),
@@ -187,6 +266,18 @@ export class AuthService {
         }),
       },
     });
+
+    await this.prisma.activityLog.create({
+      data: {
+        userId: userId ?? null,
+        action: 'UPDATE_COMPANY',
+        entityType: 'COMPANY',
+        entityId: updated.id,
+        description: `Cập nhật thông tin doanh nghiệp (Tên: "${oldName}" -> "${updated.companyName}", MST: ${oldTaxCode} -> ${updated.taxCode})`,
+      },
+    });
+
+    return updated;
   }
 
   /**

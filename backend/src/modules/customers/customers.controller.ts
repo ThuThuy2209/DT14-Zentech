@@ -16,6 +16,7 @@ import { CustomersService } from './customers.service.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { FilterCustomerDto } from './dto/filter-customer.dto.js';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Customers')
 @Controller('customers')
@@ -25,8 +26,11 @@ export class CustomersController {
   @ApiOperation({ summary: 'Tạo khách hàng mới' })
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createCustomerDto: CreateCustomerDto) {
-    const data = await this.customersService.create(createCustomerDto);
+  async create(
+    @Body() createCustomerDto: CreateCustomerDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.customersService.create(createCustomerDto, user?.id);
     return {
       success: true,
       message: 'Tạo khách hàng mới thành công',
@@ -61,8 +65,13 @@ export class CustomersController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateCustomerDto: UpdateCustomerDto,
+    @CurrentUser() user: { id: number },
   ) {
-    const data = await this.customersService.update(id, updateCustomerDto);
+    const data = await this.customersService.update(
+      id,
+      updateCustomerDto,
+      user?.id,
+    );
     return {
       success: true,
       message: 'Cập nhật thông tin khách hàng thành công',
@@ -72,8 +81,11 @@ export class CustomersController {
 
   @ApiOperation({ summary: 'Xóa hoặc ngừng hoạt động khách hàng' })
   @Delete(':id')
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    const result = await this.customersService.remove(id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number },
+  ) {
+    const result = await this.customersService.remove(id, user?.id);
     return {
       success: true,
       message: result.message,
