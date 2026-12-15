@@ -224,7 +224,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             <div>
               <div className="profile-progress-row">
                 <span>Làm thủ tục hành chính</span>
-                <span className="text-blue-600">Giảm 88%</span>
+                <span className="text-[#197a42]">Giảm 88%</span>
               </div>
               <div className="profile-progress-track">
                 <div className="profile-progress-fill" />

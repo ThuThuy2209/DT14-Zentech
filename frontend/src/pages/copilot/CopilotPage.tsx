@@ -72,10 +72,10 @@ const INITIAL_HISTORY: HistorySession[] = [
 ];
 
 const QUICK_PROMPTS = [
-  { label: 'Báo cáo dòng tiền tháng này', icon: '📊' },
-  { label: 'Lọc các hóa đơn chưa có mã CQT', icon: '⚡' },
-  { label: 'Kiểm tra rủi ro mã số thuế đối tác', icon: '🛡️' },
-  { label: 'Top chi phí tuần', icon: '💰' },
+  { label: 'Báo cáo dòng tiền tháng này', icon: '•' },
+  { label: 'Lọc các hóa đơn chưa có mã CQT', icon: '•' },
+  { label: 'Kiểm tra rủi ro mã số thuế đối tác', icon: '•' },
+  { label: 'Top chi phí tuần', icon: '•' },
 ];
 
 export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {

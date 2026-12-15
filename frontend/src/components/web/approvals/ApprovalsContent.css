@@ -72,22 +72,23 @@
 
 .apr-kpi-card {
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e4e4e7;
   border-radius: 8px;
   padding: 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.apr-kpi-card--blue {
-  border-left: 3px solid #2563eb;
+.apr-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.18), 0 8px 20px -6px rgba(20, 90, 50, 0.14);
 }
 
-.apr-kpi-card--amber {
-  border-left: 3px solid #f59e0b;
-}
-
+.apr-kpi-card--blue,
+.apr-kpi-card--amber,
 .apr-kpi-card--green {
-  border-left: 3px solid #10b981;
+  border-left-width: 1px;
 }
 
 .apr-kpi-label {
@@ -134,7 +135,7 @@
 
 .apr-tab-btn--active {
   background-color: #ffffff;
-  color: #1d4ed8;
+  color: #145a32;
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
@@ -184,7 +185,7 @@
 }
 
 .apr-search-input:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .apr-filter-group {
@@ -265,8 +266,8 @@
 }
 
 .apr-badge--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  color: #145a32;
 }
 
 .apr-badge--slate {
@@ -318,9 +319,9 @@
 }
 
 .apr-btn-xs--email {
-  background-color: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  border-color: #bce3cc;
+  color: #145a32;
 }
 
 .apr-empty {
@@ -387,7 +388,7 @@
 
 .apr-input:focus,
 .apr-textarea:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .apr-modal-footer {

@@ -90,7 +90,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           Hôm nay, {todayText}
         </span>
         <span className="mtb-pill mtb-pill--slate">
-          <ShieldCheck className="w-3 h-3 text-blue-600" />
+          <ShieldCheck className="w-3 h-3 text-[#197a42]" />
           Kiểm soát phê duyệt: Sẵn sàng
         </span>
       </div>
@@ -100,7 +100,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           <div className="mtb-modal">
             <div className="mtb-modal-head">
               <h3 className="mtb-modal-title">
-                <Bell className="w-4 h-4 text-blue-600" />
+                <Bell className="w-4 h-4 text-[#197a42]" />
                 <span>Thông báo ({unreadCount} mới)</span>
               </h3>
               <div className="mtb-modal-tools">
@@ -158,11 +158,11 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
                         ) : item.notificationType === 'OVERDUE_RECEIVABLE' ? (
                           <Mail className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                         ) : (
-                          <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <FileText className="w-3.5 h-3.5 text-[#197a42] shrink-0" />
                         )}
                         <span>{item.title}</span>
                       </span>
-                      <span className="text-[10px] font-bold text-blue-600 shrink-0">Xem →</span>
+                      <span className="text-[10px] font-bold text-[#197a42] shrink-0">Xem →</span>
                     </div>
                     {item.content && <p className="mtb-notif-desc">{item.content}</p>}
                     <div className="mtb-notif-foot">

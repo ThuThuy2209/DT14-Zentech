@@ -83,7 +83,7 @@
 }
 
 .legal-select:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .legal-list {
@@ -166,9 +166,9 @@
 }
 
 .legal-badge--pending {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border-color: #bce3cc;
 }
 
 .legal-badge--completed {
@@ -248,7 +248,7 @@
 }
 
 .legal-input:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .legal-form-actions {

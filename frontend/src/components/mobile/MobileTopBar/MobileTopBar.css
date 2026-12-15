@@ -29,7 +29,7 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: linear-gradient(45deg, #1d4ed8, #3b82f6);
+  background: linear-gradient(45deg, #145a32, #229954);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -138,9 +138,9 @@
 }
 
 .mtb-pill--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #dbeafe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #d1ecdc;
 }
 
 .mtb-pill--slate {
@@ -261,8 +261,8 @@
 }
 
 .mtb-notif-item--unread {
-  background-color: #eff6ff;
-  border-color: #bfdbfe;
+  background-color: #e8f5ee;
+  border-color: #bce3cc;
 }
 
 .mtb-notif-row {

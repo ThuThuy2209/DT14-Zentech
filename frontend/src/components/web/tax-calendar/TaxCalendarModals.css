@@ -64,8 +64,8 @@
 }
 
 .tcm-icon-badge--blue {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .tcm-title {
@@ -150,7 +150,7 @@
 }
 
 .tcm-input:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .tcm-hint {
@@ -266,7 +266,7 @@
 .tcm-cell-period {
   font-size: 11px;
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .tcm-cell-mono {
@@ -346,7 +346,7 @@
 .tcm-kv-value--blue-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
-  color: #1d4ed8;
+  color: #145a32;
 }
 
 .tcm-kv-value--amber-mono {
@@ -367,11 +367,11 @@
   align-items: center;
   gap: 8px;
   padding: 12px;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   font-size: 11px;
-  color: #1e40af;
+  color: #12512d;
 }
 
 .tcm-footer {
@@ -409,12 +409,12 @@
 }
 
 .tcm-btn--primary {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
 .tcm-btn--primary:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .tcm-btn--amber {

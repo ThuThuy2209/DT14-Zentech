@@ -34,8 +34,8 @@
   width: 32px;
   height: 32px;
   border-radius: 6px;
-  background-color: #dbeafe;
-  color: #2563eb;
+  background-color: #d1ecdc;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -99,13 +99,13 @@
 .st-btn--primary {
   padding: 8px 16px;
   color: #ffffff;
-  background-color: #2563eb;
-  border: 1px solid #2563eb;
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+  background-color: #197a42;
+  border: 1px solid #197a42;
+  box-shadow: 0 4px 10px rgba(25, 122, 66, 0.2);
 }
 
 .st-btn--primary:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .st-btn--primary-lg {
@@ -116,13 +116,13 @@
 .st-btn--ai {
   padding: 10px 20px;
   font-weight: 700;
-  color: #1d4ed8;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  color: #145a32;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
 }
 
 .st-btn--ai:hover {
-  background-color: #dbeafe;
+  background-color: #d1ecdc;
 }
 
 /* Navigation Tabs */
@@ -157,7 +157,7 @@
 
 .st-tab-btn--active {
   background-color: #ffffff;
-  color: #1d4ed8;
+  color: #145a32;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
@@ -222,8 +222,8 @@
 }
 
 .st-panel-icon--blue {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .st-panel-icon--violet {
@@ -359,8 +359,8 @@
 
 .st-input:focus {
   background-color: #ffffff;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  border-color: #229954;
+  box-shadow: 0 0 0 2px rgba(34, 153, 84, 0.2);
 }
 
 .st-input--pl10 {
@@ -403,8 +403,8 @@
 }
 
 .st-hitl-box {
-  background-color: rgba(239, 246, 255, 0.6);
-  border: 1px solid #bfdbfe;
+  background-color: rgba(232, 245, 238, 0.6);
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   padding: 20px;
   display: flex;
@@ -423,7 +423,7 @@
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -455,7 +455,7 @@
 }
 
 .st-hitl-badge--on {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
@@ -486,7 +486,7 @@
 }
 
 .st-switch--on {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .st-switch--off {
@@ -565,7 +565,7 @@
   width: 56px;
   font-size: 14px;
   font-weight: 700;
-  color: #2563eb;
+  color: #197a42;
   outline: none;
 }
 
@@ -674,7 +674,7 @@
 }
 
 .st-provider-badge--blue {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .st-provider-badge--emerald {

@@ -152,7 +152,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                   <div className="cp-stack-sm">
                     <p className="cp-intro-text">
                       Dạ, chào {snapshot.representativeName}. Báo cáo tình hình tài chính hiện tại của{' '}
-                      <strong className="text-blue-700">{snapshot.companyName}</strong> như sau:
+                      <strong className="text-[#145a32]">{snapshot.companyName}</strong> như sau:
                     </p>
 
                     <div className="cp-info-card cp-info-card--emerald">
@@ -211,7 +211,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                         <div className="cp-draft-card">
                           <div className="cp-draft-head">
                             <div className="cp-draft-title-row">
-                              <span className="text-blue-600">✉️</span>
+                              <span className="text-[#197a42]">✉️</span>
                               <span className="cp-draft-title">
                                 Bản nháp Email nhắc nợ {snapshot.topOverdueCode}{' '}
                                 {snapshot.topOverdueEmail ? `gửi ${snapshot.topOverdueEmail}` : ''}
@@ -255,7 +255,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 {msg.type === 'tax_estimate' && (
                   <div className="cp-stack-sm">
                     <p className="cp-intro-text">
-                      Dạ, dựa trên <strong className="text-blue-700">23 hóa đơn hợp lệ</strong> đã
+                      Dạ, dựa trên <strong className="text-[#145a32]">23 hóa đơn hợp lệ</strong> đã
                       duyệt và doanh thu bán ra thực tế trong quý:
                     </p>
 
@@ -266,7 +266,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                           <div className="cp-tax-box-val">120.000.000 đ</div>
                           <div className="cp-tax-box-foot">
                             <span>Thuế GTGT đầu ra (10%):</span>
-                            <span className="font-semibold text-blue-600">12.000.000 đ</span>
+                            <span className="font-semibold text-[#197a42]">12.000.000 đ</span>
                           </div>
                         </div>
 
@@ -282,7 +282,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
 
                       <div className="cp-tax-total-banner">
                         <div className="cp-tax-total-label">
-                          <span className="text-blue-600 text-base">📑</span>
+                          <span className="text-[#197a42] text-base">📑</span>
                           <span>Số tiền thuế GTGT tạm tính Quý 4 cần nộp:</span>
                         </div>
                         <div className="cp-tax-total-val">3.500.000 đ</div>

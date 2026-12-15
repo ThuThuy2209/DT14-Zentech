@@ -56,9 +56,9 @@
   width: 36px;
   height: 36px;
   border-radius: 6px;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -89,7 +89,7 @@
 .mdv-scroll-hint {
   font-size: 11px;
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .mobile-dashboard-scroll {
@@ -135,8 +135,8 @@
 }
 
 .mdv-kpi-pill--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  color: #145a32;
 }
 
 .mdv-kpi-pill--emerald {
@@ -204,8 +204,8 @@
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -222,7 +222,7 @@
 .mdv-link-btn {
   border: none;
   background: transparent;
-  color: #2563eb;
+  color: #197a42;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -234,7 +234,7 @@
 .mdv-btn-primary {
   width: 100%;
   padding: 11px 14px;
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
   border: none;
   border-radius: 6px;
@@ -323,8 +323,8 @@
 }
 
 .mdv-xs-btn--primary {
-  background-color: #2563eb;
-  border-color: #2563eb;
+  background-color: #197a42;
+  border-color: #197a42;
   color: #ffffff;
 }
 

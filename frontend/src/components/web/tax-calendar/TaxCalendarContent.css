@@ -67,9 +67,9 @@
 }
 
 .tax-badge--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border-color: #bce3cc;
 }
 
 .tax-badge--amber {
@@ -438,13 +438,13 @@
 }
 
 .tax-icon-box--blue {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .tax-icon-box--blue-strong {
-  background-color: #dbeafe;
-  color: #1d4ed8;
+  background-color: #d1ecdc;
+  color: #145a32;
 }
 
 .tax-icon-box--emerald-soft {
@@ -474,7 +474,7 @@
 }
 
 .tax-icon-box--blue-solid {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
@@ -592,23 +592,23 @@
 }
 
 .tax-calendar-day--info {
-  border: 2px solid #3b82f6;
-  color: #2563eb;
+  border: 2px solid #229954;
+  color: #197a42;
   font-weight: 700;
 }
 
 .tax-calendar-day--today {
-  background-color: #dbeafe;
-  color: #1d4ed8;
+  background-color: #d1ecdc;
+  color: #145a32;
   font-weight: 800;
-  border: 1.5px solid #2563eb;
+  border: 1.5px solid #197a42;
 }
 
 .tax-calendar-day--selected {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
   font-weight: 700;
-  box-shadow: 0 0 0 4px #dbeafe;
+  box-shadow: 0 0 0 4px #d1ecdc;
   transform: scale(1.08);
 }
 
@@ -639,7 +639,7 @@
 }
 
 .tax-dot--blue {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .tax-dot--rose {
@@ -693,7 +693,7 @@
 }
 
 .tax-legend-dot--blue {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .tax-pulse-dot {
@@ -734,8 +734,8 @@
 }
 
 .tax-event-card--blue {
-  background-color: rgba(239, 246, 255, 0.9);
-  border-color: #93c5fd;
+  background-color: rgba(232, 245, 238, 0.9);
+  border-color: #86efac;
 }
 
 .tax-event-header {
@@ -953,7 +953,7 @@
 .tax-progress-percent {
   font-size: 12px;
   font-weight: 800;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .tax-progress-bar {
@@ -966,7 +966,7 @@
 
 .tax-progress-fill {
   height: 100%;
-  background-color: #2563eb;
+  background-color: #197a42;
   border-radius: 6px;
   transition: width 0.5s ease;
 }
@@ -1007,7 +1007,7 @@
 }
 
 .tax-stat-value--blue {
-  color: #2563eb;
+  color: #197a42;
 }
 
 .tax-stat-value--rose {
@@ -1053,10 +1053,10 @@
 
 .tax-formula-box {
   padding: 12px 20px;
-  background-color: rgba(239, 246, 255, 0.75);
-  border-bottom: 1px solid #dbeafe;
+  background-color: rgba(232, 245, 238, 0.75);
+  border-bottom: 1px solid #d1ecdc;
   font-size: 11px;
-  color: #1e3a8a;
+  color: #12512d;
 }
 
 .tax-table-wrap {
@@ -1125,7 +1125,7 @@
 .tax-cell-output-tag {
   text-align: center;
   font-weight: 700;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .tax-cell-amount {
@@ -1136,7 +1136,7 @@
 }
 
 .tax-cell-amount--blue {
-  color: #2563eb;
+  color: #197a42;
 }
 
 .tax-cell-amount--emerald {
@@ -1148,13 +1148,13 @@
   text-align: center;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
-  color: #2563eb;
-  background-color: rgba(239, 246, 255, 0.35);
+  color: #197a42;
+  background-color: rgba(232, 245, 238, 0.35);
 }
 
 .tax-row-total {
-  background-color: rgba(239, 246, 255, 0.45);
-  border-top: 2px solid #bfdbfe !important;
+  background-color: rgba(232, 245, 238, 0.45);
+  border-top: 2px solid #bce3cc !important;
 }
 
 .tax-code-cell-total {
@@ -1163,8 +1163,8 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 900;
   font-size: 14px;
-  color: #1d4ed8;
-  background-color: rgba(219, 234, 254, 0.55);
+  color: #145a32;
+  background-color: rgba(209, 236, 220, 0.55);
 }
 
 .tax-total-label {
@@ -1185,13 +1185,13 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 900;
   font-size: 20px;
-  color: #1d4ed8;
+  color: #145a32;
   text-align: right;
 }
 
 .tax-status-pill {
   padding: 4px 12px;
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
   border-radius: 6px;
   font-size: 10px;
@@ -1293,8 +1293,8 @@
 }
 
 .tax-draft-card--active {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 1px #3b82f6;
+  border-color: #229954;
+  box-shadow: 0 0 0 1px #229954;
 }
 
 .tax-draft-title {

@@ -53,8 +53,8 @@
   width: 32px;
   height: 32px;
   border-radius: 6px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -84,8 +84,8 @@
 }
 
 .doc-badge--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  color: #145a32;
 }
 
 .doc-badge--emerald {
@@ -131,13 +131,13 @@
 }
 
 .doc-icon-btn--blue {
-  color: #1d4ed8;
-  border-color: #bfdbfe;
-  background-color: #eff6ff;
+  color: #145a32;
+  border-color: #bce3cc;
+  background-color: #e8f5ee;
 }
 
 .doc-icon-btn--blue:hover:not(:disabled) {
-  background-color: #dbeafe;
+  background-color: #d1ecdc;
 }
 
 .doc-icon-btn--danger {
@@ -216,8 +216,8 @@
 
 .doc-input:focus,
 .doc-select:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.12);
 }
 
 .doc-dropzone {
@@ -227,7 +227,7 @@
   justify-content: center;
   gap: 6px;
   padding: 20px 16px;
-  border: 1px dashed #93c5fd;
+  border: 1px dashed #86efac;
   border-radius: 8px;
   background-color: #f8fafc;
   cursor: pointer;
@@ -238,7 +238,7 @@
 }
 
 .doc-dropzone:hover {
-  background-color: #eff6ff;
+  background-color: #e8f5ee;
 }
 
 .doc-modal-footer {

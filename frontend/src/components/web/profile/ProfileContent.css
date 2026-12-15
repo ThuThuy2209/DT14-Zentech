@@ -59,7 +59,7 @@
 
 .profile-sync-tag {
   font-size: 12px;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .profile-role-text {
@@ -89,9 +89,9 @@
 }
 
 .profile-tag--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border-color: #bce3cc;
 }
 
 .profile-tag--violet {
@@ -131,13 +131,13 @@
 }
 
 .profile-btn--primary {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
   font-weight: 700;
 }
 
 .profile-btn--primary:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .profile-btn--primary:disabled {
@@ -279,9 +279,9 @@
   font-size: 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 600;
-  color: #1d4ed8;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  color: #145a32;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
   padding: 2px 8px;
   border-radius: 4px;
 }
@@ -321,8 +321,8 @@
 }
 
 .profile-security-icon--blue {
-  background-color: #dbeafe;
-  color: #1d4ed8;
+  background-color: #d1ecdc;
+  color: #145a32;
 }
 
 .profile-security-title {
@@ -355,8 +355,8 @@
 .profile-kpi-tag {
   font-size: 11px;
   font-weight: 600;
-  color: #2563eb;
-  background-color: #eff6ff;
+  color: #197a42;
+  background-color: #e8f5ee;
   padding: 2px 8px;
   border-radius: 6px;
 }
@@ -371,13 +371,13 @@
 .profile-kpi-big {
   font-size: 36px;
   font-weight: 900;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .profile-kpi-unit {
   font-size: 22px;
   font-weight: 700;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .profile-progress-row {
@@ -399,7 +399,7 @@
 .profile-progress-fill {
   height: 100%;
   width: 88%;
-  background-color: #2563eb;
+  background-color: #197a42;
   border-radius: 6px;
 }
 
@@ -412,8 +412,8 @@
 }
 
 .profile-hitl-box {
-  background: linear-gradient(135deg, #eff6ff, #eef2ff);
-  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, #e8f5ee, #e8f5ee);
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   padding: 20px;
   display: flex;
@@ -427,7 +427,7 @@
   gap: 8px;
   font-size: 12px;
   font-weight: 700;
-  color: #1e3a8a;
+  color: #12512d;
 }
 
 .profile-hitl-desc {
@@ -533,7 +533,7 @@
 }
 
 .profile-form-input:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .profile-modal-footer {
@@ -559,7 +559,7 @@
   margin: 8px 0 0;
   font-size: 16px;
   font-weight: 700;
-  color: #1e3a8a;
+  color: #12512d;
   text-transform: uppercase;
 }
 

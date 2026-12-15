@@ -209,7 +209,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="svc-mgr-state-cell">
-                    <RefreshCw className="w-5 h-5 animate-spin text-blue-600 mx-auto mb-2" />
+                    <RefreshCw className="w-5 h-5 animate-spin text-[#197a42] mx-auto mb-2" />
                     <span>Đang tải danh mục dịch vụ...</span>
                   </td>
                 </tr>

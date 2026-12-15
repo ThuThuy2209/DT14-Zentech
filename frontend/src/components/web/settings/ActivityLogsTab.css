@@ -34,8 +34,8 @@
   width: 36px;
   height: 36px;
   border-radius: 6px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -92,7 +92,7 @@
 }
 
 .logs-input:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .logs-error {
@@ -146,9 +146,9 @@
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #bce3cc;
 }
 
 .logs-entity {

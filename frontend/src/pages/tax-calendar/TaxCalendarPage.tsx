@@ -48,7 +48,7 @@ const INSURANCE_HISTORY: InsuranceHistoryItem[] = [
 
 const FILING_HISTORY: FilingHistoryItem[] = [
   { id: 'TK-01', formName: 'Tờ khai thuế GTGT (Mẫu 01/GTGT)', period: 'Kỳ Quý 3/2026', submitDate: '20/10/2026 09:15:32', txnCode: '20261020091524881', payableAmount: '2.800.000 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-  { id: 'TK-02', formName: 'Tạm nộp thuế TNDN Quý 3/2026', period: 'Kỳ Quý 3/2026', submitDate: '30/10/2026 14:20:11', txnCode: '20261030142011204', payableAmount: '4.500.000 đ', status: 'Đã hoàn tất nộp tiền', statusColor: 'text-blue-700 bg-blue-50 border-blue-200' },
+  { id: 'TK-02', formName: 'Tạm nộp thuế TNDN Quý 3/2026', period: 'Kỳ Quý 3/2026', submitDate: '30/10/2026 14:20:11', txnCode: '20261030142011204', payableAmount: '4.500.000 đ', status: 'Đã hoàn tất nộp tiền', statusColor: 'text-[#145a32] bg-[#e8f5ee] border-[#bce3cc]' },
   { id: 'TK-03', formName: 'Tờ khai thuế GTGT (Mẫu 01/GTGT)', period: 'Kỳ Quý 2/2026', submitDate: '20/07/2026 10:05:40', txnCode: '20260720100540192', payableAmount: '3.100.000 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
   { id: 'TK-04', formName: 'Báo cáo tình hình sử dụng hóa đơn (BC26/AC)', period: 'Kỳ Quý 2/2026', submitDate: '20/07/2026 10:12:15', txnCode: '20260720101215550', payableAmount: '0 đ', status: 'CQT đã chấp nhận', statusColor: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
 ];

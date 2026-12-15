@@ -156,7 +156,7 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
             </div>
             <div className="mdv-kpi-val">{formatVND(totalBankBalance)}</div>
             <div className="mdv-kpi-sub">
-              <Landmark className="w-3 h-3 inline mr-1 text-blue-600" />
+              <Landmark className="w-3 h-3 inline mr-1 text-[#197a42]" />
               {bankAccountsCount} tài khoản ngân hàng
             </div>
           </div>

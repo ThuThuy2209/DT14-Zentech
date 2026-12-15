@@ -258,7 +258,7 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
           <div>
             <label className="doc-field-label">Chọn tệp từ máy tính *</label>
             <label className="doc-dropzone">
-              <Upload className="w-5 h-5 text-blue-600" />
+              <Upload className="w-5 h-5 text-[#197a42]" />
               <span className="font-semibold text-slate-700">
                 {uploadForm.file ? uploadForm.file.name : 'Nhấn để chọn tệp (PDF, DOCX, XLSX, PNG, JPG...)'}
               </span>

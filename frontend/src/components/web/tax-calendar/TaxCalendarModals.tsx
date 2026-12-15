@@ -245,7 +245,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
             </div>
 
             <div className="tcm-info-banner">
-              <QrCode className="w-4 h-4 shrink-0 text-blue-600" />
+              <QrCode className="w-4 h-4 shrink-0 text-[#197a42]" />
               <span>Hệ thống tự động đồng bộ hạch toán sổ quỹ TK 3383 (Phải nộp BHXH) ngay sau khi bạn xác nhận.</span>
             </div>
 

@@ -38,7 +38,7 @@
 
 .cpm-header {
   padding: 16px 24px;
-  background: linear-gradient(90deg, #f8fafc, rgba(239, 246, 255, 0.5));
+  background: linear-gradient(90deg, #f8fafc, rgba(232, 245, 238, 0.5));
   border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
@@ -51,7 +51,7 @@
 }
 
 .cpm-header--blue {
-  background: linear-gradient(90deg, #eff6ff, #eef2ff);
+  background: linear-gradient(90deg, #e8f5ee, #e8f5ee);
 }
 
 .cpm-header-left {
@@ -71,8 +71,8 @@
 }
 
 .cpm-header-icon--blue {
-  background-color: #dbeafe;
-  color: #1d4ed8;
+  background-color: #d1ecdc;
+  color: #145a32;
 }
 
 .cpm-header-icon--indigo {
@@ -121,14 +121,14 @@
   font-size: 12px;
   font-weight: 700;
   color: #ffffff;
-  background-color: #2563eb;
+  background-color: #197a42;
   border-radius: 6px;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .cpm-new-chat-btn:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 /* Search Bar in History */
@@ -169,8 +169,8 @@
 }
 
 .cpm-search-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  border-color: #229954;
+  box-shadow: 0 0 0 2px rgba(34, 153, 84, 0.2);
 }
 
 /* History List */
@@ -203,8 +203,8 @@
 }
 
 .cpm-history-item:hover {
-  background-color: rgba(239, 246, 255, 0.5);
-  border-color: #dbeafe;
+  background-color: rgba(232, 245, 238, 0.5);
+  border-color: #d1ecdc;
 }
 
 .cpm-history-main {
@@ -251,7 +251,7 @@
 }
 
 .cpm-history-item:hover .cpm-history-title {
-  color: #1d4ed8;
+  color: #145a32;
 }
 
 .cpm-history-preview {
@@ -275,14 +275,14 @@
   padding: 4px 10px;
   font-size: 11px;
   font-weight: 600;
-  color: #2563eb;
-  background-color: #eff6ff;
+  color: #197a42;
+  background-color: #e8f5ee;
   border-radius: 4px;
   cursor: pointer;
 }
 
 .cpm-open-btn:hover {
-  background-color: #dbeafe;
+  background-color: #d1ecdc;
 }
 
 .cpm-trash-btn {
@@ -323,8 +323,8 @@
 }
 
 .cpm-tab-btn--active {
-  border-bottom-color: #2563eb;
-  color: #1d4ed8;
+  border-bottom-color: #197a42;
+  color: #145a32;
   background-color: #ffffff;
   font-weight: 700;
   border-top-left-radius: 8px;
@@ -352,11 +352,11 @@
 
 .cpm-zero-leak-note {
   padding: 12px;
-  background-color: rgba(239, 246, 255, 0.7);
-  border: 1px solid #bfdbfe;
+  background-color: rgba(232, 245, 238, 0.7);
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   font-size: 12px;
-  color: #1e3a8a;
+  color: #12512d;
   line-height: 1.6;
 }
 
@@ -393,8 +393,8 @@
 }
 
 .cpm-toggle-icon--blue {
-  background-color: #dbeafe;
-  color: #1d4ed8;
+  background-color: #d1ecdc;
+  color: #145a32;
 }
 
 .cpm-toggle-icon--emerald {
@@ -452,8 +452,8 @@
 }
 
 .cpm-select:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  border-color: #229954;
+  box-shadow: 0 0 0 2px rgba(34, 153, 84, 0.2);
 }
 
 .cpm-temp-card {
@@ -477,11 +477,11 @@
 
 .cpm-temp-val {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: #2563eb;
+  color: #197a42;
   padding: 2px 8px;
-  background-color: #eff6ff;
+  background-color: #e8f5ee;
   border-radius: 6px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid #bce3cc;
 }
 
 .cpm-temp-range {
@@ -491,7 +491,7 @@
   border-radius: 6px;
   appearance: none;
   cursor: pointer;
-  accent-color: #2563eb;
+  accent-color: #197a42;
 }
 
 .cpm-temp-labels {
@@ -526,9 +526,9 @@
 }
 
 .cpm-std-card--active {
-  border-color: #2563eb;
-  background-color: rgba(239, 246, 255, 0.7);
-  color: #1e3a8a;
+  border-color: #197a42;
+  background-color: rgba(232, 245, 238, 0.7);
+  color: #12512d;
   font-weight: 700;
 }
 
@@ -640,13 +640,13 @@
   font-size: 12px;
   font-weight: 700;
   color: #ffffff;
-  background-color: #2563eb;
+  background-color: #197a42;
   border-radius: 6px;
   cursor: pointer;
 }
 
 .cpm-btn-primary:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 /* Email Detail Modal */
@@ -716,11 +716,11 @@
 
 .cpm-hitl-banner {
   padding: 12px;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   font-size: 11px;
-  color: #1e40af;
+  color: #12512d;
   display: flex;
   align-items: center;
   gap: 8px;
