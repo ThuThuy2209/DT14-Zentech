@@ -1,0 +1,643 @@
+import { BadGatewayException, BadRequestException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import { vi } from 'vitest';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { PurchaseInvoicesService } from '../invoices/purchase-invoices.service.js';
+import {
+  EmailCategory,
+  EmailConnectionStatus,
+  EmailSyncStatus,
+} from '../../common/constants/status.constant.js';
+import { EmailProvider } from './dto/connect-email-account.dto.js';
+import { EmailsService } from './emails.service.js';
+import type { ImapClientService } from './imap-client.service.js';
+import { classifyEmail } from './utils/email-classifier.util.js';
+import { EmailCryptoUtil } from './utils/email-crypto.util.js';
+import * as emailStorageUtil from './utils/email-storage.util.js';
+
+vi.mock('./utils/email-storage.util.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof emailStorageUtil>();
+  return {
+    ...actual,
+    saveEmailAttachmentFile: vi.fn(),
+    stageAttachmentToDocuments: vi.fn(),
+    safeUnlinkFile: vi.fn(),
+  };
+});
+
+function createConfigMock(
+  secret = 'zentech-email-test-secret-key',
+  envOverrides: Record<string, string | undefined> = {},
+) {
+  const values: Record<string, string | undefined> = {
+    EMAIL_ENCRYPTION_KEY: secret,
+    ...envOverrides,
+  };
+  return {
+    get: vi.fn((key: string) => values[key]),
+  } as unknown as ConfigService;
+}
+
+function createPrismaMock() {
+  const prisma: Record<string, unknown> = {
+    emailAccount: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    emailMessage: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      count: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+    emailAttachment: {
+      findUnique: vi.fn(),
+    },
+    customer: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    document: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+    },
+    purchaseInvoice: {
+      update: vi.fn(),
+    },
+    activityLog: {
+      create: vi.fn().mockResolvedValue({ id: 1 }),
+    },
+    $transaction: vi.fn(async (arg: unknown) => {
+      if (typeof arg === 'function') {
+        return (arg as (tx: unknown) => Promise<unknown>)(prisma);
+      }
+      if (Array.isArray(arg)) {
+        return Promise.all(arg);
+      }
+      return arg;
+    }),
+  };
+
+  return prisma as {
+    emailAccount: {
+      findFirst: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
+      findUnique: ReturnType<typeof vi.fn>;
+      create: ReturnType<typeof vi.fn>;
+      update: ReturnType<typeof vi.fn>;
+      delete: ReturnType<typeof vi.fn>;
+    };
+    emailMessage: {
+      findMany: ReturnType<typeof vi.fn>;
+      findUnique: ReturnType<typeof vi.fn>;
+      count: ReturnType<typeof vi.fn>;
+      create: ReturnType<typeof vi.fn>;
+      update: ReturnType<typeof vi.fn>;
+    };
+    emailAttachment: {
+      findUnique: ReturnType<typeof vi.fn>;
+    };
+    customer: {
+      findMany: ReturnType<typeof vi.fn>;
+    };
+    document: {
+      findFirst: ReturnType<typeof vi.fn>;
+      create: ReturnType<typeof vi.fn>;
+      update: ReturnType<typeof vi.fn>;
+    };
+    purchaseInvoice: {
+      update: ReturnType<typeof vi.fn>;
+    };
+    activityLog: {
+      create: ReturnType<typeof vi.fn>;
+    };
+    $transaction: ReturnType<typeof vi.fn>;
+  };
+}
+
+describe('EmailCryptoUtil (NFR-03)', () => {
+  it('mã hóa và giải mã đúng thông tin IMAP, độ dài <= 255 ký tự', () => {
+    const util = new EmailCryptoUtil(createConfigMock());
+    const packed = util.encryptCredentials({
+      host: 'imap.gmail.com',
+      port: 993,
+      secure: true,
+      password: 'abcd efgh ijkl mnop',
+    });
+
+    expect(packed.length).toBeLessThanOrEqual(255);
+    expect(packed).not.toContain('abcd efgh ijkl mnop');
+
+    const decoded = util.decryptCredentials(packed);
+    expect(decoded).toEqual({
+      host: 'imap.gmail.com',
+      port: 993,
+      secure: true,
+      password: 'abcd efgh ijkl mnop',
+    });
+  });
+
+  it('ném BadRequestException khi credentialReference trống hoặc sai định dạng', () => {
+    const util = new EmailCryptoUtil(createConfigMock());
+
+    expect(() => util.decryptCredentials(null)).toThrow(BadRequestException);
+    expect(() => util.decryptCredentials('invalid-token')).toThrow(
+      BadRequestException,
+    );
+  });
+});
+
+describe('classifyEmail (FR-15)', () => {
+  it('nhận diện INVOICE qua từ khóa tiếng Việt/Anh hoặc file .xml', () => {
+    expect(
+      classifyEmail({
+        subject: 'Gửi Hóa đơn GTGT tháng 12 - Công ty ABC',
+        body: 'Vui lòng kiểm tra file đính kèm.',
+      }),
+    ).toBe(EmailCategory.INVOICE);
+
+    expect(
+      classifyEmail({
+        subject: 'Tài liệu tháng 12',
+        attachmentNames: ['01GTKT0_0000123.xml'],
+      }),
+    ).toBe(EmailCategory.INVOICE);
+  });
+
+  it('nhận diện CONTRACT qua từ khóa hợp đồng/nghiệm thu/báo giá', () => {
+    expect(
+      classifyEmail({
+        subject: 'Biên bản nghiệm thu và phụ lục hợp đồng 2026',
+      }),
+    ).toBe(EmailCategory.CONTRACT);
+  });
+
+  it('nhận diện CUSTOMER khi khớp email khách hàng hoặc từ khóa CSKH', () => {
+    const customerEmails = new Set(['khachhang@hoanggia.vn']);
+
+    expect(
+      classifyEmail({
+        sender: 'Nguyễn Văn A <khachhang@hoanggia.vn>',
+        subject: 'Trao đổi tiến độ dự án',
+        customerEmails,
+      }),
+    ).toBe(EmailCategory.CUSTOMER);
+  });
+
+  it('mặc định trả về OTHER nếu không khớp tiêu chí nào', () => {
+    expect(
+      classifyEmail({
+        sender: 'newsletter@example.com',
+        subject: 'Thông báo nghỉ lễ nội bộ',
+        body: 'Chúc mừng năm mới',
+      }),
+    ).toBe(EmailCategory.OTHER);
+  });
+});
+
+describe('EmailsService', () => {
+  let prismaMock: ReturnType<typeof createPrismaMock>;
+  let emailCrypto: EmailCryptoUtil;
+  let imapClientMock: {
+    testConnection: ReturnType<typeof vi.fn>;
+    fetchMessages: ReturnType<typeof vi.fn>;
+  };
+  let purchaseInvoicesServiceMock: {
+    uploadInvoice: ReturnType<typeof vi.fn>;
+  };
+  let configMock: ConfigService;
+  let service: EmailsService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock = createPrismaMock();
+    configMock = createConfigMock('zentech-email-test-secret-key', {
+      SMTP_USER: 'company.default@gmail.com',
+      SMTP_PASS: 'env-app-password-16ch',
+    });
+    emailCrypto = new EmailCryptoUtil(configMock);
+    imapClientMock = {
+      testConnection: vi.fn(),
+      fetchMessages: vi.fn(),
+    };
+    purchaseInvoicesServiceMock = {
+      uploadInvoice: vi.fn(),
+    };
+
+    service = new EmailsService(
+      prismaMock as unknown as PrismaService,
+      emailCrypto,
+      imapClientMock as unknown as ImapClientService,
+      purchaseInvoicesServiceMock as unknown as PurchaseInvoicesService,
+      configMock,
+    );
+  });
+
+  describe('connectAccount (FR-12, FR-13, BR-30)', () => {
+    it('lưu CONNECTED, ẩn credentialReference và trả mailboxStats khi IMAP hợp lệ', async () => {
+      imapClientMock.testConnection.mockResolvedValue({
+        totalMessages: 42,
+        unseenMessages: 5,
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValue(null);
+      prismaMock.emailAccount.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 1,
+          ...data,
+          lastSyncAt: null,
+        }),
+      );
+
+      const result = await service.connectAccount(
+        {
+          emailAddress: 'Ketoan@gmail.com',
+          provider: EmailProvider.GMAIL,
+          password: 'app-password-1234',
+        },
+        7,
+      );
+
+      expect(result.connected).toBe(true);
+      expect(result.mailboxStats).toEqual({
+        totalMessages: 42,
+        unseenMessages: 5,
+      });
+      expect(result.account.connectionStatus).toBe(
+        EmailConnectionStatus.CONNECTED,
+      );
+      expect(result.account.hasCredentials).toBe(true);
+      expect('credentialReference' in result.account).toBe(false);
+      expect(prismaMock.activityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'CONNECT_EMAIL_ACCOUNT',
+            userId: 7,
+          }),
+        }),
+      );
+    });
+
+    it('ghi nhận trạng thái ERROR và không báo thành công giả nếu IMAP lỗi (BR-30)', async () => {
+      imapClientMock.testConnection.mockRejectedValue(
+        new Error('Invalid credentials'),
+      );
+      prismaMock.emailAccount.findFirst.mockResolvedValue(null);
+      prismaMock.emailAccount.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 2,
+          ...data,
+          lastSyncAt: null,
+        }),
+      );
+
+      const result = await service.connectAccount({
+        emailAddress: 'bad@gmail.com',
+        provider: EmailProvider.GMAIL,
+        password: 'wrong-password',
+      });
+
+      expect(result.connected).toBe(false);
+      expect(result.errorMessage).toContain('Invalid credentials');
+      expect(result.account.connectionStatus).toBe(EmailConnectionStatus.ERROR);
+      expect(prismaMock.activityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'CONNECT_EMAIL_FAILED',
+          }),
+        }),
+      );
+    });
+
+    it('tự lấy cấu hình mặc định từ .env khi bỏ trống emailAddress và password', async () => {
+      imapClientMock.testConnection.mockResolvedValue({
+        totalMessages: 12,
+        unseenMessages: 2,
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValue(null);
+      prismaMock.emailAccount.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 3,
+          ...data,
+          lastSyncAt: null,
+        }),
+      );
+
+      const result = await service.connectAccount({}, 1);
+
+      expect(imapClientMock.testConnection).toHaveBeenCalledWith({
+        emailAddress: 'company.default@gmail.com',
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        password: 'env-app-password-16ch',
+      });
+      expect(result.connected).toBe(true);
+      expect(result.account.provider).toBe(EmailProvider.GMAIL);
+    });
+
+    it('giữ nguyên mật khẩu cũ trong DB khi cập nhật tài khoản mà không truyền password', async () => {
+      const oldPacked = emailCrypto.encryptCredentials({
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        password: 'saved-old-password',
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValue({
+        id: 4,
+        emailAddress: 'other.box@gmail.com',
+        provider: EmailProvider.GMAIL,
+        connectionStatus: EmailConnectionStatus.CONNECTED,
+        credentialReference: oldPacked,
+      });
+      imapClientMock.testConnection.mockResolvedValue({
+        totalMessages: 8,
+        unseenMessages: 0,
+      });
+      prismaMock.emailAccount.update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 4,
+          ...data,
+          lastSyncAt: null,
+        }),
+      );
+
+      const result = await service.connectAccount({
+        emailAddress: 'other.box@gmail.com',
+      });
+
+      expect(imapClientMock.testConnection).toHaveBeenCalledWith({
+        emailAddress: 'other.box@gmail.com',
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        password: 'saved-old-password',
+      });
+      expect(result.connected).toBe(true);
+    });
+
+    it('ném BadRequestException nếu bỏ trống thông tin mà .env chưa có cấu hình', async () => {
+      const emptyConfig = createConfigMock('zentech-email-test-secret-key');
+      const localService = new EmailsService(
+        prismaMock as unknown as PrismaService,
+        new EmailCryptoUtil(emptyConfig),
+        imapClientMock as unknown as ImapClientService,
+        purchaseInvoicesServiceMock as unknown as PurchaseInvoicesService,
+        emptyConfig,
+      );
+
+      await expect(localService.connectAccount({})).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('testConnection (AC-05, BR-30)', () => {
+    it('cập nhật trạng thái ERROR, ghi ActivityLog và ném BadGatewayException khi mất kết nối', async () => {
+      const packed = emailCrypto.encryptCredentials({
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        password: 'secret',
+      });
+      prismaMock.emailAccount.findUnique.mockResolvedValue({
+        id: 5,
+        emailAddress: 'ketoan@gmail.com',
+        provider: EmailProvider.GMAIL,
+        connectionStatus: EmailConnectionStatus.CONNECTED,
+        credentialReference: packed,
+      });
+      imapClientMock.testConnection.mockRejectedValue(new Error('ETIMEDOUT'));
+
+      await expect(service.testConnection(5, 1)).rejects.toThrow(
+        BadGatewayException,
+      );
+      expect(prismaMock.emailAccount.update).toHaveBeenCalledWith({
+        where: { id: 5 },
+        data: { connectionStatus: EmailConnectionStatus.ERROR },
+      });
+      expect(prismaMock.activityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'TEST_EMAIL_CONNECTION_FAILED',
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('syncAccount (FR-14, FR-15, AC-06)', () => {
+    it('chống trùng lặp externalMessageId, lưu tệp đính kèm, tự phân loại và cập nhật lastSyncAt', async () => {
+      const packed = emailCrypto.encryptCredentials({
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        password: 'secret',
+      });
+      prismaMock.emailAccount.findUnique.mockResolvedValue({
+        id: 1,
+        emailAddress: 'ketoan@gmail.com',
+        credentialReference: packed,
+      });
+      vi.mocked(emailStorageUtil.saveEmailAttachmentFile).mockReturnValue({
+        fileName: '01GTKT0.xml',
+        relPath: 'uploads/emails/01GTKT0-mock.xml',
+        absPath: '/mock/uploads/emails/01GTKT0-mock.xml',
+        fileSize: 128,
+      });
+      imapClientMock.fetchMessages.mockResolvedValue([
+        {
+          externalMessageId: '<old-msg@ncc.vn>',
+          sender: 'billing@ncc.vn',
+          recipient: 'ketoan@gmail.com',
+          subject: 'Hóa đơn cũ đã đồng bộ',
+          body: 'Nội dung cũ',
+          receivedAt: new Date('2026-12-10T02:00:00Z'),
+          attachments: [],
+        },
+        {
+          externalMessageId: '<new-inv@ncc.vn>',
+          sender: 'billing@ncc.vn',
+          recipient: 'ketoan@gmail.com',
+          subject: 'Chứng từ điện tử tháng 12',
+          body: 'Đính kèm file XML',
+          receivedAt: new Date('2026-12-11T03:00:00Z'),
+          attachments: [
+            {
+              fileName: '01GTKT0.xml',
+              fileType: 'application/xml',
+              content: Buffer.from('<HDon/>'),
+            },
+          ],
+        },
+      ]);
+      prismaMock.emailMessage.findMany.mockResolvedValue([
+        { externalMessageId: '<old-msg@ncc.vn>' },
+      ]);
+      prismaMock.emailMessage.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 101,
+          ...data,
+          attachments: [],
+        }),
+      );
+
+      const result = await service.syncAccount(1, { limit: 10 }, 3);
+
+      expect(result.scannedCount).toBe(2);
+      expect(result.newlySyncedCount).toBe(1);
+      expect(result.skippedExistingCount).toBe(1);
+      expect(emailStorageUtil.saveEmailAttachmentFile).toHaveBeenCalledTimes(1);
+      expect(prismaMock.emailMessage.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            externalMessageId: '<new-inv@ncc.vn>',
+            category: EmailCategory.INVOICE,
+            syncStatus: EmailSyncStatus.SYNCED,
+          }),
+        }),
+      );
+      expect(prismaMock.emailAccount.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 1 },
+          data: expect.objectContaining({
+            connectionStatus: EmailConnectionStatus.CONNECTED,
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('importAttachmentAsInvoice (FR-20)', () => {
+    it('từ chối tệp không phải PDF/Ảnh', async () => {
+      prismaMock.emailAttachment.findUnique.mockResolvedValue({
+        id: 12,
+        emailId: 10,
+        fileName: 'hopdong.docx',
+        fileType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        filePath: 'uploads/emails/hopdong.docx',
+        emailMessage: { id: 10, category: EmailCategory.CONTRACT },
+      });
+
+      await expect(service.importAttachmentAsInvoice(12, 1)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('chuyển tệp PDF sang PurchaseInvoicesService.uploadInvoice và gắn emailMessageId', async () => {
+      const stagedMockFile = {
+        fieldname: 'file',
+        originalname: 'hd-mau-email.pdf',
+        encoding: '7bit',
+        mimetype: 'application/pdf',
+        size: 10,
+        destination: '/mock/uploads/documents',
+        filename: 'hd-mau-email-staged.pdf',
+        path: '/mock/uploads/documents/hd-mau-email-staged.pdf',
+      } as unknown as Express.Multer.File;
+
+      vi.mocked(emailStorageUtil.stageAttachmentToDocuments).mockReturnValue(
+        stagedMockFile,
+      );
+
+      prismaMock.emailAttachment.findUnique.mockResolvedValue({
+        id: 15,
+        emailId: 22,
+        fileName: 'hd-mau-email.pdf',
+        fileType: 'application/pdf',
+        filePath: 'uploads/emails/hd-mau-email-mock.pdf',
+        fileSize: 10,
+        emailMessage: { id: 22, category: EmailCategory.OTHER },
+      });
+
+      purchaseInvoicesServiceMock.uploadInvoice.mockResolvedValue({
+        invoice: { id: 99, invoiceNumber: 'HD-MUA-099' },
+        document: {
+          id: 88,
+          filePath: 'uploads/documents/hd-mau-email-staged.pdf',
+        },
+        aiExtraction: { status: 'COMPLETED' },
+        alerts: [],
+      });
+
+      prismaMock.purchaseInvoice.update.mockResolvedValue({
+        id: 99,
+        emailMessageId: 22,
+      });
+      prismaMock.document.update.mockResolvedValue({
+        id: 88,
+        emailMessageId: 22,
+      });
+      prismaMock.emailMessage.update.mockResolvedValue({
+        id: 22,
+        category: EmailCategory.INVOICE,
+        syncStatus: EmailSyncStatus.PROCESSED,
+      });
+
+      const result = await service.importAttachmentAsInvoice(15, 5);
+
+      expect(emailStorageUtil.stageAttachmentToDocuments).toHaveBeenCalledWith(
+        'uploads/emails/hd-mau-email-mock.pdf',
+        'hd-mau-email.pdf',
+        'application/pdf',
+      );
+      expect(purchaseInvoicesServiceMock.uploadInvoice).toHaveBeenCalledWith(
+        stagedMockFile,
+        5,
+      );
+      expect(result.invoice.emailMessageId).toBe(22);
+      expect(result.document.emailMessageId).toBe(22);
+      expect(prismaMock.emailMessage.update).toHaveBeenCalledWith({
+        where: { id: 22 },
+        data: {
+          category: EmailCategory.INVOICE,
+          syncStatus: EmailSyncStatus.PROCESSED,
+        },
+      });
+    });
+
+    it('dọn tệp tạm và ghi ActivityLog lỗi nếu OCR uploadInvoice thất bại', async () => {
+      const stagedMockFile = {
+        path: '/mock/uploads/documents/hd-loi-staged.png',
+      } as unknown as Express.Multer.File;
+
+      vi.mocked(emailStorageUtil.stageAttachmentToDocuments).mockReturnValue(
+        stagedMockFile,
+      );
+
+      prismaMock.emailAttachment.findUnique.mockResolvedValue({
+        id: 16,
+        emailId: 23,
+        fileName: 'hd-loi.png',
+        fileType: 'image/png',
+        filePath: 'uploads/emails/hd-loi-mock.png',
+        fileSize: 16,
+        emailMessage: { id: 23, category: EmailCategory.INVOICE },
+      });
+
+      purchaseInvoicesServiceMock.uploadInvoice.mockRejectedValue(
+        new Error('AI service timeout'),
+      );
+
+      await expect(service.importAttachmentAsInvoice(16, 5)).rejects.toThrow(
+        'AI service timeout',
+      );
+      expect(emailStorageUtil.safeUnlinkFile).toHaveBeenCalledWith(
+        '/mock/uploads/documents/hd-loi-staged.png',
+      );
+      expect(prismaMock.activityLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            action: 'IMPORT_INVOICE_FROM_EMAIL_FAILED',
+            entityId: 23,
+          }),
+        }),
+      );
+    });
+  });
+});
