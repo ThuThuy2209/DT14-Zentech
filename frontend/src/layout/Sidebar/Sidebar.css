@@ -7,6 +7,15 @@
   transition: width 0.2s ease;
 }
 
+.layout-sidebar button:focus {
+  outline: none;
+}
+
+.layout-sidebar button:focus-visible {
+  outline: 2px solid rgba(134, 239, 172, 0.7);
+  outline-offset: -2px;
+}
+
 .sidebar-nav-item--active {
   background-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
@@ -62,7 +71,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .layout-sidebar {
     width: 248px;
   }

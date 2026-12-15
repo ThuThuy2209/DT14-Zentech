@@ -22,7 +22,17 @@ import { getLegalObligationPeriods } from '../../services/legalService';
 import { getApprovals } from '../../services/approvalService';
 import { Toast } from '../../components/common';
 import { useToast } from '../../hooks';
+import { notifyError, notifySuccess } from '../../utils/notify';
 import './AppLayout.css';
+
+// Ánh xạ loại thông báo sang màn hình đích tương ứng
+const NOTIFICATION_TAB_MAP: Record<string, string> = {
+  LEGAL_OBLIGATION: 'tax-calendar',
+  OVERDUE_RECEIVABLE: 'debt-reminders',
+  INVOICE_WARNING: 'invoices',
+  APPROVAL_REQUEST: 'approvals',
+  CONTRACT_SIGN: 'contracts',
+};
 
 const getInitialTab = (): string => {
   if (typeof window === 'undefined') return 'dashboard';
@@ -210,18 +220,32 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const handleSyncNotifications = async () => {
     setNotifSyncing(true);
     try {
-      await syncNotificationAlerts();
+      const res = await syncNotificationAlerts();
       await loadNotifications();
+      if (res.success) {
+        void notifySuccess(res.data?.message || 'Đã đồng bộ thông báo hệ thống.');
+      } else {
+        void notifyError(res.message || 'Không thể đồng bộ thông báo.');
+      }
+    } catch {
+      void notifyError('Không thể kết nối máy chủ để đồng bộ thông báo.');
     } finally {
       setNotifSyncing(false);
     }
   };
 
   const handleMarkAllNotificationsRead = async () => {
-    const res = await markAllNotificationsAsRead();
-    if (res.success) {
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadCount(0);
+    try {
+      const res = await markAllNotificationsAsRead();
+      if (res.success) {
+        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+        setUnreadCount(0);
+        void notifySuccess('Đã đánh dấu tất cả thông báo là đã đọc.');
+      } else {
+        void notifyError(res.message || 'Không thể cập nhật trạng thái thông báo.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi cập nhật thông báo.');
     }
   };
 
@@ -236,24 +260,24 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
       }
     }
 
-    const tabMap: Record<string, string> = {
-      LEGAL_OBLIGATION: 'tax-calendar',
-      OVERDUE_RECEIVABLE: 'debt-reminders',
-      INVOICE_WARNING: 'invoices',
-      APPROVAL_REQUEST: 'approvals',
-      CONTRACT_SIGN: 'contracts',
-    };
-    setActiveTab(tabMap[item.notificationType] || 'dashboard');
+    setActiveTab(NOTIFICATION_TAB_MAP[item.notificationType] || 'dashboard');
   };
 
   const handleDeleteNotification = async (id: number) => {
     const target = notifications.find((n) => n.id === id);
-    const res = await deleteNotification(id);
-    if (res.success) {
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-      if (target && !target.isRead) {
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+    try {
+      const res = await deleteNotification(id);
+      if (res.success) {
+        setNotifications((prev) => prev.filter((n) => n.id !== id));
+        if (target && !target.isRead) {
+          setUnreadCount((prev) => Math.max(0, prev - 1));
+        }
+        void notifySuccess('Đã xóa thông báo.');
+      } else {
+        void notifyError(res.message || 'Không thể xóa thông báo.');
       }
+    } catch {
+      void notifyError('Lỗi kết nối khi xóa thông báo.');
     }
   };
 

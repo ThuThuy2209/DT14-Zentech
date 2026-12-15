@@ -29,7 +29,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .layout-header {
     padding: 0 24px;
     gap: 14px;
@@ -96,7 +96,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .header-search-wrap {
     max-width: 340px;
   }
@@ -431,7 +431,7 @@
   }
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .header-actions {
     gap: 12px;
   }
@@ -528,7 +528,7 @@
   transition: background-color 0.15s ease;
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .header-upload-btn {
     gap: 8px;
     padding: 8px 16px;
@@ -770,7 +770,7 @@
   display: none;
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .header-reload-btn {
     padding: 7px 12px;
   }

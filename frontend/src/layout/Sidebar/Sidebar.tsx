@@ -1,3 +1,4 @@
+// src/layout/Sidebar/Sidebar.tsx
 import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo, UserAvatar } from '../../components/common';
 import { logout } from '../../services/authService';
+import { confirmAction, notifySuccess } from '../../utils/notify';
 import './Sidebar.css';
 
 interface SidebarProps {
@@ -41,7 +43,6 @@ interface MenuItemConfig {
   id: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  badge?: number;
   badgeVariant?: BadgeVariant;
 }
 
@@ -51,6 +52,71 @@ interface MenuGroupConfig {
   items: MenuItemConfig[];
 }
 
+// Danh mục 6 nhóm chức năng chính của OPC SmartOffice
+const MENU_GROUPS: MenuGroupConfig[] = [
+  {
+    key: 'overview',
+    title: 'TỔNG QUAN',
+    items: [
+      { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
+      { id: 'reports', label: 'Báo cáo & Xuất Excel', icon: BarChart3 },
+    ],
+  },
+  {
+    key: 'business',
+    title: 'KINH DOANH',
+    items: [
+      { id: 'customers', label: 'Khách hàng', icon: Users },
+      { id: 'services', label: 'Dịch vụ & Đơn giá', icon: Tag },
+      { id: 'quotes', label: 'Báo giá', icon: FileSpreadsheet, badgeVariant: 'blue' },
+      { id: 'contracts', label: 'Hợp đồng & Nghiệm thu', icon: FileSignature, badgeVariant: 'amber' },
+    ],
+  },
+  {
+    key: 'finance',
+    title: 'TÀI CHÍNH',
+    items: [
+      { id: 'bank-accounts', label: 'Tài khoản ngân hàng', icon: Landmark },
+      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
+      { id: 'debt-reminders', label: 'Công nợ & Nhắc nợ', icon: Clock, badgeVariant: 'red' },
+    ],
+  },
+  {
+    key: 'accounting',
+    title: 'KẾ TOÁN',
+    items: [
+      { id: 'invoices', label: 'Hóa đơn & Chứng từ', icon: Receipt, badgeVariant: 'red' },
+      { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
+      { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
+      { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
+    ],
+  },
+  {
+    key: 'legal',
+    title: 'PHÁP LÝ',
+    items: [
+      { id: 'tax-calendar', label: 'Lịch nghĩa vụ pháp lý', icon: CalendarDays, badgeVariant: 'amber' },
+      { id: 'copilot', label: 'Trợ lý & Tra cứu luật', icon: Sparkles },
+    ],
+  },
+  {
+    key: 'system',
+    title: 'HỆ THỐNG',
+    items: [
+      { id: 'approvals', label: 'Phê duyệt & Nhật ký Email', icon: CheckSquare, badgeVariant: 'amber' },
+      { id: 'settings', label: 'Cài đặt doanh nghiệp', icon: Settings },
+      { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
+    ],
+  },
+];
+
+const getBadgeClass = (variant: BadgeVariant = 'blue', isActive: boolean): string => {
+  if (isActive) return 'bg-white/20 text-white border border-white/25';
+  if (variant === 'red') return 'bg-rose-500 text-white';
+  if (variant === 'amber') return 'bg-amber-500 text-white';
+  return 'bg-white/20 text-white';
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
@@ -59,121 +125,52 @@ export const Sidebar: React.FC<SidebarProps> = ({
   badgeCounts,
 }) => {
   const [showLogoutMenu, setShowLogoutMenu] = useState<boolean>(false);
-  const [showLogoutConfirmModal, setShowLogoutConfirmModal] = useState<boolean>(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    if (!showLogoutMenu) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setShowLogoutMenu(false);
       }
     };
-    if (showLogoutMenu) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showLogoutMenu]);
 
   const toggleGroup = (groupKey: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
   };
 
-  const menuGroups: MenuGroupConfig[] = [
-    {
-      key: 'overview',
-      title: 'TỔNG QUAN',
-      items: [
-        { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-        { id: 'reports', label: 'Báo cáo & Xuất Excel', icon: BarChart3 },
-      ],
-    },
-    {
-      key: 'business',
-      title: 'KINH DOANH',
-      items: [
-        { id: 'customers', label: 'Khách hàng', icon: Users },
-        { id: 'services', label: 'Dịch vụ & Đơn giá', icon: Tag },
-        { id: 'quotes', label: 'Báo giá', icon: FileSpreadsheet, badge: 2, badgeVariant: 'blue' },
-        {
-          id: 'contracts',
-          label: 'Hợp đồng & Nghiệm thu',
-          icon: FileSignature,
-          badge: 1,
-          badgeVariant: 'amber',
-        },
-      ],
-    },
-    {
-      key: 'finance',
-      title: 'TÀI CHÍNH',
-      items: [
-        { id: 'bank-accounts', label: 'Tài khoản ngân hàng', icon: Landmark },
-        { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
-        { id: 'debt-reminders', label: 'Công nợ & Nhắc nợ', icon: Clock, badge: 1, badgeVariant: 'red' },
-      ],
-    },
-    {
-      key: 'accounting',
-      title: 'KẾ TOÁN',
-      items: [
-        { id: 'invoices', label: 'Hóa đơn & Chứng từ', icon: Receipt, badge: 2, badgeVariant: 'red' },
-        { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
-        { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
-        { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
-      ],
-    },
-    {
-      key: 'legal',
-      title: 'PHÁP LÝ',
-      items: [
-        {
-          id: 'tax-calendar',
-          label: 'Lịch nghĩa vụ pháp lý',
-          icon: CalendarDays,
-          badge: 1,
-          badgeVariant: 'amber',
-        },
-        { id: 'copilot', label: 'Trợ lý AI & Tra cứu luật', icon: Sparkles },
-      ],
-    },
-    {
-      key: 'system',
-      title: 'HỆ THỐNG',
-      items: [
-        { id: 'approvals', label: 'Phê duyệt & Email Logs', icon: CheckSquare, badgeVariant: 'amber' },
-        { id: 'settings', label: 'Cài đặt doanh nghiệp', icon: Settings },
-        { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
-      ],
-    },
-  ];
-
-  const areAllGroupsCollapsed = menuGroups.every((g) => !!collapsedGroups[g.key]);
+  const areAllGroupsCollapsed = MENU_GROUPS.every((g) => !!collapsedGroups[g.key]);
 
   const handleToggleAllGroups = () => {
     const nextState = !areAllGroupsCollapsed;
     const nextGroups: Record<string, boolean> = {};
-    menuGroups.forEach((g) => {
+    MENU_GROUPS.forEach((g) => {
       nextGroups[g.key] = nextState;
     });
     setCollapsedGroups(nextGroups);
   };
 
-  const getBadgeClass = (variant: BadgeVariant = 'blue', isActive: boolean) => {
-    if (isActive) return 'bg-white/20 text-white border border-white/25';
-    if (variant === 'red') return 'bg-rose-500 text-white';
-    if (variant === 'amber') return 'bg-amber-500 text-white';
-    return 'bg-white/20 text-white';
-  };
+  const handleRequestLogout = async () => {
+    setShowLogoutMenu(false);
+    const confirmed = await confirmAction({
+      title: 'Xác nhận đăng xuất',
+      text: 'Phiên làm việc hiện tại trên OPC SmartOffice sẽ được kết thúc an toàn.',
+      confirmText: 'Đăng xuất',
+      cancelText: 'Hủy bỏ',
+      isDanger: true,
+    });
+    if (!confirmed) return;
 
-  const handleConfirmLogout = async () => {
     try {
       await logout();
-    } catch (e) {
-      console.error('Logout error:', e);
+    } catch {
+      // Vẫn xóa phiên cục bộ kể cả khi máy chủ không phản hồi
     }
+    void notifySuccess('Đã đăng xuất an toàn.');
     if (onLogout) {
       onLogout();
     } else {
@@ -182,208 +179,167 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <>
-      <aside className="layout-sidebar hidden md:flex flex-col justify-between h-screen sticky top-0 z-30 select-none">
-        <div className="flex flex-col flex-1 min-h-0">
-          {/* Header Logo + Nút Thu gọn / Mở rộng tất cả nhóm */}
-          <div className="sidebar-header flex items-center justify-between gap-1.5 border-b border-white/10">
-            <BrandLogo size="md" theme="dark" subtitle="Minh Software (OPC)" />
+    <aside className="layout-sidebar hidden md:flex flex-col justify-between h-screen sticky top-0 z-30 select-none">
+      <div className="flex flex-col flex-1 min-h-0">
+        {/* Logo thương hiệu & nút thu gọn nhóm */}
+        <div className="sidebar-header flex items-center justify-between gap-1.5 border-b border-white/10">
+          <BrandLogo size="md" theme="dark" subtitle="Minh Software (OPC)" />
 
-            <button
-              type="button"
-              onClick={handleToggleAllGroups}
-              className="sidebar-collapse-btn font-medium text-emerald-100/80 hover:text-white hover:bg-white/10 border border-white/20 rounded transition-colors cursor-pointer shrink-0 flex items-center gap-1"
-              title={areAllGroupsCollapsed ? 'Mở rộng tất cả nhóm' : 'Thu gọn tất cả nhóm'}
-            >
-              <span>{areAllGroupsCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleToggleAllGroups}
+            className="sidebar-collapse-btn font-medium text-emerald-100/80 hover:text-white hover:bg-white/10 border border-white/20 rounded transition-colors cursor-pointer shrink-0 flex items-center gap-1"
+            title={areAllGroupsCollapsed ? 'Mở rộng tất cả nhóm' : 'Thu gọn tất cả nhóm'}
+          >
+            <span>{areAllGroupsCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
+          </button>
+        </div>
 
-          {/* Menu 6 nhóm */}
-          <nav className="p-3 space-y-3 flex-1 sidebar-nav-scroll">
-            {menuGroups.map((group) => {
-              const isGroupCollapsed = !!collapsedGroups[group.key];
-              return (
-                <div key={group.key} className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(group.key)}
-                    className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold tracking-wider text-emerald-100/55 hover:text-emerald-100/85 uppercase cursor-pointer"
-                  >
-                    <span>{group.title}</span>
-                    {isGroupCollapsed ? (
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-
-                  {!isGroupCollapsed && (
-                    <div className="space-y-0.5">
-                      {group.items.map((item) => {
-                        const Icon = item.icon;
-                        const isActive = activeTab === item.id;
-                        const resolvedBadge =
-                          badgeCounts && Object.prototype.hasOwnProperty.call(badgeCounts, item.id)
-                            ? badgeCounts[item.id]
-                            : item.badge;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => setActiveTab(item.id)}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-medium transition-all cursor-pointer ${
-                              isActive
-                                ? 'sidebar-nav-item--active'
-                                : 'sidebar-nav-item--idle'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <Icon
-                                className={`w-4 h-4 shrink-0 ${
-                                  isActive ? 'text-green-200' : 'text-emerald-100/70'
-                                }`}
-                              />
-                              <span className="truncate">{item.label}</span>
-                            </div>
-
-                            {typeof resolvedBadge === 'number' && resolvedBadge > 0 && (
-                              <span
-                                className={`ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded leading-none ${getBadgeClass(
-                                  item.badgeVariant,
-                                  isActive
-                                )}`}
-                              >
-                                {resolvedBadge}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+        {/* Danh sách 6 nhóm điều hướng */}
+        <nav className="p-3 space-y-3 flex-1 sidebar-nav-scroll">
+          {MENU_GROUPS.map((group) => {
+            const isGroupCollapsed = !!collapsedGroups[group.key];
+            return (
+              <div key={group.key} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.key)}
+                  className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold tracking-wider text-emerald-100/55 hover:text-emerald-100/85 uppercase cursor-pointer"
+                >
+                  <span>{group.title}</span>
+                  {isGroupCollapsed ? (
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
                   )}
-                </div>
-              );
-            })}
-          </nav>
-        </div>
+                </button>
 
-        {/* Footer User */}
-        <div className="p-3 border-t border-white/10 relative" ref={menuRef}>
-          {showLogoutMenu && (
-            <div className="absolute bottom-full left-3 right-3 mb-2 bg-[#104929] rounded-lg shadow-xl border border-white/15 p-2 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
-              <div className="p-2 border-b border-white/10 mb-1">
-                <p className="text-xs font-bold text-white">Anh Minh</p>
-                <p className="text-[11px] text-emerald-100/70 truncate">minh@software.opc • Giám đốc</p>
+                {!isGroupCollapsed && (
+                  <div className="space-y-0.5">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = activeTab === item.id;
+                      const badgeValue = badgeCounts?.[item.id] ?? 0;
+
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setActiveTab(item.id)}
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-medium transition-all cursor-pointer ${
+                            isActive ? 'sidebar-nav-item--active' : 'sidebar-nav-item--idle'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Icon
+                              className={`w-4 h-4 shrink-0 ${
+                                isActive ? 'text-green-200' : 'text-emerald-100/70'
+                              }`}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </div>
+
+                          {badgeValue > 0 && (
+                            <span
+                              className={`ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded leading-none ${getBadgeClass(
+                                item.badgeVariant,
+                                isActive
+                              )}`}
+                            >
+                              {badgeValue}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
+            );
+          })}
+        </nav>
+      </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLogoutMenu(false);
-                  onOpenProfile();
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
-              >
-                <User className="w-4 h-4 text-emerald-200/75" />
-                <span>Xem hồ sơ cá nhân</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLogoutMenu(false);
-                  setActiveTab('settings');
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
-              >
-                <Settings className="w-4 h-4 text-emerald-200/75" />
-                <span>Cài đặt hệ thống</span>
-              </button>
-
-              <div className="my-1 border-t border-white/10"></div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLogoutMenu(false);
-                  setShowLogoutConfirmModal(true);
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 rounded-md transition-colors cursor-pointer text-left"
-              >
-                <LogOut className="w-4 h-4 text-rose-300" />
-                <span>Đăng xuất tài khoản</span>
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between p-2 rounded-md hover:bg-white/10 transition-colors group">
-            <div
-              onClick={onOpenProfile}
-              className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
-              title="Bấm để xem hồ sơ cá nhân Anh Minh"
-            >
-              <UserAvatar size="md" showOnlineDot title="Anh Minh" />
-              <div className="text-left truncate">
-                <p className="text-xs font-bold text-white group-hover:text-green-200 transition-colors truncate">
-                  Anh Minh
-                </p>
-                <p className="text-[11px] text-emerald-100/70 truncate max-w-[110px]">
-                  Minh Software (OPC)
-                </p>
-              </div>
+      {/* Khu vực tài khoản người dùng & menu đăng xuất */}
+      <div className="p-3 border-t border-white/10 relative" ref={menuRef}>
+        {showLogoutMenu && (
+          <div className="absolute bottom-full left-3 right-3 mb-2 bg-[#104929] rounded-lg shadow-xl border border-white/15 p-2 z-50">
+            <div className="p-2 border-b border-white/10 mb-1">
+              <p className="text-xs font-bold text-white">Anh Minh</p>
+              <p className="text-[11px] text-emerald-100/70 truncate">Giám đốc • Minh Software (OPC)</p>
             </div>
 
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowLogoutMenu((prev) => !prev);
+              onClick={() => {
+                setShowLogoutMenu(false);
+                onOpenProfile();
               }}
-              className={`p-1.5 rounded-md transition-all cursor-pointer ${
-                showLogoutMenu
-                  ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-300/40'
-                  : 'text-emerald-100/70 hover:text-rose-200 hover:bg-rose-500/15'
-              }`}
-              title="Bấm vào để hiện menu đăng xuất"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
             >
-              <LogOut className="w-4 h-4" />
+              <User className="w-4 h-4 text-emerald-200/75" />
+              <span>Xem hồ sơ cá nhân</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowLogoutMenu(false);
+                setActiveTab('settings');
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
+            >
+              <Settings className="w-4 h-4 text-emerald-200/75" />
+              <span>Cài đặt hệ thống</span>
+            </button>
+
+            <div className="my-1 border-t border-white/10" />
+
+            <button
+              type="button"
+              onClick={() => void handleRequestLogout()}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 rounded-md transition-colors cursor-pointer text-left"
+            >
+              <LogOut className="w-4 h-4 text-rose-300" />
+              <span>Đăng xuất tài khoản</span>
             </button>
           </div>
-        </div>
-      </aside>
+        )}
 
-      {showLogoutConfirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-lg max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center animate-in zoom-in-95">
-            <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-md flex items-center justify-center mx-auto mb-4 border border-rose-100">
-              <LogOut className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-slate-900 mb-1.5">Xác nhận đăng xuất</h3>
-            <p className="text-xs text-slate-500 mb-6 leading-relaxed">
-              Bạn có chắc chắn muốn đăng xuất khỏi{' '}
-              <strong className="text-slate-700">OPC SmartOffice</strong> không? Phiên làm việc của
-              bạn sẽ được kết thúc an toàn.
-            </p>
-            <div className="flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowLogoutConfirmModal(false)}
-                className="flex-1 px-4 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmLogout}
-                className="flex-1 px-4 py-2.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-md transition-colors shadow-sm shadow-rose-600/30 cursor-pointer"
-              >
-                Đăng xuất ngay
-              </button>
+        <div className="flex items-center justify-between p-2 rounded-md hover:bg-white/10 transition-colors group">
+          <div
+            onClick={onOpenProfile}
+            className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
+            title="Xem hồ sơ cá nhân Anh Minh"
+          >
+            <UserAvatar size="md" showOnlineDot title="Anh Minh" />
+            <div className="text-left truncate">
+              <p className="text-xs font-bold text-white group-hover:text-green-200 transition-colors truncate">
+                Anh Minh
+              </p>
+              <p className="text-[11px] text-emerald-100/70 truncate max-w-[110px]">
+                Minh Software (OPC)
+              </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowLogoutMenu((prev) => !prev);
+            }}
+            className={`p-1.5 rounded-md transition-all cursor-pointer ${
+              showLogoutMenu
+                ? 'bg-rose-500/25 text-rose-200 ring-1 ring-rose-300/40'
+                : 'text-emerald-100/70 hover:text-rose-200 hover:bg-rose-500/15'
+            }`}
+            title="Tùy chọn tài khoản & đăng xuất"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
-      )}
-    </>
+      </div>
+    </aside>
   );
 };
