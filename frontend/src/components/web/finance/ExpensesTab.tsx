@@ -3,6 +3,7 @@ import React from 'react';
 import { RefreshCw, Receipt, Trash2, X } from 'lucide-react';
 import type { CreateExpensePayload, ExpenseItem } from '../../../services/financeService';
 import { formatVnDate } from '../../../utils/dateVn';
+import { LoadingState } from '../../common';
 import './ExpensesTab.css';
 
 interface ExpensesTabProps {
@@ -67,9 +68,8 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="w-6 h-6 animate-spin text-[#197a42] mx-auto mb-2" />
-                      <p className="text-xs">Đang tải danh sách chi phí...</p>
+                    <td colSpan={7}>
+                      <LoadingState message="Đang tải danh sách chi phí..." />
                     </td>
                   </tr>
                 ) : expenses.length === 0 ? (

@@ -20,6 +20,7 @@ import {
 import type { AutoMatchSuggestion, ReconciliationItem } from '../../../services/financeService';
 import type { ReconcileFilterType, ReconcileRecord } from '../../../pages/finance/finance.types';
 import { notifyInfo } from '../../../utils/notify';
+import { LoadingState } from '../../common';
 import './ReconcileTab.css';
 
 interface ReconcileTabProps {
@@ -33,6 +34,7 @@ interface ReconcileTabProps {
     transactionId: number,
     suggestion: AutoMatchSuggestion['suggestions'][number]
   ) => void;
+  onRejectAutoMatch?: (transactionId: number) => void;
   onRollbackReconciliation: (id: number) => void;
   summary: {
     totalInvoices: number;
@@ -100,6 +102,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
   autoMatchSuggestions,
   apiReconcileItems,
   onConfirmAutoMatch,
+  onRejectAutoMatch,
   onRollbackReconciliation,
   summary,
   search,
@@ -194,12 +197,24 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                       )}
                     </div>
                     {item.suggestions?.[0] && (
-                      <button
-                        onClick={() => onConfirmAutoMatch(item.transactionId, item.suggestions[0])}
-                        className="px-3 py-1.5 bg-[#197a42] hover:bg-[#145a32] text-white text-[11px] font-bold rounded-md transition-colors shrink-0 cursor-pointer"
-                      >
-                        Xác nhận gạch nợ
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {onRejectAutoMatch && (
+                          <button
+                            type="button"
+                            onClick={() => onRejectAutoMatch(item.transactionId)}
+                            className="px-3 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-bold rounded-md transition-colors cursor-pointer"
+                          >
+                            Từ chối
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onConfirmAutoMatch(item.transactionId, item.suggestions[0])}
+                          className="px-3 py-1.5 bg-[#197a42] hover:bg-[#145a32] text-white text-[11px] font-bold rounded-md transition-colors cursor-pointer"
+                        >
+                          Xác nhận gạch nợ
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -277,10 +292,10 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
           <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-md p-1 overflow-x-auto">
             {([
               { key: 'all', label: 'Tất cả' },
-              { key: 'fully_paid', label: '✅ Đủ' },
-              { key: 'partial', label: '🔶 Một phần' },
-              { key: 'overdue', label: '🔴 Quá hạn' },
-              { key: 'unpaid', label: '⬜ Chưa TT' },
+              { key: 'fully_paid', label: 'Đã đủ' },
+              { key: 'partial', label: 'Một phần' },
+              { key: 'overdue', label: 'Quá hạn' },
+              { key: 'unpaid', label: 'Chưa TT' },
             ] as const).map((f) => (
               <button
                 key={f.key}
@@ -297,7 +312,10 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
 
         {/* Danh sách đối chiếu */}
         <div className="space-y-3">
-          {records.map((record) => {
+          {isLoading && records.length === 0 ? (
+            <LoadingState variant="card" message="Đang tải dữ liệu đối chiếu công nợ..." />
+          ) : (
+          records.map((record) => {
             const paid = getPaidTotal(record);
             const remaining = getRemaining(record);
             const pct = Math.min(100, record.totalValue > 0 ? (paid / record.totalValue) * 100 : 0);
@@ -318,11 +336,13 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-bold text-slate-800 truncate">{record.companyName}</p>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${badge.cls}`}>
+                        <span
+                          className={`inline-flex items-center whitespace-nowrap text-[10px] font-bold px-2 py-0.5 rounded-md border ${badge.cls}`}
+                        >
                           {badge.label}
                         </span>
                         {record.status === 'fully_paid' && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded flex items-center gap-0.5">
+                          <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded gap-0.5">
                             <CheckCheck className="w-3 h-3" /> Đã gạch nợ
                           </span>
                         )}
@@ -426,8 +446,9 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 )}
               </div>
             );
-          })}
-          {records.length === 0 && (
+          })
+          )}
+          {!isLoading && records.length === 0 && (
             <div className="bg-white rounded-lg border border-slate-200 p-10 text-center">
               <FileCheck2 className="w-10 h-10 text-slate-300 mx-auto mb-3" />
               <p className="text-sm text-slate-500 font-medium">Không tìm thấy kết quả phù hợp</p>

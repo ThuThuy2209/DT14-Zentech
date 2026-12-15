@@ -1,12 +1,14 @@
-// src/components/finance/BankTab.tsx
+// src/components/web/finance/BankTab.tsx
 import React from 'react';
-import { RefreshCw, FileSpreadsheet, Trash2, X } from 'lucide-react';
+import { FileSpreadsheet, Trash2, X, Power, RefreshCw, Pencil, Plus } from 'lucide-react';
 import type {
   BankAccountItem,
   BankStatementItem,
   BankTransactionItem,
+  CreateBankAccountPayload,
 } from '../../../services/financeService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
+import { Button, LoadingState, Modal } from '../../common';
 import './BankTab.css';
 
 interface BankTabProps {
@@ -24,6 +26,18 @@ interface BankTabProps {
   isUploadingStatement: boolean;
   onSubmitUpload: (e: React.FormEvent) => void;
   onDeleteStatement: (id: number) => void;
+  isAccountModalOpen?: boolean;
+  editingAccount?: BankAccountItem | null;
+  isLoadingAccountDetail?: boolean;
+  isSubmittingAccount?: boolean;
+  accountForm?: CreateBankAccountPayload;
+  onChangeAccountForm?: (form: CreateBankAccountPayload) => void;
+  onOpenCreateAccount?: () => void;
+  onOpenEditAccount?: (account: BankAccountItem) => void;
+  onCloseAccountModal?: () => void;
+  onSubmitAccount?: (e: React.FormEvent) => void;
+  onToggleAccountStatus?: (account: BankAccountItem) => void;
+  onDeleteAccount?: (account: BankAccountItem) => void;
   formatVND: (num: number) => string;
 }
 
@@ -42,6 +56,18 @@ export const BankTab: React.FC<BankTabProps> = ({
   isUploadingStatement,
   onSubmitUpload,
   onDeleteStatement,
+  isAccountModalOpen = false,
+  editingAccount = null,
+  isLoadingAccountDetail = false,
+  isSubmittingAccount = false,
+  accountForm,
+  onChangeAccountForm,
+  onOpenCreateAccount,
+  onOpenEditAccount,
+  onCloseAccountModal,
+  onSubmitAccount,
+  onToggleAccountStatus,
+  onDeleteAccount,
   formatVND,
 }) => {
   return (
@@ -50,38 +76,99 @@ export const BankTab: React.FC<BankTabProps> = ({
         {/* Danh sách tài khoản ngân hàng */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {isLoading ? (
-            <div className="p-8 text-center bg-white rounded-lg border col-span-2">
-              <RefreshCw className="w-6 h-6 animate-spin text-[#197a42] mx-auto mb-2" />
-              <p className="text-xs text-slate-500">Đang tải dữ liệu ngân hàng...</p>
+            <div className="col-span-1 lg:col-span-2">
+              <LoadingState variant="card" message="Đang tải dữ liệu tài khoản ngân hàng..." />
             </div>
           ) : bankAccounts.length === 0 ? (
-            <div className="p-6 bg-white rounded-lg border border-slate-200 col-span-2 text-center text-slate-500 text-xs">
-              Chưa có tài khoản ngân hàng nào trong hệ thống.
+            <div className="p-6 bg-white rounded-lg border border-slate-200 col-span-1 lg:col-span-2 text-center space-y-3">
+              <p className="text-slate-500 text-xs">
+                Chưa có tài khoản ngân hàng nào trong hệ thống.
+              </p>
+              {onOpenCreateAccount && (
+                <Button variant="primary" onClick={onOpenCreateAccount}>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm tài khoản ngân hàng đầu tiên</span>
+                </Button>
+              )}
             </div>
           ) : (
-            bankAccounts.map((acc) => (
-              <div
-                key={acc.id}
-                className="bank-account-card bg-white p-5 rounded-lg border border-slate-200 shadow-sm flex items-center justify-between"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#145a32]">{acc.bankName}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold">
-                      {acc.status}
-                    </span>
+            bankAccounts.map((acc) => {
+              const isActive = acc.status === 'ACTIVE';
+              return (
+                <div
+                  key={acc.id}
+                  className="bank-account-card bg-white p-5 rounded-lg border border-slate-200 shadow-sm flex items-start justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <span className="text-xs font-bold text-[#145a32]">{acc.bankName}</span>
+                      <span
+                        className={`inline-flex items-center whitespace-nowrap text-[10px] px-2 py-0.5 rounded font-semibold ${
+                          isActive
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                        }`}
+                      >
+                        {isActive ? 'Đang hoạt động' : 'Ngừng sử dụng'}
+                      </span>
+                    </div>
+                    <p className="text-lg font-mono font-extrabold text-slate-900 mt-1">
+                      {acc.accountNumber}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {acc.accountHolder} • {acc.currency || 'VND'}
+                      {acc.branch ? ` • ${acc.branch}` : ''}
+                    </p>
                   </div>
-                  <p className="text-lg font-mono font-extrabold text-slate-900 mt-1">{acc.accountNumber}</p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {acc.accountHolder} • {acc.branch || 'Hội sở'}
-                  </p>
+                  <div className="text-right shrink-0 flex flex-col items-end gap-2">
+                    <div>
+                      <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                        Số dư hiện tại
+                      </span>
+                      <p className="text-base font-extrabold text-emerald-600 mt-0.5 whitespace-nowrap">
+                        {formatVND(acc.currentBalance)}
+                      </p>
+                    </div>
+                    {(onOpenEditAccount || onToggleAccountStatus || onDeleteAccount) && (
+                      <div className="flex items-center gap-1.5">
+                        {onOpenEditAccount && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenEditAccount(acc)}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            title="Cập nhật thông tin tài khoản"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Sửa</span>
+                          </button>
+                        )}
+                        {onToggleAccountStatus && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleAccountStatus(acc)}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            title={isActive ? 'Ngừng sử dụng tài khoản' : 'Kích hoạt lại tài khoản'}
+                          >
+                            <Power className="w-3 h-3" />
+                            <span>{isActive ? 'Tạm ngừng' : 'Kích hoạt'}</span>
+                          </button>
+                        )}
+                        {onDeleteAccount && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteAccount(acc)}
+                            className="p-1.5 rounded border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 cursor-pointer"
+                            title="Xóa tài khoản ngân hàng"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] text-slate-400 uppercase font-semibold">Số dư hiện tại</span>
-                  <p className="text-base font-extrabold text-emerald-600 mt-0.5">{formatVND(acc.currentBalance)}</p>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -116,7 +203,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                 {transactions.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
-                      Chưa có giao dịch sao kê nào. Tải lên sao kê để AI tự động đối chiếu!
+                      Chưa có giao dịch sao kê nào. Tải lên sao kê để hệ thống tự động đối chiếu.
                     </td>
                   </tr>
                 ) : (
@@ -278,6 +365,124 @@ export const BankTab: React.FC<BankTabProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Modal thêm / cập nhật tài khoản ngân hàng */}
+      {accountForm && onChangeAccountForm && onCloseAccountModal && onSubmitAccount && (
+        <Modal
+          isOpen={isAccountModalOpen}
+          onClose={onCloseAccountModal}
+          title={editingAccount ? 'Cập nhật tài khoản ngân hàng' : 'Thêm tài khoản ngân hàng mới'}
+        >
+          {isLoadingAccountDetail ? (
+            <LoadingState message="Đang tải thông tin tài khoản..." />
+          ) : (
+            <form onSubmit={onSubmitAccount} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tên ngân hàng <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={150}
+                  value={accountForm.bankName}
+                  onChange={(e) =>
+                    onChangeAccountForm({ ...accountForm, bankName: e.target.value })
+                  }
+                  placeholder="VD: Vietcombank CN TP.HCM"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:border-[#197a42]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Số tài khoản (6–20 số) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    pattern="\d{6,20}"
+                    value={accountForm.accountNumber}
+                    onChange={(e) =>
+                      onChangeAccountForm({ ...accountForm, accountNumber: e.target.value })
+                    }
+                    placeholder="VD: 102099000001"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-md text-xs font-mono text-slate-900 focus:outline-none focus:border-[#197a42]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Loại tiền tệ
+                  </label>
+                  <select
+                    value={accountForm.currency || 'VND'}
+                    onChange={(e) =>
+                      onChangeAccountForm({ ...accountForm, currency: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:border-[#197a42]"
+                  >
+                    <option value="VND">VND (Việt Nam Đồng)</option>
+                    <option value="USD">USD (Đô la Mỹ)</option>
+                    <option value="EUR">EUR (Euro)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Tên chủ tài khoản <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={150}
+                  value={accountForm.accountHolder}
+                  onChange={(e) =>
+                    onChangeAccountForm({ ...accountForm, accountHolder: e.target.value })
+                  }
+                  placeholder="VD: CONG TY TNHH MTV MINH SOFTWARE"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:border-[#197a42]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Trạng thái
+                </label>
+                <select
+                  value={accountForm.status || 'ACTIVE'}
+                  onChange={(e) =>
+                    onChangeAccountForm({
+                      ...accountForm,
+                      status: e.target.value as 'ACTIVE' | 'INACTIVE',
+                    })
+                  }
+                  className="w-full px-3 py-2 border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:border-[#197a42]"
+                >
+                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="INACTIVE">Ngừng sử dụng</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <Button variant="secondary" onClick={onCloseAccountModal}>
+                  Hủy
+                </Button>
+                <Button type="submit" variant="primary" isLoading={isSubmittingAccount}>
+                  {isSubmittingAccount
+                    ? 'Đang lưu...'
+                    : editingAccount
+                      ? 'Cập nhật tài khoản'
+                      : 'Thêm tài khoản'}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
       )}
     </>
   );

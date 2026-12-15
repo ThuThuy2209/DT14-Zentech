@@ -365,7 +365,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                 <div className="flex items-start gap-2.5 p-3 rounded-md bg-[#e8f5ee]/70 border border-[#bce3cc] text-xs text-[#104929]">
                   <ShieldCheck className="w-4 h-4 text-[#197a42] shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-bold text-[#104929]">Cơ chế bảo vệ Human-in-the-loop</p>
+                    <p className="font-bold text-[#104929]">Quy trình kiểm soát &amp; phê duyệt bắt buộc</p>
                     <p className="text-[11px] text-[#145a32] mt-0.5">
                       Email chỉ được gửi đi qua cổng SMTP khi có sự phê duyệt trực tiếp của bạn.
                     </p>

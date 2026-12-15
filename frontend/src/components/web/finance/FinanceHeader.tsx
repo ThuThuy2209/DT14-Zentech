@@ -23,6 +23,7 @@ interface FinanceHeaderProps {
   apiNotice: ApiNoticeState | null;
   onDismissNotice: () => void;
   onOpenCreateExpense: () => void;
+  onOpenCreateBankAccount?: () => void;
   onOpenUploadModal?: () => void;
   onExportExcel: () => void;
   formatVND: (num: number) => string;
@@ -63,6 +64,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
   apiNotice,
   onDismissNotice,
   onOpenCreateExpense,
+  onOpenCreateBankAccount,
   onOpenUploadModal,
   onExportExcel,
   formatVND,
@@ -125,14 +127,26 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
           )}
 
           {mainTab === 'bank' && (
-            <button
-              type="button"
-              onClick={onOpenUploadModal}
-              className="flex items-center gap-2 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] text-white rounded-md text-xs font-bold shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Nhập sao kê mới</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onOpenUploadModal}
+                className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-md text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-slate-500" />
+                <span>Nhập sao kê</span>
+              </button>
+              {onOpenCreateBankAccount && (
+                <button
+                  type="button"
+                  onClick={onOpenCreateBankAccount}
+                  className="flex items-center gap-2 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] text-white rounded-md text-xs font-bold shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Thêm tài khoản</span>
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
