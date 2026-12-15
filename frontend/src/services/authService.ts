@@ -32,6 +32,29 @@ export interface CompanyData {
   representative?: string;
 }
 
+// Interface cấu hình hệ thống (/api/v1/auth/system-config)
+export interface SystemConfigData {
+  systemName: string;
+  version: string;
+  description: string;
+  currency: string;
+  fiscalYear: number;
+  modules: Record<string, string>;
+}
+
+export interface AuthProfileResponse {
+  user?: {
+    id: number;
+    username: string;
+    email: string;
+    fullName?: string;
+    status: string;
+    createdAt?: string;
+  };
+  fullName?: string;
+  company?: CompanyData | null;
+}
+
 /**
  * 1. Đăng nhập (/api/v1/auth/login)
  */
@@ -71,15 +94,15 @@ export async function logout(): Promise<void> {
 /**
  * 3. Lấy thông tin tài khoản hiện tại (/api/v1/auth/me)
  */
-export async function getProfile(): Promise<ApiResponse<any>> {
-  return get('/auth/me');
+export async function getProfile(): Promise<ApiResponse<AuthProfileResponse>> {
+  return get<AuthProfileResponse>('/auth/me');
 }
 
 /**
  * 4. Đổi mật khẩu (/api/v1/auth/change-password)
  */
-export async function changePassword(payload: { currentPassword: string; newPassword: string }): Promise<ApiResponse<any>> {
-  return post('/auth/change-password', payload);
+export async function changePassword(payload: { currentPassword: string; newPassword: string }): Promise<ApiResponse<null>> {
+  return post<null>('/auth/change-password', payload);
 }
 
 /**
@@ -97,7 +120,14 @@ export async function updateCompany(payload: Partial<CompanyData>): Promise<ApiR
 }
 
 /**
- * 7. Kiểm tra trạng thái đăng nhập
+ * 7. Lấy cấu hình hệ thống (/api/v1/auth/system-config)
+ */
+export async function getSystemConfig(): Promise<ApiResponse<SystemConfigData>> {
+  return get<SystemConfigData>('/auth/system-config');
+}
+
+/**
+ * 8. Kiểm tra trạng thái đăng nhập
  */
 export function isAuthenticated(): boolean {
   return !!localStorage.getItem('accessToken');

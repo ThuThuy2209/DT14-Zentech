@@ -1,6 +1,5 @@
 // src/layout/AppLayout/AppLayout.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { ArrowUp, RefreshCw } from 'lucide-react';
 import { Sidebar } from '../Sidebar/Sidebar';
 import { Header } from '../Header/Header';
 import { MobileTopBar } from '../../components/mobile/MobileTopBar/MobileTopBar';
@@ -22,7 +21,17 @@ import { getLegalObligationPeriods } from '../../services/legalService';
 import { getApprovals } from '../../services/approvalService';
 import { Toast } from '../../components/common';
 import { useToast } from '../../hooks';
+import { notifyError, notifySuccess } from '../../utils/notify';
 import './AppLayout.css';
+
+// Ánh xạ loại thông báo sang màn hình đích tương ứng
+const NOTIFICATION_TAB_MAP: Record<string, string> = {
+  LEGAL_OBLIGATION: 'tax-calendar',
+  OVERDUE_RECEIVABLE: 'debt-reminders',
+  INVOICE_WARNING: 'invoices',
+  APPROVAL_REQUEST: 'approvals',
+  CONTRACT_SIGN: 'contracts',
+};
 
 const getInitialTab = (): string => {
   if (typeof window === 'undefined') return 'dashboard';
@@ -51,7 +60,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const [badgeCounts, setBadgeCounts] = useState<Record<string, number>>({});
   const [pageRefreshKey, setPageRefreshKey] = useState<number>(0);
   const [isPageReloading, setIsPageReloading] = useState<boolean>(false);
-  const [showFloatingReload, setShowFloatingReload] = useState<boolean>(false);
 
   const scrollToTop = useCallback((behavior: ScrollBehavior = 'smooth') => {
     if (typeof window !== 'undefined') {
@@ -162,25 +170,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     scrollToTop('auto');
   }, [scrollToTop]);
 
-  // Theo dõi vị trí cuộn để hiện nút nổi "Tải lại & Lên đầu trang" khi cuộn xuống dưới
-  useEffect(() => {
-    const mainEl = mainRef.current;
-    const handleScroll = () => {
-      const winY = typeof window !== 'undefined' ? window.scrollY : 0;
-      const mainY = mainEl ? mainEl.scrollTop : 0;
-      setShowFloatingReload(winY > 200 || mainY > 200);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    mainEl?.addEventListener('scroll', handleScroll, { passive: true });
-    handleScroll();
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      mainEl?.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
-
   useEffect(() => {
     void loadNotifications();
     void loadSidebarBadges();
@@ -210,18 +199,32 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   const handleSyncNotifications = async () => {
     setNotifSyncing(true);
     try {
-      await syncNotificationAlerts();
+      const res = await syncNotificationAlerts();
       await loadNotifications();
+      if (res.success) {
+        void notifySuccess(res.data?.message || 'Đã đồng bộ thông báo hệ thống.');
+      } else {
+        void notifyError(res.message || 'Không thể đồng bộ thông báo.');
+      }
+    } catch {
+      void notifyError('Không thể kết nối máy chủ để đồng bộ thông báo.');
     } finally {
       setNotifSyncing(false);
     }
   };
 
   const handleMarkAllNotificationsRead = async () => {
-    const res = await markAllNotificationsAsRead();
-    if (res.success) {
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      setUnreadCount(0);
+    try {
+      const res = await markAllNotificationsAsRead();
+      if (res.success) {
+        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+        setUnreadCount(0);
+        void notifySuccess('Đã đánh dấu tất cả thông báo là đã đọc.');
+      } else {
+        void notifyError(res.message || 'Không thể cập nhật trạng thái thông báo.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi cập nhật thông báo.');
     }
   };
 
@@ -236,24 +239,24 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
       }
     }
 
-    const tabMap: Record<string, string> = {
-      LEGAL_OBLIGATION: 'tax-calendar',
-      OVERDUE_RECEIVABLE: 'debt-reminders',
-      INVOICE_WARNING: 'invoices',
-      APPROVAL_REQUEST: 'approvals',
-      CONTRACT_SIGN: 'contracts',
-    };
-    setActiveTab(tabMap[item.notificationType] || 'dashboard');
+    setActiveTab(NOTIFICATION_TAB_MAP[item.notificationType] || 'dashboard');
   };
 
   const handleDeleteNotification = async (id: number) => {
     const target = notifications.find((n) => n.id === id);
-    const res = await deleteNotification(id);
-    if (res.success) {
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-      if (target && !target.isRead) {
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+    try {
+      const res = await deleteNotification(id);
+      if (res.success) {
+        setNotifications((prev) => prev.filter((n) => n.id !== id));
+        if (target && !target.isRead) {
+          setUnreadCount((prev) => Math.max(0, prev - 1));
+        }
+        void notifySuccess('Đã xóa thông báo.');
+      } else {
+        void notifyError(res.message || 'Không thể xóa thông báo.');
       }
+    } catch {
+      void notifyError('Lỗi kết nối khi xóa thông báo.');
     }
   };
 
@@ -278,7 +281,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   );
 
   return (
-    <div className="app-layout-shell flex min-h-screen bg-[#F8FAFC]">
+    <div className="app-layout-shell flex min-h-screen bg-[#F7F9F8]">
       {toast && <Toast message={toast.message} type={toast.type} />}
       <Sidebar
         activeTab={activeTab}
@@ -321,24 +324,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           onDeleteNotification={handleDeleteNotification}
         />
 
-        <main ref={mainRef} className="flex-1 p-4 md:p-8 pb-24 md:pb-8 overflow-y-auto">
-          <div key={`${activeTab}-${pageRefreshKey}`}>
+        <main ref={mainRef} className="app-main-content flex-1 overflow-y-auto">
+          <div key={`${activeTab}-${pageRefreshKey}`} className="app-main-inner">
             {children({ activeTab, setActiveTab })}
           </div>
         </main>
-
-        {showFloatingReload && (
-          <button
-            type="button"
-            onClick={handleReloadPage}
-            className="app-scroll-reload-btn"
-            title="Tải lại dữ liệu & cuộn lên đầu trang"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isPageReloading ? 'app-scroll-reload-spin' : ''}`} />
-            <span>Tải lại &amp; Lên đầu</span>
-            <ArrowUp className="w-3.5 h-3.5" />
-          </button>
-        )}
 
         <div className="md:hidden">
           <MobileBottomNav

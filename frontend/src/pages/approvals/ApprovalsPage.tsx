@@ -6,10 +6,11 @@ import {
   getApprovals,
   rejectRequest,
   sendApprovalEmail,
+  updateApproval,
   type ApprovalEmailLogItem,
   type ApprovalRequestItem,
 } from '../../services/approvalService';
-import { useToast } from '../../hooks';
+import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
   ApprovalsMainTab,
   ApprovalStatusFilter,
@@ -25,7 +26,6 @@ interface ApprovalsPageProps {
 
 export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
   const [mainTab, setMainTab] = useState<ApprovalsMainTab>('requests');
-  const { toast, showToast } = useToast();
 
   // Tab 1: Yêu cầu phê duyệt
   const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
@@ -40,6 +40,13 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
 
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [detailTarget, setDetailTarget] = useState<ApprovalRequestItem | null>(null);
+
+  const [editTarget, setEditTarget] = useState<ApprovalRequestItem | null>(null);
+  const [editForm, setEditForm] = useState<{ title: string; content: string }>({
+    title: '',
+    content: '',
+  });
+  const [isUpdatingApproval, setIsUpdatingApproval] = useState<boolean>(false);
 
   const [rejectTarget, setRejectTarget] = useState<ApprovalRequestItem | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string>('');
@@ -82,14 +89,14 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
         setTotalApprovals(res.data.total || 0);
         setApprovalTotalPages(res.data.totalPages || 1);
       } else {
-        showToast(res.message || 'Không thể tải danh sách yêu cầu phê duyệt', 'error');
+        void notifyError(res.message || 'Không thể tải danh sách yêu cầu phê duyệt');
       }
     } catch {
-      showToast('Không thể kết nối tới máy chủ để tải phê duyệt.', 'error');
+      void notifyError('Không thể kết nối tới máy chủ để tải phê duyệt.');
     } finally {
       setIsLoadingApprovals(false);
     }
-  }, [approvalPage, statusFilter, typeFilter, approvalSearch, showToast]);
+  }, [approvalPage, statusFilter, typeFilter, approvalSearch]);
 
   const fetchEmailLogs = useCallback(async () => {
     setIsLoadingLogs(true);
@@ -108,14 +115,14 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
         setTotalEmailLogs(res.data.total || 0);
         setEmailLogTotalPages(res.data.totalPages || 1);
       } else {
-        showToast(res.message || 'Không thể tải nhật ký gửi email', 'error');
+        void notifyError(res.message || 'Không thể tải nhật ký gửi email');
       }
     } catch {
-      showToast('Không thể kết nối tới máy chủ để tải nhật ký email.', 'error');
+      void notifyError('Không thể kết nối tới máy chủ để tải nhật ký email.');
     } finally {
       setIsLoadingLogs(false);
     }
-  }, [emailLogPage, sendStatusFilter, logSearch, fromDate, toDate, showToast]);
+  }, [emailLogPage, sendStatusFilter, logSearch, fromDate, toDate]);
 
   useEffect(() => {
     if (mainTab === 'requests') {
@@ -126,19 +133,62 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
   }, [mainTab, fetchApprovals, fetchEmailLogs]);
 
   const handleApprove = async (item: ApprovalRequestItem) => {
+    const ok = await confirmAction({
+      title: 'Phê duyệt yêu cầu này?',
+      text: `Xác nhận phê duyệt "${item.title}".`,
+      confirmText: 'Phê duyệt',
+    });
+    if (!ok) return;
+
     setProcessingId(item.id);
     try {
       const res = await approveRequest(item.id);
       if (res.success) {
-        showToast(res.message || `Đã phê duyệt yêu cầu "${item.title}"`, 'success');
+        void notifySuccess(res.message || `Đã phê duyệt yêu cầu "${item.title}"`);
         await fetchApprovals();
       } else {
-        showToast(res.message || 'Không thể phê duyệt yêu cầu này', 'error');
+        void notifyError(res.message || 'Không thể phê duyệt yêu cầu này');
       }
     } catch {
-      showToast('Lỗi kết nối khi phê duyệt yêu cầu.', 'error');
+      void notifyError('Lỗi kết nối khi phê duyệt yêu cầu.');
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const handleOpenEditApproval = (item: ApprovalRequestItem) => {
+    setEditTarget(item);
+    setEditForm({
+      title: item.title || '',
+      content: item.content || '',
+    });
+  };
+
+  const handleSubmitEditApproval = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    if (!editForm.title.trim()) {
+      void notifyError('Tiêu đề yêu cầu không được để trống.');
+      return;
+    }
+
+    setIsUpdatingApproval(true);
+    try {
+      const res = await updateApproval(editTarget.id, {
+        title: editForm.title.trim(),
+        content: editForm.content.trim() || undefined,
+      });
+      if (res.success) {
+        setEditTarget(null);
+        void notifySuccess(res.message || 'Đã cập nhật bản nháp phê duyệt!');
+        await fetchApprovals();
+      } else {
+        void notifyError(res.message || 'Không thể cập nhật yêu cầu phê duyệt.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi cập nhật yêu cầu phê duyệt.');
+    } finally {
+      setIsUpdatingApproval(false);
     }
   };
 
@@ -151,7 +201,7 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
     e.preventDefault();
     if (!rejectTarget) return;
     if (!rejectionReason.trim()) {
-      showToast('Vui lòng nhập lý do từ chối.', 'error');
+      void notifyError('Vui lòng nhập lý do từ chối.');
       return;
     }
 
@@ -159,14 +209,14 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
     try {
       const res = await rejectRequest(rejectTarget.id, rejectionReason.trim());
       if (res.success) {
-        showToast(res.message || `Đã từ chối yêu cầu "${rejectTarget.title}"`, 'success');
+        void notifySuccess(res.message || `Đã từ chối yêu cầu "${rejectTarget.title}"`);
         setRejectTarget(null);
         await fetchApprovals();
       } else {
-        showToast(res.message || 'Không thể từ chối yêu cầu', 'error');
+        void notifyError(res.message || 'Không thể từ chối yêu cầu');
       }
     } catch {
-      showToast('Lỗi kết nối khi từ chối yêu cầu.', 'error');
+      void notifyError('Lỗi kết nối khi từ chối yêu cầu.');
     } finally {
       setIsRejecting(false);
     }
@@ -185,7 +235,7 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
     e.preventDefault();
     if (!emailTarget) return;
     if (!emailForm.recipient.trim()) {
-      showToast('Vui lòng nhập email người nhận.', 'error');
+      void notifyError('Vui lòng nhập email người nhận.');
       return;
     }
 
@@ -197,17 +247,16 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
         content: emailForm.content.trim() || undefined,
       });
       if (res.success) {
-        showToast(
-          res.message || `Đã gửi email thông báo tới ${emailForm.recipient.trim()}`,
-          'success'
+        void notifySuccess(
+          res.message || `Đã gửi email thông báo tới ${emailForm.recipient.trim()}`
         );
         setEmailTarget(null);
         await fetchApprovals();
       } else {
-        showToast(res.message || 'Không thể gửi email từ yêu cầu phê duyệt này', 'error');
+        void notifyError(res.message || 'Không thể gửi email từ yêu cầu phê duyệt này');
       }
     } catch {
-      showToast('Lỗi kết nối khi gửi email.', 'error');
+      void notifyError('Lỗi kết nối khi gửi email.');
     } finally {
       setIsSendingEmail(false);
     }
@@ -218,7 +267,6 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
       onNavigate={onNavigate}
       mainTab={mainTab}
       onChangeMainTab={setMainTab}
-      toast={toast}
       approvals={approvals}
       pendingCount={pendingCount}
       totalApprovals={totalApprovals}
@@ -245,10 +293,17 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
         void fetchApprovals();
       }}
       processingId={processingId}
-      onApprove={handleApprove}
+      onApprove={(item) => void handleApprove(item)}
       detailTarget={detailTarget}
       onOpenDetail={setDetailTarget}
       onCloseDetail={() => setDetailTarget(null)}
+      editTarget={editTarget}
+      editForm={editForm}
+      isUpdatingApproval={isUpdatingApproval}
+      onOpenEdit={handleOpenEditApproval}
+      onCloseEdit={() => setEditTarget(null)}
+      onChangeEditForm={setEditForm}
+      onSubmitEdit={handleSubmitEditApproval}
       rejectTarget={rejectTarget}
       rejectionReason={rejectionReason}
       isRejecting={isRejecting}

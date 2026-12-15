@@ -1,0 +1,214 @@
+/* src/components/common/Skeleton/Skeleton.css */
+
+@keyframes opc-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.opc-skel {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #edf2ef 25%, #e2ebe6 50%, #edf2ef 75%);
+  background-size: 200% 100%;
+  animation: opc-shimmer 1.45s ease-in-out infinite;
+  vertical-align: middle;
+}
+
+.opc-skel--block {
+  display: block;
+}
+
+.opc-skel--circle {
+  border-radius: 50%;
+}
+
+/* KPI Grid Skeleton */
+.opc-skel-kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 576px) {
+  .opc-skel-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .opc-skel-kpi-grid--cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .opc-skel-kpi-grid--cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.opc-skel-kpi-card {
+  background-color: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.opc-skel-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Table Rows Skeleton */
+.opc-skel-td {
+  padding: 14px 16px !important;
+  vertical-align: middle;
+}
+
+.opc-skel-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Card List Skeleton */
+.opc-skel-card-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 992px) {
+  .opc-skel-card-list--cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.opc-skel-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.opc-skel-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.opc-skel-card-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Chart Grid Skeleton */
+.opc-skel-chart-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 992px) {
+  .opc-skel-chart-grid--cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.opc-skel-chart-card {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.opc-skel-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 12px;
+  height: 180px;
+  padding: 16px 8px 4px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+/* Split View Skeleton (Invoices) */
+.opc-skel-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 1200px) {
+  .opc-skel-split {
+    grid-template-columns: 7fr 5fr;
+  }
+}
+
+.opc-skel-pane {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Profile Skeleton */
+.opc-skel-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.opc-skel-profile-banner {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.opc-skel-profile-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+@media (min-width: 1200px) {
+  .opc-skel-profile-grid {
+    grid-template-columns: 8fr 4fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opc-skel {
+    animation: none;
+  }
+}

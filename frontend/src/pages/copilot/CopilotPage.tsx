@@ -5,6 +5,8 @@ import { getContracts } from '../../services/contractService';
 import { getBankAccounts, getExpenseStatistics } from '../../services/financeService';
 import { getPurchaseInvoices } from '../../services/invoiceService';
 import { getReceivables, getReceivableSummary } from '../../services/receivableService';
+import { previewTaxDeclaration } from '../../services/taxService';
+import { getQuarter } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
 import { confirmAction, notifySuccess } from '../../utils/notify';
 import type {
@@ -19,6 +21,11 @@ import { CopilotContent } from '../../components/web/copilot/CopilotContent';
 interface CopilotPageProps {
   onNavigate?: (tab: string) => void;
 }
+
+const NOW = new Date();
+const CURRENT_YEAR = NOW.getFullYear();
+const CURRENT_QUARTER = getQuarter(NOW.getMonth() + 1);
+const CURRENT_PERIOD_LABEL = `Quý ${CURRENT_QUARTER}/${CURRENT_YEAR}`;
 
 const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   companyName: 'Doanh nghiệp OPC',
@@ -35,6 +42,13 @@ const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   topOverdueEmail: '',
   topOverdueAmount: 0,
   topOverdueDays: 0,
+  taxPeriodName: CURRENT_PERIOD_LABEL,
+  taxableRevenue: 0,
+  outputVat: 0,
+  inputVat: 0,
+  vatPayable: 0,
+  vatCarriedForward: 0,
+  validInputInvoicesCount: 0,
 };
 
 const DEFAULT_AI_SETTINGS: AiCopilotSettings = {
@@ -52,9 +66,9 @@ const DEFAULT_AI_SETTINGS: AiCopilotSettings = {
 };
 
 const DEFAULT_MESSAGES: CopilotMessage[] = [
-  { id: 'm1', sender: 'user', time: '09:15', text: 'Tóm tắt tình hình tài chính tuần này và kiểm tra công nợ giúp tôi.' },
+  { id: 'm1', sender: 'user', time: '09:15', text: 'Tóm tắt tình hình tài chính hiện tại và kiểm tra công nợ giúp tôi.' },
   { id: 'm2', sender: 'ai', time: '09:16', type: 'finance_summary' },
-  { id: 'm3', sender: 'user', time: '09:18', text: 'Thuế GTGT quý 4 này ước tính phải nộp bao nhiêu?' },
+  { id: 'm3', sender: 'user', time: '09:18', text: `Thuế GTGT ${CURRENT_PERIOD_LABEL} này ước tính phải nộp bao nhiêu?` },
   { id: 'm4', sender: 'ai', time: '09:19', type: 'tax_estimate' },
 ];
 
@@ -72,10 +86,10 @@ const INITIAL_HISTORY: HistorySession[] = [
 ];
 
 const QUICK_PROMPTS = [
-  { label: 'Báo cáo dòng tiền tháng này', icon: '📊' },
-  { label: 'Lọc các hóa đơn chưa có mã CQT', icon: '⚡' },
-  { label: 'Kiểm tra rủi ro mã số thuế đối tác', icon: '🛡️' },
-  { label: 'Top chi phí tuần', icon: '💰' },
+  { label: 'Báo cáo dòng tiền tháng này' },
+  { label: 'Lọc các hóa đơn cần kiểm tra' },
+  { label: 'Kiểm tra công nợ đối tác quá hạn' },
+  { label: 'Tổng hợp chi phí trong năm' },
 ];
 
 export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
@@ -88,25 +102,30 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
   const [activeSettingsTab, setActiveSettingsTab] = useState<CopilotSettingsTab>('sources');
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
 
   const [aiSettings, setAiSettings] = useState<AiCopilotSettings>(DEFAULT_AI_SETTINGS);
   const [messages, setMessages] = useState<CopilotMessage[]>(DEFAULT_MESSAGES);
   const [chatHistory, setChatHistory] = useState<HistorySession[]>(INITIAL_HISTORY);
   const [snapshot, setSnapshot] = useState<CopilotLiveSnapshot>(EMPTY_SNAPSHOT);
+  const [isLoadingSnapshot, setIsLoadingSnapshot] = useState<boolean>(true);
 
   useEffect(() => {
-    const year = new Date().getFullYear();
+    setIsLoadingSnapshot(true);
     void Promise.allSettled([
       getCompany(),
       getBankAccounts(),
-      getExpenseStatistics(year),
+      getExpenseStatistics(CURRENT_YEAR),
       getReceivableSummary(),
       getReceivables({ page: 1, limit: 20 }),
       getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 1 }),
       getContracts({ page: 1, limit: 50 }),
-    ]).then(
-      ([compRes, bankRes, expRes, recSumRes, recListRes, invRes, ctrRes]) => {
+      previewTaxDeclaration({
+        periodType: 'QUARTER',
+        periodValue: CURRENT_QUARTER,
+        year: CURRENT_YEAR,
+      }),
+    ])
+      .then(([compRes, bankRes, expRes, recSumRes, recListRes, invRes, ctrRes, taxRes]) => {
         const next: CopilotLiveSnapshot = { ...EMPTY_SNAPSHOT };
 
         if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
@@ -148,10 +167,22 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
           next.totalContractsCount = ctrRes.value.data.total ?? items.length;
           next.totalRevenue = items.reduce((s, c) => s + (Number(c.contractValue) || 0), 0);
         }
+        if (taxRes.status === 'fulfilled' && taxRes.value.success && taxRes.value.data) {
+          const calc = taxRes.value.data;
+          next.taxPeriodName = calc.periodName || CURRENT_PERIOD_LABEL;
+          next.taxableRevenue = Number(calc.indicators?.item34_totalRevenue) || 0;
+          next.outputVat = Number(calc.indicators?.item35_totalOutputTax) || 0;
+          next.inputVat = Number(calc.indicators?.item25_deductibleInputTax) || 0;
+          next.vatPayable = Number(calc.indicators?.item40_taxPayable) || 0;
+          next.vatCarriedForward = Number(calc.indicators?.item43_taxCarriedForward) || 0;
+          next.validInputInvoicesCount = calc.inputInvoicesSummary?.validInvoicesCount ?? 0;
+        }
 
         setSnapshot(next);
-      }
-    );
+      })
+      .finally(() => {
+        setIsLoadingSnapshot(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -205,6 +236,13 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
               ? `Hiện có ${snapshot.overdueCount} khoản công nợ quá hạn với tổng giá trị ${formatVND(snapshot.totalOverdueDebt)}. Anh có thể duyệt gửi email nhắc nợ trong mục Công nợ & Nhắc nợ.`
               : 'Hiện không có khoản công nợ quá hạn nào cần xử lý.',
         };
+      } else if (lower.includes('thuế') || lower.includes('gtgt')) {
+        aiResponse = {
+          id: (Date.now() + 1).toString(),
+          sender: 'ai',
+          time: replyTime,
+          text: `Kỳ ${snapshot.taxPeriodName}: Doanh thu bán ra ${formatVND(snapshot.taxableRevenue)}, thuế GTGT đầu ra ${formatVND(snapshot.outputVat)}, thuế GTGT đầu vào khấu trừ ${formatVND(snapshot.inputVat)}. Số thuế GTGT phải nộp tạm tính: ${formatVND(snapshot.vatPayable)} (chuyển kỳ sau: ${formatVND(snapshot.vatCarriedForward)}).`,
+        };
       } else {
         aiResponse = {
           id: (Date.now() + 1).toString(),
@@ -214,7 +252,18 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         };
       }
       setMessages((prev) => [...prev, aiResponse]);
-    }, 500);
+    }, 450);
+  };
+
+  const handleCopyMessage = (text?: string) => {
+    const content = text?.trim() || `Tóm tắt tài chính ${snapshot.companyName}: Số dư ${formatVND(snapshot.totalBankBalance)}, công nợ quá hạn ${formatVND(snapshot.totalOverdueDebt)}.`;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(content).then(() => {
+        void notifySuccess('Đã sao chép nội dung vào khay nhớ tạm!');
+      });
+    } else {
+      void notifySuccess('Đã sao chép nội dung!');
+    }
   };
 
   const handleClearChat = async () => {
@@ -241,24 +290,28 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         id: 'new-welcome',
         sender: 'ai',
         time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-        text: 'Chào anh Minh! Em là Trợ lý AI OPC SmartOffice. Phiên làm việc mới đã sẵn sàng, anh muốn em hỗ trợ đối soát sổ sách, dòng tiền hay rà soát thuế?',
+        text: `Chào ${snapshot.representativeName}! Em là Trợ lý OPC SmartOffice. Phiên làm việc mới đã sẵn sàng, anh muốn em hỗ trợ đối soát sổ sách, dòng tiền hay rà soát thuế?`,
       },
     ]);
     setShowHistoryModal(false);
   };
 
-  const handleDeleteHistorySession = (id: string, e: React.MouseEvent) => {
+  const handleDeleteHistorySession = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
+    const ok = await confirmAction({
+      title: 'Xóa phiên hội thoại này?',
+      text: 'Phiên hội thoại sẽ bị xóa khỏi danh sách lịch sử hiện tại.',
+      confirmText: 'Xóa phiên',
+      isDanger: true,
+    });
+    if (!ok) return;
     setChatHistory((prev) => prev.filter((item) => item.id !== id));
+    void notifySuccess('Đã xóa phiên hội thoại!');
   };
 
   const handleSaveSettings = () => {
-    setSaveSuccessMsg('Đã lưu cấu hình AI Copilot thành công!');
-    void notifySuccess('Đã lưu cấu hình AI Copilot thành công!');
-    setTimeout(() => {
-      setSaveSuccessMsg('');
-      setShowSettingsModal(false);
-    }, 1200);
+    void notifySuccess('Đã lưu cấu hình trợ lý thành công!');
+    setShowSettingsModal(false);
   };
 
   const filteredHistory = chatHistory.filter(
@@ -271,11 +324,14 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     <CopilotContent
       onNavigate={onNavigate}
       snapshot={snapshot}
+      isLoadingSnapshot={isLoadingSnapshot}
+      sessionLabel={`Hôm nay • Phiên làm việc ${CURRENT_PERIOD_LABEL}`}
       messages={messages}
       inputValue={inputValue}
       onChangeInputValue={setInputValue}
       onSendMessage={handleSendMessage}
-      onClearChat={handleClearChat}
+      onCopyMessage={handleCopyMessage}
+      onClearChat={() => void handleClearChat()}
       chatBottomRef={chatBottomRef}
       quickPrompts={QUICK_PROMPTS}
       emailStatus={emailStatus}
@@ -290,8 +346,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       onOpenHistoryModal={() => setShowHistoryModal(true)}
       onOpenSettingsModal={() => setShowSettingsModal(true)}
       modalProps={{
-        companyName: snapshot.companyName,
-        totalBankBalance: snapshot.totalBankBalance,
+        snapshot,
         showHistoryModal,
         onCloseHistoryModal: () => setShowHistoryModal(false),
         historySearch,
@@ -300,7 +355,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         totalHistoryCount: chatHistory.length,
         onStartNewChat: handleStartNewChat,
         onLoadSession: handleLoadSession,
-        onDeleteHistorySession: handleDeleteHistorySession,
+        onDeleteHistorySession: (id, e) => void handleDeleteHistorySession(id, e),
         onClearAllHistory: async () => {
           const ok = await confirmAction({
             title: 'Xóa toàn bộ lịch sử?',
@@ -319,9 +374,11 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         onChangeSettingsTab: setActiveSettingsTab,
         aiSettings,
         onChangeAiSettings: setAiSettings,
-        onResetAiSettings: () => setAiSettings(DEFAULT_AI_SETTINGS),
+        onResetAiSettings: () => {
+          setAiSettings(DEFAULT_AI_SETTINGS);
+          void notifySuccess('Đã khôi phục cấu hình mặc định!');
+        },
         onSaveAiSettings: handleSaveSettings,
-        saveSuccessMsg,
         showEmailModal,
         onCloseEmailModal: () => setShowEmailModal(false),
         onConfirmSendEmail: () => {

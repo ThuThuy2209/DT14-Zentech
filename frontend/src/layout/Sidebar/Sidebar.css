@@ -1,6 +1,109 @@
 /* src/layout/Sidebar/Sidebar.css */
 .layout-sidebar {
+  width: 224px;
+  flex-shrink: 0;
+  background-color: #145a32;
+  border-right: 1px solid #1b6b3d;
   transition: width 0.2s ease;
+}
+
+.layout-sidebar button:focus {
+  outline: none;
+}
+
+.layout-sidebar button:focus-visible {
+  outline: 2px solid rgba(134, 239, 172, 0.7);
+  outline-offset: -2px;
+}
+
+.sidebar-nav-item--active {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #86efac;
+}
+
+.sidebar-nav-item--idle {
+  color: rgba(240, 253, 244, 0.84);
+}
+
+.sidebar-nav-item--idle:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.sidebar-header {
+  padding: 12px 10px;
+}
+
+.sidebar-collapse-btn {
+  padding: 3px 6px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.layout-sidebar .brand-logo {
+  gap: 7px;
+  overflow: hidden;
+}
+
+.layout-sidebar .brand-logo-icon--md {
+  width: 30px;
+  height: 30px;
+}
+
+.layout-sidebar .brand-logo--md .brand-logo-opc,
+.layout-sidebar .brand-logo--md .brand-logo-smart {
+  font-size: 12.5px;
+}
+
+@media (min-width: 992px) {
+  .layout-sidebar {
+    width: 236px;
+  }
+
+  .sidebar-header {
+    padding: 14px 12px;
+  }
+
+  .layout-sidebar .brand-logo--md .brand-logo-opc,
+  .layout-sidebar .brand-logo--md .brand-logo-smart {
+    font-size: 13.5px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .layout-sidebar {
+    width: 248px;
+  }
+
+  .sidebar-header {
+    padding: 16px;
+  }
+
+  .sidebar-collapse-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .layout-sidebar .brand-logo {
+    gap: 10px;
+  }
+
+  .layout-sidebar .brand-logo-icon--md {
+    width: 36px;
+    height: 36px;
+  }
+
+  .layout-sidebar .brand-logo--md .brand-logo-opc,
+  .layout-sidebar .brand-logo--md .brand-logo-smart {
+    font-size: 14.5px;
+  }
+}
+
+@media (min-width: 1300px) {
+  .layout-sidebar {
+    width: 256px;
+  }
 }
 
 .sidebar-nav-scroll {
@@ -13,6 +116,6 @@
 }
 
 .sidebar-nav-scroll::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: rgba(255, 255, 255, 0.22);
   border-radius: 4px;
 }

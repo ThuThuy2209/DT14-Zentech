@@ -13,7 +13,7 @@
   gap: 16px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .apr-header {
     flex-direction: row;
     align-items: center;
@@ -53,34 +53,42 @@
 
 .apr-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: 1fr;
+  gap: 14px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 576px) {
+  .apr-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
   .apr-kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
   }
 }
 
 .apr-kpi-card {
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e4e4e7;
   border-radius: 8px;
   padding: 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.apr-kpi-card--blue {
-  border-left: 3px solid #2563eb;
+.apr-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.18), 0 8px 20px -6px rgba(20, 90, 50, 0.14);
 }
 
-.apr-kpi-card--amber {
-  border-left: 3px solid #f59e0b;
-}
-
+.apr-kpi-card--blue,
+.apr-kpi-card--amber,
 .apr-kpi-card--green {
-  border-left: 3px solid #10b981;
+  border-left-width: 1px;
 }
 
 .apr-kpi-label {
@@ -104,7 +112,7 @@
   gap: 6px;
   background-color: #f1f5f9;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
   width: fit-content;
 }
 
@@ -127,7 +135,7 @@
 
 .apr-tab-btn--active {
   background-color: #ffffff;
-  color: #1d4ed8;
+  color: #145a32;
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
@@ -177,7 +185,7 @@
 }
 
 .apr-search-input:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .apr-filter-group {
@@ -236,6 +244,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
   padding: 3px 8px;
   border-radius: 6px;
   font-size: 11px;
@@ -258,8 +268,8 @@
 }
 
 .apr-badge--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  color: #145a32;
 }
 
 .apr-badge--slate {
@@ -279,6 +289,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
   padding: 5px 9px;
   border-radius: 6px;
   font-size: 11px;
@@ -311,9 +323,9 @@
 }
 
 .apr-btn-xs--email {
-  background-color: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  border-color: #bce3cc;
+  color: #145a32;
 }
 
 .apr-empty {
@@ -324,8 +336,10 @@
 
 .apr-pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 12px 16px;
   border-top: 1px solid #e2e8f0;
   font-size: 12px;
@@ -380,7 +394,7 @@
 
 .apr-input:focus,
 .apr-textarea:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .apr-modal-footer {
@@ -394,7 +408,7 @@
 .apr-detail-box {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 12px 14px;
   font-size: 12px;
   color: #334155;

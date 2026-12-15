@@ -6,18 +6,25 @@ import {
   createExpense,
   deleteExpense,
   getBankAccounts,
+  getBankAccountById,
+  createBankAccount,
+  updateBankAccount,
+  updateBankAccountStatus,
+  deleteBankAccount,
   getBankTransactions,
   uploadBankStatement,
   getBankStatements,
   deleteBankStatement,
   getReconciliationHistory,
   confirmReconciliation,
+  rejectReconciliation,
   deleteReconciliation,
   getAutoMatch,
   type ExpenseItem,
   type ExpenseStatistics,
   type CreateExpensePayload,
   type BankAccountItem,
+  type CreateBankAccountPayload,
   type BankTransactionItem,
   type BankStatementItem,
   type ReconciliationItem,
@@ -50,7 +57,7 @@ import { ExpensesTab } from '../../components/web/finance/ExpensesTab';
 import { BankTab } from '../../components/web/finance/BankTab';
 import { formatVND } from '../../utils/format';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
-import { confirmAction, notifyError, notifyInfo, notifySuccess } from '../../utils/notify';
+import { confirmAction, notifyError, notifyInfo, notifySuccess, promptInput } from '../../utils/notify';
 
 interface FinancePageProps {
   initialTab?: MainTabType;
@@ -79,7 +86,7 @@ function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
     invoiceNumber: item.invoiceNumber,
     recipientEmail: item.customer?.email || 'ketoan@doitac.example',
     avatarText: buildInitials(companyName),
-    avatarBg: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700',
+    avatarBg: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-[#d1ecdc] text-[#145a32]',
     companyName,
     taxId: item.customer?.taxCode || '—',
     city: item.customer?.address || item.customer?.phone || '—',
@@ -129,7 +136,7 @@ function mapReceivableToReconcile(item: ReceivableItem): ReconcileRecord {
           : ('other' as const),
     referenceNo: p.transactionReference || `TT-${p.id}`,
     note: p.note || '',
-    verified: p.status === 'CONFIRMED' || p.status === 'COMPLETED' || true,
+    verified: p.status !== 'CANCELLED' && p.status !== 'REJECTED',
   }));
 
   if (mappedPayments.length === 0 && paidAmount > 0) {
@@ -151,7 +158,7 @@ function mapReceivableToReconcile(item: ReceivableItem): ReconcileRecord {
       ? 'bg-rose-100 text-rose-700'
       : status === 'fully_paid'
         ? 'bg-emerald-100 text-emerald-700'
-        : 'bg-blue-100 text-blue-700',
+        : 'bg-[#d1ecdc] text-[#145a32]',
     companyName,
     taxId: item.customer?.taxCode || '—',
     contractCode: item.contract?.contractCode || item.invoiceNumber,
@@ -363,6 +370,18 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   const [uploadAccountId, setUploadAccountId] = useState<string>('');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [isUploadingStatement, setIsUploadingStatement] = useState<boolean>(false);
+
+  const [isBankAccountModalOpen, setIsBankAccountModalOpen] = useState<boolean>(false);
+  const [editingBankAccount, setEditingBankAccount] = useState<BankAccountItem | null>(null);
+  const [isLoadingBankAccountDetail, setIsLoadingBankAccountDetail] = useState<boolean>(false);
+  const [isSubmittingBankAccount, setIsSubmittingBankAccount] = useState<boolean>(false);
+  const [bankAccountForm, setBankAccountForm] = useState<CreateBankAccountPayload>({
+    bankName: '',
+    accountNumber: '',
+    accountHolder: '',
+    currency: 'VND',
+    status: 'ACTIVE',
+  });
 
   // ================= 5. Fetch API Functions =================
   const fetchExpensesData = useCallback(async () => {
@@ -636,6 +655,177 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     }
   };
 
+  const handleRejectAutoMatch = async (transactionId: number) => {
+    const reason = await promptInput({
+      title: 'Từ chối đề xuất đối chiếu?',
+      inputLabel: 'Nhập lý do từ chối (tùy chọn)',
+      inputPlaceholder: 'Ví dụ: Sai mã hóa đơn hoặc giao dịch nội bộ',
+      confirmText: 'Từ chối đề xuất',
+    });
+    if (reason === null) return;
+
+    try {
+      const res = await rejectReconciliation({
+        transactionId,
+        notes: reason.trim() || undefined,
+      });
+      if (res.success) {
+        setApiNotice({ type: 'success', message: res.message || 'Đã từ chối đề xuất đối chiếu!' });
+        fetchReconcileData();
+      } else {
+        setApiNotice({ type: 'error', message: res.message || 'Từ chối đề xuất thất bại' });
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi từ chối đề xuất đối chiếu!' });
+    }
+  };
+
+  const handleOpenCreateBankAccount = () => {
+    setEditingBankAccount(null);
+    setBankAccountForm({
+      bankName: '',
+      accountNumber: '',
+      accountHolder: '',
+      currency: 'VND',
+      status: 'ACTIVE',
+    });
+    setIsBankAccountModalOpen(true);
+  };
+
+  const handleOpenEditBankAccount = async (account: BankAccountItem) => {
+    setEditingBankAccount(account);
+    setBankAccountForm({
+      bankName: account.bankName,
+      accountNumber: account.accountNumber,
+      accountHolder: account.accountHolder,
+      currency: account.currency || 'VND',
+      status: account.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+    });
+    setIsBankAccountModalOpen(true);
+    setIsLoadingBankAccountDetail(true);
+    try {
+      const res = await getBankAccountById(account.id);
+      if (res.success && res.data) {
+        const fresh = res.data;
+        setEditingBankAccount(fresh);
+        setBankAccountForm({
+          bankName: fresh.bankName,
+          accountNumber: fresh.accountNumber,
+          accountHolder: fresh.accountHolder,
+          currency: fresh.currency || 'VND',
+          status: fresh.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+        });
+      }
+    } finally {
+      setIsLoadingBankAccountDetail(false);
+    }
+  };
+
+  const handleSubmitBankAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const bankName = bankAccountForm.bankName.trim();
+    const accountNumber = bankAccountForm.accountNumber.trim();
+    const accountHolder = bankAccountForm.accountHolder.trim();
+    const currency = (bankAccountForm.currency || 'VND').trim().toUpperCase();
+
+    if (bankName.length < 3) {
+      void notifyError('Tên ngân hàng phải có ít nhất 3 ký tự.');
+      return;
+    }
+    if (!/^\d{6,20}$/.test(accountNumber)) {
+      void notifyError('Số tài khoản chỉ được gồm từ 6 đến 20 chữ số.');
+      return;
+    }
+    if (accountHolder.length < 2) {
+      void notifyError('Tên chủ tài khoản phải có ít nhất 2 ký tự.');
+      return;
+    }
+
+    setIsSubmittingBankAccount(true);
+    try {
+      const payload: CreateBankAccountPayload = {
+        bankName,
+        accountNumber,
+        accountHolder,
+        currency,
+        status: bankAccountForm.status || 'ACTIVE',
+      };
+      const res = editingBankAccount
+        ? await updateBankAccount(editingBankAccount.id, payload)
+        : await createBankAccount(payload);
+
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message:
+            res.message ||
+            (editingBankAccount
+              ? 'Cập nhật tài khoản ngân hàng thành công!'
+              : 'Thêm tài khoản ngân hàng mới thành công!'),
+        });
+        setIsBankAccountModalOpen(false);
+        setEditingBankAccount(null);
+        fetchBankData();
+      } else {
+        setApiNotice({ type: 'error', message: res.message || 'Không thể lưu tài khoản ngân hàng.' });
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi lưu tài khoản ngân hàng!' });
+    } finally {
+      setIsSubmittingBankAccount(false);
+    }
+  };
+
+  const handleToggleBankAccountStatus = async (account: BankAccountItem) => {
+    const nextStatus = account.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const ok = await confirmAction({
+      title: nextStatus === 'INACTIVE' ? 'Ngừng sử dụng tài khoản?' : 'Kích hoạt lại tài khoản?',
+      text: `Tài khoản ${account.bankName} (${account.accountNumber}) sẽ chuyển sang trạng thái ${
+        nextStatus === 'ACTIVE' ? 'Đang hoạt động' : 'Ngừng sử dụng'
+      }.`,
+      confirmText: 'Xác nhận',
+      isDanger: nextStatus === 'INACTIVE',
+    });
+    if (!ok) return;
+
+    try {
+      const res = await updateBankAccountStatus(account.id, nextStatus);
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: res.message || 'Đã cập nhật trạng thái tài khoản ngân hàng!',
+        });
+        fetchBankData();
+      } else {
+        setApiNotice({ type: 'error', message: res.message || 'Cập nhật trạng thái thất bại' });
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi cập nhật trạng thái tài khoản!' });
+    }
+  };
+
+  const handleDeleteBankAccount = async (account: BankAccountItem) => {
+    const ok = await confirmAction({
+      title: 'Xóa tài khoản ngân hàng?',
+      text: `Bạn có chắc chắn muốn xóa tài khoản ${account.bankName} (${account.accountNumber})?`,
+      confirmText: 'Xóa tài khoản',
+      isDanger: true,
+    });
+    if (!ok) return;
+
+    try {
+      const res = await deleteBankAccount(account.id);
+      if (res.success) {
+        setApiNotice({ type: 'success', message: res.message || 'Đã xóa tài khoản ngân hàng!' });
+        fetchBankData();
+      } else {
+        setApiNotice({ type: 'error', message: res.message || 'Không thể xóa tài khoản đã có sao kê' });
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi xóa tài khoản ngân hàng!' });
+    }
+  };
+
   const handleRollbackReconciliation = async (id: number) => {
     const ok = await confirmAction({
       title: 'Hủy kết quả đối chiếu?',
@@ -772,11 +962,22 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         mainTab={mainTab}
         onChangeTab={setMainTab}
         onNavigate={onNavigate}
+        isLoading={
+          mainTab === 'expenses'
+            ? isLoadingExpenses
+            : mainTab === 'bank'
+              ? isLoadingBank
+              : mainTab === 'reconcile'
+                ? isLoadingReconcile
+                : isLoadingDebts
+        }
         expenseStats={expenseStats}
         expensesCount={expenses.length}
+        receivableSummary={receivableSummary}
         apiNotice={apiNotice}
         onDismissNotice={() => setApiNotice(null)}
         onOpenCreateExpense={() => setIsExpenseModalOpen(true)}
+        onOpenCreateBankAccount={handleOpenCreateBankAccount}
         onOpenUploadModal={() => {
           setMainTab('bank');
           setShowUploadModal(true);
@@ -827,6 +1028,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           autoMatchSuggestions={autoMatchSuggestions}
           apiReconcileItems={apiReconcileItems}
           onConfirmAutoMatch={handleConfirmAutoMatch}
+          onRejectAutoMatch={handleRejectAutoMatch}
           onRollbackReconciliation={handleRollbackReconciliation}
           summary={reconcileSummary}
           search={reconcileSearch}
@@ -888,6 +1090,18 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           isUploadingStatement={isUploadingStatement}
           onSubmitUpload={handleUploadStatementSubmit}
           onDeleteStatement={handleDeleteStatement}
+          isAccountModalOpen={isBankAccountModalOpen}
+          editingAccount={editingBankAccount}
+          isLoadingAccountDetail={isLoadingBankAccountDetail}
+          isSubmittingAccount={isSubmittingBankAccount}
+          accountForm={bankAccountForm}
+          onChangeAccountForm={setBankAccountForm}
+          onOpenCreateAccount={handleOpenCreateBankAccount}
+          onOpenEditAccount={(acc) => void handleOpenEditBankAccount(acc)}
+          onCloseAccountModal={() => setIsBankAccountModalOpen(false)}
+          onSubmitAccount={handleSubmitBankAccount}
+          onToggleAccountStatus={handleToggleBankAccountStatus}
+          onDeleteAccount={handleDeleteBankAccount}
           formatVND={formatVND}
         />
       )}

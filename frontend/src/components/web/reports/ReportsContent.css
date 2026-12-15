@@ -13,10 +13,28 @@
   gap: 16px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .rep-header {
     flex-direction: row;
     align-items: center;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .rep-title {
+    font-size: 20px;
+  }
+
+  .rep-filter-card {
+    padding: 14px;
+  }
+
+  .rep-field {
+    flex: 1 1 100%;
+  }
+
+  .rep-input {
+    width: 100%;
   }
 }
 
@@ -64,23 +82,33 @@
 
 .rep-tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
   gap: 6px;
   background-color: #f1f5f9;
   padding: 4px;
-  border-radius: 8px;
-  width: fit-content;
+  border-radius: 6px;
+  max-width: 100%;
+}
+
+@media (min-width: 992px) {
+  .rep-tabs {
+    flex-wrap: wrap;
+    width: fit-content;
+  }
 }
 
 .rep-tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
+  padding: 7px 12px;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   color: #475569;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -91,7 +119,7 @@
 
 .rep-tab-btn--active {
   background-color: #ffffff;
-  color: #1d4ed8;
+  color: #145a32;
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
@@ -135,8 +163,8 @@
 
 .rep-input:focus {
   background-color: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.12);
 }
 
 .rep-presets {
@@ -159,9 +187,9 @@
 }
 
 .rep-preset-btn:hover {
-  background-color: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  border-color: #bce3cc;
+  color: #145a32;
 }
 
 /* KPI Grid */
@@ -171,41 +199,44 @@
   gap: 14px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .rep-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1200px) {
   .rep-kpi-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
+@media (min-width: 1300px) {
+  .rep-kpi-grid {
+    gap: 16px;
+  }
+}
+
 .rep-kpi-card {
   background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-top-width: 3px;
+  border: 1px solid #e4e4e7;
   border-radius: 8px;
   padding: 16px 18px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.rep-kpi-card--blue {
-  border-top-color: #2563eb;
+.rep-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.18), 0 8px 20px -6px rgba(20, 90, 50, 0.14);
 }
 
-.rep-kpi-card--green {
-  border-top-color: #10b981;
-}
-
-.rep-kpi-card--amber {
-  border-top-color: #f59e0b;
-}
-
+.rep-kpi-card--blue,
+.rep-kpi-card--green,
+.rep-kpi-card--amber,
 .rep-kpi-card--rose {
-  border-top-color: #e11d48;
+  border-top-width: 1px;
 }
 
 .rep-kpi-label {
@@ -263,10 +294,13 @@
 }
 
 .rep-period-chip {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   padding: 3px 10px;
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
@@ -279,7 +313,7 @@
   padding: 18px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 992px) {
   .rep-overview-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -288,7 +322,7 @@
 .rep-stat-panel {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -317,10 +351,12 @@
 
 .rep-table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .rep-table {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
   text-align: left;
   font-size: 12px;
@@ -352,6 +388,7 @@
 
 .rep-text-right {
   text-align: right;
+  white-space: nowrap;
 }
 
 .rep-text-center {
@@ -361,7 +398,9 @@
 .rep-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 3px 8px;
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
@@ -386,9 +425,9 @@
 }
 
 .rep-badge--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #bce3cc;
 }
 
 .rep-empty {
@@ -400,7 +439,7 @@
 
 .rep-error {
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: 6px;
   background-color: #fff1f2;
   border: 1px solid #fecdd3;
   color: #be123c;

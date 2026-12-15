@@ -4,7 +4,6 @@ import {
   Search,
   Bell,
   Plus,
-  Cpu,
   FileText,
   Mail,
   AlertTriangle,
@@ -16,7 +15,6 @@ import {
   Users,
   Landmark,
   Zap,
-  Sparkles,
   Command,
   FolderOpen,
   CheckSquare,
@@ -228,7 +226,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="header-search-dropdown">
             <div className="header-search-head">
               <span className="header-search-head-title">
-                <Sparkles className="header-icon-14 header-search-head-icon" />
+                <Search className="header-icon-14 header-search-head-icon" />
                 {isSearching
                   ? 'Đang tìm kiếm dữ liệu...'
                   : searchQuery.trim().length < 2
@@ -298,7 +296,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <span><kbd className="header-search-kbd-text">Enter</kbd> Chọn</span>
                 <span><kbd className="header-search-kbd-text">Esc</kbd> Đóng</span>
               </div>
-              <span className="header-search-esc">OPC Universal Search</span>
+              <span className="header-search-esc">Tra cứu nhanh OPC SmartOffice</span>
             </div>
           </div>
         )}
@@ -307,8 +305,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="header-actions">
         <div className="header-ai-status">
           <span className="header-ai-dot" />
-          <Cpu className="header-icon-14 header-ai-icon" />
-          <span>AI Copilot: <strong>Sẵn sàng</strong></span>
+          <span>Trợ lý kế toán • <strong>Sẵn sàng</strong></span>
         </div>
 
         {onReloadPage && (

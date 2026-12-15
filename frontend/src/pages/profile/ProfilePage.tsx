@@ -13,7 +13,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLicenseModal, setShowLicenseModal] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [fullName, setFullName] = useState('Nguyễn Văn Minh');
   const [companyName, setCompanyName] = useState('Công ty TNHH Một thành viên Minh Software');
@@ -26,19 +27,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  const showToast = (msg: string) => {
-    void notifySuccess(msg);
-  };
-
   useEffect(() => {
     async function loadData() {
-      setIsLoading(true);
+      setIsInitialLoading(true);
       try {
-        const profileRes = await getProfile();
+        const [profileRes, compRes] = await Promise.all([getProfile(), getCompany()]);
         if (profileRes.success && profileRes.data) {
-          if (profileRes.data.fullName) setFullName(profileRes.data.fullName);
+          const userFullName = profileRes.data.user?.fullName || profileRes.data.fullName;
+          if (userFullName) setFullName(userFullName);
         }
-        const compRes = await getCompany();
         if (compRes.success && compRes.data) {
           const comp = compRes.data;
           if (comp.companyName) setCompanyName(comp.companyName);
@@ -47,25 +44,30 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
           if (comp.email) setEmail(comp.email);
           if (comp.phone) setPhone(comp.phone);
           if (comp.representative) setFullName(comp.representative);
+          localStorage.setItem('company', JSON.stringify(comp));
         }
       } catch (err) {
         console.error('Lỗi khi tải dữ liệu hồ sơ:', err);
       } finally {
-        setIsLoading(false);
+        setIsInitialLoading(false);
       }
     }
-    loadData();
+    void loadData();
   }, []);
 
   const handleUpdateCompany = async () => {
-    setIsLoading(true);
-    const res = await updateCompany({ companyName, taxCode, address, email, phone, representative: fullName });
-    setIsLoading(false);
-    if (res.success) {
-      setShowEditModal(false);
-      showToast('Cập nhật thông tin doanh nghiệp thành công!');
-    } else {
-      void notifyError(res.message || 'Cập nhật thất bại');
+    setIsSubmitting(true);
+    try {
+      const res = await updateCompany({ companyName, taxCode, address, email, phone, representative: fullName });
+      if (res.success) {
+        if (res.data) localStorage.setItem('company', JSON.stringify(res.data));
+        setShowEditModal(false);
+        void notifySuccess('Cập nhật thông tin doanh nghiệp thành công!');
+      } else {
+        void notifyError(res.message || 'Cập nhật thất bại');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -78,17 +80,20 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
       void notifyError('Mật khẩu mới và xác nhận mật khẩu không khớp');
       return;
     }
-    setIsLoading(true);
-    const res = await changePassword({ currentPassword, newPassword });
-    setIsLoading(false);
-    if (res.success) {
-      setShowPasswordModal(false);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      showToast('Đã đổi mật khẩu thành công!');
-    } else {
-      void notifyError(res.message || 'Đổi mật khẩu thất bại, kiểm tra lại mật khẩu cũ');
+    setIsSubmitting(true);
+    try {
+      const res = await changePassword({ currentPassword, newPassword });
+      if (res.success) {
+        setShowPasswordModal(false);
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        void notifySuccess('Đã đổi mật khẩu thành công!');
+      } else {
+        void notifyError(res.message || 'Đổi mật khẩu thất bại, kiểm tra lại mật khẩu cũ');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -123,8 +128,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
       setEmail={setEmail}
       address={address}
       setAddress={setAddress}
-      isLoading={isLoading}
-      toastMsg={null}
+      isInitialLoading={isInitialLoading}
+      isSubmitting={isSubmitting}
       showEditModal={showEditModal}
       setShowEditModal={setShowEditModal}
       showPasswordModal={showPasswordModal}

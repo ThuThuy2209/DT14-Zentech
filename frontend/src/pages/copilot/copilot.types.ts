@@ -50,4 +50,11 @@ export interface CopilotLiveSnapshot {
   topOverdueEmail: string;
   topOverdueAmount: number;
   topOverdueDays: number;
+  taxPeriodName: string;
+  taxableRevenue: number;
+  outputVat: number;
+  inputVat: number;
+  vatPayable: number;
+  vatCarriedForward: number;
+  validInputInvoicesCount: number;
 }

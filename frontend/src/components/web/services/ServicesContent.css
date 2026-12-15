@@ -2,13 +2,15 @@
 
 .svc-table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .svc-table {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .svc-table thead tr {
@@ -52,6 +54,11 @@
 .svc-id {
   font-weight: 700;
   color: #1e293b;
+  white-space: nowrap;
+}
+
+.svc-nowrap {
+  white-space: nowrap;
 }
 
 .svc-name {
@@ -71,8 +78,12 @@
 }
 
 .svc-status-btn {
-  padding: 2px 8px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
   font-size: 11px;
   font-weight: 600;
   border: none;
@@ -100,7 +111,7 @@
   background: transparent;
   font-size: 12px;
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
   cursor: pointer;
 }
 
@@ -124,8 +135,14 @@
 
 .svc-form-grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
+}
+
+@media (min-width: 576px) {
+  .svc-form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .svc-label {
@@ -141,13 +158,13 @@
   padding: 8px 12px;
   font-size: 13px;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #0f172a;
   outline: none;
 }
 
 .svc-input:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .svc-form-footer {

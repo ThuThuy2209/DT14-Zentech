@@ -1,10 +1,23 @@
 // src/components/web/settings/ActivityLogsTab.tsx
 import React from 'react';
 import { History, RefreshCw } from 'lucide-react';
-import { Button, Modal } from '../../common';
+import { Button, Modal, SkeletonTableRows } from '../../common';
 import type { ActivityLogItem } from '../../../services/activityLogService';
 import { formatVnDateTime } from '../../../utils/dateVn';
 import './ActivityLogsTab.css';
+
+const ENTITY_TYPE_LABELS: Record<string, string> = {
+  APPROVAL_REQUEST: 'Phê duyệt / Tờ khai',
+  LEGAL_OBLIGATION: 'Nghĩa vụ pháp lý',
+  LEGAL_OBLIGATION_PERIOD: 'Kỳ nghĩa vụ',
+  BANK_RECONCILIATION: 'Đối chiếu ngân hàng',
+  EXPENSE: 'Chi phí',
+  PURCHASE_INVOICE: 'Hóa đơn đầu vào',
+  SALES_INVOICE: 'Hóa đơn đầu ra',
+};
+
+const getEntityLabel = (entityType: string): string =>
+  ENTITY_TYPE_LABELS[entityType] || entityType;
 
 export interface ActivityLogsTabProps {
   logs: ActivityLogItem[];
@@ -113,38 +126,42 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
       {errorMessage && <div className="logs-error">{errorMessage}</div>}
 
       <div className="logs-table-wrap">
-        {isLoading ? (
-          <div className="logs-empty">Đang tải nhật ký hoạt động...</div>
-        ) : logs.length === 0 ? (
-          <div className="logs-empty">Chưa có bản ghi nhật ký phù hợp bộ lọc.</div>
-        ) : (
-          <table className="logs-table">
-            <thead>
+        <table className="logs-table">
+          <thead>
+            <tr>
+              <th>Hành động</th>
+              <th>Đối tượng</th>
+              <th>Mô tả</th>
+              <th>Người thực hiện</th>
+              <th>Thời gian</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <SkeletonTableRows rows={6} cols={5} />
+            ) : logs.length === 0 ? (
               <tr>
-                <th>Hành động</th>
-                <th>Đối tượng</th>
-                <th>Mô tả</th>
-                <th>Người thực hiện</th>
-                <th>Thời gian</th>
+                <td colSpan={5} className="logs-empty">
+                  Chưa có bản ghi nhật ký phù hợp bộ lọc.
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {logs.map((log) => (
+            ) : (
+              logs.map((log) => (
                 <tr key={log.id} onClick={() => onSelectLog(log.id)}>
                   <td>
                     <span className="logs-badge">{log.action}</span>
                   </td>
                   <td className="logs-entity">
-                    {log.entityType} #{log.entityId}
+                    {getEntityLabel(log.entityType)} #{log.entityId}
                   </td>
                   <td className="logs-desc">{log.description || '—'}</td>
                   <td>{log.user?.fullName || log.user?.username || 'Hệ thống'}</td>
                   <td className="logs-time">{formatTime(log.createdAt)}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       <div className="logs-pagination">
@@ -180,7 +197,7 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
             <div className="logs-detail-row">
               <span className="logs-detail-label">Đối tượng:</span>
               <span className="logs-detail-value">
-                {selectedLog.entityType} #{selectedLog.entityId}
+                {getEntityLabel(selectedLog.entityType)} #{selectedLog.entityId}
               </span>
             </div>
             <div className="logs-detail-row">

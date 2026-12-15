@@ -125,6 +125,15 @@ export interface CreateFromAcceptancePayload {
   taxRate?: number;
 }
 
+export interface UpdateSalesInvoicePayload {
+  invoiceDate?: string;
+  dueDate?: string;
+  subtotal?: number;
+  taxAmount?: number;
+  totalAmount?: number;
+  documentId?: number;
+}
+
 export interface SalesInvoiceListResponse {
   items: SalesInvoiceItem[];
   total: number;
@@ -242,10 +251,21 @@ export async function getSalesInvoices(params?: {
   return get<SalesInvoiceListResponse>(endpoint);
 }
 
+export async function getSalesInvoiceById(id: number): Promise<ApiResponse<SalesInvoiceItem>> {
+  return get<SalesInvoiceItem>(`/sales-invoices/${id}`);
+}
+
 export async function createSalesInvoice(
   payload: CreateSalesInvoicePayload
 ): Promise<ApiResponse<SalesInvoiceItem>> {
   return post<SalesInvoiceItem>('/sales-invoices', payload);
+}
+
+export async function updateSalesInvoice(
+  id: number,
+  payload: UpdateSalesInvoicePayload
+): Promise<ApiResponse<SalesInvoiceItem>> {
+  return patch<SalesInvoiceItem>(`/sales-invoices/${id}`, payload);
 }
 
 export async function createSalesInvoiceFromAcceptance(

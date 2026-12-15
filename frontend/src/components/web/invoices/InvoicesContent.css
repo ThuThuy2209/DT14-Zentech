@@ -12,7 +12,7 @@
 
 .inv-notice {
   padding: 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   display: flex;
   flex-wrap: wrap;
@@ -49,7 +49,7 @@
   font-weight: 700;
   font-size: 11px;
   border: none;
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -69,7 +69,7 @@
 
 .inv-upload-dropzone {
   background-color: #ffffff;
-  border: 2px dashed #bfdbfe;
+  border: 2px dashed #bce3cc;
   border-radius: 8px;
   padding: 20px;
   display: flex;
@@ -87,16 +87,16 @@
 }
 
 .inv-upload-dropzone:hover {
-  border-color: #60a5fa;
-  background-color: rgba(239, 246, 255, 0.35);
+  border-color: #229954;
+  background-color: rgba(232, 245, 238, 0.35);
 }
 
 .inv-upload-icon-box {
   width: 48px;
   height: 48px;
-  border-radius: 8px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  border-radius: 6px;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -138,13 +138,14 @@
 .inv-ocr-badge {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: 4px;
   padding: 6px 10px;
   background-color: #faf5ff;
   color: #7e22ce;
   font-size: 10px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 4px;
   border: 1px solid #f3e8ff;
 }
 
@@ -153,7 +154,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   cursor: pointer;
 }
@@ -175,14 +176,14 @@
 }
 
 .inv-btn--primary {
-  background-color: #2563eb;
+  background-color: #197a42;
   border: none;
   color: #ffffff;
   font-weight: 700;
 }
 
 .inv-btn--primary:hover:not(:disabled) {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .inv-toolbar {
@@ -199,7 +200,7 @@
   gap: 4px;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 4px;
 }
 
@@ -222,12 +223,12 @@
 }
 
 .inv-tab-btn--active {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
 .inv-tab-btn--active:hover {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .inv-tab-count {
@@ -259,7 +260,7 @@
 }
 
 .inv-nav-code {
-  color: #2563eb;
+  color: #197a42;
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -274,6 +275,9 @@
 }
 
 .inv-new-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 6px;
   font-size: 10px;
@@ -296,7 +300,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 4px;
   border: 1px solid #e2e8f0;
   background-color: #ffffff;
   color: #475569;
@@ -314,7 +318,7 @@
   gap: 4px;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 2px 6px;
 }
 
@@ -323,9 +327,9 @@
   height: 24px;
   text-align: center;
   font-weight: 700;
-  color: #1d4ed8;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  color: #145a32;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
   border-radius: 4px;
   font-size: 12px;
   outline: none;
@@ -337,7 +341,7 @@
   gap: 16px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1200px) {
   .inv-split-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -368,7 +372,7 @@
 
 .inv-tool-btn {
   padding: 6px;
-  border-radius: 8px;
+  border-radius: 4px;
   border: none;
   background: transparent;
   color: #475569;
@@ -382,13 +386,14 @@
 .inv-valid-pill {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: 4px;
   font-size: 10px;
   font-weight: 700;
   color: #047857;
   background-color: #ecfdf5;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: 4px;
   border: 1px solid #a7f3d0;
 }
 
@@ -427,7 +432,7 @@
   gap: 4px;
   background-color: #f1f5f9;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid #e2e8f0;
 }
 
@@ -447,7 +452,7 @@
 
 .inv-mode-tab--active {
   background-color: #ffffff;
-  color: #1d4ed8;
+  color: #145a32;
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }

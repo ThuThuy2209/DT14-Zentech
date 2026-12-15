@@ -13,7 +13,7 @@
   gap: 12px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .clt-toolbar {
     flex-direction: row;
     align-items: center;
@@ -29,7 +29,14 @@
 
 .clt-search-box {
   position: relative;
-  width: 300px;
+  width: 100%;
+  max-width: 300px;
+}
+
+@media (max-width: 575.98px) {
+  .clt-search-box {
+    max-width: 100%;
+  }
 }
 
 .clt-search-icon {
@@ -47,14 +54,14 @@
   padding: 8px 12px 8px 34px;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: #334155;
   outline: none;
 }
 
 .clt-search-input:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .clt-filter-group {
@@ -63,7 +70,7 @@
   gap: 4px;
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 4px;
 }
 
@@ -83,12 +90,12 @@
 }
 
 .clt-filter-btn--active {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
 .clt-filter-btn--active:hover {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .clt-toolbar-right {
@@ -102,7 +109,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   cursor: pointer;
 }
@@ -124,14 +131,14 @@
 }
 
 .clt-btn--primary {
-  background-color: #2563eb;
+  background-color: #197a42;
   border: none;
   color: #ffffff;
   font-weight: 700;
 }
 
 .clt-btn--primary:hover:not(:disabled) {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .clt-table-card {
@@ -211,9 +218,9 @@
 .clt-company-icon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  border-radius: 6px;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -260,10 +267,11 @@
 .clt-tx-pill {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: 6px;
   padding: 4px 8px;
   background-color: #f8fafc;
-  border-radius: 8px;
+  border-radius: 4px;
   border: 1px solid #f1f5f9;
   font-size: 11px;
 }
@@ -271,6 +279,8 @@
 .clt-status-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   gap: 4px;
   padding: 4px 10px;
   border-radius: 6px;
@@ -314,7 +324,7 @@
 
 .clt-icon-btn {
   padding: 6px;
-  border-radius: 8px;
+  border-radius: 4px;
   border: 1px solid #e2e8f0;
   background-color: #ffffff;
   color: #475569;
@@ -322,8 +332,8 @@
 }
 
 .clt-icon-btn--edit:hover {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .clt-icon-btn--del:hover {
@@ -351,7 +361,7 @@
   padding: 4px 10px;
   border: 1px solid #e2e8f0;
   background-color: #ffffff;
-  border-radius: 8px;
+  border-radius: 4px;
   font-size: 12px;
   font-weight: 600;
   color: #334155;
@@ -368,11 +378,11 @@
 }
 
 .clt-page-btn--active {
-  background-color: #2563eb;
-  border-color: #2563eb;
+  background-color: #197a42;
+  border-color: #197a42;
   color: #ffffff;
 }
 
 .clt-page-btn--active:hover:not(:disabled) {
-  background-color: #2563eb;
+  background-color: #197a42;
 }

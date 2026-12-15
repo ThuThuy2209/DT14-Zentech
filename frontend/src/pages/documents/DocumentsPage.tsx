@@ -7,11 +7,8 @@ import {
   uploadDocument,
   type DocumentItem,
 } from '../../services/documentService';
-import { useToast } from '../../hooks';
-import type {
-  DocumentTypeFilter,
-  DocumentUploadForm,
-} from './documents.types';
+import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import type { DocumentTypeFilter, DocumentUploadForm } from './documents.types';
 import { DocumentsContent } from '../../components/web/documents/DocumentsContent';
 
 const INITIAL_UPLOAD_FORM: DocumentUploadForm = {
@@ -32,15 +29,11 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
   const [page, setPage] = useState<number>(1);
   const [total, setTotal] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(1);
-  const { toast, showToast } = useToast();
 
   const [isUploadOpen, setIsUploadOpen] = useState<boolean>(false);
   const [uploadForm, setUploadForm] = useState<DocumentUploadForm>(INITIAL_UPLOAD_FORM);
   const [isUploading, setIsUploading] = useState<boolean>(false);
-
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null);
-  const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   const fetchDocuments = useCallback(async () => {
     setIsLoading(true);
@@ -57,14 +50,14 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
         setTotal(res.data.total || 0);
         setTotalPages(res.data.totalPages || 1);
       } else {
-        showToast(res.message || 'Không thể tải danh sách tài liệu', 'error');
+        void notifyError(res.message || 'Không thể tải danh sách tài liệu.');
       }
     } catch {
-      showToast('Không thể kết nối tới máy chủ để tải kho tài liệu.', 'error');
+      void notifyError('Không thể kết nối tới máy chủ để tải kho tài liệu.');
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, documentTypeFilter, showToast]);
+  }, [page, search, documentTypeFilter]);
 
   useEffect(() => {
     void fetchDocuments();
@@ -86,7 +79,7 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadForm.file) {
-      showToast('Vui lòng chọn tệp tài liệu trước khi tải lên.', 'error');
+      void notifyError('Vui lòng chọn tệp tài liệu trước khi tải lên.');
       return;
     }
 
@@ -99,16 +92,16 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
       });
 
       if (res.success) {
-        showToast('Tải lên tài liệu vào kho lưu trữ thành công!', 'success');
+        void notifySuccess('Tải lên tài liệu vào kho lưu trữ thành công!');
         setIsUploadOpen(false);
         setUploadForm(INITIAL_UPLOAD_FORM);
         setPage(1);
         await fetchDocuments();
       } else {
-        showToast(res.message || 'Không thể tải lên tài liệu', 'error');
+        void notifyError(res.message || 'Không thể tải lên tài liệu.');
       }
     } catch {
-      showToast('Lỗi kết nối khi tải lên tài liệu.', 'error');
+      void notifyError('Lỗi kết nối khi tải lên tài liệu.');
     } finally {
       setIsUploading(false);
     }
@@ -119,33 +112,36 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
     try {
       const res = await downloadDocument(doc.id, doc.documentName || `tai-lieu-${doc.id}`);
       if (res.success) {
-        showToast(`Đã tải xuống tệp ${res.data?.filename || doc.documentName}`, 'success');
+        void notifySuccess(`Đã tải xuống tệp ${res.data?.filename || doc.documentName}`);
       } else {
-        showToast(res.message || 'Không thể tải xuống tài liệu', 'error');
+        void notifyError(res.message || 'Không thể tải xuống tài liệu.');
       }
     } catch {
-      showToast('Lỗi kết nối khi tải xuống tài liệu.', 'error');
+      void notifyError('Lỗi kết nối khi tải xuống tài liệu.');
     } finally {
       setDownloadingId(null);
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    setIsDeleting(true);
+  const handleDeleteDocument = async (doc: DocumentItem) => {
+    const ok = await confirmAction({
+      title: 'Xác nhận xóa tài liệu?',
+      text: `Bạn có chắc muốn xóa "${doc.documentName}" khỏi kho lưu trữ? Chỉ xóa được khi tài liệu chưa gắn với chứng từ hoặc kỳ kê khai.`,
+      confirmText: 'Xóa tài liệu',
+      isDanger: true,
+    });
+    if (!ok) return;
+
     try {
-      const res = await deleteDocument(deleteTarget.id);
+      const res = await deleteDocument(doc.id);
       if (res.success) {
-        showToast(`Đã xóa tài liệu "${deleteTarget.documentName}"`, 'success');
-        setDeleteTarget(null);
+        void notifySuccess(`Đã xóa tài liệu "${doc.documentName}".`);
         await fetchDocuments();
       } else {
-        showToast(res.message || 'Không thể xóa tài liệu', 'error');
+        void notifyError(res.message || 'Không thể xóa tài liệu.');
       }
     } catch {
-      showToast('Lỗi kết nối khi xóa tài liệu.', 'error');
-    } finally {
-      setIsDeleting(false);
+      void notifyError('Lỗi kết nối khi xóa tài liệu.');
     }
   };
 
@@ -168,10 +164,7 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
       total={total}
       totalPages={totalPages}
       onChangePage={setPage}
-      onRefresh={() => {
-        void fetchDocuments();
-      }}
-      toast={toast}
+      onRefresh={() => void fetchDocuments()}
       isUploadOpen={isUploadOpen}
       uploadForm={uploadForm}
       isUploading={isUploading}
@@ -182,11 +175,7 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
       onSubmitUpload={handleUploadSubmit}
       downloadingId={downloadingId}
       onDownload={handleDownload}
-      deleteTarget={deleteTarget}
-      isDeleting={isDeleting}
-      onOpenDelete={setDeleteTarget}
-      onCloseDelete={() => setDeleteTarget(null)}
-      onConfirmDelete={handleConfirmDelete}
+      onDelete={(doc) => void handleDeleteDocument(doc)}
     />
   );
 };

@@ -29,7 +29,7 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: linear-gradient(45deg, #1d4ed8, #3b82f6);
+  background: linear-gradient(45deg, #145a32, #229954);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -51,6 +51,9 @@
 }
 
 .mtb-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 9px;
   font-weight: 800;
   padding: 2px 6px;
@@ -75,7 +78,7 @@
 .mtb-icon-btn {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 4px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   display: flex;
@@ -132,15 +135,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   padding: 4px 10px;
   border-radius: 6px;
   flex-shrink: 0;
 }
 
 .mtb-pill--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #dbeafe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #d1ecdc;
 }
 
 .mtb-pill--slate {
@@ -168,7 +172,7 @@
   padding: 12px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .mtb-modal-overlay {
     align-items: center;
   }
@@ -256,13 +260,13 @@
   padding: 12px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 .mtb-notif-item--unread {
-  background-color: #eff6ff;
-  border-color: #bfdbfe;
+  background-color: #e8f5ee;
+  border-color: #bce3cc;
 }
 
 .mtb-notif-row {
@@ -314,7 +318,7 @@
   padding: 9px;
   background-color: #f1f5f9;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #334155;
   font-size: 12px;
   font-weight: 700;

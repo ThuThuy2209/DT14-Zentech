@@ -61,8 +61,8 @@ export async function confirmAction({
     showCancelButton: true,
     confirmButtonText: confirmText,
     cancelButtonText: cancelText,
-    confirmButtonColor: isDanger ? '#e11d48' : '#2563eb',
-    cancelButtonColor: '#64748b',
+    confirmButtonColor: isDanger ? '#be123c' : '#197a42',
+    cancelButtonColor: '#52525b',
     reverseButtons: true,
     customClass: {
       popup: 'opc-swal-popup',
@@ -104,8 +104,8 @@ export async function promptInput({
     showCancelButton: true,
     confirmButtonText: confirmText,
     cancelButtonText: cancelText,
-    confirmButtonColor: '#2563eb',
-    cancelButtonColor: '#64748b',
+    confirmButtonColor: '#197a42',
+    cancelButtonColor: '#52525b',
     reverseButtons: true,
     customClass: {
       popup: 'opc-swal-popup',

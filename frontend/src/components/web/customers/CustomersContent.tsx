@@ -14,6 +14,7 @@ import type {
   CustomersMainMode,
 } from '../../../pages/customers/customers.types';
 import { formatVND } from '../../../utils/format';
+import { Skeleton } from '../../common';
 import { CustomersListTab } from './CustomersListTab';
 import { ContractsTab } from './ContractsTab';
 import { CustomerModals } from './CustomerModals';
@@ -42,6 +43,7 @@ interface CustomersContentProps {
   onOpenCreateContract: () => void;
 
   contracts: ContractItem[];
+  isLoadingContracts: boolean;
   filteredContracts: ContractItem[];
   acceptances: AcceptanceRecordItem[];
   isLoadingAcceptances: boolean;
@@ -120,6 +122,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   onOpenDeleteCustomer,
   onOpenCreateContract,
   contracts,
+  isLoadingContracts,
   filteredContracts,
   acceptances,
   isLoadingAcceptances,
@@ -201,18 +204,32 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
         <div className="cust-kpi-grid">
           <div className="cust-kpi-card cust-kpi-card--blue">
             <p className="cust-kpi-label">Tổng khách hàng</p>
-            <p className="cust-kpi-value">{totalCustomers || customers.length} doanh nghiệp</p>
+            <p className="cust-kpi-value">
+              {isLoadingCustomers && customers.length === 0 ? (
+                <Skeleton width="60%" height={24} />
+              ) : (
+                `${totalCustomers || customers.length} doanh nghiệp`
+              )}
+            </p>
           </div>
           <div className="cust-kpi-card cust-kpi-card--emerald">
             <p className="cust-kpi-label">Đang hợp tác</p>
             <p className="cust-kpi-value">
-              {customers.filter((c) => c.status === 'ACTIVE').length} hoạt động
+              {isLoadingCustomers && customers.length === 0 ? (
+                <Skeleton width="60%" height={24} />
+              ) : (
+                `${customers.filter((c) => c.status === 'ACTIVE').length} hoạt động`
+              )}
             </p>
           </div>
           <div className="cust-kpi-card cust-kpi-card--amber">
             <p className="cust-kpi-label">Ngừng hoạt động</p>
             <p className="cust-kpi-value">
-              {customers.filter((c) => c.status !== 'ACTIVE').length} đối tác
+              {isLoadingCustomers && customers.length === 0 ? (
+                <Skeleton width="60%" height={24} />
+              ) : (
+                `${customers.filter((c) => c.status !== 'ACTIVE').length} đối tác`
+              )}
             </p>
           </div>
         </div>
@@ -220,18 +237,32 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
         <div className="cust-kpi-grid">
           <div className="cust-kpi-card cust-kpi-card--blue">
             <p className="cust-kpi-label">Tổng giá trị hợp đồng</p>
-            <p className="cust-kpi-value">{formatVND(contracts.reduce((s, c) => s + c.value, 0))}</p>
+            <p className="cust-kpi-value">
+              {isLoadingContracts && contracts.length === 0 ? (
+                <Skeleton width="64%" height={24} />
+              ) : (
+                formatVND(contracts.reduce((s, c) => s + c.value, 0))
+              )}
+            </p>
           </div>
           <div className="cust-kpi-card cust-kpi-card--amber">
             <p className="cust-kpi-label">Chờ ký số Sandbox</p>
             <p className="cust-kpi-value">
-              {contracts.filter((c) => c.status === 'cho_duyet').length} hợp đồng
+              {isLoadingContracts && contracts.length === 0 ? (
+                <Skeleton width="55%" height={24} />
+              ) : (
+                `${contracts.filter((c) => c.status === 'cho_duyet').length} hợp đồng`
+              )}
             </p>
           </div>
           <div className="cust-kpi-card cust-kpi-card--emerald">
             <p className="cust-kpi-label">Đã ký &amp; nghiệm thu</p>
             <p className="cust-kpi-value">
-              {contracts.filter((c) => c.status === 'hoan_tat').length} hợp đồng
+              {isLoadingContracts && contracts.length === 0 ? (
+                <Skeleton width="55%" height={24} />
+              ) : (
+                `${contracts.filter((c) => c.status === 'hoan_tat').length} hợp đồng`
+              )}
             </p>
           </div>
         </div>
@@ -257,6 +288,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
       ) : (
         <ContractsTab
           contracts={contracts}
+          isLoadingContracts={isLoadingContracts}
           filteredContracts={filteredContracts}
           acceptances={acceptances}
           isLoadingAcceptances={isLoadingAcceptances}

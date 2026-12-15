@@ -33,9 +33,9 @@
 .logs-icon-box {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  border-radius: 6px;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -68,7 +68,13 @@
   gap: 10px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 576px) {
+  .logs-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
   .logs-filters {
     grid-template-columns: 2fr 1fr 1fr 1fr;
   }
@@ -81,12 +87,12 @@
   color: #1e293b;
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   outline: none;
 }
 
 .logs-input:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .logs-error {
@@ -94,7 +100,7 @@
   padding: 10px 14px;
   background-color: #fff1f2;
   border: 1px solid #fecdd3;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: #be123c;
 }
@@ -135,20 +141,23 @@
 }
 
 .logs-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border: 1px solid #bce3cc;
 }
 
 .logs-entity {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
   color: #475569;
+  white-space: nowrap;
 }
 
 .logs-desc {
@@ -197,7 +206,7 @@
   padding: 10px 12px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -218,7 +227,7 @@
   padding: 12px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   color: #1e293b;
   line-height: 1.5;
 }

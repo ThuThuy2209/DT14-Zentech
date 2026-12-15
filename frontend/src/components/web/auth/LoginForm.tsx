@@ -1,7 +1,7 @@
-// src/components/auth/LoginForm.tsx
+// src/components/web/auth/LoginForm.tsx
 import React from 'react';
-import { Lock, AtSign, Eye, EyeOff, ShieldCheck, ArrowRight, AlertCircle } from 'lucide-react';
-import { BrandLogo } from '../../common';
+import { User, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { BrandMark } from '../../common';
 import './LoginForm.css';
 
 interface LoginFormProps {
@@ -16,6 +16,7 @@ interface LoginFormProps {
   isLoading: boolean;
   errorMessage: string | null;
   onSubmit: (e: React.FormEvent) => void;
+  onForgotPassword?: () => void;
 }
 
 export const LoginForm: React.FC<LoginFormProps> = ({
@@ -30,142 +31,128 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   isLoading,
   errorMessage,
   onSubmit,
+  onForgotPassword,
 }) => {
   return (
-    <div className="login-page-wrapper w-full bg-gradient-to-br from-slate-50 via-blue-50/20 to-slate-100 flex flex-col justify-between p-6 sm:p-10 font-sans antialiased text-slate-800">
-      <header className="flex items-center justify-between w-full max-w-7xl mx-auto">
-        <BrandLogo size="lg" badge="Dành cho OPC" />
-
-        <div className="flex items-center gap-6 text-xs text-slate-500">
-          <div className="hidden sm:flex items-center gap-2">
-            <span className="w-2 h-2 rounded-sm bg-emerald-500 animate-pulse"></span>
-            <span>Máy chủ Cục Thuế &amp; eTax: <strong className="text-slate-700">Sẵn sàng</strong></span>
+    <div className="login-portal">
+      <main className="login-portal-main">
+        {/* Centered Portal Masthead */}
+        <header className="login-masthead">
+          <div className="login-masthead-emblem">
+            <BrandMark variant="light" />
           </div>
-          <a href="#support" onClick={(e) => e.preventDefault()} className="hover:text-blue-600 transition-colors">
-            Hỗ trợ kỹ thuật
-          </a>
-        </div>
-      </header>
+          <h1 className="login-masthead-title">OPC SMARTOFFICE</h1>
+          <p className="login-masthead-subtitle">
+            Văn phòng số thông minh cho doanh nghiệp một người — Công ty TNHH MTV Minh Software
+          </p>
+        </header>
 
-      <main className="flex-1 flex items-center justify-center my-8">
-        <div className="login-card w-full max-w-md bg-white/80 p-8 sm:p-10 rounded-lg border border-slate-200/80 shadow-2xl shadow-blue-500/5 transition-all">
-          <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mx-auto mb-6 shadow-sm border border-blue-100/50">
-            <Lock className="w-6 h-6 stroke-[2.2]" />
-          </div>
-
-          <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 mb-2">
-              Đăng nhập OPC SmartOffice
-            </h1>
-            <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-              Văn phòng số thông minh cho doanh nghiệp một người
-            </p>
-          </div>
+        {/* Centered Formal Login Card */}
+        <section className="login-card" aria-label="Biểu mẫu đăng nhập">
+          <h2 className="login-card-heading">Đăng nhập</h2>
 
           {errorMessage && (
-            <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 rounded-lg flex items-center gap-2.5 text-xs text-rose-700 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <div className="flex-1 font-medium">{errorMessage}</div>
+            <div className="login-error-banner" role="alert">
+              <AlertCircle className="login-error-icon" />
+              <span>{errorMessage}</span>
             </div>
           )}
 
-          <form onSubmit={onSubmit} className="space-y-5">
-            <div>
-              <label className="block text-[11px] font-bold tracking-wider text-slate-600 uppercase mb-2">
+          <form onSubmit={onSubmit} className="login-form">
+            <div className="login-field">
+              <label htmlFor="login-username" className="login-label">
                 TÊN ĐĂNG NHẬP HOẶC EMAIL
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <AtSign className="w-4 h-4" />
-                </div>
+              <div className="login-input-wrap">
+                <User className="login-input-icon" />
                 <input
+                  id="login-username"
                   type="text"
                   required
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => onChangeEmail(e.target.value)}
-                  placeholder="admin hoặc ketoan@minhsoftware.example"
-                  className="w-full pl-10 pr-4 py-3 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-sm text-slate-800 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                  placeholder="Nhập tên đăng nhập hoặc email"
+                  className="login-input"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold tracking-wider text-slate-600 uppercase mb-2">
+            <div className="login-field">
+              <label htmlFor="login-password" className="login-label">
                 MẬT KHẨU
               </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Lock className="w-4 h-4" />
-                </div>
+              <div className="login-input-wrap">
+                <Lock className="login-input-icon" />
                 <input
+                  id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => onChangePassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-11 py-3 bg-slate-50/50 hover:bg-slate-50 focus:bg-white text-sm text-slate-800 rounded-lg border border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                  className="login-input login-input--password"
                 />
                 <button
                   type="button"
                   onClick={onToggleShowPassword}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors"
+                  className="login-password-toggle"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            <div className="flex items-center text-xs pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
+            <div className="login-options-row">
+              <label className="login-remember-label">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => onChangeRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
+                  className="login-checkbox"
                 />
-                <span className="text-slate-600 font-medium">Ghi nhớ đăng nhập trên thiết bị này</span>
+                <span>Ghi nhớ đăng nhập trên thiết bị này</span>
               </label>
+
+              <button
+                type="button"
+                onClick={onForgotPassword}
+                className="login-inline-link"
+              >
+                Quên mật khẩu?
+              </button>
             </div>
 
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold rounded-lg shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-70 disabled:pointer-events-none mt-2"
-            >
-              {isLoading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-              ) : (
-                <>
-                  <span>Đăng nhập vào hệ thống</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <div className="login-action-row">
+              <button type="submit" disabled={isLoading} className="login-submit-btn">
+                {isLoading ? <span className="login-spinner" /> : 'Tiếp tục'}
+              </button>
+            </div>
           </form>
 
-          <div className="mt-8 pt-5 border-t border-slate-100 flex items-center justify-center gap-2 text-center">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <p className="text-[11px] text-slate-500 font-medium leading-tight">
-              Bảo mật tài chính với cơ chế kiểm duyệt <span className="text-slate-700 font-semibold">Human-in-the-loop</span>
+          {/* System Notice Box */}
+          <div className="login-system-notice">
+            <p className="login-system-notice-title">THÔNG BÁO TỪ HỆ THỐNG:</p>
+            <p className="login-system-notice-text">
+              Khi đăng nhập, toàn bộ dữ liệu hóa đơn, hợp đồng, công nợ và tờ khai thuế của Công ty
+              TNHH Một thành viên Minh Software được bảo mật và đồng bộ tự động theo Nghị định
+              123/2020/NĐ-CP &amp; Thông tư 133/2016/TT-BTC.
             </p>
           </div>
-        </div>
+        </section>
       </main>
 
-      <footer className="w-full max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400 pt-4 border-t border-slate-200/60">
-        <div>
-          © 2026 OPC SmartOffice Platform. Bản quyền thuộc <span className="text-slate-600 font-medium">Minh Software &amp; OPC Solutions</span>.
-        </div>
-        <div className="flex items-center gap-6 text-slate-500">
-          <a href="#privacy" onClick={(e) => e.preventDefault()} className="hover:text-slate-800 transition-colors">
-            Chính sách bảo mật dữ liệu thuế
-          </a>
-          <a href="#terms" onClick={(e) => e.preventDefault()} className="hover:text-slate-800 transition-colors">
-            Điều khoản dịch vụ
-          </a>
-          <a href="#standards" onClick={(e) => e.preventDefault()} className="hover:text-slate-800 transition-colors">
-            Chuẩn Nghị định 123/2020/NĐ-CP
-          </a>
+      {/* Full-Width Solid Forest Green Footer Bar */}
+      <footer className="login-portal-footer">
+        <div className="login-portal-footer-inner">
+          <span className="login-footer-item">
+            Đơn vị vận hành: Công ty TNHH MTV Minh Software
+          </span>
+          <span className="login-footer-item">opc.minhsoftware.vn</span>
+          <span className="login-footer-item">Tổng đài hỗ trợ: 028 3512 2001</span>
+          <span className="login-footer-item">Email: ketoan@minhsoftware.example</span>
         </div>
       </footer>
     </div>

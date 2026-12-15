@@ -1,55 +1,41 @@
 // src/components/web/settings/SettingsContent.tsx
 import React from 'react';
-import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
+import {
+  Briefcase,
+  Building2,
+  Calendar,
+  Check,
+  Clock,
+  Code2,
+  Copy,
+  Download,
+  History,
+  Landmark,
+  Mail,
+  MapPin,
+  Percent,
+  Phone,
+  Plug,
+  RefreshCw,
+  ShieldCheck,
+  SlidersHorizontal,
+  User,
+} from 'lucide-react';
+import { SkeletonCardList } from '../../common';
+import type { SystemConfigData } from '../../../services/authService';
 import { ActivityLogsTab, type ActivityLogsTabProps } from './ActivityLogsTab';
-import type {
-  ServiceFormState,
-  ServiceStatusFilter,
-  SettingsTab,
-} from '../../../pages/settings/settings.types';
-import { Toast } from '../../common/Toast/Toast';
-import { ServicesManagerTab } from './ServicesManagerTab';
+import type { SettingsTab } from '../../../pages/settings/settings.types';
+import { ServicesManagerTab, type ServicesManagerTabProps } from './ServicesManagerTab';
 import './SettingsContent.css';
 
-interface SettingsServicesTabProps {
-  services: CatalogServiceItem[];
-  isLoading: boolean;
-  errorMessage: string | null;
-  search: string;
-  onChangeSearch: (v: string) => void;
-  statusFilter: ServiceStatusFilter;
-  onChangeStatusFilter: (v: ServiceStatusFilter) => void;
-  unitFilter: string;
-  onChangeUnitFilter: (v: string) => void;
-  availableUnits: string[];
-  page: number;
-  total: number;
-  totalPages: number;
-  onChangePage: (p: number) => void;
-  onRefresh: () => void;
-  isFormOpen: boolean;
-  editingService: CatalogServiceItem | null;
-  serviceForm: ServiceFormState;
-  onChangeServiceForm: (next: ServiceFormState) => void;
-  onOpenCreate: () => void;
-  onOpenEdit: (item: CatalogServiceItem) => void;
-  onCloseForm: () => void;
-  onSubmitForm: (e: React.FormEvent) => void;
-  isSubmittingForm: boolean;
-  priceEditTarget: CatalogServiceItem | null;
-  quickPriceValue: string;
-  onChangeQuickPriceValue: (v: string) => void;
-  onOpenQuickPrice: (item: CatalogServiceItem) => void;
-  onCloseQuickPrice: () => void;
-  onSubmitQuickPrice: (e: React.FormEvent) => void;
-  isSubmittingPrice: boolean;
-  onToggleStatus: (item: CatalogServiceItem) => void;
-  deleteTarget: CatalogServiceItem | null;
-  onOpenDelete: (item: CatalogServiceItem) => void;
-  onCloseDelete: () => void;
-  onConfirmDelete: () => void;
-  isDeleting: boolean;
-}
+const MODULE_LABELS: Record<string, string> = {
+  customers: 'Khách hàng',
+  quotes: 'Báo giá',
+  contracts: 'Hợp đồng',
+  salesInvoices: 'Hóa đơn bán ra',
+  receivables: 'Công nợ phải thu',
+  digitalSigningSandbox: 'Ký số Sandbox',
+};
 
 interface SettingsContentProps {
   activeTab: SettingsTab;
@@ -64,6 +50,7 @@ interface SettingsContentProps {
   setReconcileFrequency: (v: string) => void;
   companyName: string;
   setCompanyName: (v: string) => void;
+  taxCode: string;
   representative: string;
   setRepresentative: (v: string) => void;
   position: string;
@@ -78,10 +65,12 @@ interface SettingsContentProps {
   setBankAccount: (v: string) => void;
   isSavingCompany?: boolean;
   onSaveCompany?: () => void;
-  toastMessage: string | null;
+  systemConfig: SystemConfigData | null;
+  isLoadingSystemConfig: boolean;
+  onReloadSystemConfig: () => void;
   onShowToast: (msg: string) => void;
   onCopyToClipboard: (text: string) => void;
-  servicesTabProps: SettingsServicesTabProps;
+  servicesTabProps: ServicesManagerTabProps;
   logsTabProps: ActivityLogsTabProps;
 }
 
@@ -98,6 +87,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   setReconcileFrequency,
   companyName,
   setCompanyName,
+  taxCode,
   representative,
   setRepresentative,
   position,
@@ -112,36 +102,29 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
   setBankAccount,
   isSavingCompany = false,
   onSaveCompany,
-  toastMessage,
+  systemConfig,
+  isLoadingSystemConfig,
+  onReloadSystemConfig,
   onShowToast,
   onCopyToClipboard,
   servicesTabProps,
   logsTabProps,
 }) => {
-  const taxCode = '0319002001';
+  const systemModules = systemConfig?.modules ? Object.entries(systemConfig.modules) : [];
 
   return (
     <div className="st-page">
-      <Toast message={toastMessage} />
-
       {/* 1. Header Trang & Nút Hành Động */}
       <div className="st-header">
         <div>
           <div className="st-title-row">
             <div className="st-title-icon">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"
-                />
-              </svg>
+              <SlidersHorizontal className="w-4 h-4" />
             </div>
             <h1 className="st-title">Cài đặt &amp; Cấu hình Doanh nghiệp</h1>
           </div>
           <p className="st-subtitle">
-            Quản lý thông tin pháp lý doanh nghiệp một người, thiết lập quy tắc trợ lý AI và tích hợp
+            Quản lý thông tin pháp lý doanh nghiệp một thành viên, quy tắc phê duyệt và tích hợp
             cổng dịch vụ số.
           </p>
         </div>
@@ -149,25 +132,22 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
         <div className="st-header-actions">
           <button
             type="button"
-            onClick={() => onShowToast('Đã tạo bản sao lưu dữ liệu hệ thống')}
+            onClick={() => onShowToast('Đã tạo bản sao lưu dữ liệu hệ thống!')}
             className="st-btn st-btn--outline"
           >
-            <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-              />
-            </svg>
+            <Download className="w-4 h-4 text-slate-500" />
             <span>Sao lưu dữ liệu</span>
           </button>
           <button
             type="button"
-            onClick={() => onShowToast('Đã lưu tất cả các thay đổi cấu hình')}
+            onClick={() =>
+              activeTab === 'profile' && onSaveCompany
+                ? onSaveCompany()
+                : onShowToast('Đã lưu tất cả các thay đổi cấu hình!')
+            }
             className="st-btn st-btn--primary"
           >
-            <span>✔</span>
+            <Check className="w-4 h-4" />
             <span>Lưu tất cả thay đổi</span>
           </button>
         </div>
@@ -180,7 +160,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           onClick={() => setActiveTab('logs')}
           className={`st-tab-btn ${activeTab === 'logs' ? 'st-tab-btn--active' : ''}`}
         >
-          <span>📜</span>
+          <History className="w-3.5 h-3.5" />
           <span>Nhật ký hoạt động</span>
         </button>
 
@@ -189,9 +169,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           onClick={() => setActiveTab('rules')}
           className={`st-tab-btn ${activeTab === 'rules' ? 'st-tab-btn--active' : ''}`}
         >
-          <span>✨</span>
-          <span>Quy tắc Trợ lý AI &amp; Tự động hóa</span>
-          <span className="st-tab-new-badge">Mới</span>
+          <ShieldCheck className="w-3.5 h-3.5" />
+          <span>Quy tắc phê duyệt &amp; Tự động hóa</span>
         </button>
 
         <button
@@ -199,7 +178,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           onClick={() => setActiveTab('services')}
           className={`st-tab-btn ${activeTab === 'services' ? 'st-tab-btn--active' : ''}`}
         >
-          <span>💼</span>
+          <Briefcase className="w-3.5 h-3.5" />
           <span>Quản lý Dịch vụ &amp; Đơn giá</span>
         </button>
 
@@ -208,8 +187,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           onClick={() => setActiveTab('sandbox')}
           className={`st-tab-btn ${activeTab === 'sandbox' ? 'st-tab-btn--active' : ''}`}
         >
-          <span>🔌</span>
-          <span>Kết nối Cổng Sandbox</span>
+          <Plug className="w-3.5 h-3.5" />
+          <span>Cấu hình hệ thống &amp; Sandbox</span>
           <span className="st-tab-dot" />
         </button>
       </div>
@@ -219,7 +198,9 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
         <div className="st-panel">
           <div className="st-panel-header">
             <div className="st-panel-header-left">
-              <div className="st-panel-icon st-panel-icon--blue">🏛️</div>
+              <div className="st-panel-icon st-panel-icon--blue">
+                <Landmark className="w-5 h-5" />
+              </div>
               <div>
                 <h3 className="st-panel-title">Thông tin Pháp lý &amp; Tổ chức</h3>
                 <p className="st-panel-subtitle">
@@ -227,7 +208,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 </p>
               </div>
             </div>
-            <span className="st-panel-chip">● Doanh nghiệp độc lập (OPC)</span>
+            <span className="st-panel-chip">Doanh nghiệp một thành viên (OPC)</span>
           </div>
 
           <div className="st-form-stack">
@@ -236,7 +217,9 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 Tên công ty đăng ký kinh doanh <span className="st-req">*</span>
               </label>
               <div className="st-input-wrap">
-                <span className="st-input-prefix">🏢</span>
+                <span className="st-input-prefix">
+                  <Building2 className="w-4 h-4" />
+                </span>
                 <input
                   type="text"
                   value={companyName}
@@ -252,19 +235,19 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   <label className="st-label st-label--inline">
                     Mã số thuế (MST) <span className="st-req">*</span>
                   </label>
-                  <span className="st-verified-note">✔ Đã xác thực Tổng cục Thuế</span>
+                  <span className="st-verified-note">Đã xác thực Tổng cục Thuế</span>
                 </div>
                 <div className="st-input-wrap">
-                  <span className="st-input-prefix st-input-prefix--mono">123</span>
+                  <span className="st-input-prefix st-input-prefix--mono">MST</span>
                   <input
                     type="text"
                     readOnly
-                    value={taxCode}
-                    className="st-input st-input--pl10 st-input--readonly"
+                    value={taxCode || '0319002001'}
+                    className="st-input st-input--pl12 st-input--readonly"
                   />
                 </div>
                 <p className="st-field-note">
-                  ℹ Mã số thuế dùng để AI đối chiếu hóa đơn mua vào hợp lệ &amp; hợp pháp.
+                  Mã số thuế dùng để hệ thống đối chiếu hóa đơn mua vào hợp lệ &amp; hợp pháp.
                 </p>
               </div>
 
@@ -273,7 +256,9 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   Người đại diện pháp luật <span className="st-req">*</span>
                 </label>
                 <div className="st-input-wrap">
-                  <span className="st-input-prefix">👤</span>
+                  <span className="st-input-prefix">
+                    <User className="w-4 h-4" />
+                  </span>
                   <input
                     type="text"
                     value={representative}
@@ -289,7 +274,9 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
               <div>
                 <label className="st-label">Chức vụ đại diện</label>
                 <div className="st-input-wrap">
-                  <span className="st-input-prefix">💼</span>
+                  <span className="st-input-prefix">
+                    <Briefcase className="w-4 h-4" />
+                  </span>
                   <input
                     type="text"
                     value={position}
@@ -301,7 +288,9 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
               <div>
                 <label className="st-label">Điện thoại liên hệ giao dịch</label>
                 <div className="st-input-wrap">
-                  <span className="st-input-prefix">📞</span>
+                  <span className="st-input-prefix">
+                    <Phone className="w-4 h-4" />
+                  </span>
                   <input
                     type="text"
                     value={phone}
@@ -317,7 +306,9 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 Địa chỉ trụ sở chính (theo GPKD) <span className="st-req">*</span>
               </label>
               <div className="st-input-wrap">
-                <span className="st-input-prefix">📍</span>
+                <span className="st-input-prefix">
+                  <MapPin className="w-4 h-4" />
+                </span>
                 <input
                   type="text"
                   value={address}
@@ -348,12 +339,12 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
               <div>
                 <label className="st-label">Tài khoản ngân hàng thanh toán chính</label>
                 <div className="st-input-wrap">
-                  <span className="st-input-prefix st-input-prefix--vcb">VCB</span>
+                  <span className="st-input-prefix st-input-prefix--vcb">NH</span>
                   <input
                     type="text"
                     value={bankAccount}
                     onChange={(e) => setBankAccount(e.target.value)}
-                    className="st-input st-input--pl12"
+                    className="st-input st-input--pl10"
                   />
                 </div>
               </div>
@@ -367,28 +358,30 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
               onClick={() => (onSaveCompany ? onSaveCompany() : onShowToast('Đã lưu thay đổi hồ sơ doanh nghiệp!'))}
               className="st-btn st-btn--primary st-btn--primary-lg"
             >
-              <span>✔</span>
+              <Check className="w-4 h-4" />
               <span>{isSavingCompany ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ'}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* TAB 2: QUY TẮC TRỢ LÝ AI */}
+      {/* TAB 2: QUY TẮC PHÊ DUYỆT & TỰ ĐỘNG HÓA */}
       {activeTab === 'rules' && (
         <div className="st-panel">
           <div className="st-panel-header">
             <div className="st-panel-header-left">
-              <div className="st-panel-icon st-panel-icon--violet">🔮</div>
+              <div className="st-panel-icon st-panel-icon--blue">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
               <div>
                 <div className="st-title-row">
                   <h3 className="st-panel-title">
-                    Cấu hình an toàn &amp; Cơ chế phê duyệt của AI OPC SmartOffice
+                    Cấu hình an toàn &amp; Quy trình phê duyệt OPC SmartOffice
                   </h3>
-                  <span className="st-shield-badge">🛡️ Bảo vệ tài chính</span>
+                  <span className="st-shield-badge">Bảo vệ tài chính</span>
                 </div>
                 <p className="st-panel-subtitle">
-                  Thiết lập ranh giới vận hành để AI luôn đóng vai trò người đồng hành cẩn trọng
+                  Thiết lập ranh giới vận hành để đảm bảo mọi chứng từ &amp; giao dịch đều được kiểm soát chặt chẽ
                 </p>
               </div>
             </div>
@@ -396,11 +389,13 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
 
           <div className="st-hitl-box">
             <div className="st-hitl-left">
-              <div className="st-hitl-icon">🛡️</div>
+              <div className="st-hitl-icon">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
               <div>
                 <div className="st-hitl-title-row">
                   <h4 className="st-hitl-title">
-                    Kiểm soát con người nghiêm ngặt (Human-in-the-loop)
+                    Quy trình kiểm soát &amp; phê duyệt bắt buộc
                   </h4>
                   <span
                     className={`st-hitl-badge ${
@@ -411,8 +406,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   </span>
                 </div>
                 <p className="st-hitl-desc">
-                  Bắt buộc người dùng (Anh Minh) phê duyệt thủ công trước khi gửi email nhắc nợ hoặc
-                  chính thức ghi sổ kế toán vào hệ thống. AI không bao giờ tự ý phát hành chứng từ
+                  Bắt buộc chủ doanh nghiệp ({representative || 'Anh Minh'}) phê duyệt thủ công trước
+                  khi gửi email nhắc nợ hoặc chốt tờ khai thuế. Hệ thống không tự ý phát hành chứng từ
                   ra bên ngoài.
                 </p>
               </div>
@@ -435,7 +430,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
             <div className="st-rule-card">
               <div>
                 <div className="st-rule-label">
-                  <span>📅</span>
+                  <Calendar className="w-3.5 h-3.5 text-[#197a42]" />
                   <span>Ngưỡng cảnh báo công nợ</span>
                 </div>
                 <div className="st-rule-number-box">
@@ -449,15 +444,15 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 </div>
               </div>
               <p className="st-rule-desc">
-                Kích hoạt AI tự động soạn thảo email nhắc nợ đối tác lịch sự khi hóa đơn trễ hạn.
+                Tự động soạn thảo bản nháp email nhắc nợ đối tác khi hóa đơn trễ hạn theo ngưỡng cài đặt.
               </p>
             </div>
 
             <div className="st-rule-card">
               <div>
                 <div className="st-rule-label">
-                  <span>%</span>
-                  <span>% Thuế suất GTGT mặc định</span>
+                  <Percent className="w-3.5 h-3.5 text-[#197a42]" />
+                  <span>Thuế suất GTGT mặc định</span>
                 </div>
                 <select
                   value={vatRate}
@@ -471,14 +466,14 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 </select>
               </div>
               <p className="st-rule-desc">
-                Áp dụng tính trước cho các dự án tư vấn công nghệ và phát triển phần mềm mới.
+                Áp dụng tính trước cho các báo giá và hợp đồng dịch vụ mới tạo.
               </p>
             </div>
 
             <div className="st-rule-card">
               <div>
                 <div className="st-rule-label">
-                  <span>🕒</span>
+                  <Clock className="w-3.5 h-3.5 text-[#197a42]" />
                   <span>Tần suất đối soát hóa đơn</span>
                 </div>
                 <select
@@ -493,7 +488,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 </select>
               </div>
               <p className="st-rule-desc">
-                Tự động kiểm tra tính hợp pháp trên hệ thống Cục Thuế và cập nhật số dư.
+                Tự động kiểm tra tính hợp lệ hóa đơn mua vào và đối chiếu biến động số dư.
               </p>
             </div>
           </div>
@@ -501,11 +496,11 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           <div className="st-panel-footer">
             <button
               type="button"
-              onClick={() => onShowToast('Đã cập nhật quy tắc an toàn cho Trợ lý AI!')}
-              className="st-btn st-btn--ai"
+              onClick={() => onShowToast('Đã cập nhật quy tắc kiểm soát & tự động hóa!')}
+              className="st-btn st-btn--primary"
             >
-              <span>✨</span>
-              <span>Cập nhật quy tắc AI</span>
+              <Check className="w-4 h-4" />
+              <span>Cập nhật quy tắc</span>
             </button>
           </div>
         </div>
@@ -514,33 +509,67 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
       {/* TAB 3: QUẢN LÝ DỊCH VỤ & ĐƠN GIÁ */}
       {activeTab === 'services' && <ServicesManagerTab {...servicesTabProps} />}
 
-      {/* TAB 4: KẾT NỐI CỔNG SANDBOX */}
+      {/* TAB 4: CẤU HÌNH HỆ THỐNG & KẾT NỐI SANDBOX */}
       {activeTab === 'sandbox' && (
         <div className="st-sandbox-stack">
           <div className="st-sandbox-banner">
             <div className="st-sandbox-banner-left">
-              <div className="st-panel-icon st-panel-icon--slate">🕸️</div>
+              <div className="st-panel-icon st-panel-icon--blue">
+                <Plug className="w-5 h-5" />
+              </div>
               <div>
                 <div className="st-title-row">
                   <h3 className="st-panel-title">
-                    Trạng thái tích hợp Cổng dịch vụ công &amp; Ký số (Môi trường Sandbox)
+                    {systemConfig?.systemName || 'OPC SmartOffice'} — Cấu hình hệ thống &amp; Cổng Sandbox
                   </h3>
-                  <span className="st-version-chip">Phiên bản 2.4.0</span>
+                  <span className="st-version-chip">
+                    Phiên bản {systemConfig?.version || '1.0.0'}
+                  </span>
+                  {systemConfig && (
+                    <span className="st-status-pill">
+                      Năm tài chính {systemConfig.fiscalYear} • {systemConfig.currency}
+                    </span>
+                  )}
                 </div>
                 <p className="st-panel-subtitle">
-                  Không gian kiểm thử trước khi kích hoạt giao dịch chính thức với cơ quan Thuế
+                  {systemConfig?.description ||
+                    'Không gian kiểm thử và theo dõi trạng thái các phân hệ vận hành doanh nghiệp'}
                 </p>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => onShowToast('Đang kết nối lại các cổng Sandbox: TẤT CẢ SẴN SÀNG ✔')}
+              disabled={isLoadingSystemConfig}
+              onClick={onReloadSystemConfig}
               className="st-btn st-btn--soft-gray"
             >
-              <span>🔄</span>
-              <span>Kiểm tra lại kết nối Sandbox</span>
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSystemConfig ? 'animate-spin' : ''}`} />
+              <span>{isLoadingSystemConfig ? 'Đang kiểm tra...' : 'Kiểm tra kết nối'}</span>
             </button>
           </div>
+
+          {isLoadingSystemConfig && systemModules.length === 0 ? (
+            <div className="st-sandbox-card">
+              <SkeletonCardList count={4} cols={2} />
+            </div>
+          ) : systemModules.length > 0 ? (
+            <div className="st-sandbox-card">
+              <div className="st-sandbox-card-head">
+                <span className="st-sandbox-card-name">Trạng thái phân hệ đang kích hoạt</span>
+                <span className="st-status-pill">{systemModules.length} phân hệ sẵn sàng</span>
+              </div>
+              <div className="st-sys-grid">
+                {systemModules.map(([key, status]) => (
+                  <div key={key} className="st-sys-pill">
+                    <span className="st-sys-name">{MODULE_LABELS[key] || key}</span>
+                    <span className="st-status-pill">
+                      {status === 'ENABLED' ? 'Đang bật' : 'Hoạt động'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div className="st-grid-3">
             {/* Card 1: VNPT-CA */}
@@ -550,7 +579,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   <span className="st-provider-badge st-provider-badge--blue">VNPT</span>
                   <span className="st-sandbox-card-name">Cổng ký số Sandbox</span>
                 </div>
-                <span className="st-status-pill">● Đã kết nối sẵn sàng</span>
+                <span className="st-status-pill">Đã kết nối</span>
               </div>
               <div className="st-kv-list">
                 <div className="st-kv-row">
@@ -559,7 +588,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 </div>
                 <div className="st-kv-row">
                   <span>Mã thiết bị:</span>
-                  <span className="st-kv-val--mono">TOKEN-MINH-2026</span>
+                  <span className="st-kv-val--mono">TOKEN-OPC-2026</span>
                 </div>
                 <div className="st-kv-row">
                   <span>Hiệu lực đến:</span>
@@ -567,7 +596,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 </div>
               </div>
               <div className="st-sandbox-foot">
-                <span>✔</span>
+                <Check className="w-3.5 h-3.5" />
                 <span>Chứng thư hợp chuẩn Bộ TT&amp;TT</span>
               </div>
             </div>
@@ -579,7 +608,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   <span className="st-provider-badge st-provider-badge--emerald">TCT</span>
                   <span className="st-sandbox-card-name">Hóa đơn điện tử</span>
                 </div>
-                <span className="st-status-pill">● Đã kết nối Cục Thuế</span>
+                <span className="st-status-pill">Đã kết nối</span>
               </div>
               <div className="st-kv-list">
                 <div className="st-kv-row">
@@ -596,37 +625,37 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 </div>
               </div>
               <div className="st-sandbox-foot">
-                <span>✔</span>
+                <Check className="w-3.5 h-3.5" />
                 <span>Đồng bộ mã cơ quan thuế tức thì</span>
               </div>
             </div>
 
-            {/* Card 3: Hộp thư chứng từ AI */}
+            {/* Card 3: Hộp thư chứng từ tự động */}
             <div className="st-sandbox-card st-sandbox-card--ai">
               <div className="st-sandbox-card-head">
                 <div className="st-sandbox-card-title-row">
-                  <span className="text-violet-600">✉️</span>
+                  <Mail className="w-4 h-4 text-[#197a42]" />
                   <span className="st-sandbox-card-name st-sandbox-card-name--violet">
-                    Hộp thư chứng từ AI
+                    Hộp thư nhận chứng từ
                   </span>
                 </div>
                 <span className="st-auto-pill">Tự động nhận</span>
               </div>
-              <div className="st-ai-sub">Địa chỉ chuyên dụng cho đối tác gửi vào:</div>
+              <div className="st-ai-sub">Địa chỉ nhận hóa đơn điện tử từ đối tác:</div>
               <div className="st-inbox-box">
-                <span className="st-inbox-addr">inbox-ai@minhsoftware.solotech...</span>
+                <span className="st-inbox-addr">{email || 'ketoan@minhsoftware.vn'}</span>
                 <button
                   type="button"
-                  onClick={() => onCopyToClipboard('inbox-ai@minhsoftware.solotech.vn')}
+                  onClick={() => onCopyToClipboard(email || 'ketoan@minhsoftware.vn')}
                   className="st-copy-btn"
                   title="Sao chép email"
                 >
-                  📋
+                  <Copy className="w-3.5 h-3.5" />
                 </button>
               </div>
               <p className="st-ai-note">
-                Chuyển tiếp hóa đơn PDF hoặc XML vào email này để AI tự động trích xuất và đưa vào
-                danh sách chờ duyệt.
+                Chuyển tiếp hóa đơn PDF hoặc XML vào email này để hệ thống tự động trích xuất và đưa
+                vào danh sách chờ kiểm tra.
               </p>
             </div>
           </div>
@@ -634,12 +663,14 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
           {/* Card Webhook & Token thanh toán */}
           <div className="st-token-card">
             <div className="st-token-left">
-              <div className="st-token-icon">{'</>'}</div>
+              <div className="st-token-icon">
+                <Code2 className="w-4 h-4" />
+              </div>
               <div>
                 <h4 className="st-token-title">Mã kết nối thanh toán (Webhook)</h4>
                 <p className="st-token-desc">
                   Mã bảo mật dùng để tự động đồng bộ giao dịch thanh toán từ tài khoản ngân hàng hoặc
-                  cổng Stripe/PayOS
+                  cổng thanh toán
                 </p>
               </div>
             </div>

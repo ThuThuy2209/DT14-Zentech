@@ -53,8 +53,9 @@ export interface BankAccountItem {
   bankName: string;
   accountNumber: string;
   accountHolder: string;
+  currency?: string | null;
   branch?: string | null;
-  initialBalance: number;
+  initialBalance?: number;
   currentBalance: number;
   status: 'ACTIVE' | 'INACTIVE' | string;
   createdAt: string;
@@ -64,9 +65,11 @@ export interface CreateBankAccountPayload {
   bankName: string;
   accountNumber: string;
   accountHolder: string;
-  branch?: string;
-  initialBalance?: number;
+  currency?: string;
+  status?: 'ACTIVE' | 'INACTIVE';
 }
+
+export type UpdateBankAccountPayload = Partial<CreateBankAccountPayload>;
 
 // ==========================================
 // 3. Interfaces Giao dịch & Đối soát (Bank Transactions)
@@ -145,11 +148,37 @@ export async function getBankAccounts(): Promise<ApiResponse<{ items: BankAccoun
   return get<{ items: BankAccountItem[]; total: number }>('/bank-accounts');
 }
 
+// GET /api/v1/bank-accounts/:id
+export async function getBankAccountById(id: number): Promise<ApiResponse<BankAccountItem>> {
+  return get<BankAccountItem>(`/bank-accounts/${id}`);
+}
+
 // POST /api/v1/bank-accounts
 export async function createBankAccount(
   payload: CreateBankAccountPayload
 ): Promise<ApiResponse<BankAccountItem>> {
   return post<BankAccountItem>('/bank-accounts', payload);
+}
+
+// PATCH /api/v1/bank-accounts/:id
+export async function updateBankAccount(
+  id: number,
+  payload: UpdateBankAccountPayload
+): Promise<ApiResponse<BankAccountItem>> {
+  return patch<BankAccountItem>(`/bank-accounts/${id}`, payload);
+}
+
+// PATCH /api/v1/bank-accounts/:id/status
+export async function updateBankAccountStatus(
+  id: number,
+  status: 'ACTIVE' | 'INACTIVE'
+): Promise<ApiResponse<BankAccountItem>> {
+  return patch<BankAccountItem>(`/bank-accounts/${id}/status`, { status });
+}
+
+// DELETE /api/v1/bank-accounts/:id
+export async function deleteBankAccount(id: number): Promise<ApiResponse<null>> {
+  return del<null>(`/bank-accounts/${id}`);
 }
 
 // GET /api/v1/bank-transactions
@@ -168,6 +197,11 @@ export async function getBankTransactions(params?: {
   const queryString = query.toString();
   const endpoint = queryString ? `/bank-transactions?${queryString}` : '/bank-transactions';
   return get<{ items: BankTransactionItem[]; total: number }>(endpoint);
+}
+
+// GET /api/v1/bank-transactions/:id
+export async function getBankTransactionById(id: number): Promise<ApiResponse<BankTransactionItem>> {
+  return get<BankTransactionItem>(`/bank-transactions/${id}`);
 }
 
 // POST /api/v1/bank-statements/upload
@@ -227,6 +261,14 @@ export interface ConfirmReconciliationPayload {
   note?: string;
 }
 
+export interface RejectReconciliationPayload {
+  transactionId: number;
+  salesInvoiceId?: number;
+  purchaseInvoiceId?: number;
+  expenseId?: number;
+  notes?: string;
+}
+
 // ==========================================
 // 8. API FUNCTIONS: Bank Statements
 // ==========================================
@@ -263,6 +305,13 @@ export async function getSuggestMatch(transactionId: number): Promise<ApiRespons
 // POST /api/v1/bank-reconciliations/confirm
 export async function confirmReconciliation(payload: ConfirmReconciliationPayload): Promise<ApiResponse<ReconciliationItem>> {
   return post<ReconciliationItem>('/bank-reconciliations/confirm', payload);
+}
+
+// POST /api/v1/bank-reconciliations/reject
+export async function rejectReconciliation(
+  payload: RejectReconciliationPayload
+): Promise<ApiResponse<ReconciliationItem>> {
+  return post<ReconciliationItem>('/bank-reconciliations/reject', payload);
 }
 
 // DELETE /api/v1/bank-reconciliations/:id

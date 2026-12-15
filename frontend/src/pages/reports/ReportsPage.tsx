@@ -17,6 +17,14 @@ interface ReportsPageProps {
   onNavigate?: (tab: string) => void;
 }
 
+const REPORT_ERROR_LABELS: Record<ReportTabKey, string> = {
+  OVERVIEW: 'Không thể tải báo cáo tổng quan.',
+  INVOICES: 'Không thể tải báo cáo hóa đơn.',
+  RECEIVABLES: 'Không thể tải báo cáo công nợ.',
+  CONTRACTS: 'Không thể tải báo cáo hợp đồng.',
+  LEGAL_OBLIGATIONS: 'Không thể tải báo cáo nghĩa vụ pháp lý.',
+};
+
 export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
   const [activeTab, setActiveTab] = useState<ReportTabKey>('OVERVIEW');
   const [filters, setFilters] = useState<ReportsFilterState>({
@@ -36,66 +44,69 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
-    void notifySuccess(msg);
-  };
+  // Tải dữ liệu đúng nhóm báo cáo đang mở theo bộ lọc hiện tại
+  const loadActiveReport = useCallback(
+    async (showFeedback = false) => {
+      setIsLoading(true);
+      setErrorMessage(null);
 
-  const loadActiveReport = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    const commonParams = {
-      fromDate: filters.fromDate || undefined,
-      toDate: filters.toDate || undefined,
-      status: filters.status || undefined,
-      invoiceType: activeTab === 'INVOICES' ? filters.invoiceType : undefined,
-    };
+      const commonParams = {
+        fromDate: filters.fromDate || undefined,
+        toDate: filters.toDate || undefined,
+        status: filters.status || undefined,
+        invoiceType: activeTab === 'INVOICES' ? filters.invoiceType : undefined,
+      };
 
-    try {
-      if (activeTab === 'OVERVIEW') {
-        const res = await getOverviewReport(commonParams);
-        if (res.success && res.data) {
-          setData((prev) => ({ ...prev, overview: res.data ?? null }));
+      try {
+        let ok = false;
+        let errMsg = REPORT_ERROR_LABELS[activeTab];
+
+        if (activeTab === 'OVERVIEW') {
+          const res = await getOverviewReport(commonParams);
+          ok = !!(res.success && res.data);
+          if (ok) setData((prev) => ({ ...prev, overview: res.data ?? null }));
+          else if (res.message) errMsg = res.message;
+        } else if (activeTab === 'INVOICES') {
+          const res = await getInvoicesReport(commonParams);
+          ok = !!(res.success && res.data);
+          if (ok) setData((prev) => ({ ...prev, invoices: res.data ?? null }));
+          else if (res.message) errMsg = res.message;
+        } else if (activeTab === 'RECEIVABLES') {
+          const res = await getReceivablesReport(commonParams);
+          ok = !!(res.success && res.data);
+          if (ok) setData((prev) => ({ ...prev, receivables: res.data ?? null }));
+          else if (res.message) errMsg = res.message;
+        } else if (activeTab === 'CONTRACTS') {
+          const res = await getContractsReport(commonParams);
+          ok = !!(res.success && res.data);
+          if (ok) setData((prev) => ({ ...prev, contracts: res.data ?? null }));
+          else if (res.message) errMsg = res.message;
         } else {
-          setErrorMessage(res.message || 'Không thể tải báo cáo tổng quan');
+          const res = await getLegalObligationsReport(commonParams);
+          ok = !!(res.success && res.data);
+          if (ok) setData((prev) => ({ ...prev, legal: res.data ?? null }));
+          else if (res.message) errMsg = res.message;
         }
-      } else if (activeTab === 'INVOICES') {
-        const res = await getInvoicesReport(commonParams);
-        if (res.success && res.data) {
-          setData((prev) => ({ ...prev, invoices: res.data ?? null }));
-        } else {
-          setErrorMessage(res.message || 'Không thể tải báo cáo hóa đơn');
+
+        if (!ok) {
+          setErrorMessage(errMsg);
+          if (showFeedback) void notifyError(errMsg);
+        } else if (showFeedback) {
+          void notifySuccess('Đã cập nhật dữ liệu báo cáo mới nhất.');
         }
-      } else if (activeTab === 'RECEIVABLES') {
-        const res = await getReceivablesReport(commonParams);
-        if (res.success && res.data) {
-          setData((prev) => ({ ...prev, receivables: res.data ?? null }));
-        } else {
-          setErrorMessage(res.message || 'Không thể tải báo cáo công nợ');
-        }
-      } else if (activeTab === 'CONTRACTS') {
-        const res = await getContractsReport(commonParams);
-        if (res.success && res.data) {
-          setData((prev) => ({ ...prev, contracts: res.data ?? null }));
-        } else {
-          setErrorMessage(res.message || 'Không thể tải báo cáo hợp đồng');
-        }
-      } else {
-        const res = await getLegalObligationsReport(commonParams);
-        if (res.success && res.data) {
-          setData((prev) => ({ ...prev, legal: res.data ?? null }));
-        } else {
-          setErrorMessage(res.message || 'Không thể tải báo cáo nghĩa vụ pháp lý');
-        }
+      } catch {
+        const msg = 'Lỗi kết nối tới máy chủ khi tải báo cáo.';
+        setErrorMessage(msg);
+        if (showFeedback) void notifyError(msg);
+      } finally {
+        setIsLoading(false);
       }
-    } catch {
-      setErrorMessage('Lỗi kết nối tới máy chủ khi tải báo cáo.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeTab, filters]);
+    },
+    [activeTab, filters]
+  );
 
   useEffect(() => {
-    void loadActiveReport();
+    void loadActiveReport(false);
   }, [loadActiveReport]);
 
   const handleTabChange = (tab: ReportTabKey) => {
@@ -154,12 +165,16 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
         invoiceType: activeTab === 'INVOICES' ? filters.invoiceType : undefined,
       });
       if (res.success) {
-        showToast(res.message || 'Xuất file Excel thành công!');
+        void notifySuccess(res.message || 'Xuất file Excel thành công!');
       } else {
-        const errMsg = res.message || 'Không thể xuất file Excel';
+        const errMsg = res.message || 'Không thể xuất file Excel.';
         setErrorMessage(errMsg);
         void notifyError(errMsg);
       }
+    } catch {
+      const errMsg = 'Lỗi kết nối khi xuất file Excel.';
+      setErrorMessage(errMsg);
+      void notifyError(errMsg);
     } finally {
       setIsExporting(false);
     }
@@ -172,12 +187,11 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
       filters={filters}
       onChangeFilters={setFilters}
       onApplyPreset={handleApplyPreset}
-      onRefresh={() => void loadActiveReport()}
+      onRefresh={() => void loadActiveReport(true)}
       onExportExcel={() => void handleExportExcel()}
       isLoading={isLoading}
       isExporting={isExporting}
       errorMessage={errorMessage}
-      toastMessage={null}
       data={data}
       onBackToDashboard={() => onNavigate?.('dashboard')}
     />

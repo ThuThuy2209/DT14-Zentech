@@ -180,10 +180,53 @@ export interface ContractTemplateItem {
   versions?: ContractTemplateVersionItem[];
 }
 
+export interface CreateContractTemplatePayload {
+  templateName: string;
+  description?: string;
+  content: string;
+  placeholderConfig?: Record<string, unknown>;
+}
+
+export interface AddContractSignerPayload {
+  signerName: string;
+  signerEmail: string;
+  signerRole?: string;
+  signingOrder?: number;
+}
+
 /**
  * 8. Lấy danh sách mẫu hợp đồng
  * GET /api/v1/contracts/templates
  */
 export async function getContractTemplates(): Promise<ApiResponse<ContractTemplateItem[]>> {
   return get<ContractTemplateItem[]>('/contracts/templates');
+}
+
+/**
+ * 9. Tạo mới mẫu hợp đồng kèm phiên bản 1
+ * POST /api/v1/contracts/templates
+ */
+export async function createContractTemplate(
+  payload: CreateContractTemplatePayload
+): Promise<ApiResponse<ContractTemplateItem>> {
+  return post<ContractTemplateItem>('/contracts/templates', payload);
+}
+
+/**
+ * 10. Lấy danh sách người ký của hợp đồng
+ * GET /api/v1/contracts/:id/signers
+ */
+export async function getContractSigners(contractId: number): Promise<ApiResponse<ContractSigner[]>> {
+  return get<ContractSigner[]>(`/contracts/${contractId}/signers`);
+}
+
+/**
+ * 11. Thêm người ký vào hợp đồng
+ * POST /api/v1/contracts/:id/signers
+ */
+export async function addContractSigner(
+  contractId: number,
+  payload: AddContractSignerPayload
+): Promise<ApiResponse<ContractSigner>> {
+  return post<ContractSigner>(`/contracts/${contractId}/signers`, payload);
 }

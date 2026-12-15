@@ -77,7 +77,7 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
     title: 'Pháp lý & Hệ thống',
     items: [
       { id: 'tax-calendar', label: 'Lịch pháp lý', icon: CalendarDays },
-      { id: 'copilot', label: 'Trợ lý AI', icon: Sparkles },
+      { id: 'copilot', label: 'Trợ lý OPC', icon: Sparkles },
       { id: 'approvals', label: 'Phê duyệt & Email', icon: CheckSquare },
       { id: 'settings', label: 'Cài đặt', icon: Settings },
       { id: 'audit-logs', label: 'Nhật ký HĐ', icon: History },

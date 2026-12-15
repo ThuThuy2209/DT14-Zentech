@@ -7,57 +7,55 @@
 }
 
 .user-avatar {
-  background: linear-gradient(135deg, #2563eb, #4f46e5);
+  background-color: #197a42;
   color: #ffffff;
   font-weight: 700;
   letter-spacing: 0.02em;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   user-select: none;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+  box-shadow: 0 2px 6px rgba(25, 122, 66, 0.22);
 }
 
 .user-avatar--sm {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
   font-size: 11px;
 }
 
 .user-avatar--md {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
   font-size: 12px;
 }
 
 .user-avatar--lg {
   width: 72px;
   height: 72px;
-  border-radius: 8px;
   font-size: 22px;
 }
 
 .user-avatar-online {
   position: absolute;
-  bottom: -2px;
-  right: -2px;
+  bottom: 0;
+  right: 0;
   width: 10px;
   height: 10px;
-  border-radius: 4px;
-  background-color: #10b981;
-  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background-color: #4ade80;
+  border: 2px solid #145a32;
 }
 
 .user-avatar-verified {
   position: absolute;
-  bottom: -4px;
-  right: -4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background-color: #2563eb;
+  bottom: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-color: #197a42;
   border: 2px solid #ffffff;
   color: #ffffff;
   font-size: 10px;

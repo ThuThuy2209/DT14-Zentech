@@ -1,7 +1,7 @@
 // src/components/web/tax-calendar/LegalObligationsSection.tsx
 import React from 'react';
-import { CalendarCheck2, CheckCircle2, Plus } from 'lucide-react';
-import { Button, Modal } from '../../common';
+import { CalendarCheck2, CheckCircle2, Pencil, Plus } from 'lucide-react';
+import { Button, Modal, SkeletonCardList } from '../../common';
 import {
   LegalPeriodComputedStatus,
   LegalPeriodStatus,
@@ -11,6 +11,7 @@ import type {
   CreateLegalObligationPayload,
   LegalObligationPeriodData,
   LegalObligationTypeItem,
+  UpdateObligationPeriodPayload,
 } from '../../../services/legalService';
 import './LegalObligationsSection.css';
 
@@ -68,6 +69,12 @@ interface LegalObligationsSectionProps {
   onChangeCreateForm: (next: CreateLegalObligationPayload) => void;
   onSubmitCreate: (e: React.FormEvent) => void;
   onCompletePeriod: (periodId: number) => void;
+  editingPeriod: LegalObligationPeriodData | null;
+  editPeriodForm: UpdateObligationPeriodPayload;
+  onOpenEditPeriod: (period: LegalObligationPeriodData) => void;
+  onCloseEditPeriod: () => void;
+  onChangeEditPeriodForm: (next: UpdateObligationPeriodPayload) => void;
+  onSubmitEditPeriod: (e: React.FormEvent) => void;
 }
 
 export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = ({
@@ -86,6 +93,12 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
   onChangeCreateForm,
   onSubmitCreate,
   onCompletePeriod,
+  editingPeriod,
+  editPeriodForm,
+  onOpenEditPeriod,
+  onCloseEditPeriod,
+  onChangeEditPeriodForm,
+  onSubmitEditPeriod,
 }) => {
   const getRemainingLabel = (p: LegalObligationPeriodData) => {
     if (p.computedStatus === LegalPeriodStatus.COMPLETED) {
@@ -137,7 +150,9 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
       </div>
 
       {isLoading ? (
-        <div className="legal-empty">Đang tải danh sách kỳ nghĩa vụ pháp lý...</div>
+        <div className="p-4">
+          <SkeletonCardList count={4} cols={2} />
+        </div>
       ) : periods.length === 0 ? (
         <div className="legal-empty">
           Không có kỳ nghĩa vụ pháp lý nào trong Tháng {viewMonth}/{viewYear}.
@@ -157,6 +172,7 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
                         ? ` • ${item.obligation.obligationType.typeName}`
                         : ''}
                     </p>
+                    {item.note && <p className="legal-item-note">Ghi chú: {item.note}</p>}
                   </div>
                   <span className={ui.badgeClass}>{ui.label}</span>
                 </div>
@@ -168,14 +184,24 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
                   </div>
 
                   {item.computedStatus !== LegalPeriodStatus.COMPLETED && (
-                    <Button
-                      variant="secondary"
-                      isLoading={isSubmitting}
-                      onClick={() => onCompletePeriod(item.id)}
-                    >
-                      <CheckCircle2 />
-                      <span>Hoàn thành</span>
-                    </Button>
+                    <div className="legal-item-actions">
+                      <Button
+                        variant="ghost"
+                        disabled={isSubmitting}
+                        onClick={() => onOpenEditPeriod(item)}
+                      >
+                        <Pencil />
+                        <span>Cập nhật</span>
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        isLoading={isSubmitting}
+                        onClick={() => onCompletePeriod(item.id)}
+                      >
+                        <CheckCircle2 />
+                        <span>Hoàn thành</span>
+                      </Button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -258,7 +284,7 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
             </div>
 
             <div className="legal-field">
-              <label className="legal-label">Hạn hoàn thành (dueDate)</label>
+              <label className="legal-label">Hạn hoàn thành</label>
               <input
                 type="date"
                 value={createForm.dueDate || ''}
@@ -289,6 +315,83 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
             </Button>
             <Button type="submit" variant="primary" isLoading={isSubmitting}>
               Lưu nghĩa vụ
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(editingPeriod)}
+        onClose={onCloseEditPeriod}
+        title="Cập nhật kỳ nghĩa vụ pháp lý"
+        subtitle={editingPeriod?.obligation.obligationName}
+      >
+        <form onSubmit={onSubmitEditPeriod} className="legal-form">
+          <div className="legal-field-row">
+            <div className="legal-field">
+              <label className="legal-label">Tên kỳ thực hiện</label>
+              <input
+                type="text"
+                required
+                value={editPeriodForm.periodName || ''}
+                onChange={(e) =>
+                  onChangeEditPeriodForm({ ...editPeriodForm, periodName: e.target.value })
+                }
+                className="legal-input"
+              />
+            </div>
+
+            <div className="legal-field">
+              <label className="legal-label">Hạn hoàn thành</label>
+              <input
+                type="date"
+                required
+                value={editPeriodForm.dueDate || ''}
+                onChange={(e) =>
+                  onChangeEditPeriodForm({ ...editPeriodForm, dueDate: e.target.value })
+                }
+                className="legal-input"
+              />
+            </div>
+          </div>
+
+          <div className="legal-field">
+            <label className="legal-label">Trạng thái xử lý</label>
+            <select
+              value={editPeriodForm.status || 'PENDING'}
+              onChange={(e) =>
+                onChangeEditPeriodForm({
+                  ...editPeriodForm,
+                  status: e.target.value as UpdateObligationPeriodPayload['status'],
+                })
+              }
+              className="legal-input"
+            >
+              <option value="PENDING">Chờ thực hiện</option>
+              <option value="IN_PROGRESS">Đang thực hiện</option>
+              <option value="NOT_APPLICABLE">Không áp dụng</option>
+            </select>
+          </div>
+
+          <div className="legal-field">
+            <label className="legal-label">Ghi chú tiến độ</label>
+            <input
+              type="text"
+              value={editPeriodForm.note || ''}
+              onChange={(e) =>
+                onChangeEditPeriodForm({ ...editPeriodForm, note: e.target.value })
+              }
+              placeholder="Ví dụ: Đã chuẩn bị hồ sơ, chờ ký duyệt"
+              className="legal-input"
+            />
+          </div>
+
+          <div className="legal-form-actions">
+            <Button variant="ghost" onClick={onCloseEditPeriod}>
+              Hủy
+            </Button>
+            <Button type="submit" variant="primary" isLoading={isSubmitting}>
+              Lưu thay đổi
             </Button>
           </div>
         </form>

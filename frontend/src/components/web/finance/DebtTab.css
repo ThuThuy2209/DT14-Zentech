@@ -40,17 +40,31 @@
 
 .debt-summary-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px 20px;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 14px 16px;
   background-color: #f8fafc;
   border-bottom: 1px solid #f1f5f9;
+}
+
+@media (min-width: 576px) {
+  .debt-summary-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 992px) {
+  .debt-summary-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px 20px;
+  }
 }
 
 .debt-summary-box {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 10px 14px;
 }
 
@@ -82,7 +96,7 @@
   gap: 4px;
   background-color: #f1f5f9;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .debt-filter-btn {
@@ -164,7 +178,7 @@
 .debt-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 6px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -176,6 +190,8 @@
 .debt-status-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   gap: 4px;
   padding: 4px 10px;
   border-radius: 6px;
@@ -217,7 +233,7 @@
 }
 
 .debt-action-btn--remind {
-  background-color: #4f46e5;
+  background-color: #197a42;
   color: #ffffff;
 }
 
@@ -267,7 +283,7 @@
   padding: 14px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: #1e293b;
   line-height: 1.65;
@@ -286,8 +302,8 @@
 }
 
 .debt-input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.12);
 }
 
 .debt-textarea {
@@ -305,6 +321,6 @@
 }
 
 .debt-textarea:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.12);
 }

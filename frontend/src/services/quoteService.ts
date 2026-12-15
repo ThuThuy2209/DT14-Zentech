@@ -1,38 +1,30 @@
+// src/services/quoteService.ts
 import { get, post, patch, del, upload } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
 import type { AcceptanceResultType } from '../constants/status.constant';
 
-// ==========================================
-// 1. Interfaces Dịch vụ (Services)
-// ==========================================
-export interface ServiceItem {
-  id: number;
-  serviceCode: string;
-  serviceName: string;
-  category: string;
-  unitPrice: number;
-  unit: string;
-  description?: string | null;
-  status: 'ACTIVE' | 'INACTIVE' | string;
-  createdAt: string;
-}
+export type QuoteStatus = 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED';
 
-export interface CreateServicePayload {
-  serviceCode?: string;
-  serviceName: string;
-  category: string;
-  unitPrice: number;
-  unit?: string;
+// ==========================================
+// 1. Interfaces Báo giá (Quotes)
+// ==========================================
+export interface QuotationLineItem {
+  id?: number;
+  serviceId?: number | null;
   description?: string;
+  serviceName?: string;
+  quantity: number;
+  unitPrice: number;
+  discountAmount?: number;
+  taxRate?: number;
+  totalPrice: number;
 }
 
-// ==========================================
-// 2. Interfaces Báo giá (Quotes)
-// ==========================================
 export interface QuotationItem {
   id: number;
   quotationCode: string;
   customerId: number;
+  note?: string | null;
   customer?: {
     id: number;
     customerName: string;
@@ -46,20 +38,13 @@ export interface QuotationItem {
     status: string;
   } | null;
   totalAmount: number;
-  status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED' | string;
+  status: QuoteStatus | string;
   validUntil: string | null;
   createdAt: string;
   _count?: {
     items: number;
   };
-  items?: {
-    serviceId?: number | null;
-    description?: string;
-    serviceName?: string;
-    quantity: number;
-    unitPrice: number;
-    totalPrice: number;
-  }[];
+  items?: QuotationLineItem[];
 }
 
 export interface QuoteListResponse {
@@ -68,6 +53,18 @@ export interface QuoteListResponse {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+export interface QuoteHistoryEntry {
+  id: number;
+  action?: string;
+  description?: string | null;
+  createdAt: string;
+  user?: {
+    id: number;
+    username: string;
+    fullName?: string | null;
+  } | null;
 }
 
 export interface CreateQuotePayload {
@@ -84,8 +81,10 @@ export interface CreateQuotePayload {
   }[];
 }
 
+export type UpdateQuotePayload = Partial<CreateQuotePayload>;
+
 // ==========================================
-// 3. Interfaces Nghiệm thu (Acceptance)
+// 2. Interfaces Nghiệm thu (Acceptance)
 // ==========================================
 export interface AcceptanceRecordItem {
   id: number;
@@ -137,29 +136,10 @@ export interface CreateAcceptancePayload {
   evidenceDocumentId?: number;
 }
 
-// ==========================================
-// 4. API FUNCTIONS: Dịch vụ (Services)
-// ==========================================
-
-export async function getServices(search?: string): Promise<ApiResponse<ServiceItem[]>> {
-  const endpoint = search ? `/services?search=${encodeURIComponent(search)}` : '/services';
-  return get<ServiceItem[]>(endpoint);
-}
-
-export async function createService(payload: CreateServicePayload): Promise<ApiResponse<ServiceItem>> {
-  return post<ServiceItem>('/services', payload);
-}
-
-export async function updateService(id: number, payload: Partial<CreateServicePayload>): Promise<ApiResponse<ServiceItem>> {
-  return patch<ServiceItem>(`/services/${id}`, payload);
-}
-
-export async function deleteService(id: number): Promise<ApiResponse<{ message: string }>> {
-  return del<{ message: string }>(`/services/${id}`);
-}
+export type UpdateAcceptancePayload = Partial<Omit<CreateAcceptancePayload, 'contractId'>>;
 
 // ==========================================
-// 5. API FUNCTIONS: Báo giá (Quotes)
+// 3. API FUNCTIONS: Báo giá (Quotes)
 // ==========================================
 
 export async function getQuotes(params?: {
@@ -169,30 +149,59 @@ export async function getQuotes(params?: {
   search?: string;
 }): Promise<ApiResponse<QuoteListResponse>> {
   const query = new URLSearchParams();
-  if (params?.page) query.append('page', params.page.toString());
-  if (params?.limit) query.append('limit', params.limit.toString());
+  if (params?.page) query.append('page', String(params.page));
+  if (params?.limit) query.append('limit', String(params.limit));
   if (params?.status) query.append('status', params.status);
   if (params?.search) query.append('search', params.search);
 
-  const queryString = query.toString();
-  const endpoint = queryString ? `/quotes?${queryString}` : '/quotes';
-  return get<QuoteListResponse>(endpoint);
+  const qs = query.toString();
+  return get<QuoteListResponse>(qs ? `/quotes?${qs}` : '/quotes');
+}
+
+export async function getQuoteById(id: number): Promise<ApiResponse<QuotationItem>> {
+  return get<QuotationItem>(`/quotes/${id}`);
+}
+
+export async function getQuoteHistory(id: number): Promise<ApiResponse<QuoteHistoryEntry[]>> {
+  return get<QuoteHistoryEntry[]>(`/quotes/${id}/history`);
 }
 
 export async function createQuote(payload: CreateQuotePayload): Promise<ApiResponse<QuotationItem>> {
   return post<QuotationItem>('/quotes', payload);
 }
 
+export async function updateQuote(
+  id: number,
+  payload: UpdateQuotePayload
+): Promise<ApiResponse<QuotationItem>> {
+  return patch<QuotationItem>(`/quotes/${id}`, payload);
+}
+
+export async function updateQuoteStatus(
+  id: number,
+  status: Exclude<QuoteStatus, 'CONVERTED'>
+): Promise<ApiResponse<QuotationItem>> {
+  return patch<QuotationItem>(`/quotes/${id}/status`, { status });
+}
+
+export async function deleteQuote(id: number): Promise<ApiResponse<null>> {
+  return del<null>(`/quotes/${id}`);
+}
+
 export async function sendQuoteEmail(id: number): Promise<ApiResponse<{ message: string }>> {
   return post<{ message: string }>(`/quotes/${id}/send`);
 }
 
-export async function convertQuoteToContract(id: number): Promise<ApiResponse<{ contractId: number; message: string }>> {
-  return post<{ contractId: number; message: string }>(`/quotes/${id}/convert-to-contract`);
+export async function convertQuoteToContract(
+  id: number
+): Promise<ApiResponse<{ contractId?: number; contractCode?: string; message?: string }>> {
+  return post<{ contractId?: number; contractCode?: string; message?: string }>(
+    `/quotes/${id}/convert-to-contract`
+  );
 }
 
 // ==========================================
-// 6. API FUNCTIONS: Nghiệm thu (Acceptance)
+// 4. API FUNCTIONS: Nghiệm thu (Acceptance)
 // ==========================================
 
 export async function getAcceptances(params?: {
@@ -213,10 +222,21 @@ export async function getAcceptances(params?: {
   return get<AcceptanceListResponse>(qs ? `/acceptances?${qs}` : '/acceptances');
 }
 
+export async function getAcceptanceById(id: number): Promise<ApiResponse<AcceptanceRecordItem>> {
+  return get<AcceptanceRecordItem>(`/acceptances/${id}`);
+}
+
 export async function createAcceptance(
   payload: CreateAcceptancePayload
 ): Promise<ApiResponse<AcceptanceRecordItem>> {
   return post<AcceptanceRecordItem>('/acceptances', payload);
+}
+
+export async function updateAcceptance(
+  id: number,
+  payload: UpdateAcceptancePayload
+): Promise<ApiResponse<AcceptanceRecordItem>> {
+  return patch<AcceptanceRecordItem>(`/acceptances/${id}`, payload);
 }
 
 export async function uploadAcceptanceEvidence(

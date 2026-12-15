@@ -39,9 +39,9 @@
 .inv-modal-icon-box {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  border-radius: 6px;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -65,7 +65,7 @@
   background: transparent;
   color: #94a3b8;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -83,8 +83,14 @@
 
 .inv-modal-grid-2 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 12px;
+}
+
+@media (min-width: 576px) {
+  .inv-modal-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .inv-modal-label {
@@ -104,7 +110,7 @@
   padding: 8px 14px;
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   font-weight: 600;
   color: #0f172a;
@@ -112,8 +118,8 @@
 }
 
 .inv-modal-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  border-color: #229954;
+  box-shadow: 0 0 0 2px rgba(34, 153, 84, 0.2);
 }
 
 .inv-modal-input--mono {
@@ -130,7 +136,7 @@
 }
 
 .inv-modal-btn {
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 12px;
   cursor: pointer;
   display: inline-flex;
@@ -152,12 +158,12 @@
 
 .inv-modal-btn--submit {
   padding: 8px 20px;
-  background-color: #2563eb;
+  background-color: #197a42;
   border: none;
   color: #ffffff;
   font-weight: 700;
 }
 
 .inv-modal-btn--submit:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }

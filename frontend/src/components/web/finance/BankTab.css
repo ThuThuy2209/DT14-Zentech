@@ -4,6 +4,6 @@
 }
 
 .bank-account-card:hover {
-  border-color: #bfdbfe;
-  box-shadow: 0 4px 16px -4px rgba(37, 99, 235, 0.08);
+  border-color: #bce3cc;
+  box-shadow: 0 4px 16px -4px rgba(25, 122, 66, 0.08);
 }

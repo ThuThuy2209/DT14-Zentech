@@ -17,10 +17,12 @@ import type { AcceptanceRecordItem } from '../../../services/quoteService';
 import { AcceptanceResult } from '../../../constants/status.constant';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
+import { SkeletonCardList, SkeletonTableRows } from '../../common';
 import './ContractsTab.css';
 
 interface ContractsTabProps {
   contracts: ContractItem[];
+  isLoadingContracts?: boolean;
   filteredContracts: ContractItem[];
   acceptances: AcceptanceRecordItem[];
   isLoadingAcceptances: boolean;
@@ -37,6 +39,7 @@ interface ContractsTabProps {
 
 export const ContractsTab: React.FC<ContractsTabProps> = ({
   contracts,
+  isLoadingContracts = false,
   filteredContracts,
   acceptances,
   isLoadingAcceptances,
@@ -91,7 +94,11 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
         </div>
 
         <div className="ct-pending-list">
-          {pendingContracts.length === 0 ? (
+          {isLoadingContracts && contracts.length === 0 ? (
+            <div className="p-4">
+              <SkeletonCardList count={2} />
+            </div>
+          ) : pendingContracts.length === 0 ? (
             <div className="p-5 text-center text-xs text-slate-500">
               Hiện không có hợp đồng nào đang chờ phê duyệt &amp; ký số.
             </div>
@@ -197,7 +204,16 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
               </tr>
             </thead>
             <tbody>
-              {filteredContracts.map((c) => (
+              {isLoadingContracts ? (
+                <SkeletonTableRows rows={5} cols={5} />
+              ) : filteredContracts.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="ct-td-center">
+                    Không tìm thấy hợp đồng kinh tế nào phù hợp.
+                  </td>
+                </tr>
+              ) : (
+                filteredContracts.map((c) => (
                 <tr key={c.id}>
                   <td className="ct-code-cell">
                     <div className="ct-code-flex">
@@ -227,7 +243,7 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
                   <td className="ct-milestone-cell">
                     <div className="ct-milestone-head">
                       <span className="font-semibold text-slate-800">{c.milestone.name}</span>
-                      <span className="font-bold text-blue-600">{c.milestone.percent}%</span>
+                      <span className="font-bold text-[#197a42]">{c.milestone.percent}%</span>
                     </div>
                     <div className="ct-progress-track">
                       <div
@@ -266,7 +282,8 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
                     </div>
                   </td>
                 </tr>
-              ))}
+              ))
+              )}
             </tbody>
           </table>
         </div>
@@ -324,11 +341,7 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
             </thead>
             <tbody>
               {isLoadingAcceptances ? (
-                <tr>
-                  <td colSpan={6} className="ct-td-center">
-                    Đang tải hồ sơ nghiệm thu...
-                  </td>
-                </tr>
+                <SkeletonTableRows rows={4} cols={6} />
               ) : acceptances.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="ct-td-center">

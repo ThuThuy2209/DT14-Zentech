@@ -1,5 +1,4 @@
 /* src/styles/index.css */
-/* File style tổng hợp: import CSS thư viện + global + override */
+/* File style tổng hợp: import CSS thư viện + global */
 @import '../index.css';
 @import './global.css';
-@import './antd-override.css';
