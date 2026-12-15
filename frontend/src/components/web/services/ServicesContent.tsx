@@ -1,7 +1,7 @@
 // src/components/web/services/ServicesContent.tsx
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { Button, Modal, PageShell, Toast } from '../../common';
+import { Button, LoadingState, Modal, PageShell } from '../../common';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
 import { formatVND } from '../../../utils/format';
 import './ServicesContent.css';
@@ -17,11 +17,11 @@ interface ServicesContentProps {
   services: CatalogServiceItem[];
   total: number;
   isLoading: boolean;
+  isSubmitting: boolean;
   search: string;
   onChangeSearch: (v: string) => void;
   filter: 'ALL' | 'ACTIVE' | 'INACTIVE';
   onChangeFilter: (f: 'ALL' | 'ACTIVE' | 'INACTIVE') => void;
-  toast: string | null;
   isModalOpen: boolean;
   editing: CatalogServiceItem | null;
   form: ServiceFormValues;
@@ -40,11 +40,11 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
   services,
   total,
   isLoading,
+  isSubmitting,
   search,
   onChangeSearch,
   filter,
   onChangeFilter,
-  toast,
   isModalOpen,
   editing,
   form,
@@ -63,7 +63,6 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
 
   return (
     <>
-      <Toast message={toast} type="success" />
       <PageShell
         groupLabel="KINH DOANH"
         title="Dịch vụ & Đơn giá"
@@ -71,8 +70,8 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
         onBackToDashboard={onBackToDashboard}
         primaryAction={
           <Button variant="primary" onClick={onOpenCreate}>
-            <Plus className="w-4 h-4 mr-1.5" />
-            Thêm dịch vụ mới
+            <Plus className="w-4 h-4" />
+            <span>Thêm dịch vụ mới</span>
           </Button>
         }
         kpis={[
@@ -106,8 +105,8 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="svc-empty-cell">
-                    Đang tải danh mục dịch vụ...
+                  <td colSpan={6}>
+                    <LoadingState message="Đang tải danh mục dịch vụ..." />
                   </td>
                 </tr>
               ) : services.length === 0 ? (
@@ -124,7 +123,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                       <p className="svc-name">{s.serviceName}</p>
                       {s.description && <p className="svc-desc">{s.description}</p>}
                     </td>
-                    <td>{s.unit || 'Gói'}</td>
+                    <td className="svc-nowrap">{s.unit || 'Gói'}</td>
                     <td className="svc-id">{formatVND(Number(s.unitPrice))}</td>
                     <td>
                       <button
@@ -193,6 +192,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
               <input
                 type="number"
                 required
+                min={0}
                 value={form.unitPrice}
                 onChange={(e) => onChangeForm({ ...form, unitPrice: e.target.value })}
                 className="svc-input"
@@ -212,8 +212,8 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
             <Button type="button" variant="secondary" onClick={onCloseModal}>
               Hủy
             </Button>
-            <Button type="submit" variant="primary">
-              Lưu dịch vụ
+            <Button type="submit" variant="primary" isLoading={isSubmitting}>
+              {isSubmitting ? 'Đang lưu...' : 'Lưu dịch vụ'}
             </Button>
           </div>
         </form>

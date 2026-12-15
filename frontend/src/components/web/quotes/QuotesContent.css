@@ -2,13 +2,15 @@
 
 .qt-table-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .qt-table {
   width: 100%;
+  min-width: 680px;
   border-collapse: collapse;
   text-align: left;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .qt-table thead tr {
@@ -24,6 +26,7 @@
 
 .qt-table th {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .qt-table tbody tr {
@@ -43,6 +46,10 @@
   text-align: right;
 }
 
+.qt-nowrap {
+  white-space: nowrap;
+}
+
 .qt-empty-cell {
   padding: 32px 16px;
   text-align: center;
@@ -52,6 +59,7 @@
 .qt-code {
   font-weight: 700;
   color: #1e293b;
+  white-space: nowrap;
 }
 
 .qt-customer {
@@ -62,20 +70,66 @@
 .qt-amount {
   font-weight: 600;
   color: #0f172a;
+  white-space: nowrap;
+}
+
+.qt-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.qt-badge--slate {
+  background-color: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.qt-badge--amber {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.qt-badge--green {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.qt-badge--brand {
+  background-color: var(--brand-primary-soft);
+  color: var(--brand-primary-hover);
+  border-color: var(--brand-primary-border);
+}
+
+.qt-badge--rose {
+  background-color: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
 }
 
 .qt-action-group {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 10px;
+  white-space: nowrap;
 }
 
 .qt-action-link {
   border: none;
   background: transparent;
-  font-size: 12px;
+  padding: 0;
+  font-size: var(--text-xs);
   font-weight: 600;
-  color: #197a42;
+  color: var(--brand-primary);
   cursor: pointer;
 }
 
@@ -88,12 +142,11 @@
 }
 
 .qt-action-link--muted:hover {
-  color: #197a42;
-  text-decoration: none;
+  color: var(--brand-primary);
 }
 
-.qt-sep {
-  color: #cbd5e1;
+.qt-action-link--danger {
+  color: #e11d48;
 }
 
 .qt-form {
@@ -116,7 +169,7 @@
 
 .qt-label {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: #334155;
   margin-bottom: 4px;
@@ -125,20 +178,102 @@
 .qt-input {
   width: 100%;
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   border: 1px solid #e2e8f0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: #0f172a;
   outline: none;
 }
 
 .qt-input:focus {
-  border-color: #197a42;
+  border-color: var(--brand-primary);
 }
 
 .qt-form-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   padding-top: 8px;
+}
+
+/* Chi tiết báo giá */
+.qt-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.qt-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 14px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-sm);
+}
+
+@media (min-width: 576px) {
+  .qt-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.qt-detail-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  margin-bottom: 3px;
+}
+
+.qt-detail-val {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.qt-detail-val--brand {
+  color: var(--brand-primary-hover);
+}
+
+.qt-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.qt-detail-heading {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: #334155;
+  text-transform: uppercase;
+}
+
+.qt-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qt-detail-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  color: #334155;
+}
+
+.qt-history-time {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
 }

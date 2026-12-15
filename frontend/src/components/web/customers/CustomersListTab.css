@@ -13,7 +13,7 @@
   gap: 12px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .clt-toolbar {
     flex-direction: row;
     align-items: center;
@@ -267,6 +267,7 @@
 .clt-tx-pill {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: 6px;
   padding: 4px 8px;
   background-color: #f8fafc;
@@ -278,6 +279,8 @@
 .clt-status-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   gap: 4px;
   padding: 4px 10px;
   border-radius: 6px;

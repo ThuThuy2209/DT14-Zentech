@@ -25,7 +25,7 @@
   padding-bottom: 12px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .ct-pending-head {
     flex-direction: row;
     align-items: center;
@@ -149,6 +149,10 @@
 }
 
 .ct-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 600;
   padding: 2px 8px;
@@ -247,7 +251,7 @@
   gap: 16px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .ct-toolbar {
     flex-direction: row;
     align-items: center;
@@ -359,6 +363,7 @@
 .ct-sandbox-badge {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: 4px;
   padding: 6px 10px;
   border-radius: 4px;
@@ -578,6 +583,8 @@
 .ct-acc-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  white-space: nowrap;
   gap: 4px;
   padding: 3px 8px;
   border-radius: 6px;

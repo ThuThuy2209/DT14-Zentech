@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { CustomerItem } from '../../../services/customerService';
 import type { CustomerStatusFilter } from '../../../pages/customers/customers.types';
+import { LoadingState } from '../../common';
 import './CustomersListTab.css';
 
 interface CustomersListTabProps {
@@ -110,11 +111,8 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={7} className="clt-empty-cell">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-[#197a42]" />
-                      <p className="text-xs font-medium">Đang tải danh sách khách hàng...</p>
-                    </div>
+                  <td colSpan={7}>
+                    <LoadingState message="Đang tải danh sách khách hàng..." />
                   </td>
                 </tr>
               ) : customers.length === 0 ? (

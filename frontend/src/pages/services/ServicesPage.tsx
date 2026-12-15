@@ -9,8 +9,7 @@ import {
   updateCatalogServicePrice,
   type CatalogServiceItem,
 } from '../../services/serviceCatalogService';
-import { useToast } from '../../hooks';
-import { confirmAction, promptInput } from '../../utils/notify';
+import { confirmAction, notifyError, notifySuccess, promptInput } from '../../utils/notify';
 import {
   ServicesContent,
   type ServiceFormValues,
@@ -20,35 +19,41 @@ interface ServicesPageProps {
   onNavigate?: (tab: string) => void;
 }
 
+const INITIAL_SERVICE_FORM: ServiceFormValues = {
+  serviceName: '',
+  unit: 'Gói',
+  unitPrice: '',
+  description: '',
+};
+
 export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
   const [services, setServices] = useState<CatalogServiceItem[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
-  const { toast, showToast } = useToast(3000);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editing, setEditing] = useState<CatalogServiceItem | null>(null);
-  const [form, setForm] = useState<ServiceFormValues>({
-    serviceName: '',
-    unit: 'Gói',
-    unitPrice: '',
-    description: '',
-  });
+  const [form, setForm] = useState<ServiceFormValues>(INITIAL_SERVICE_FORM);
 
   const loadServices = useCallback(async () => {
     setIsLoading(true);
     try {
       const res = await getCatalogServices({
-        search: search || undefined,
+        search: search.trim() || undefined,
         status: filter === 'ALL' ? undefined : filter,
         limit: 50,
       });
       if (res.success && res.data) {
         setServices(res.data.items || []);
         setTotal(res.data.total || 0);
+      } else {
+        void notifyError(res.message || 'Không thể tải danh mục dịch vụ.');
       }
+    } catch {
+      void notifyError('Lỗi kết nối khi tải danh mục dịch vụ.');
     } finally {
       setIsLoading(false);
     }
@@ -60,7 +65,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ serviceName: '', unit: 'Gói', unitPrice: '', description: '' });
+    setForm(INITIAL_SERVICE_FORM);
     setIsModalOpen(true);
   };
 
@@ -85,16 +90,23 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
     };
     if (!payload.serviceName) return;
 
-    const res = editing
-      ? await updateCatalogService(editing.id, payload)
-      : await createCatalogService(payload);
+    setIsSubmitting(true);
+    try {
+      const res = editing
+        ? await updateCatalogService(editing.id, payload)
+        : await createCatalogService(payload);
 
-    if (res.success) {
-      showToast(editing ? 'Đã cập nhật dịch vụ!' : 'Đã thêm dịch vụ mới!', 'success');
-      setIsModalOpen(false);
-      await loadServices();
-    } else {
-      showToast(res.message || 'Không thể lưu thông tin dịch vụ!', 'error');
+      if (res.success) {
+        void notifySuccess(editing ? 'Đã cập nhật dịch vụ!' : 'Đã thêm dịch vụ mới!');
+        setIsModalOpen(false);
+        await loadServices();
+      } else {
+        void notifyError(res.message || 'Không thể lưu thông tin dịch vụ.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi lưu dịch vụ.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -109,25 +121,34 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
     if (val === null) return;
     const price = Number(val);
     if (Number.isNaN(price) || price < 0) {
-      showToast('Đơn giá phải là số lớn hơn hoặc bằng 0!', 'error');
+      void notifyError('Đơn giá phải là số lớn hơn hoặc bằng 0.');
       return;
     }
-    const res = await updateCatalogServicePrice(item.id, price);
-    if (res.success) {
-      showToast('Đã cập nhật đơn giá!', 'success');
-      await loadServices();
-    } else {
-      showToast(res.message || 'Không thể cập nhật đơn giá!', 'error');
+
+    try {
+      const res = await updateCatalogServicePrice(item.id, price);
+      if (res.success) {
+        void notifySuccess('Đã cập nhật đơn giá!');
+        await loadServices();
+      } else {
+        void notifyError(res.message || 'Không thể cập nhật đơn giá.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi cập nhật đơn giá.');
     }
   };
 
   const handleToggleStatus = async (item: CatalogServiceItem) => {
-    const res = await toggleCatalogServiceStatus(item.id);
-    if (res.success) {
-      showToast('Đã đổi trạng thái dịch vụ!', 'success');
-      await loadServices();
-    } else {
-      showToast(res.message || 'Không thể đổi trạng thái dịch vụ!', 'error');
+    try {
+      const res = await toggleCatalogServiceStatus(item.id);
+      if (res.success) {
+        void notifySuccess('Đã đổi trạng thái dịch vụ!');
+        await loadServices();
+      } else {
+        void notifyError(res.message || 'Không thể đổi trạng thái dịch vụ.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi đổi trạng thái dịch vụ.');
     }
   };
 
@@ -139,12 +160,17 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
       isDanger: true,
     });
     if (!ok) return;
-    const res = await deleteCatalogService(item.id);
-    if (res.success) {
-      showToast('Đã xóa dịch vụ!', 'success');
-      await loadServices();
-    } else {
-      showToast(res.message || 'Không thể xóa dịch vụ!', 'error');
+
+    try {
+      const res = await deleteCatalogService(item.id);
+      if (res.success) {
+        void notifySuccess('Đã xóa dịch vụ!');
+        await loadServices();
+      } else {
+        void notifyError(res.message || 'Không thể xóa dịch vụ.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi xóa dịch vụ.');
     }
   };
 
@@ -153,11 +179,11 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
       services={services}
       total={total}
       isLoading={isLoading}
+      isSubmitting={isSubmitting}
       search={search}
       onChangeSearch={setSearch}
       filter={filter}
       onChangeFilter={setFilter}
-      toast={toast?.message || null}
       isModalOpen={isModalOpen}
       editing={editing}
       form={form}
