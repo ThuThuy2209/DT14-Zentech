@@ -1,9 +1,6 @@
 /* src/components/web/settings/SettingsContent.css */
 
 .st-page {
-  padding: 24px;
-  max-width: 1280px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -309,6 +306,9 @@
 }
 
 .st-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 600;
   background-color: #ede9fe;
@@ -393,6 +393,9 @@
 
 /* AI Rules Tab */
 .st-shield-badge {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
   color: #047857;
@@ -448,6 +451,9 @@
 }
 
 .st-hitl-badge {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 700;
   padding: 2px 8px;
@@ -666,6 +672,9 @@
 }
 
 .st-provider-badge {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   color: #ffffff;
   font-size: 10px;
   font-weight: 900;
@@ -692,6 +701,9 @@
 }
 
 .st-status-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 600;
   color: #047857;
@@ -702,6 +714,9 @@
 }
 
 .st-auto-pill {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-size: 10px;
   font-weight: 700;
   color: #6d28d9;

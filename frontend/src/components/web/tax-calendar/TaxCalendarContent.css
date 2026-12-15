@@ -64,6 +64,7 @@
   font-weight: 700;
   border: 1px solid transparent;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .tax-badge--blue {
@@ -1187,16 +1188,22 @@
   font-size: 20px;
   color: #145a32;
   text-align: right;
+  white-space: nowrap;
 }
 
 .tax-status-pill {
-  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 5px 12px;
   background-color: #197a42;
   color: #ffffff;
   border-radius: 6px;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
+  line-height: 1.2;
 }
 
 .tax-input-number {

@@ -122,12 +122,12 @@ export const BankTab: React.FC<BankTabProps> = ({
                 ) : (
                   transactions.map((tx) => (
                     <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3.5 px-4 font-mono text-slate-500">
+                      <td className="py-3.5 px-4 font-mono text-slate-500 whitespace-nowrap">
                         {formatVnDate(tx.transactionDate)}
                       </td>
                       <td className="py-3.5 px-4 font-medium text-slate-900">{tx.description}</td>
                       <td
-                        className={`py-3.5 px-4 text-right font-extrabold ${
+                        className={`py-3.5 px-4 text-right font-extrabold whitespace-nowrap ${
                           tx.type === 'CREDIT' ? 'text-emerald-600' : 'text-slate-900'
                         }`}
                       >
@@ -135,7 +135,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          className={`inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold ${
                             tx.type === 'CREDIT' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
                           }`}
                         >
@@ -143,7 +143,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-center">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                        <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
                           {tx.reconciliationStatus === 'RECONCILED' ? '✓ Đã gạch nợ' : 'Chờ đối soát'}
                         </span>
                       </td>
@@ -184,8 +184,8 @@ export const BankTab: React.FC<BankTabProps> = ({
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">
                       {stmt.status}
                     </span>
                     <button

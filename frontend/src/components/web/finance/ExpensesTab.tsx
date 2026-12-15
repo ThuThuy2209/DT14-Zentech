@@ -86,19 +86,19 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-400">#{exp.id}</td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900">{exp.category}</td>
                       <td className="py-3.5 px-4 text-slate-600">{exp.description || '—'}</td>
-                      <td className="py-3.5 px-4 text-right font-extrabold text-[#145a32] text-sm">
+                      <td className="py-3.5 px-4 text-right font-extrabold text-[#145a32] text-sm whitespace-nowrap">
                         {formatVND(exp.amount)}
                       </td>
-                      <td className="py-3.5 px-4 text-center font-mono text-slate-500">
+                      <td className="py-3.5 px-4 text-center font-mono text-slate-500 whitespace-nowrap">
                         {formatVnDate(exp.expenseDate)}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         {exp.status === 'PAID' ? (
-                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Đã chi
                           </span>
                         ) : (
-                          <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                             Chưa chi
                           </span>
                         )}
