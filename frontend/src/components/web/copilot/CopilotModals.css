@@ -47,7 +47,7 @@
 }
 
 .cpm-header--indigo {
-  background: linear-gradient(90deg, #f8fafc, rgba(238, 242, 255, 0.5));
+  background: linear-gradient(90deg, #f8fafc, rgba(232, 245, 238, 0.7));
 }
 
 .cpm-header--blue {
@@ -76,8 +76,8 @@
 }
 
 .cpm-header-icon--indigo {
-  background-color: #e0e7ff;
-  color: #4338ca;
+  background-color: #d1ecdc;
+  color: #145a32;
 }
 
 .cpm-title {
@@ -220,6 +220,10 @@
 }
 
 .cpm-history-badge {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
   font-size: 10px;
   font-weight: 700;
   padding: 2px 8px;
@@ -300,19 +304,27 @@
 /* Settings Tabs */
 .cpm-tabs {
   display: flex;
+  overflow-x: auto;
   border-bottom: 1px solid #e2e8f0;
-  padding: 0 24px;
+  padding: 0 16px;
   background-color: rgba(248, 250, 252, 0.7);
   font-size: 12px;
   font-weight: 600;
 }
 
+@media (min-width: 576px) {
+  .cpm-tabs {
+    padding: 0 24px;
+  }
+}
+
 .cpm-tab-btn {
-  padding: 12px 16px;
+  padding: 12px 14px;
   border-bottom: 2px solid transparent;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
   color: #64748b;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -476,6 +488,9 @@
 }
 
 .cpm-temp-val {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   color: #197a42;
   padding: 2px 8px;

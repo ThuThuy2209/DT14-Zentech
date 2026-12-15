@@ -5,6 +5,7 @@ import type {
   CreateLegalObligationPayload,
   LegalObligationPeriodData,
   LegalObligationTypeItem,
+  UpdateObligationPeriodPayload,
 } from '../../../services/legalService';
 import {
   Calendar as CalendarIcon,
@@ -41,7 +42,7 @@ import {
   TaxDeclarationPreviewModal,
   type TaxPreviewTab,
 } from './TaxDeclarationPreviewModal';
-import { Button, Toast } from '../../common';
+import { Button, LoadingState } from '../../common';
 import { ApprovalStatus } from '../../../constants/status.constant';
 import type {
   TaxDeclarationCalculationResult,
@@ -78,8 +79,6 @@ interface TaxCalendarContentProps {
   employeeAmount: number;
   daysUntilInsurance: number;
   isInsuranceReminderActive: boolean;
-  paymentSuccessNotice: string;
-  onClearPaymentNotice: () => void;
   onMarkAsPaid: () => void;
   showInsuranceModal: boolean;
   onOpenInsuranceModal: () => void;
@@ -103,6 +102,12 @@ interface TaxCalendarContentProps {
   onChangeCreateLegalForm: (next: CreateLegalObligationPayload) => void;
   onSubmitCreateLegal: (e: React.FormEvent) => void;
   onCompleteLegalPeriod: (periodId: number) => void;
+  editingLegalPeriod: LegalObligationPeriodData | null;
+  editLegalPeriodForm: UpdateObligationPeriodPayload;
+  onOpenEditLegalPeriod: (period: LegalObligationPeriodData) => void;
+  onCloseEditLegalPeriod: () => void;
+  onChangeEditLegalPeriodForm: (next: UpdateObligationPeriodPayload) => void;
+  onSubmitEditLegalPeriod: (e: React.FormEvent) => void;
   insuranceHistory: InsuranceHistoryItem[];
   filingHistory: FilingHistoryItem[];
   taxCalculation: TaxDeclarationCalculationResult | null;
@@ -126,7 +131,6 @@ interface TaxCalendarContentProps {
   onChangeRejectReasonText: (val: string) => void;
   taxLoading: boolean;
   taxSubmitting: boolean;
-  taxError: string;
   onPreviewTax: () => void;
   onGenerateDraft: () => void;
   onSelectDraft: (id: number) => void;
@@ -157,8 +161,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   employeeAmount,
   daysUntilInsurance,
   isInsuranceReminderActive,
-  paymentSuccessNotice,
-  onClearPaymentNotice,
   onMarkAsPaid,
   showInsuranceModal,
   onOpenInsuranceModal,
@@ -182,6 +184,12 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   onChangeCreateLegalForm,
   onSubmitCreateLegal,
   onCompleteLegalPeriod,
+  editingLegalPeriod,
+  editLegalPeriodForm,
+  onOpenEditLegalPeriod,
+  onCloseEditLegalPeriod,
+  onChangeEditLegalPeriodForm,
+  onSubmitEditLegalPeriod,
   insuranceHistory,
   filingHistory,
   taxCalculation,
@@ -205,7 +213,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   onChangeRejectReasonText,
   taxLoading,
   taxSubmitting,
-  taxError,
   onPreviewTax,
   onGenerateDraft,
   onSelectDraft,
@@ -225,8 +232,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
 
   return (
     <div className="tax-page">
-      <Toast message={taxError || null} type="error" />
-
       <div className="tax-header">
         <div>
           <div className="text-xs font-semibold text-slate-400 mb-1">
@@ -270,18 +275,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
           )}
         </div>
       </div>
-
-      {paymentSuccessNotice && (
-        <div className="tax-notice-success">
-          <div className="tax-notice-left">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span>{paymentSuccessNotice}</span>
-          </div>
-          <button type="button" onClick={onClearPaymentNotice} className="tax-notice-close">
-            ✕
-          </button>
-        </div>
-      )}
 
       {mode === 'calendar' && (
         <>
@@ -558,7 +551,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
 
                 {selectedDay === 15 && (
                   <div className="tax-event-card tax-event-card--blue">
-                    <div className="tax-icon-box tax-icon-box--blue-solid">📅</div>
+                    <div className="tax-icon-box tax-icon-box--blue-solid">
+                      <CalendarIcon className="w-4 h-4" />
+                    </div>
                     <div className="tax-flex-1">
                       <div className="tax-event-header">
                         <h3 className="tax-event-title">
@@ -575,7 +570,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
 
                 {selectedDay !== 20 && selectedDay !== 30 && selectedDay !== 15 && (
                   <div className="tax-event-card tax-event-card--emerald">
-                    <div className="tax-icon-box tax-icon-box--emerald-solid">✔</div>
+                    <div className="tax-icon-box tax-icon-box--emerald-solid">
+                      <Check className="w-4 h-4" />
+                    </div>
                     <div className="tax-flex-1">
                       <div className="tax-event-header">
                         <h3 className="tax-event-title">
@@ -584,7 +581,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         <span className="tax-badge tax-badge--emerald">An toàn</span>
                       </div>
                       <p className="tax-event-desc">
-                        Doanh nghiệp tuân thủ tốt. Dữ liệu kế toán Minh Software tiếp tục được Trợ lý AI đồng bộ tự động.
+                        Doanh nghiệp tuân thủ tốt. Dữ liệu kế toán Minh Software tiếp tục được hệ thống đối soát tự động.
                       </p>
                     </div>
                   </div>
@@ -658,7 +655,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 </div>
 
                 <div className="tax-ai-note">
-                  <Sparkles className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+                  <Sparkles className="w-4 h-4 text-[#197a42] shrink-0 mt-0.5" />
                   <p>
                     Hệ thống tự động đối soát {totalInputCount} hóa đơn đầu vào và {outSummary?.totalInvoicesCount ?? 0} hóa đơn bán ra để tổng hợp lên Tờ khai Mẫu 01/GTGT.
                   </p>
@@ -683,6 +680,12 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
             onChangeCreateForm={onChangeCreateLegalForm}
             onSubmitCreate={onSubmitCreateLegal}
             onCompletePeriod={onCompleteLegalPeriod}
+            editingPeriod={editingLegalPeriod}
+            editPeriodForm={editLegalPeriodForm}
+            onOpenEditPeriod={onOpenEditLegalPeriod}
+            onCloseEditPeriod={onCloseEditLegalPeriod}
+            onChangeEditPeriodForm={onChangeEditLegalPeriodForm}
+            onSubmitEditPeriod={onSubmitEditLegalPeriod}
           />
         </>
       )}
@@ -714,7 +717,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               <div className="tax-decl-actions">
                 <Button variant="secondary" isLoading={taxLoading} onClick={onPreviewTax}>
                   <RefreshCw className={`w-3.5 h-3.5 ${taxLoading ? 'animate-spin' : ''}`} />
-                  <span>Tính lại (Preview)</span>
+                  <span>Tính lại số liệu</span>
                 </Button>
                 <Button variant="secondary" onClick={onToggleFormulaBox}>
                   <Calculator className="w-3.5 h-3.5" />
@@ -744,6 +747,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               </div>
             )}
 
+            {taxLoading && !taxCalculation ? (
+              <LoadingState message="Đang tính toán số liệu tờ khai thuế GTGT..." />
+            ) : (
             <div className="tax-table-wrap">
               <table className="tax-table">
                 <thead>
@@ -830,6 +836,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 </tbody>
               </table>
             </div>
+            )}
 
             <div className="tax-drafts-section">
               <div className="tax-drafts-header">
@@ -935,10 +942,10 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
           <div className="tax-card">
             <div className="tax-audit-header">
               <div className="tax-row-inline">
-                <ShieldCheck className="w-5 h-5 text-purple-600" />
-                <h2 className="tax-card-title">Kiểm tra rủi ro hóa đơn trước khi nộp (AI Pre-tax Audit)</h2>
+                <ShieldCheck className="w-5 h-5 text-[#197a42]" />
+                <h2 className="tax-card-title">Kiểm tra rủi ro hóa đơn trước khi nộp</h2>
               </div>
-              <span className="tax-badge tax-badge--purple">● {validInputCount}/{totalInputCount} Hóa đơn hợp lệ</span>
+              <span className="tax-badge tax-badge--emerald">{validInputCount}/{totalInputCount} Hóa đơn hợp lệ</span>
             </div>
 
             <div className="tax-audit-grid">
@@ -1008,8 +1015,8 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
 
             <div className="tax-footer-actions">
               <button type="button" onClick={() => onNavigate?.('copilot')} className="tax-btn-copilot">
-                <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                <span>Gửi số liệu sang Trợ lý AI Copilot phân tích thêm</span>
+                <Sparkles className="w-3.5 h-3.5 text-[#197a42]" />
+                <span>Phân tích số liệu cùng Trợ lý OPC</span>
               </button>
 
               <Button variant="secondary" onClick={onOpenTaxPreviewModal} disabled={!taxCalculation}>

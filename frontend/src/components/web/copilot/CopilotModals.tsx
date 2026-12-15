@@ -5,7 +5,6 @@ import {
   Settings,
   Trash2,
   Search,
-  CheckCircle2,
   ShieldCheck,
   Database,
   Lock,
@@ -17,9 +16,11 @@ import {
   CreditCard,
   Users,
   RotateCcw,
+  Mail,
 } from 'lucide-react';
 import type {
   AiCopilotSettings,
+  CopilotLiveSnapshot,
   CopilotSettingsTab,
   HistorySession,
 } from '../../../pages/copilot/copilot.types';
@@ -27,8 +28,7 @@ import { formatVND } from '../../../utils/format';
 import './CopilotModals.css';
 
 interface CopilotModalsProps {
-  companyName?: string;
-  totalBankBalance?: number;
+  snapshot: CopilotLiveSnapshot;
   showHistoryModal: boolean;
   onCloseHistoryModal: () => void;
   historySearch: string;
@@ -48,7 +48,6 @@ interface CopilotModalsProps {
   onChangeAiSettings: (settings: AiCopilotSettings) => void;
   onResetAiSettings: () => void;
   onSaveAiSettings: () => void;
-  saveSuccessMsg: string;
 
   showEmailModal: boolean;
   onCloseEmailModal: () => void;
@@ -56,8 +55,7 @@ interface CopilotModalsProps {
 }
 
 export const CopilotModals: React.FC<CopilotModalsProps> = ({
-  companyName = 'Doanh nghiệp OPC',
-  totalBankBalance = 0,
+  snapshot,
   showHistoryModal,
   onCloseHistoryModal,
   historySearch,
@@ -76,11 +74,15 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
   onChangeAiSettings,
   onResetAiSettings,
   onSaveAiSettings,
-  saveSuccessMsg,
   showEmailModal,
   onCloseEmailModal,
   onConfirmSendEmail,
 }) => {
+  const overdueCustomer = snapshot.topOverdueCustomer || 'Quý đối tác';
+  const overdueCode = snapshot.topOverdueCode || 'HĐ hiện hành';
+  const overdueEmail = snapshot.topOverdueEmail || 'ketoan@doitac.vn';
+  const overdueDaysText = snapshot.topOverdueDays ? ` (quá hạn ${snapshot.topOverdueDays} ngày)` : '';
+
   return (
     <>
       {showHistoryModal && (
@@ -94,7 +96,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 <div>
                   <h3 className="cpm-title">Lịch sử câu hỏi &amp; Phiên làm việc</h3>
                   <p className="cpm-subtitle">
-                    Tra cứu các câu hỏi tài chính &amp; thuế đã trao đổi với Trợ lý AI
+                    Tra cứu các câu hỏi tài chính &amp; thuế đã trao đổi với Trợ lý OPC
                   </p>
                 </div>
               </div>
@@ -176,8 +178,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
 
             <div className="cpm-footer">
               <span className="cpm-footer-note">
-                Tổng cộng <strong>{totalHistoryCount}</strong> phiên hội thoại đã được mã hóa lưu
-                trữ
+                Tổng cộng <strong>{totalHistoryCount}</strong> phiên hội thoại đã được lưu trữ
               </span>
               <div className="cpm-footer-actions">
                 <button type="button" onClick={onClearAllHistory} className="cpm-btn-danger-ghost">
@@ -201,9 +202,9 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                   <Settings className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="cpm-title">Cài đặt dữ liệu &amp; Cấu hình AI Copilot</h3>
+                  <h3 className="cpm-title">Cài đặt dữ liệu &amp; Cấu hình Trợ lý</h3>
                   <p className="cpm-subtitle">
-                    Kiểm soát nguồn dữ liệu sổ sách, mô hình suy luận và cơ chế bảo mật cho OPC
+                    Kiểm soát nguồn dữ liệu sổ sách, chuẩn kế toán và cơ chế phê duyệt cho doanh nghiệp
                   </p>
                 </div>
               </div>
@@ -232,7 +233,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 }`}
               >
                 <Cpu className="w-3.5 h-3.5" />
-                <span>Mô hình &amp; Suy luận</span>
+                <span>Mô hình &amp; Chế độ kế toán</span>
               </button>
 
               <button
@@ -243,7 +244,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Bảo mật &amp; HITL</span>
+                <span>Bảo mật &amp; Phê duyệt</span>
               </button>
             </div>
 
@@ -251,9 +252,9 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
               {activeSettingsTab === 'sources' && (
                 <div className="cpm-stack">
                   <div className="cpm-zero-leak-note">
-                    💡 <strong>Cơ chế Zero-Leakage:</strong> AI chỉ truy cập dữ liệu nội bộ của{' '}
-                    <strong>{companyName}</strong> được cấp phép dưới đây để trả lời câu hỏi,
-                    không sử dụng dữ liệu doanh nghiệp để đào tạo mô hình công cộng.
+                    <strong>Nguyên tắc bảo mật nội bộ:</strong> Trợ lý chỉ truy cập dữ liệu sổ sách của{' '}
+                    <strong>{snapshot.companyName}</strong> được cấp phép dưới đây để trả lời câu hỏi,
+                    không dùng dữ liệu doanh nghiệp cho mục đích công cộng.
                   </div>
 
                   <div className="cpm-toggle-card">
@@ -264,8 +265,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                       <div>
                         <p className="cpm-toggle-title">Hóa đơn điện tử GTGT &amp; Chứng từ OCR</p>
                         <p className="cpm-toggle-desc">
-                          Đồng bộ 25 hóa đơn mẫu, tự động trích xuất mã số thuế, tiền trước thuế,
-                          thuế suất 10%
+                          Dữ liệu hóa đơn mua vào &amp; bán ra đã đồng bộ (hiện có {snapshot.validInputInvoicesCount} hóa đơn đầu vào hợp lệ)
                         </p>
                       </div>
                     </div>
@@ -292,7 +292,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                           Tài khoản ngân hàng &amp; Dòng tiền thu chi
                         </p>
                         <p className="cpm-toggle-desc">
-                          Số dư khả dụng hiện tại {formatVND(totalBankBalance)}, lịch sử giao dịch ngân hàng để phân tích dòng tiền
+                          Số dư khả dụng hiện tại {formatVND(snapshot.totalBankBalance)}, lịch sử giao dịch ngân hàng để phân tích dòng tiền
                         </p>
                       </div>
                     </div>
@@ -319,8 +319,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                           Danh bạ khách hàng &amp; Hợp đồng công nợ
                         </p>
                         <p className="cpm-toggle-desc">
-                          12 đối tác, thông tin thanh toán quá hạn (như Công ty CP ABC nợ 18 triệu)
-                          để tự động soạn email đôn đốc
+                          {snapshot.totalContractsCount} hợp đồng và các khoản phải thu quá hạn để tổng hợp cảnh báo &amp; soạn email nhắc nợ
                         </p>
                       </div>
                     </div>
@@ -344,11 +343,10 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                       </div>
                       <div>
                         <p className="cpm-toggle-title">
-                          Tờ khai Mẫu 01/GTGT &amp; Lịch nộp thuế eTax
+                          Tờ khai Mẫu 01/GTGT &amp; Lịch nộp thuế
                         </p>
                         <p className="cpm-toggle-desc">
-                          Dữ liệu tính nháp chỉ tiêu [23], [24], [32], [40] kết nối đồng bộ cổng Thuế
-                          điện tử
+                          Dữ liệu tính nháp chỉ tiêu [25], [34], [35], [40] và nghĩa vụ pháp lý định kỳ
                         </p>
                       </div>
                     </div>
@@ -370,7 +368,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
               {activeSettingsTab === 'model' && (
                 <div className="cpm-stack cpm-stack--lg">
                   <div>
-                    <label className="cpm-field-label">Mô hình AI vận hành Copilot</label>
+                    <label className="cpm-field-label">Mô hình xử lý ngôn ngữ</label>
                     <select
                       value={aiSettings.selectedModel}
                       onChange={(e) =>
@@ -379,11 +377,10 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                       className="cpm-select"
                     >
                       <option value="gemini-1.5-pro">
-                        Gemini 1.5 Pro • Fine-tuned Kế toán &amp; Thuế Việt Nam (Khuyên dùng cho
-                        OPC)
+                        Gemini 1.5 Pro • Chuyên sâu Kế toán &amp; Thuế Việt Nam (Khuyên dùng)
                       </option>
                       <option value="gemini-1.5-flash">
-                        Gemini 1.5 Flash • Tốc độ siêu tốc (Dành cho truy vấn nhanh)
+                        Gemini 1.5 Flash • Tốc độ phản hồi nhanh
                       </option>
                       <option value="deepseek-r1">
                         DeepSeek R1 • Chuyên sâu giải trình pháp lý &amp; kiểm toán
@@ -393,7 +390,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
 
                   <div className="cpm-temp-card">
                     <div className="cpm-temp-head">
-                      <span>Nhiệt độ sáng tạo (Temperature):</span>
+                      <span>Mức độ linh hoạt câu trả lời (Temperature):</span>
                       <span className="cpm-temp-val">{aiSettings.temperature}</span>
                     </div>
                     <input
@@ -413,7 +410,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                     <div className="cpm-temp-labels">
                       <span>0.0 (Chính xác cao cho kế toán &amp; thuế)</span>
                       <span>0.5 (Cân bằng)</span>
-                      <span>1.0 (Sáng tạo văn phong)</span>
+                      <span>1.0 (Linh hoạt văn phong)</span>
                     </div>
                   </div>
 
@@ -457,11 +454,10 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                       </div>
                       <div>
                         <p className="cpm-toggle-title">
-                          Cơ chế Human-in-the-loop (Bắt buộc phê duyệt)
+                          Bắt buộc phê duyệt trước khi thực thi
                         </p>
                         <p className="cpm-toggle-desc">
-                          AI không bao giờ tự ý gửi email nhắc nợ hoặc xuất file XML thuế nếu chưa có
-                          nút xác nhận từ Anh Minh
+                          Hệ thống không tự ý gửi email nhắc nợ hoặc xuất tờ khai nếu chưa có xác nhận từ {snapshot.representativeName}
                         </p>
                       </div>
                     </div>
@@ -484,10 +480,9 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                         <Lock className="w-4 h-4" />
                       </div>
                       <div>
-                        <p className="cpm-toggle-title">Ẩn danh thông tin nhạy cảm (PII Masking)</p>
+                        <p className="cpm-toggle-title">Che thông tin cá nhân nhạy cảm</p>
                         <p className="cpm-toggle-desc">
-                          Tự động che số CCCD, tài khoản cá nhân của chủ doanh nghiệp trước khi
-                          chuyển dữ liệu vào Prompt suy luận
+                          Tự động ẩn số CCCD, tài khoản cá nhân của chủ doanh nghiệp khi xử lý phân tích
                         </p>
                       </div>
                     </div>
@@ -511,11 +506,10 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                       </div>
                       <div>
                         <p className="cpm-toggle-title">
-                          Nhật ký kiểm toán quyết định AI (Audit Trail)
+                          Lưu nhật ký kiểm toán &amp; đối chiếu
                         </p>
                         <p className="cpm-toggle-desc">
-                          Lưu trữ dấu vết thời gian thực mọi phép tính toán thuế và đề xuất tài chính
-                          phục vụ đối chiếu nội bộ
+                          Lưu trữ dấu vết thời gian thực các phép tính thuế và đề xuất tài chính phục vụ tra soát nội bộ
                         </p>
                       </div>
                     </div>
@@ -535,13 +529,6 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
               )}
             </div>
 
-            {saveSuccessMsg && (
-              <div className="cpm-save-toast">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{saveSuccessMsg}</span>
-              </div>
-            )}
-
             <div className="cpm-footer">
               <button type="button" onClick={onResetAiSettings} className="cpm-btn-reset">
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -553,7 +540,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                   Hủy bỏ
                 </button>
                 <button type="button" onClick={onSaveAiSettings} className="cpm-btn-primary">
-                  Lưu cấu hình AI
+                  Lưu cấu hình
                 </button>
               </div>
             </div>
@@ -563,14 +550,16 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
 
       {showEmailModal && (
         <div className="cpm-overlay">
-          <div className="cpm-dialog cpm-dialog--md">
+          <div className="cpm-dialog cpm-dialog--md" key={overdueCode}>
             <div className="cpm-header cpm-header--blue">
               <div className="cpm-header-left">
-                <span className="text-xl">✉️</span>
+                <div className="cpm-header-icon cpm-header-icon--blue">
+                  <Mail className="w-4 h-4" />
+                </div>
                 <h3 className="cpm-title">Chi tiết thư nhắc nợ đối tác</h3>
               </div>
               <button type="button" onClick={onCloseEmailModal} className="cpm-close-btn">
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -578,11 +567,11 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
               <div className="cpm-email-meta">
                 <div>
                   <span className="cpm-email-meta-label">Người nhận (To):</span>
-                  <div className="cpm-email-meta-val">ketoan@abc.com</div>
+                  <div className="cpm-email-meta-val">{overdueEmail}</div>
                 </div>
                 <div>
-                  <span className="cpm-email-meta-label">Đồng gửi (CC):</span>
-                  <div className="cpm-email-meta-val">giamdoc@abc.com; minh@minhsoftware.vn</div>
+                  <span className="cpm-email-meta-label">Đối tác:</span>
+                  <div className="cpm-email-meta-val">{overdueCustomer}</div>
                 </div>
               </div>
 
@@ -590,7 +579,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 <label className="cpm-input-label">Tiêu đề thư:</label>
                 <input
                   type="text"
-                  defaultValue="[Minh Software] Nhắc thanh toán công nợ quá hạn hợp đồng HĐ-02"
+                  defaultValue={`[${snapshot.companyName}] Nhắc thanh toán công nợ quá hạn (${overdueCode})`}
                   className="cpm-text-input"
                 />
               </div>
@@ -599,16 +588,16 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 <label className="cpm-input-label">Nội dung thư điện tử:</label>
                 <textarea
                   rows={6}
-                  defaultValue={`Kính gửi Ban Giám đốc & Phòng Kế toán Công ty Cổ phần ABC,\n\nMinh Software xin gửi lời chào trân trọng và lời chúc sức khỏe đến Quý công ty.\n\nTheo điều khoản Hợp đồng HĐ-02 về dịch vụ Tư vấn & Triển khai hệ thống, đợt thanh toán số 2 với số tiền 18.000.000 đ (Mười tám triệu đồng chẵn) đã đến hạn vào ngày 15/10/2026 (hiện đã quá hạn 30 ngày).\n\nKính đề nghị Quý công ty thu xếp hoàn tất thanh toán trước ngày 20/11/2026.`}
+                  defaultValue={`Kính gửi Ban Giám đốc & Phòng Kế toán ${overdueCustomer},\n\n${snapshot.companyName} xin gửi lời chào trân trọng đến Quý công ty.\n\nTheo thông tin đối soát công nợ của chứng từ/hợp đồng ${overdueCode}, khoản thanh toán với số tiền ${formatVND(snapshot.topOverdueAmount)} đã đến hạn${overdueDaysText}.\n\nKính đề nghị Quý công ty thu xếp hoàn tất thanh toán trong thời gian sớm nhất. Trân trọng cảm ơn!`}
                   className="cpm-textarea"
                 />
               </div>
 
               <div className="cpm-hitl-banner">
-                <span>🛡️</span>
+                <ShieldCheck className="w-4 h-4 text-[#197a42] shrink-0" />
                 <span>
-                  <strong>Cơ chế Human-in-the-loop:</strong> Trợ lý AI chỉ soạn thảo và đề xuất,
-                  quyết định phát hành văn bản hoàn toàn do Anh Minh phê duyệt.
+                  <strong>Quy trình kiểm soát &amp; phê duyệt:</strong> Nội dung thư chỉ được phát hành
+                  khi có xác nhận trực tiếp từ {snapshot.representativeName}.
                 </span>
               </div>
             </div>

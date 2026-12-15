@@ -183,18 +183,18 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  background-color: rgba(250, 245, 255, 0.7);
-  border: 1px solid #e9d5ff;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #7e22ce;
+  color: #145a32;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .tax-btn-copilot:hover {
-  background-color: #f3e8ff;
+  background-color: #d1ecdc;
 }
 
 .tax-btn-icon-pad {
@@ -271,7 +271,7 @@
   gap: 16px;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 992px) {
   .tax-reminder-row {
     flex-direction: row;
     align-items: center;
@@ -306,6 +306,9 @@
 }
 
 .tax-tag-urgent {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 6px;
   background-color: #fde68a;
@@ -372,7 +375,7 @@
   min-width: 0;
 }
 
-@media (min-width: 1198px) {
+@media (min-width: 1200px) {
   .tax-main-grid {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 24px;
@@ -850,7 +853,7 @@
   color: #64748b;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .tax-ins-footer {
     flex-direction: row;
     align-items: center;
@@ -1017,15 +1020,15 @@
 
 .tax-ai-note {
   padding: 12px;
-  background-color: #faf5ff;
-  border: 1px solid #f3e8ff;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
   border-radius: 6px;
   display: flex;
   align-items: flex-start;
   gap: 10px;
   font-size: 11px;
   line-height: 1.5;
-  color: #581c87;
+  color: #12512d;
 }
 
 /* Declaration Table & Drafts */
@@ -1037,7 +1040,7 @@
   gap: 12px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .tax-decl-header {
     flex-direction: row;
     align-items: center;
@@ -1127,6 +1130,7 @@
   text-align: center;
   font-weight: 700;
   color: #197a42;
+  white-space: nowrap;
 }
 
 .tax-cell-amount {
@@ -1134,6 +1138,7 @@
   font-weight: 700;
   text-align: right;
   color: #0f172a;
+  white-space: nowrap;
 }
 
 .tax-cell-amount--blue {
@@ -1256,7 +1261,7 @@
   gap: 8px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 576px) {
   .tax-reject-box {
     flex-direction: row;
   }
