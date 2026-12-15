@@ -11,12 +11,14 @@ import {
 import type { ExpenseStatistics } from '../../../services/financeService';
 import type { ReceivableSummary } from '../../../services/receivableService';
 import type { ApiNoticeState, MainTabType } from '../../../pages/finance/finance.types';
+import { Skeleton } from '../../common';
 import './FinanceHeader.css';
 
 interface FinanceHeaderProps {
   mainTab: MainTabType;
   onChangeTab: (tab: MainTabType) => void;
   onNavigate?: (tab: string) => void;
+  isLoading?: boolean;
   expenseStats: ExpenseStatistics | null;
   expensesCount: number;
   receivableSummary?: ReceivableSummary | null;
@@ -58,6 +60,7 @@ const TAB_META: Record<
 export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
   mainTab,
   onNavigate,
+  isLoading = false,
   expenseStats,
   expensesCount,
   receivableSummary = null,
@@ -184,19 +187,19 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Tổng chi phí ghi sổ</p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {formatVND(expenseStats?.totalAmount || 0)}
+              {isLoading && !expenseStats ? <Skeleton width="62%" height={26} /> : formatVND(expenseStats?.totalAmount || 0)}
             </p>
           </div>
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Đã thanh toán</p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {formatVND(expenseStats?.paidAmount || 0)}
+              {isLoading && !expenseStats ? <Skeleton width="62%" height={26} /> : formatVND(expenseStats?.paidAmount || 0)}
             </p>
           </div>
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Số phiếu chi</p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {expensesCount} phiếu chi
+              {isLoading && !expenseStats ? <Skeleton width="45%" height={26} /> : `${expensesCount} phiếu chi`}
             </p>
           </div>
         </div>
@@ -205,19 +208,19 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Tổng công nợ phải thu</p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {formatVND(receivableSummary?.totalOutstanding || 0)}
+              {isLoading && !receivableSummary ? <Skeleton width="62%" height={26} /> : formatVND(receivableSummary?.totalOutstanding || 0)}
             </p>
           </div>
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Công nợ quá hạn</p>
             <p className="text-2xl font-extrabold text-rose-700 mt-1.5">
-              {formatVND(receivableSummary?.totalOverdue || 0)}
+              {isLoading && !receivableSummary ? <Skeleton width="58%" height={26} /> : formatVND(receivableSummary?.totalOverdue || 0)}
             </p>
           </div>
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Chi phí đã ghi sổ</p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {formatVND(expenseStats?.totalAmount || 0)}
+              {isLoading && !expenseStats ? <Skeleton width="62%" height={26} /> : formatVND(expenseStats?.totalAmount || 0)}
             </p>
           </div>
         </div>

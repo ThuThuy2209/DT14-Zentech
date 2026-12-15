@@ -18,7 +18,7 @@ import {
   ThumbsDown,
   Check,
 } from 'lucide-react';
-import { LoadingState, UserAvatar } from '../../common';
+import { SkeletonCardList, UserAvatar } from '../../common';
 import type {
   AiCopilotSettings,
   CopilotLiveSnapshot,
@@ -173,7 +173,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 {msg.type === 'finance_summary' && (
                   <div className="cp-stack-sm">
                     {isLoadingSnapshot ? (
-                      <LoadingState variant="inline" message="Đang tổng hợp số liệu tài chính & công nợ..." />
+                      <SkeletonCardList count={3} />
                     ) : (
                       <>
                         <p className="cp-intro-text">
@@ -290,7 +290,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 {msg.type === 'tax_estimate' && (
                   <div className="cp-stack-sm">
                     {isLoadingSnapshot ? (
-                      <LoadingState variant="inline" message="Đang tính số liệu thuế GTGT kỳ hiện tại..." />
+                      <SkeletonCardList count={2} cols={2} />
                     ) : (
                       <>
                         <p className="cp-intro-text">

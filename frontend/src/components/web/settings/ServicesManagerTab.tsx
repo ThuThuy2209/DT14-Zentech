@@ -14,7 +14,7 @@ import {
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
 import type { ServiceFormState, ServiceStatusFilter } from '../../../pages/settings/settings.types';
 import { formatVND } from '../../../utils/format';
-import { Button, LoadingState, Modal } from '../../common';
+import { Button, Modal, SkeletonTableRows } from '../../common';
 import './ServicesManagerTab.css';
 
 const UNIT_PRESETS = ['Gói', 'Tháng', 'Năm', 'Giờ', 'Ngày', 'Lần', 'Dự án'];
@@ -199,11 +199,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
             </thead>
             <tbody className="svc-mgr-tbody">
               {isLoading ? (
-                <tr>
-                  <td colSpan={7} className="svc-mgr-state-cell">
-                    <LoadingState message="Đang tải danh mục dịch vụ..." />
-                  </td>
-                </tr>
+                <SkeletonTableRows rows={5} cols={7} />
               ) : services.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="svc-mgr-state-cell">

@@ -1,7 +1,7 @@
 // src/components/web/documents/DocumentsContent.tsx
 import React from 'react';
 import { Download, FileText, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { Button, LoadingState, Modal, PageShell } from '../../common';
+import { Button, Modal, PageShell, SkeletonTableRows } from '../../common';
 import type { DocumentItem } from '../../../services/documentService';
 import type {
   DocumentTypeFilter,
@@ -118,6 +118,7 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
           { label: 'Hồ sơ Hợp đồng (trang này)', value: `${contractCount} tài liệu`, accent: 'amber' },
           { label: 'Hóa đơn & Thuế (trang này)', value: `${invoiceTaxCount} tài liệu`, accent: 'green' },
         ]}
+        isLoadingKpis={isLoading && documents.length === 0}
         searchValue={search}
         onSearchChange={onChangeSearch}
         searchPlaceholder="Tìm theo tên tài liệu..."
@@ -140,11 +141,7 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
             </thead>
             <tbody>
               {isLoading ? (
-                <tr>
-                  <td colSpan={7}>
-                    <LoadingState message="Đang tải danh sách tài liệu..." />
-                  </td>
-                </tr>
+                <SkeletonTableRows rows={5} cols={7} />
               ) : documents.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="doc-empty-cell">

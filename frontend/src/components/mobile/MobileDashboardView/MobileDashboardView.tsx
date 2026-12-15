@@ -19,7 +19,7 @@ import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import type { LegalObligationPeriodData } from '../../../services/legalService';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
-import { LoadingState } from '../../common';
+import { Skeleton } from '../../common';
 import './MobileDashboardView.css';
 
 interface MobileDashboardViewProps {
@@ -131,10 +131,6 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
         </div>
       </div>
 
-      {isLoading && totalRevenue === 0 && totalBankBalance === 0 && (
-        <LoadingState variant="inline" message="Đang đồng bộ số liệu doanh nghiệp..." />
-      )}
-
       <div className="mdv-kpi-section">
         <div className="mdv-section-head">
           <span className="mdv-section-label">Chỉ số tài chính &amp; Vận hành</span>
@@ -147,7 +143,9 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
               <span className="mdv-kpi-name">DOANH THU HỢP ĐỒNG</span>
               <span className="mdv-kpi-pill mdv-kpi-pill--blue">{totalContractsCount} HĐ</span>
             </div>
-            <div className="mdv-kpi-val">{formatVND(totalRevenue)}</div>
+            <div className="mdv-kpi-val">
+              {isLoading && totalRevenue === 0 ? <Skeleton width="72%" height={22} /> : formatVND(totalRevenue)}
+            </div>
             <div className="mdv-kpi-sub">
               <TrendingUp className="w-3 h-3 inline mr-1 text-emerald-600" />
               {totalCustomersCount} khách hàng đang quản lý
@@ -159,7 +157,9 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
               <span className="mdv-kpi-name">SỐ DƯ NGÂN HÀNG</span>
               <span className="mdv-kpi-pill mdv-kpi-pill--emerald">Khả dụng</span>
             </div>
-            <div className="mdv-kpi-val">{formatVND(totalBankBalance)}</div>
+            <div className="mdv-kpi-val">
+              {isLoading && totalBankBalance === 0 ? <Skeleton width="72%" height={22} /> : formatVND(totalBankBalance)}
+            </div>
             <div className="mdv-kpi-sub">
               <Landmark className="w-3 h-3 inline mr-1 text-[#197a42]" />
               {bankAccountsCount} tài khoản ngân hàng
@@ -173,7 +173,9 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
                 {overdueDebtCount > 0 ? `${overdueDebtCount} quá hạn` : 'Ổn định'}
               </span>
             </div>
-            <div className="mdv-kpi-val mdv-kpi-val--rose">{formatVND(totalOverdueDebt)}</div>
+            <div className="mdv-kpi-val mdv-kpi-val--rose">
+              {isLoading && totalOverdueDebt === 0 ? <Skeleton width="68%" height={22} /> : formatVND(totalOverdueDebt)}
+            </div>
             <div className="mdv-kpi-sub">
               <Hourglass className="w-3 h-3 inline mr-1 text-rose-500" />
               Chạm để xem &amp; nhắc nợ
@@ -188,7 +190,13 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
               </span>
             </div>
             <div className="mdv-kpi-val">
-              {nearestLegal ? formatVnDate(nearestLegal.dueDate) : 'Chưa có hạn mới'}
+              {isLoading && !nearestLegal ? (
+                <Skeleton width="64%" height={22} />
+              ) : nearestLegal ? (
+                formatVnDate(nearestLegal.dueDate)
+              ) : (
+                'Chưa có hạn mới'
+              )}
             </div>
             <div className="mdv-kpi-sub">
               <ShieldCheck className="w-3 h-3 inline mr-1 text-amber-600" />

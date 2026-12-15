@@ -1,7 +1,7 @@
 // src/components/web/tax-calendar/LegalObligationsSection.tsx
 import React from 'react';
 import { CalendarCheck2, CheckCircle2, Pencil, Plus } from 'lucide-react';
-import { Button, LoadingState, Modal } from '../../common';
+import { Button, Modal, SkeletonCardList } from '../../common';
 import {
   LegalPeriodComputedStatus,
   LegalPeriodStatus,
@@ -150,7 +150,9 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
       </div>
 
       {isLoading ? (
-        <LoadingState message="Đang tải danh sách kỳ nghĩa vụ pháp lý..." />
+        <div className="p-4">
+          <SkeletonCardList count={4} cols={2} />
+        </div>
       ) : periods.length === 0 ? (
         <div className="legal-empty">
           Không có kỳ nghĩa vụ pháp lý nào trong Tháng {viewMonth}/{viewYear}.

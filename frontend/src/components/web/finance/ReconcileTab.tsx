@@ -20,7 +20,7 @@ import {
 import type { AutoMatchSuggestion, ReconciliationItem } from '../../../services/financeService';
 import type { ReconcileFilterType, ReconcileRecord } from '../../../pages/finance/finance.types';
 import { notifyInfo } from '../../../utils/notify';
-import { LoadingState } from '../../common';
+import { Skeleton, SkeletonCardList } from '../../common';
 import './ReconcileTab.css';
 
 interface ReconcileTabProps {
@@ -270,7 +270,13 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                   <span className="text-[10px] font-bold text-slate-500 uppercase">{s.label}</span>
                 </div>
                 <p className={`text-base font-extrabold ${s.cls}`}>
-                  {s.isCount ? `${s.value} hóa đơn` : `${s.value.toLocaleString('vi-VN')} đ`}
+                  {isLoading && records.length === 0 ? (
+                    <Skeleton width="70%" height={20} />
+                  ) : s.isCount ? (
+                    `${s.value} hóa đơn`
+                  ) : (
+                    `${s.value.toLocaleString('vi-VN')} đ`
+                  )}
                 </p>
               </div>
             ))}
@@ -313,7 +319,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
         {/* Danh sách đối chiếu */}
         <div className="space-y-3">
           {isLoading && records.length === 0 ? (
-            <LoadingState variant="card" message="Đang tải dữ liệu đối chiếu công nợ..." />
+            <SkeletonCardList count={3} />
           ) : (
           records.map((record) => {
             const paid = getPaidTotal(record);

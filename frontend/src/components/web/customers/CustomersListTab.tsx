@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { CustomerItem } from '../../../services/customerService';
 import type { CustomerStatusFilter } from '../../../pages/customers/customers.types';
-import { LoadingState } from '../../common';
+import { SkeletonTableRows } from '../../common';
 import './CustomersListTab.css';
 
 interface CustomersListTabProps {
@@ -110,11 +110,7 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
             </thead>
             <tbody>
               {isLoading ? (
-                <tr>
-                  <td colSpan={7}>
-                    <LoadingState message="Đang tải danh sách khách hàng..." />
-                  </td>
-                </tr>
+                <SkeletonTableRows rows={5} cols={7} />
               ) : customers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="clt-empty-cell">

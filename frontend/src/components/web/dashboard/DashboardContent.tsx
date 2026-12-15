@@ -21,7 +21,7 @@ import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type { OverviewReportData } from '../../../services/reportService';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate, getDaysRemainingText, getQuarter } from '../../../utils/dateVn';
-import { LoadingState } from '../../common';
+import { SkeletonCardList, SkeletonChartGrid, SkeletonKpiGrid } from '../../common';
 import { MobileDashboardView } from '../../mobile/MobileDashboardView/MobileDashboardView';
 import { DashboardCharts } from './DashboardCharts';
 import './DashboardContent.css';
@@ -404,6 +404,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         )}
 
         {/* 4 KPI Cards */}
+        {isLoading && totalRevenue === 0 && totalBankBalance === 0 && totalContractsCount === 0 ? (
+          <SkeletonKpiGrid count={4} />
+        ) : (
         <div className="dashboard-kpi-grid">
           <div
             onClick={() => onNavigate?.('contracts')}
@@ -497,16 +500,21 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Biểu đồ trực quan Tài chính & Chi phí */}
-        <DashboardCharts
-          currentYear={currentYear}
-          totalRevenue={totalRevenue}
-          totalOverdueDebt={totalOverdueDebt}
-          expenseStats={expenseStats}
-          overviewReport={overviewReport}
-          onNavigate={onNavigate}
-        />
+        {isLoading && !overviewReport && !expenseStats ? (
+          <SkeletonChartGrid count={2} />
+        ) : (
+          <DashboardCharts
+            currentYear={currentYear}
+            totalRevenue={totalRevenue}
+            totalOverdueDebt={totalOverdueDebt}
+            expenseStats={expenseStats}
+            overviewReport={overviewReport}
+            onNavigate={onNavigate}
+          />
+        )}
 
         {/* Nội dung 2 cột */}
         <div className="dashboard-bottom-grid">
@@ -529,7 +537,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
 
               <div className="divide-y divide-slate-100">
                 {isLoading && !hasRealHitlItems ? (
-                  <LoadingState message="Đang đồng bộ danh sách chờ phê duyệt..." />
+                  <div className="p-4">
+                    <SkeletonCardList count={3} />
+                  </div>
                 ) : hasRealHitlItems ? (
                   <>
                     {needsReviewInvoices.slice(0, 3).map((inv) => (
@@ -692,7 +702,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
 
               <div className="mt-4 space-y-3">
                 {isLoading && upcomingLegal.length === 0 ? (
-                  <LoadingState variant="inline" message="Đang tải lịch nghĩa vụ pháp lý..." />
+                  <SkeletonCardList count={3} />
                 ) : upcomingLegal.length > 0 ? (
                   upcomingLegal.map((item) => (
                     <div

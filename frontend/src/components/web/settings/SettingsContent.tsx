@@ -21,6 +21,7 @@ import {
   SlidersHorizontal,
   User,
 } from 'lucide-react';
+import { SkeletonCardList } from '../../common';
 import type { SystemConfigData } from '../../../services/authService';
 import { ActivityLogsTab, type ActivityLogsTabProps } from './ActivityLogsTab';
 import type { SettingsTab } from '../../../pages/settings/settings.types';
@@ -547,7 +548,11 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
             </button>
           </div>
 
-          {systemModules.length > 0 && (
+          {isLoadingSystemConfig && systemModules.length === 0 ? (
+            <div className="st-sandbox-card">
+              <SkeletonCardList count={4} cols={2} />
+            </div>
+          ) : systemModules.length > 0 ? (
             <div className="st-sandbox-card">
               <div className="st-sandbox-card-head">
                 <span className="st-sandbox-card-name">Trạng thái phân hệ đang kích hoạt</span>
@@ -564,7 +569,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                 ))}
               </div>
             </div>
-          )}
+          ) : null}
 
           <div className="st-grid-3">
             {/* Card 1: VNPT-CA */}

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { Button, LoadingState, Modal } from '../../common';
+import { Button, Modal, Skeleton, SkeletonTableRows } from '../../common';
 import type {
   ApprovalEmailLogItem,
   ApprovalRequestItem,
@@ -236,18 +236,38 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
       <div className="apr-kpi-grid">
         <div className="apr-kpi-card apr-kpi-card--blue">
           <div className="apr-kpi-label">Tổng yêu cầu phê duyệt</div>
-          <div className="apr-kpi-value">{totalApprovals} hồ sơ</div>
+          <div className="apr-kpi-value">
+            {isLoadingApprovals && approvals.length === 0 ? (
+              <Skeleton width="55%" height={24} />
+            ) : (
+              `${totalApprovals} hồ sơ`
+            )}
+          </div>
         </div>
         <div className="apr-kpi-card apr-kpi-card--amber">
           <div className="apr-kpi-label">Đang chờ xử lý</div>
-          <div className="apr-kpi-value">{pendingCount} yêu cầu</div>
+          <div className="apr-kpi-value">
+            {isLoadingApprovals && approvals.length === 0 ? (
+              <Skeleton width="55%" height={24} />
+            ) : (
+              `${pendingCount} yêu cầu`
+            )}
+          </div>
         </div>
         <div className="apr-kpi-card apr-kpi-card--green">
           <div className="apr-kpi-label">
             {mainTab === 'requests' ? 'Đã duyệt (trang này)' : 'Tổng lượt gửi Email'}
           </div>
           <div className="apr-kpi-value">
-            {mainTab === 'requests' ? `${approvedInPage} đã duyệt` : `${totalEmailLogs} email`}
+            {(mainTab === 'requests'
+              ? isLoadingApprovals && approvals.length === 0
+              : isLoadingLogs && emailLogs.length === 0) ? (
+              <Skeleton width="55%" height={24} />
+            ) : mainTab === 'requests' ? (
+              `${approvedInPage} đã duyệt`
+            ) : (
+              `${totalEmailLogs} email`
+            )}
           </div>
         </div>
       </div>
@@ -325,11 +345,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
               </thead>
               <tbody>
                 {isLoadingApprovals ? (
-                  <tr>
-                    <td colSpan={6} className="apr-empty">
-                      <LoadingState message="Đang tải danh sách yêu cầu phê duyệt..." />
-                    </td>
-                  </tr>
+                  <SkeletonTableRows rows={5} cols={6} />
                 ) : approvals.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="apr-empty">
@@ -509,11 +525,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
               </thead>
               <tbody>
                 {isLoadingLogs ? (
-                  <tr>
-                    <td colSpan={7} className="apr-empty">
-                      <LoadingState message="Đang tải nhật ký gửi email..." />
-                    </td>
-                  </tr>
+                  <SkeletonTableRows rows={5} cols={7} />
                 ) : emailLogs.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="apr-empty">

@@ -1,7 +1,7 @@
 // src/components/web/quotes/QuotesContent.tsx
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { Button, LoadingState, Modal, PageShell } from '../../common';
+import { Button, LoadingState, Modal, PageShell, SkeletonTableRows } from '../../common';
 import type { QuotationItem, QuoteHistoryEntry } from '../../../services/quoteService';
 import type { CustomerItem } from '../../../services/customerService';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
@@ -109,6 +109,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
           { label: 'Chờ khách phản hồi', value: `${sentCount} đã gửi`, accent: 'amber' },
           { label: 'Đã chốt / Lập HĐ', value: `${convertedCount} thành công`, accent: 'green' },
         ]}
+        isLoadingKpis={isLoading && quotes.length === 0}
         searchValue={search}
         onSearchChange={onChangeSearch}
         searchPlaceholder="Tìm kiếm theo mã báo giá, khách hàng..."
@@ -134,11 +135,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
             </thead>
             <tbody>
               {isLoading ? (
-                <tr>
-                  <td colSpan={6}>
-                    <LoadingState message="Đang tải danh sách báo giá..." />
-                  </td>
-                </tr>
+                <SkeletonTableRows rows={5} cols={6} />
               ) : filteredQuotes.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="qt-empty-cell">

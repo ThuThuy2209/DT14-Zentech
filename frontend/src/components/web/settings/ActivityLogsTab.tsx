@@ -1,7 +1,7 @@
 // src/components/web/settings/ActivityLogsTab.tsx
 import React from 'react';
 import { History, RefreshCw } from 'lucide-react';
-import { Button, LoadingState, Modal } from '../../common';
+import { Button, Modal, SkeletonTableRows } from '../../common';
 import type { ActivityLogItem } from '../../../services/activityLogService';
 import { formatVnDateTime } from '../../../utils/dateVn';
 import './ActivityLogsTab.css';
@@ -126,23 +126,27 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
       {errorMessage && <div className="logs-error">{errorMessage}</div>}
 
       <div className="logs-table-wrap">
-        {isLoading ? (
-          <LoadingState message="Đang tải nhật ký hoạt động..." />
-        ) : logs.length === 0 ? (
-          <div className="logs-empty">Chưa có bản ghi nhật ký phù hợp bộ lọc.</div>
-        ) : (
-          <table className="logs-table">
-            <thead>
+        <table className="logs-table">
+          <thead>
+            <tr>
+              <th>Hành động</th>
+              <th>Đối tượng</th>
+              <th>Mô tả</th>
+              <th>Người thực hiện</th>
+              <th>Thời gian</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <SkeletonTableRows rows={6} cols={5} />
+            ) : logs.length === 0 ? (
               <tr>
-                <th>Hành động</th>
-                <th>Đối tượng</th>
-                <th>Mô tả</th>
-                <th>Người thực hiện</th>
-                <th>Thời gian</th>
+                <td colSpan={5} className="logs-empty">
+                  Chưa có bản ghi nhật ký phù hợp bộ lọc.
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {logs.map((log) => (
+            ) : (
+              logs.map((log) => (
                 <tr key={log.id} onClick={() => onSelectLog(log.id)}>
                   <td>
                     <span className="logs-badge">{log.action}</span>
@@ -154,10 +158,10 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
                   <td>{log.user?.fullName || log.user?.username || 'Hệ thống'}</td>
                   <td className="logs-time">{formatTime(log.createdAt)}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
       <div className="logs-pagination">

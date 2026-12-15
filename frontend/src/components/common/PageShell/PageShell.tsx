@@ -2,6 +2,7 @@
 import React from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { Button } from '../Button/Button';
+import { Skeleton } from '../Skeleton/Skeleton';
 import './PageShell.css';
 
 export interface PageKpiItem {
@@ -22,6 +23,7 @@ interface PageShellProps {
   onBackToDashboard?: () => void;
   primaryAction?: React.ReactNode;
   kpis?: PageKpiItem[];
+  isLoadingKpis?: boolean;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
@@ -38,6 +40,7 @@ export const PageShell: React.FC<PageShellProps> = ({
   onBackToDashboard,
   primaryAction,
   kpis = [],
+  isLoadingKpis = false,
   searchValue = '',
   onSearchChange,
   searchPlaceholder = 'Tìm kiếm...',
@@ -78,7 +81,9 @@ export const PageShell: React.FC<PageShellProps> = ({
               className={`page-shell-kpi-card page-shell-kpi-card--${kpi.accent || 'blue'}`}
             >
               <div className="page-shell-kpi-label">{kpi.label}</div>
-              <div className="page-shell-kpi-value">{kpi.value}</div>
+              <div className="page-shell-kpi-value">
+                {isLoadingKpis ? <Skeleton width="62%" height={24} /> : kpi.value}
+              </div>
             </div>
           ))}
         </div>

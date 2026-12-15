@@ -8,7 +8,13 @@ import type {
   CreateBankAccountPayload,
 } from '../../../services/financeService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
-import { Button, LoadingState, Modal } from '../../common';
+import {
+  Button,
+  LoadingState,
+  Modal,
+  SkeletonCardList,
+  SkeletonTableRows,
+} from '../../common';
 import './BankTab.css';
 
 interface BankTabProps {
@@ -77,7 +83,7 @@ export const BankTab: React.FC<BankTabProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {isLoading ? (
             <div className="col-span-1 lg:col-span-2">
-              <LoadingState variant="card" message="Đang tải dữ liệu tài khoản ngân hàng..." />
+              <SkeletonCardList count={2} cols={2} />
             </div>
           ) : bankAccounts.length === 0 ? (
             <div className="p-6 bg-white rounded-lg border border-slate-200 col-span-1 lg:col-span-2 text-center space-y-3">
@@ -200,7 +206,9 @@ export const BankTab: React.FC<BankTabProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {transactions.length === 0 ? (
+                {isLoading ? (
+                  <SkeletonTableRows rows={5} cols={5} />
+                ) : transactions.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
                       Chưa có giao dịch sao kê nào. Tải lên sao kê để hệ thống tự động đối chiếu.
@@ -252,7 +260,11 @@ export const BankTab: React.FC<BankTabProps> = ({
             <span className="text-xs font-bold text-slate-500">{bankStatements.length} đợt</span>
           </div>
           <div className="divide-y divide-slate-100">
-            {bankStatements.length === 0 ? (
+            {isLoading && bankStatements.length === 0 ? (
+              <div className="p-4">
+                <SkeletonCardList count={2} />
+              </div>
+            ) : bankStatements.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-400">
                 Chưa có tệp sao kê nào được tải lên.
               </div>

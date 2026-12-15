@@ -8,7 +8,7 @@ import type { SalesInvoiceFormState } from '../../../pages/invoices/invoices.typ
 import { SalesInvoiceStatus } from '../../../constants/status.constant';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
-import { Button, LoadingState, Modal } from '../../common';
+import { Button, LoadingState, Modal, SkeletonTableRows } from '../../common';
 import './SalesInvoicesTab.css';
 
 export interface SalesInvoicesTabProps {
@@ -155,11 +155,7 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
             </thead>
             <tbody className="si-tbody">
               {isLoading ? (
-                <tr>
-                  <td colSpan={7}>
-                    <LoadingState message="Đang tải danh sách hóa đơn bán ra..." />
-                  </td>
-                </tr>
+                <SkeletonTableRows rows={5} cols={7} />
               ) : salesInvoices.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="si-empty">

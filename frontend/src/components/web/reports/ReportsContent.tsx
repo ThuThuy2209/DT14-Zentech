@@ -20,7 +20,12 @@ import type {
 } from '../../../pages/reports/reports.types';
 import { formatVND } from '../../../utils/format';
 import { formatVnDate } from '../../../utils/dateVn';
-import { Button, LoadingState } from '../../common';
+import {
+  Button,
+  SkeletonCardList,
+  SkeletonKpiGrid,
+  SkeletonTableRows,
+} from '../../common';
 import { ReportsCharts } from './ReportsCharts';
 import './ReportsContent.css';
 
@@ -262,6 +267,9 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
       {/* TAB 1: OVERVIEW */}
       {activeTab === 'OVERVIEW' && (
         <>
+          {isLoading && !overview ? (
+            <SkeletonKpiGrid count={4} />
+          ) : (
           <div className="rep-kpi-grid">
             <div className="rep-kpi-card rep-kpi-card--blue">
               <div className="rep-kpi-label">Doanh thu ghi nhận</div>
@@ -305,6 +313,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
               </div>
             </div>
           </div>
+          )}
 
           <ReportsCharts activeTab="OVERVIEW" data={data} isLoading={isLoading} />
 
@@ -317,7 +326,9 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             </div>
 
             {isLoading && !overview ? (
-              <LoadingState message="Đang tổng hợp số liệu báo cáo..." />
+              <div className="p-4">
+                <SkeletonCardList count={2} cols={2} />
+              </div>
             ) : (
               <div className="rep-overview-grid">
                 <div className="rep-stat-panel">
@@ -390,9 +401,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             </span>
           </div>
 
-          {isLoading ? (
-            <LoadingState message="Đang tải báo cáo hóa đơn..." />
-          ) : !invoices?.hasData ? (
+          {!isLoading && !invoices?.hasData ? (
             <div className="rep-empty">Không có hóa đơn nào trong khoảng thời gian đã chọn.</div>
           ) : (
             <div className="rep-table-wrap">
@@ -408,7 +417,11 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                   </tr>
                 </thead>
                 <tbody className="rep-tbody">
-                  {invoices.salesInvoices.map((inv) => (
+                  {isLoading ? (
+                    <SkeletonTableRows rows={5} cols={6} />
+                  ) : (
+                    <>
+                      {invoices?.salesInvoices.map((inv) => (
                     <tr key={`sale-${inv.id}`}>
                       <td>
                         <span className="rep-badge rep-badge--blue">Bán ra</span>
@@ -426,30 +439,32 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                       </td>
                     </tr>
                   ))}
-                  {invoices.purchaseInvoices.map((inv) => (
-                    <tr key={`pur-${inv.id}`}>
-                      <td>
-                        <span className="rep-badge rep-badge--amber">Mua vào</span>
-                      </td>
-                      <td className="font-bold whitespace-nowrap">{inv.invoiceNumber}</td>
-                      <td>{inv.supplierName}</td>
-                      <td className="whitespace-nowrap">{formatVnDate(inv.invoiceDate)}</td>
-                      <td className="rep-text-right font-bold">
-                        {formatVND(Number(inv.totalAmount))}
-                      </td>
-                      <td className="rep-text-center">
-                        <span
-                          className={`rep-badge ${
-                            inv.duplicateStatus === 'DUPLICATE' || inv.buyerTaxStatus === 'MISMATCHED'
-                              ? 'rep-badge--rose'
-                              : 'rep-badge--green'
-                          }`}
-                        >
-                          {getStatusLabel(inv.paymentStatus)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                      {invoices?.purchaseInvoices.map((inv) => (
+                        <tr key={`pur-${inv.id}`}>
+                          <td>
+                            <span className="rep-badge rep-badge--amber">Mua vào</span>
+                          </td>
+                          <td className="font-bold whitespace-nowrap">{inv.invoiceNumber}</td>
+                          <td>{inv.supplierName}</td>
+                          <td className="whitespace-nowrap">{formatVnDate(inv.invoiceDate)}</td>
+                          <td className="rep-text-right font-bold">
+                            {formatVND(Number(inv.totalAmount))}
+                          </td>
+                          <td className="rep-text-center">
+                            <span
+                              className={`rep-badge ${
+                                inv.duplicateStatus === 'DUPLICATE' || inv.buyerTaxStatus === 'MISMATCHED'
+                                  ? 'rep-badge--rose'
+                                  : 'rep-badge--green'
+                              }`}
+                            >
+                              {getStatusLabel(inv.paymentStatus)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -470,9 +485,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             </span>
           </div>
 
-          {isLoading ? (
-            <LoadingState message="Đang tải báo cáo công nợ..." />
-          ) : !receivables?.hasData ? (
+          {!isLoading && !receivables?.hasData ? (
             <div className="rep-empty">Không có dữ liệu công nợ trong khoảng thời gian đã chọn.</div>
           ) : (
             <div className="rep-table-wrap">
@@ -489,7 +502,10 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                   </tr>
                 </thead>
                 <tbody className="rep-tbody">
-                  {receivables.items.map((row) => (
+                  {isLoading ? (
+                    <SkeletonTableRows rows={5} cols={7} />
+                  ) : (
+                    receivables?.items.map((row) => (
                     <tr key={row.id}>
                       <td className="font-bold whitespace-nowrap">
                         {row.invoiceNumber}
@@ -516,7 +532,8 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                         </span>
                       </td>
                     </tr>
-                  ))}
+                  ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -537,9 +554,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             </span>
           </div>
 
-          {isLoading ? (
-            <LoadingState message="Đang tải báo cáo hợp đồng..." />
-          ) : !contracts?.hasData ? (
+          {!isLoading && !contracts?.hasData ? (
             <div className="rep-empty">Không có hợp đồng nào trong khoảng thời gian đã chọn.</div>
           ) : (
             <div className="rep-table-wrap">
@@ -555,18 +570,22 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                   </tr>
                 </thead>
                 <tbody className="rep-tbody">
-                  {contracts.items.map((c) => (
-                    <tr key={c.id}>
-                      <td className="font-bold whitespace-nowrap">{c.contractCode}</td>
-                      <td>{c.contractName}</td>
-                      <td>{c.customer?.customerName || '—'}</td>
-                      <td className="rep-text-right font-bold">{formatVND(c.contractValue)}</td>
-                      <td className="rep-text-center whitespace-nowrap">{c.acceptanceCount} biên bản</td>
-                      <td className="rep-text-center">
-                        <span className="rep-badge rep-badge--blue">{getStatusLabel(c.status)}</span>
-                      </td>
-                    </tr>
-                  ))}
+                  {isLoading ? (
+                    <SkeletonTableRows rows={5} cols={6} />
+                  ) : (
+                    contracts?.items.map((c) => (
+                      <tr key={c.id}>
+                        <td className="font-bold whitespace-nowrap">{c.contractCode}</td>
+                        <td>{c.contractName}</td>
+                        <td>{c.customer?.customerName || '—'}</td>
+                        <td className="rep-text-right font-bold">{formatVND(c.contractValue)}</td>
+                        <td className="rep-text-center whitespace-nowrap">{c.acceptanceCount} biên bản</td>
+                        <td className="rep-text-center">
+                          <span className="rep-badge rep-badge--blue">{getStatusLabel(c.status)}</span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -586,9 +605,7 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             <span className="rep-period-chip">Kỳ: {legal?.periodLabel || 'Toàn thời gian'}</span>
           </div>
 
-          {isLoading ? (
-            <LoadingState message="Đang tải báo cáo nghĩa vụ pháp lý..." />
-          ) : !legal?.hasData ? (
+          {!isLoading && !legal?.hasData ? (
             <div className="rep-empty">
               Không có kỳ nghĩa vụ pháp lý nào trong khoảng thời gian đã chọn.
             </div>
@@ -605,27 +622,31 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                   </tr>
                 </thead>
                 <tbody className="rep-tbody">
-                  {legal.items.map((p) => (
-                    <tr key={p.id}>
-                      <td className="font-bold">{p.obligationName}</td>
-                      <td className="whitespace-nowrap">{p.periodName}</td>
-                      <td className="whitespace-nowrap">{formatVnDate(p.dueDate)}</td>
-                      <td>{p.evidenceDocument?.documentName || 'Chưa đính kèm'}</td>
-                      <td className="rep-text-center">
-                        <span
-                          className={`rep-badge ${
-                            p.computedStatus === 'OVERDUE'
-                              ? 'rep-badge--rose'
-                              : p.computedStatus === 'COMPLETED'
-                                ? 'rep-badge--green'
-                                : 'rep-badge--amber'
-                          }`}
-                        >
-                          {getStatusLabel(p.computedStatus)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {isLoading ? (
+                    <SkeletonTableRows rows={5} cols={5} />
+                  ) : (
+                    legal?.items.map((p) => (
+                      <tr key={p.id}>
+                        <td className="font-bold">{p.obligationName}</td>
+                        <td className="whitespace-nowrap">{p.periodName}</td>
+                        <td className="whitespace-nowrap">{formatVnDate(p.dueDate)}</td>
+                        <td>{p.evidenceDocument?.documentName || 'Chưa đính kèm'}</td>
+                        <td className="rep-text-center">
+                          <span
+                            className={`rep-badge ${
+                              p.computedStatus === 'OVERDUE'
+                                ? 'rep-badge--rose'
+                                : p.computedStatus === 'COMPLETED'
+                                  ? 'rep-badge--green'
+                                  : 'rep-badge--amber'
+                            }`}
+                          >
+                            {getStatusLabel(p.computedStatus)}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

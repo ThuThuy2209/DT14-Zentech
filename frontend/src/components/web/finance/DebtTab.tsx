@@ -19,6 +19,7 @@ import type {
   DebtTabType,
 } from '../../../pages/finance/finance.types';
 import type { ReceivableSummary } from '../../../services/receivableService';
+import { SkeletonTableRows } from '../../common';
 import './DebtTab.css';
 
 interface DebtTabProps {
@@ -157,7 +158,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               </tr>
             </thead>
             <tbody className="debt-tbody">
-              {debts.length === 0 ? (
+              {isLoading ? (
+                <SkeletonTableRows rows={5} cols={6} />
+              ) : debts.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center text-slate-400 py-8">
                     Không có khoản công nợ nào phù hợp với bộ lọc hiện tại.

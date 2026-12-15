@@ -13,7 +13,7 @@ import {
   ScanLine,
   AlertCircle,
 } from 'lucide-react';
-import { LoadingState } from '../../common';
+import { SkeletonSplitView } from '../../common';
 import type {
   PurchaseInvoiceItem,
   UpdatePurchaseInvoicePayload,
@@ -304,9 +304,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
 
       {/* 3. SPLIT-VIEW */}
       {isLoading ? (
-        <div className="inv-empty-state">
-          <LoadingState message="Đang tải dữ liệu hóa đơn..." />
-        </div>
+        <SkeletonSplitView />
       ) : totalInvoices > 0 && currentInvoice ? (
         <div className="inv-split-grid">
           <div className="inv-viewer-card">

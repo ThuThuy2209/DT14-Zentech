@@ -1,7 +1,7 @@
 // src/components/web/services/ServicesContent.tsx
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { Button, LoadingState, Modal, PageShell } from '../../common';
+import { Button, Modal, PageShell, SkeletonTableRows } from '../../common';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
 import { formatVND } from '../../../utils/format';
 import './ServicesContent.css';
@@ -79,6 +79,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
           { label: 'Đang kinh doanh', value: `${activeCount} dịch vụ`, accent: 'green' },
           { label: 'Đã dùng trong báo giá', value: `${usedInQuotes} lượt`, accent: 'amber' },
         ]}
+        isLoadingKpis={isLoading && services.length === 0}
         searchValue={search}
         onSearchChange={onChangeSearch}
         searchPlaceholder="Tìm kiếm trong dịch vụ & đơn giá..."
@@ -104,11 +105,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
             </thead>
             <tbody>
               {isLoading ? (
-                <tr>
-                  <td colSpan={6}>
-                    <LoadingState message="Đang tải danh mục dịch vụ..." />
-                  </td>
-                </tr>
+                <SkeletonTableRows rows={5} cols={6} />
               ) : services.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="svc-empty-cell">

@@ -962,6 +962,15 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         mainTab={mainTab}
         onChangeTab={setMainTab}
         onNavigate={onNavigate}
+        isLoading={
+          mainTab === 'expenses'
+            ? isLoadingExpenses
+            : mainTab === 'bank'
+              ? isLoadingBank
+              : mainTab === 'reconcile'
+                ? isLoadingReconcile
+                : isLoadingDebts
+        }
         expenseStats={expenseStats}
         expensesCount={expenses.length}
         receivableSummary={receivableSummary}

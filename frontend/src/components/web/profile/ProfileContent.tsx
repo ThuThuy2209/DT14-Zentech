@@ -11,7 +11,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { LoadingState, UserAvatar } from '../../common';
+import { SkeletonProfile, UserAvatar } from '../../common';
 import './ProfileContent.css';
 
 interface ProfileContentProps {
@@ -80,9 +80,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
   if (isInitialLoading) {
     return (
       <div className="profile-page">
-        <div className="profile-card">
-          <LoadingState message="Đang tải hồ sơ doanh nghiệp..." />
-        </div>
+        <SkeletonProfile />
       </div>
     );
   }

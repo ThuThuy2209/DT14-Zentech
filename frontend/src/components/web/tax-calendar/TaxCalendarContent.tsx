@@ -42,7 +42,7 @@ import {
   TaxDeclarationPreviewModal,
   type TaxPreviewTab,
 } from './TaxDeclarationPreviewModal';
-import { Button, LoadingState } from '../../common';
+import { Button, SkeletonCardList, SkeletonTableRows } from '../../common';
 import { ApprovalStatus } from '../../../constants/status.constant';
 import type {
   TaxDeclarationCalculationResult,
@@ -747,9 +747,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               </div>
             )}
 
-            {taxLoading && !taxCalculation ? (
-              <LoadingState message="Đang tính toán số liệu tờ khai thuế GTGT..." />
-            ) : (
             <div className="tax-table-wrap">
               <table className="tax-table">
                 <thead>
@@ -761,7 +758,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
+                  {taxLoading && !taxCalculation ? (
+                    <SkeletonTableRows rows={5} cols={4} />
+                  ) : (
+                    <>
+                      <tr>
                     <td className="tax-code-cell">[22]</td>
                     <td className="tax-cell-title">Thuế GTGT còn được khấu trừ kỳ trước chuyển sang</td>
                     <td className="tax-text-center">
@@ -833,10 +834,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                     </td>
                     <td className="tax-total-amount">{formatVND(ind?.item40_taxPayable)}</td>
                   </tr>
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
-            )}
 
             <div className="tax-drafts-section">
               <div className="tax-drafts-header">
@@ -891,7 +893,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 </div>
               )}
 
-              {taxDrafts.length === 0 ? (
+              {taxLoading && taxDrafts.length === 0 ? (
+                <SkeletonCardList count={2} cols={2} />
+              ) : taxDrafts.length === 0 ? (
                 <p className="tax-drafts-empty">Chưa có bản nháp nào được lưu cho năm {viewYear}.</p>
               ) : (
                 <div className="tax-drafts-grid">

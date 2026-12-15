@@ -105,6 +105,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   const [activeTab, setActiveTab] = useState<string>('tat_ca');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [contracts, setContracts] = useState<ContractItem[]>([]);
+  const [isLoadingContracts, setIsLoadingContracts] = useState<boolean>(false);
   const [selectedContractForSign, setSelectedContractForSign] = useState<ContractItem | null>(null);
   const [selectedContractForEdit, setSelectedContractForEdit] = useState<ContractItem | null>(null);
   const [editForm, setEditForm] = useState<ContractEditForm>({
@@ -174,6 +175,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   }, [customerSearch, customerStatusFilter, customerPage]);
 
   const fetchContractList = useCallback(async () => {
+    setIsLoadingContracts(true);
     try {
       const res = await getContracts({ page: 1, limit: 50 });
       if (res.success && res.data) {
@@ -213,6 +215,8 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       }
     } catch {
       setContracts([]);
+    } finally {
+      setIsLoadingContracts(false);
     }
   }, []);
 
@@ -666,6 +670,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       onOpenDeleteCustomer={setDeletingCustomer}
       onOpenCreateContract={handleOpenCreateContract}
       contracts={contracts}
+      isLoadingContracts={isLoadingContracts}
       filteredContracts={filteredContracts}
       acceptances={acceptances}
       isLoadingAcceptances={isLoadingAcceptances}

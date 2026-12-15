@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import type { ReportsBundle, ReportTabKey } from '../../../pages/reports/reports.types';
 import { formatCompactVND, formatVND } from '../../../utils/format';
+import { SkeletonChartGrid } from '../../common';
 import './ReportsCharts.css';
 
 interface ReportsChartsProps {
@@ -82,9 +83,12 @@ const CountTooltip: React.FC<{
 };
 
 export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, isLoading }) => {
+  if (isLoading) {
+    return <SkeletonChartGrid count={2} />;
+  }
+
   if (activeTab === 'OVERVIEW') {
     const overview = data.overview;
-    if (isLoading && !overview) return null;
     if (!overview) return null;
 
     const financialData = [
