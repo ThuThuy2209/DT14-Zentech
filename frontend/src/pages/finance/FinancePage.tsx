@@ -79,7 +79,7 @@ function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
     invoiceNumber: item.invoiceNumber,
     recipientEmail: item.customer?.email || 'ketoan@doitac.example',
     avatarText: buildInitials(companyName),
-    avatarBg: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-blue-100 text-blue-700',
+    avatarBg: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-[#d1ecdc] text-[#145a32]',
     companyName,
     taxId: item.customer?.taxCode || '—',
     city: item.customer?.address || item.customer?.phone || '—',
@@ -151,7 +151,7 @@ function mapReceivableToReconcile(item: ReceivableItem): ReconcileRecord {
       ? 'bg-rose-100 text-rose-700'
       : status === 'fully_paid'
         ? 'bg-emerald-100 text-emerald-700'
-        : 'bg-blue-100 text-blue-700',
+        : 'bg-[#d1ecdc] text-[#145a32]',
     companyName,
     taxId: item.customer?.taxCode || '—',
     contractCode: item.contract?.contractCode || item.invoiceNumber,
@@ -774,6 +774,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         onNavigate={onNavigate}
         expenseStats={expenseStats}
         expensesCount={expenses.length}
+        receivableSummary={receivableSummary}
         apiNotice={apiNotice}
         onDismissNotice={() => setApiNotice(null)}
         onOpenCreateExpense={() => setIsExpenseModalOpen(true)}

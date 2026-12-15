@@ -28,7 +28,7 @@
   width: 36px;
   height: 36px;
   border-radius: 6px;
-  background-color: #1d4ed8;
+  background-color: #145a32;
   color: #ffffff;
   font-weight: 800;
   font-size: 14px;
@@ -40,7 +40,7 @@
 .inv-doc-brand-text {
   margin: 0;
   font-weight: 700;
-  color: #1e40af;
+  color: #12512d;
   font-size: 12px;
   line-height: 1.25;
 }
@@ -63,7 +63,7 @@
 
 .inv-doc-serial-num {
   font-weight: 700;
-  color: #1d4ed8;
+  color: #145a32;
 }
 
 .inv-doc-title-box {
@@ -209,7 +209,7 @@
   display: flex;
   justify-content: space-between;
   font-weight: 700;
-  color: #1d4ed8;
+  color: #145a32;
   font-size: 14px;
   border-top: 1px solid #e2e8f0;
   padding-top: 8px;

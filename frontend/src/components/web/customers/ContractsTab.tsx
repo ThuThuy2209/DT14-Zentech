@@ -227,7 +227,7 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
                   <td className="ct-milestone-cell">
                     <div className="ct-milestone-head">
                       <span className="font-semibold text-slate-800">{c.milestone.name}</span>
-                      <span className="font-bold text-blue-600">{c.milestone.percent}%</span>
+                      <span className="font-bold text-[#197a42]">{c.milestone.percent}%</span>
                     </div>
                     <div className="ct-progress-track">
                       <div

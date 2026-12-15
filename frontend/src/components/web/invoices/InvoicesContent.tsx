@@ -335,7 +335,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
       {/* 3. SPLIT-VIEW */}
       {isLoading ? (
         <div className="inv-empty-state">
-          <RefreshCw className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-3" />
+          <RefreshCw className="w-8 h-8 text-[#197a42] animate-spin mx-auto mb-3" />
           <p className="text-sm font-semibold text-slate-700">Đang tải dữ liệu hóa đơn...</p>
         </div>
       ) : totalInvoices > 0 && currentInvoice ? (

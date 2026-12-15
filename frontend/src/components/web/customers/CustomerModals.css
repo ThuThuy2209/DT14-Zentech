@@ -64,12 +64,12 @@
 }
 
 .cm-icon-box--blue-soft {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .cm-icon-box--blue-solid {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
@@ -154,8 +154,8 @@
 }
 
 .cm-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+  border-color: #229954;
+  box-shadow: 0 0 0 2px rgba(34, 153, 84, 0.2);
 }
 
 .cm-input--bold {
@@ -222,7 +222,7 @@
   margin: 2px 0 0;
   font-size: 16px;
   font-weight: 800;
-  color: #2563eb;
+  color: #197a42;
 }
 
 .cm-summary-sub {
@@ -369,14 +369,14 @@
 
 .cm-btn--primary {
   padding: 8px 20px;
-  background-color: #2563eb;
+  background-color: #197a42;
   border: none;
   color: #ffffff;
   font-weight: 700;
 }
 
 .cm-btn--primary:hover:not(:disabled) {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .cm-btn--danger {

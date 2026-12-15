@@ -112,7 +112,7 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
                 <tr>
                   <td colSpan={7} className="clt-empty-cell">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
+                      <RefreshCw className="w-6 h-6 animate-spin text-[#197a42]" />
                       <p className="text-xs font-medium">Đang tải danh sách khách hàng...</p>
                     </div>
                   </td>
@@ -167,7 +167,7 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
                     </td>
                     <td className="clt-td-center">
                       <div className="clt-tx-pill">
-                        <span className="font-semibold text-blue-600">{c._count?.contracts ?? 0} HĐ</span>
+                        <span className="font-semibold text-[#197a42]">{c._count?.contracts ?? 0} HĐ</span>
                         <span className="text-slate-300">•</span>
                         <span className="font-semibold text-emerald-600">
                           {c._count?.salesInvoices ?? 0} HĐơn

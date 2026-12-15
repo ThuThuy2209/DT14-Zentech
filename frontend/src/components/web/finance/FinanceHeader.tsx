@@ -9,6 +9,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { ExpenseStatistics } from '../../../services/financeService';
+import type { ReceivableSummary } from '../../../services/receivableService';
 import type { ApiNoticeState, MainTabType } from '../../../pages/finance/finance.types';
 import './FinanceHeader.css';
 
@@ -18,6 +19,7 @@ interface FinanceHeaderProps {
   onNavigate?: (tab: string) => void;
   expenseStats: ExpenseStatistics | null;
   expensesCount: number;
+  receivableSummary?: ReceivableSummary | null;
   apiNotice: ApiNoticeState | null;
   onDismissNotice: () => void;
   onOpenCreateExpense: () => void;
@@ -57,6 +59,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
   onNavigate,
   expenseStats,
   expensesCount,
+  receivableSummary = null,
   apiNotice,
   onDismissNotice,
   onOpenCreateExpense,
@@ -102,7 +105,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenCreateExpense}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] text-white rounded-md text-xs font-bold shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>Tạo phiếu chi mới</span>
@@ -114,7 +117,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenUploadModal}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] text-white rounded-md text-xs font-bold shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>Tải file sao kê (.xlsx/.csv)</span>
@@ -125,7 +128,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenUploadModal}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md text-xs font-bold shadow-sm shadow-blue-500/20 transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] text-white rounded-md text-xs font-bold shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Nhập sao kê mới</span>
@@ -164,38 +167,42 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
       {/* 2. Hàng 3 Thẻ chỉ số riêng theo từng màn hình */}
       {mainTab === 'expenses' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-blue-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Tổng chi phí ghi sổ</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Tổng chi phí ghi sổ</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
               {formatVND(expenseStats?.totalAmount || 0)}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-emerald-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Đã thanh toán</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Đã thanh toán</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
               {formatVND(expenseStats?.paidAmount || 0)}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-amber-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Số phiếu chi</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Số phiếu chi</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
               {expensesCount} phiếu chi
             </p>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-blue-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Tổng công nợ phải thu</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">45.000.000 đ</p>
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Tổng công nợ phải thu</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
+              {formatVND(receivableSummary?.totalOutstanding || 0)}
+            </p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-rose-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Quá hạn &gt; 30 ngày</p>
-            <p className="text-2xl font-extrabold text-rose-600 mt-1.5">18.000.000 đ</p>
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Công nợ quá hạn</p>
+            <p className="text-2xl font-extrabold text-rose-700 mt-1.5">
+              {formatVND(receivableSummary?.totalOverdue || 0)}
+            </p>
           </div>
-          <div className="bg-white p-4 rounded-lg border border-slate-200 border-t-[3px] border-t-emerald-600 shadow-sm">
-            <p className="text-xs font-semibold text-slate-500">Chi phí đã ghi sổ</p>
-            <p className="text-2xl font-extrabold text-slate-900 mt-1.5">
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Chi phí đã ghi sổ</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
               {formatVND(expenseStats?.totalAmount || 0)}
             </p>
           </div>

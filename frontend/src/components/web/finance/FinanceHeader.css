@@ -1,10 +1,14 @@
 /* src/components/finance/FinanceHeader.css */
-.finance-header-card {
-  transition: box-shadow 0.2s ease, transform 0.2s ease;
+.finance-header-card,
+.finance-kpi-card {
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.finance-header-card:hover {
-  box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.08);
+.finance-header-card:hover,
+.finance-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.18), 0 8px 20px -6px rgba(20, 90, 50, 0.14);
 }
 
 .finance-tab-bar {

@@ -133,8 +133,8 @@
 }
 
 .inv-ext-tag--blue {
-  color: #2563eb;
-  background-color: #eff6ff;
+  color: #197a42;
+  background-color: #e8f5ee;
 }
 
 .inv-ext-tag--purple {
@@ -175,18 +175,18 @@
 }
 
 .inv-ext-box--total {
-  border: 2px solid #bfdbfe;
-  background-color: #eff6ff;
+  border: 2px solid #bce3cc;
+  background-color: #e8f5ee;
   font-size: 14px;
   font-weight: 800;
-  color: #1d4ed8;
+  color: #145a32;
 }
 
 .inv-ext-vat-sub {
   display: block;
   font-size: 9px;
   font-weight: 400;
-  color: #3b82f6;
+  color: #229954;
   margin-top: 2px;
 }
 
@@ -208,7 +208,7 @@
 }
 
 .inv-ext-select:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .inv-ext-footnote {
@@ -263,11 +263,11 @@
 .inv-ext-btn--accept {
   flex: 1;
   border: none;
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
   font-weight: 700;
 }
 
 .inv-ext-btn--accept:hover:not(:disabled) {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }

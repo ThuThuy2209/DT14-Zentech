@@ -75,7 +75,7 @@
   background: transparent;
   font-size: 12px;
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
   cursor: pointer;
 }
 
@@ -88,7 +88,7 @@
 }
 
 .qt-action-link--muted:hover {
-  color: #2563eb;
+  color: #197a42;
   text-decoration: none;
 }
 
@@ -133,7 +133,7 @@
 }
 
 .qt-input:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .qt-form-footer {

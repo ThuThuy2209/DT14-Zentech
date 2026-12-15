@@ -120,8 +120,8 @@
 }
 
 .ct-doc-icon--blue {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .ct-doc-icon--purple {
@@ -139,7 +139,7 @@
 .ct-code {
   font-size: 12px;
   font-weight: 700;
-  color: #1d4ed8;
+  color: #145a32;
 }
 
 .ct-company {
@@ -163,9 +163,9 @@
 }
 
 .ct-pill--blue {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background-color: #e8f5ee;
+  color: #145a32;
+  border-color: #bce3cc;
 }
 
 .ct-item-desc {
@@ -219,14 +219,14 @@
 }
 
 .ct-btn--primary {
-  background-color: #2563eb;
+  background-color: #197a42;
   border: none;
   color: #ffffff;
   font-weight: 700;
 }
 
 .ct-btn--primary:hover {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .ct-btn--secondary {
@@ -285,12 +285,12 @@
 }
 
 .ct-tab-btn--active {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
 .ct-tab-btn--active:hover {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .ct-tab-count {
@@ -353,7 +353,7 @@
 }
 
 .ct-search-input:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .ct-sandbox-badge {
@@ -428,7 +428,7 @@
 .ct-code-cell {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
-  color: #1d4ed8;
+  color: #145a32;
   white-space: nowrap;
 }
 
@@ -496,7 +496,7 @@
 }
 
 .ct-progress-fill--active {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .ct-milestone-sub {
@@ -538,8 +538,8 @@
 }
 
 .ct-page-btn--active {
-  background-color: #2563eb;
-  border-color: #2563eb;
+  background-color: #197a42;
+  border-color: #197a42;
   color: #ffffff;
   font-weight: 700;
 }
@@ -618,7 +618,7 @@
 }
 
 .ct-upload-label:hover {
-  background-color: #eff6ff;
-  border-color: #93c5fd;
-  color: #1d4ed8;
+  background-color: #e8f5ee;
+  border-color: #86efac;
+  color: #145a32;
 }

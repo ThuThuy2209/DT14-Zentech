@@ -100,7 +100,7 @@
   background: transparent;
   font-size: 12px;
   font-weight: 600;
-  color: #2563eb;
+  color: #197a42;
   cursor: pointer;
 }
 
@@ -153,7 +153,7 @@
 }
 
 .svc-input:focus {
-  border-color: #2563eb;
+  border-color: #197a42;
 }
 
 .svc-form-footer {

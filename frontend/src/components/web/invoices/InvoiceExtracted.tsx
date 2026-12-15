@@ -60,7 +60,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
 
       <div className="inv-ext-meta-bar">
         <div className="inv-ext-meta-left">
-          <Sparkles className="w-3.5 h-3.5 text-purple-500" />
+          <Sparkles className="w-3.5 h-3.5 text-[#197a42]" />
           <span>AI trích xuất tự động: Độ chính xác</span>
           <span className={hasError ? 'inv-ext-accuracy--err' : 'inv-ext-accuracy--ok'}>
             {hasError ? '72.0%' : '99.4%'}

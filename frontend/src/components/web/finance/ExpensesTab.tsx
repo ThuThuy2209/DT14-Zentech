@@ -68,7 +68,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                 {isLoading ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-slate-400">
-                      <RefreshCw className="w-6 h-6 animate-spin text-blue-600 mx-auto mb-2" />
+                      <RefreshCw className="w-6 h-6 animate-spin text-[#197a42] mx-auto mb-2" />
                       <p className="text-xs">Đang tải danh sách chi phí...</p>
                     </td>
                   </tr>
@@ -86,7 +86,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                       <td className="py-3.5 px-4 font-mono font-bold text-slate-400">#{exp.id}</td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900">{exp.category}</td>
                       <td className="py-3.5 px-4 text-slate-600">{exp.description || '—'}</td>
-                      <td className="py-3.5 px-4 text-right font-extrabold text-blue-700 text-sm">
+                      <td className="py-3.5 px-4 text-right font-extrabold text-[#145a32] text-sm">
                         {formatVND(exp.amount)}
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono text-slate-500">
@@ -127,7 +127,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
           <div className="bg-white rounded-lg max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-md bg-[#e8f5ee] text-[#197a42] flex items-center justify-center">
                   <Receipt className="w-4 h-4" />
                 </div>
                 <div>
@@ -148,7 +148,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                 <select
                   value={expenseForm.category}
                   onChange={(e) => onChangeExpenseForm({ ...expenseForm, category: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-[#197a42]/20 focus:border-[#197a42]"
                 >
                   <option value="Chi phí dịch vụ mua ngoài (TK 6427)">Chi phí dịch vụ mua ngoài (TK 6427)</option>
                   <option value="Chi phí công cụ dụng cụ (TK 6423)">Chi phí công cụ dụng cụ (TK 6423)</option>
@@ -165,7 +165,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                   placeholder="Ví dụ: Thanh toán chi phí máy chủ AWS tháng 11/2026"
                   value={expenseForm.description}
                   onChange={(e) => onChangeExpenseForm({ ...expenseForm, description: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#197a42]/20 focus:border-[#197a42]"
                 />
               </div>
 
@@ -180,7 +180,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                     placeholder="0"
                     value={expenseForm.amount || ''}
                     onChange={(e) => onChangeExpenseForm({ ...expenseForm, amount: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#197a42]/20 focus:border-[#197a42]"
                   />
                 </div>
                 <div>
@@ -190,7 +190,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                     required
                     value={expenseForm.expenseDate}
                     onChange={(e) => onChangeExpenseForm({ ...expenseForm, expenseDate: e.target.value })}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-[#197a42]/20 focus:border-[#197a42]"
                   />
                 </div>
               </div>
@@ -200,7 +200,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                 <select
                   value={expenseForm.status}
                   onChange={(e) => onChangeExpenseForm({ ...expenseForm, status: e.target.value as 'PAID' | 'UNPAID' })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-slate-900 font-semibold focus:outline-none focus:ring-2 focus:ring-[#197a42]/20 focus:border-[#197a42]"
                 >
                   <option value="PAID">Đã thanh toán (PAID)</option>
                   <option value="UNPAID">Chưa thanh toán (UNPAID)</option>
@@ -218,7 +218,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-md shadow-sm shadow-blue-500/20 transition-all flex items-center gap-1.5"
+                  className="px-5 py-2 bg-[#197a42] hover:bg-[#145a32] text-white text-xs font-bold rounded-md shadow-sm shadow-[#197a42]/20 transition-all flex items-center gap-1.5"
                 >
                   {isSubmitting && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isSubmitting ? 'Đang lưu...' : 'Ghi nhận chi phí'}</span>

@@ -61,7 +61,7 @@
 }
 
 .clt-search-input:focus {
-  border-color: #3b82f6;
+  border-color: #229954;
 }
 
 .clt-filter-group {
@@ -90,12 +90,12 @@
 }
 
 .clt-filter-btn--active {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
 .clt-filter-btn--active:hover {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .clt-toolbar-right {
@@ -131,14 +131,14 @@
 }
 
 .clt-btn--primary {
-  background-color: #2563eb;
+  background-color: #197a42;
   border: none;
   color: #ffffff;
   font-weight: 700;
 }
 
 .clt-btn--primary:hover:not(:disabled) {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .clt-table-card {
@@ -219,8 +219,8 @@
   width: 32px;
   height: 32px;
   border-radius: 6px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -329,8 +329,8 @@
 }
 
 .clt-icon-btn--edit:hover {
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
 }
 
 .clt-icon-btn--del:hover {
@@ -375,11 +375,11 @@
 }
 
 .clt-page-btn--active {
-  background-color: #2563eb;
-  border-color: #2563eb;
+  background-color: #197a42;
+  border-color: #197a42;
   color: #ffffff;
 }
 
 .clt-page-btn--active:hover:not(:disabled) {
-  background-color: #2563eb;
+  background-color: #197a42;
 }

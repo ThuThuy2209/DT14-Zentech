@@ -169,10 +169,10 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
           </div>
 
           {autoMatchSuggestions.length > 0 && (
-            <div className="mt-3 p-4 bg-blue-50/70 border border-blue-200 rounded-md space-y-2.5">
+            <div className="mt-3 p-4 bg-[#e8f5ee]/70 border border-[#bce3cc] rounded-md space-y-2.5">
               <div className="flex items-center gap-2 text-xs">
-                <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                <span className="font-bold text-blue-900">
+                <Sparkles className="w-4 h-4 text-[#197a42] shrink-0" />
+                <span className="font-bold text-[#104929]">
                   Đề xuất đối chiếu tự động ({autoMatchSuggestions.length} giao dịch)
                 </span>
               </div>
@@ -180,7 +180,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 {autoMatchSuggestions.map((item) => (
                   <div
                     key={item.transactionId}
-                    className="bg-white p-3 rounded-md border border-blue-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                    className="bg-white p-3 rounded-md border border-[#d1ecdc] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
                     <div>
                       <p className="font-bold text-slate-800">
@@ -188,7 +188,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                       </p>
                       <p className="text-[11px] text-slate-500">{item.transactionDescription}</p>
                       {item.suggestions?.[0] && (
-                        <p className="text-[11px] text-blue-700 font-medium mt-0.5">
+                        <p className="text-[11px] text-[#145a32] font-medium mt-0.5">
                           Gợi ý: {item.suggestions[0].description} (Khớp {item.suggestions[0].matchScore}%)
                         </p>
                       )}
@@ -196,7 +196,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     {item.suggestions?.[0] && (
                       <button
                         onClick={() => onConfirmAutoMatch(item.transactionId, item.suggestions[0])}
-                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-md transition-colors shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 bg-[#197a42] hover:bg-[#145a32] text-white text-[11px] font-bold rounded-md transition-colors shrink-0 cursor-pointer"
                       >
                         Xác nhận gạch nợ
                       </button>
@@ -402,7 +402,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
                               p.method === 'bank_transfer'
-                                ? 'bg-blue-50 text-blue-700'
+                                ? 'bg-[#e8f5ee] text-[#145a32]'
                                 : p.method === 'cash'
                                   ? 'bg-amber-50 text-amber-700'
                                   : 'bg-slate-100 text-slate-600'
@@ -526,7 +526,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                               <span
                                 className={`font-semibold ${
                                   p.method === 'bank_transfer'
-                                    ? 'text-blue-700'
+                                    ? 'text-[#145a32]'
                                     : p.method === 'cash'
                                       ? 'text-amber-700'
                                       : 'text-slate-600'

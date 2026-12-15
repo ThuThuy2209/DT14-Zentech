@@ -231,7 +231,7 @@
 }
 
 .debt-action-btn--remind {
-  background-color: #4f46e5;
+  background-color: #197a42;
   color: #ffffff;
 }
 
@@ -300,8 +300,8 @@
 }
 
 .debt-input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.12);
 }
 
 .debt-textarea {
@@ -319,6 +319,6 @@
 }
 
 .debt-textarea:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  border-color: #197a42;
+  box-shadow: 0 0 0 2px rgba(25, 122, 66, 0.12);
 }

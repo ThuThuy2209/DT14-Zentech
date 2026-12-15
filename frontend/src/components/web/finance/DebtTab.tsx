@@ -91,7 +91,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               type="button"
               onClick={onRefresh}
               disabled={isLoading}
-              className="p-1.5 text-slate-400 hover:text-blue-600 rounded-md transition-colors cursor-pointer"
+              className="p-1.5 text-slate-400 hover:text-[#197a42] rounded-md transition-colors cursor-pointer"
               title="Làm mới danh sách công nợ"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -178,7 +178,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       </div>
                     </td>
                     <td>
-                      <span className="font-bold text-blue-600">{item.contractCode}</span>
+                      <span className="font-bold text-[#197a42]">{item.contractCode}</span>
                       <p className="text-[11px] text-slate-500 mt-0.5">{item.contractName}</p>
                     </td>
                     <td className="text-right font-semibold text-slate-800">
@@ -262,7 +262,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           <div className="debt-modal-box">
             <div className="flex items-start justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-md bg-purple-50 text-purple-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-md bg-[#e8f5ee] text-[#197a42] flex items-center justify-center">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
@@ -290,7 +290,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
             {isCreatingDraft ? (
               <div className="py-10 text-center text-xs text-slate-500">
-                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#197a42]" />
                 AI đang tổng hợp công nợ & soạn bản nháp email nhắc nợ...
               </div>
             ) : (
@@ -362,11 +362,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   )}
                 </div>
 
-                <div className="flex items-start gap-2.5 p-3 rounded-md bg-blue-50/70 border border-blue-200 text-xs text-blue-900">
-                  <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2.5 p-3 rounded-md bg-[#e8f5ee]/70 border border-[#bce3cc] text-xs text-[#104929]">
+                  <ShieldCheck className="w-4 h-4 text-[#197a42] shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-bold text-blue-900">Cơ chế bảo vệ Human-in-the-loop</p>
-                    <p className="text-[11px] text-blue-700 mt-0.5">
+                    <p className="font-bold text-[#104929]">Cơ chế bảo vệ Human-in-the-loop</p>
+                    <p className="text-[11px] text-[#145a32] mt-0.5">
                       Email chỉ được gửi đi qua cổng SMTP khi có sự phê duyệt trực tiếp của bạn.
                     </p>
                   </div>

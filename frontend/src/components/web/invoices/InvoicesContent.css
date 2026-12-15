@@ -69,7 +69,7 @@
 
 .inv-upload-dropzone {
   background-color: #ffffff;
-  border: 2px dashed #bfdbfe;
+  border: 2px dashed #bce3cc;
   border-radius: 8px;
   padding: 20px;
   display: flex;
@@ -87,16 +87,16 @@
 }
 
 .inv-upload-dropzone:hover {
-  border-color: #60a5fa;
-  background-color: rgba(239, 246, 255, 0.35);
+  border-color: #229954;
+  background-color: rgba(232, 245, 238, 0.35);
 }
 
 .inv-upload-icon-box {
   width: 48px;
   height: 48px;
   border-radius: 6px;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #e8f5ee;
+  color: #197a42;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -175,14 +175,14 @@
 }
 
 .inv-btn--primary {
-  background-color: #2563eb;
+  background-color: #197a42;
   border: none;
   color: #ffffff;
   font-weight: 700;
 }
 
 .inv-btn--primary:hover:not(:disabled) {
-  background-color: #1d4ed8;
+  background-color: #145a32;
 }
 
 .inv-toolbar {
@@ -222,12 +222,12 @@
 }
 
 .inv-tab-btn--active {
-  background-color: #2563eb;
+  background-color: #197a42;
   color: #ffffff;
 }
 
 .inv-tab-btn--active:hover {
-  background-color: #2563eb;
+  background-color: #197a42;
 }
 
 .inv-tab-count {
@@ -259,7 +259,7 @@
 }
 
 .inv-nav-code {
-  color: #2563eb;
+  color: #197a42;
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -323,9 +323,9 @@
   height: 24px;
   text-align: center;
   font-weight: 700;
-  color: #1d4ed8;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
+  color: #145a32;
+  background-color: #e8f5ee;
+  border: 1px solid #bce3cc;
   border-radius: 4px;
   font-size: 12px;
   outline: none;
@@ -447,7 +447,7 @@
 
 .inv-mode-tab--active {
   background-color: #ffffff;
-  color: #1d4ed8;
+  color: #145a32;
   font-weight: 700;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
