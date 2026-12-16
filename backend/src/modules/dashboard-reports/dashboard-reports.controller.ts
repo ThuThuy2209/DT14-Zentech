@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { DashboardReportsService } from './dashboard-reports.service.js';
 import { FilterReportDto } from './dto/filter-report.dto.js';
 import { ExportReportDto } from './dto/export-report.dto.js';
+import { WeeklySummaryDto } from './dto/weekly-summary.dto.js';
 
 @ApiTags('Dashboard & Reports')
 @Controller('dashboard-reports')
@@ -87,6 +88,26 @@ export class DashboardReportsController {
       message: data.hasData
         ? 'Lấy báo cáo nghĩa vụ pháp lý thành công'
         : 'Không có dữ liệu nghĩa vụ pháp lý trong khoảng thời gian hoặc điều kiện đã chọn',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary:
+      'Tóm tắt tình hình tài chính tuần bằng AI (Virtual CFO) kèm cảnh báo rủi ro và đề xuất hành động',
+  })
+  @Get('weekly-summary')
+  async getWeeklySummary(
+    @Query() query: WeeklySummaryDto,
+    @CurrentUser() user: { id: number },
+  ) {
+    const data = await this.service.getWeeklySummary(query, user?.id);
+    return {
+      success: true,
+      message:
+        data.source === 'AI_SERVICE'
+          ? 'Tạo tóm tắt tài chính tuần bằng AI thành công'
+          : 'Đã tổng hợp tóm tắt tài chính tuần từ dữ liệu hệ thống (AI Service tạm thời ngoại tuyến)',
       data,
     };
   }
