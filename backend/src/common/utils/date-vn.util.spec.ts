@@ -8,6 +8,7 @@ import {
   diffVnDaysFromToday,
   formatVnDate,
   getTodayVnDate,
+  getVnDateOnlyRange,
   getVnDayRange,
   getVnYear,
   getVnYearMonth,
@@ -129,5 +130,13 @@ describe('date-vn.util', () => {
     expect(() => getVnDayRange('2026-12-10', '2026-12-05')).toThrow(
       BadRequestException,
     );
+    expect(() => getVnDateOnlyRange('2026-12-10', '2026-12-05')).toThrow(
+      BadRequestException,
+    );
+
+    const dateOnlyRange = getVnDateOnlyRange('01/12/2026', '2026-12-05');
+    expect(dateOnlyRange?.gte?.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+    expect(dateOnlyRange?.lte?.toISOString()).toBe('2026-12-05T00:00:00.000Z');
+    expect(getVnDateOnlyRange()).toBeUndefined();
   });
 });
