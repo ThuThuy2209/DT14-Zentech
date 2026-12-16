@@ -31,11 +31,12 @@ export class AiExtractionService {
     filePath: string,
     originalName: string,
   ): Promise<ExtractedInvoiceResult> {
-    const baseUrl = process.env.AI_SERVICE_URL || 'http://localhost:5000';
+    const rawUrl = (
+      process.env.AI_SERVICE_URL || 'http://localhost:5000'
+    ).trim();
     // Endpoint chuẩn theo mã nguồn AI Service của SV05 (Vy): /api/v1/ai/invoices/extract-ocr
-    const aiServiceUrl = baseUrl.includes('/api/v1')
-      ? baseUrl
-      : `${baseUrl.replace(/\/$/, '')}/api/v1/ai/invoices/extract-ocr`;
+    const rootUrl = rawUrl.replace(/\/api\/v1.*$/i, '').replace(/\/+$/, '');
+    const aiServiceUrl = `${rootUrl}/api/v1/ai/invoices/extract-ocr`;
 
     try {
       // 1. Thử gọi sang AI Service (Python FastAPI của SV05) nếu service đang chạy
@@ -46,19 +47,19 @@ export class AiExtractionService {
       // Kiểm tra file có tồn tại không
       if (fs.existsSync(filePath)) {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000); // timeout 5s
+        const timeoutId = setTimeout(() => controller.abort(), 25_000); // timeout 25s cho OCR ảnh + Gemini
 
-        const formData = new FormData();
-        const fileBuffer = fs.readFileSync(filePath);
-        const blob = new Blob([fileBuffer]);
-        formData.append('file', blob, originalName);
+        try {
+          const formData = new FormData();
+          const fileBuffer = fs.readFileSync(filePath);
+          const blob = new Blob([fileBuffer]);
+          formData.append('file', blob, originalName);
 
-        const response = await fetch(aiServiceUrl, {
-          method: 'POST',
-          body: formData,
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
+          const response = await fetch(aiServiceUrl, {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal,
+          });
 
         if (response.ok) {
           const result = await response.json();
@@ -107,6 +108,9 @@ export class AiExtractionService {
           }
         } else {
           this.logger.warn(`AI Service phản hồi lỗi: HTTP ${response.status}`);
+        }
+        } finally {
+          clearTimeout(timeoutId);
         }
       }
     } catch (err: any) {

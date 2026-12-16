@@ -254,4 +254,37 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
     expect(mockPrisma.quotation.update).not.toHaveBeenCalled();
   });
+
+  it('từ chối tạo báo giá cho khách hàng INACTIVE và chặn đổi trạng thái báo giá đã có hợp đồng', async () => {
+    const mockPrisma = createMockPrisma();
+    mockPrisma.customer.findUnique.mockResolvedValueOnce({
+      id: 1,
+      customerName: 'Cty Ngưng',
+      status: 'INACTIVE',
+    });
+    const service = new QuotesService(mockPrisma as any);
+
+    await expect(
+      service.create(
+        {
+          customerId: 1,
+          items: [{ description: 'Dịch vụ test', quantity: 1, unitPrice: 1_000_000 }],
+        },
+        1,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    mockPrisma.quotation.findUnique.mockResolvedValueOnce({
+      id: 10,
+      quotationCode: 'BG-202612-0001',
+      status: 'ACCEPTED',
+      contract: { id: 1, contractCode: 'HD-202612-0001' },
+      customer: { id: 1 },
+      items: [],
+    });
+
+    await expect(
+      service.updateStatus(10, { status: 'REJECTED' }, 1),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

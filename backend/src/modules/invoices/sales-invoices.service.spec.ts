@@ -183,4 +183,44 @@ describe('SalesInvoicesService (BUG-06: Financial consistency validation)', () =
     expect(result.taxAmount).toBe(2_000_000);
     expect(result.totalAmount).toBe(22_000_000);
   });
+
+  it('từ chối tạo hóa đơn bán ra khi dueDate nằm trước invoiceDate', async () => {
+    const mockPrisma = createMockPrisma();
+    const service = new SalesInvoicesService(mockPrisma as any);
+
+    await expect(
+      service.create(
+        {
+          customerId: 1,
+          invoiceDate: '2026-12-20',
+          dueDate: '2026-12-01',
+          subtotal: 5_000_000,
+        },
+        1,
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('từ chối tạo hóa đơn bán ra khi khách hàng ở trạng thái INACTIVE hoặc contract không thuộc khách hàng', async () => {
+    const mockPrisma = createMockPrisma();
+    mockPrisma.customer.findUnique.mockResolvedValueOnce({
+      id: 1,
+      customerName: 'Công ty Ngưng Hoạt Động',
+      status: 'INACTIVE',
+    });
+    const service = new SalesInvoicesService(mockPrisma as any);
+
+    await expect(
+      service.create({ customerId: 1, subtotal: 5_000_000 }, 1),
+    ).rejects.toThrow(BadRequestException);
+
+    mockPrisma.contract.findUnique.mockResolvedValueOnce({
+      id: 99,
+      customerId: 2,
+      contractCode: 'HD-OTHER',
+    });
+    await expect(
+      service.create({ customerId: 1, contractId: 99, subtotal: 5_000_000 }, 1),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

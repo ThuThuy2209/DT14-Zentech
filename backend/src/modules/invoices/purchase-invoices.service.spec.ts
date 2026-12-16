@@ -98,4 +98,72 @@ describe('PurchaseInvoicesService & OCR Upload Filter (BUG-04)', () => {
     expect(mockPrisma.document.create).not.toHaveBeenCalled();
     expect(mockAi.extractInvoice).not.toHaveBeenCalled();
   });
+
+  it('update chặn dueDate trước invoiceDate, chặn lệch tổng tiền và tự tính lại trạng thái MST/trùng lặp', async () => {
+    const mockPrisma = {
+      company: {
+        findFirst: vi.fn().mockResolvedValue({ taxCode: '0319002001' }),
+      },
+      purchaseInvoice: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 5,
+          invoiceNumber: '000025',
+          sellerTaxCode: '9900000025',
+          buyerTaxCode: '9999999999',
+          invoiceDate: new Date('2026-12-10T00:00:00.000Z'),
+          dueDate: new Date('2027-01-09T00:00:00.000Z'),
+          subtotal: 10_000_000,
+          taxAmount: 1_000_000,
+          totalAmount: 11_000_000,
+          paidAmount: 0,
+          duplicateStatus: 'VALID',
+          buyerTaxStatus: 'MISMATCHED',
+        }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        update: vi.fn().mockImplementation(({ data }) =>
+          Promise.resolve({ id: 5, invoiceNumber: '000025', ...data }),
+        ),
+      },
+      activityLog: { create: vi.fn().mockResolvedValue({ id: 1 }) },
+    };
+    const service = new PurchaseInvoicesService(mockPrisma as any, {} as any);
+
+    await expect(
+      service.update(5, { dueDate: '2026-12-01' }, 1),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.update(5, { subtotal: 10_000_000, taxAmount: 1_000_000, totalAmount: 99_000_000 }, 1),
+    ).rejects.toThrow(BadRequestException);
+
+    const updated = await service.update(5, { buyerTaxCode: '0319002001' }, 1);
+    expect(updated.buyerTaxStatus).toBe('MATCHED');
+  });
+
+  it('confirm từ chối ghi sổ hóa đơn đang bị cảnh báo DUPLICATE hoặc MISMATCHED', async () => {
+    const mockPrisma = {
+      purchaseInvoice: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce({
+            id: 24,
+            invoiceNumber: '000024',
+            duplicateStatus: 'DUPLICATE',
+            buyerTaxStatus: 'MATCHED',
+          })
+          .mockResolvedValueOnce({
+            id: 25,
+            invoiceNumber: '000025',
+            duplicateStatus: 'VALID',
+            buyerTaxStatus: 'MISMATCHED',
+          }),
+        update: vi.fn(),
+      },
+    };
+    const service = new PurchaseInvoicesService(mockPrisma as any, {} as any);
+
+    await expect(service.confirm(24, 1)).rejects.toThrow(BadRequestException);
+    await expect(service.confirm(25, 1)).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.purchaseInvoice.update).not.toHaveBeenCalled();
+  });
 });

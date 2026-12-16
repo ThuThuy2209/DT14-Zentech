@@ -12,6 +12,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   addDaysToVnDate,
+  diffVnDays,
+  formatVnDate,
   getTodayVnDate,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
@@ -438,7 +440,106 @@ export class PurchaseInvoicesService {
    * CẬP NHẬT THÔNG TIN HÓA ĐƠN (KHI CHỦ DOANH NGHIỆP SỬA Ô INPUT)
    */
   async update(id: number, dto: UpdatePurchaseInvoiceDto, userId?: number) {
-    await this.findOne(id);
+    const existingInvoice = await this.findOne(id);
+
+    const nextInvoiceDate = dto.invoiceDate
+      ? toVnDate(dto.invoiceDate)
+      : existingInvoice.invoiceDate;
+    const nextDueDate = dto.dueDate
+      ? toVnDate(dto.dueDate)
+      : existingInvoice.dueDate;
+
+    if (
+      (dto.invoiceDate !== undefined || dto.dueDate !== undefined) &&
+      nextInvoiceDate &&
+      nextDueDate &&
+      diffVnDays(toVnDate(nextInvoiceDate), toVnDate(nextDueDate)) < 0
+    ) {
+      throw new BadRequestException(
+        `Hạn thanh toán (${formatVnDate(nextDueDate, 'vn')}) phải bằng hoặc sau ngày lập hóa đơn (${formatVnDate(nextInvoiceDate, 'vn')})!`,
+      );
+    }
+
+    const nextSubtotal =
+      dto.subtotal !== undefined
+        ? Math.round(Number(dto.subtotal) * 100) / 100
+        : existingInvoice.subtotal != null
+          ? Number(existingInvoice.subtotal)
+          : undefined;
+    const nextTaxAmount =
+      dto.taxAmount !== undefined
+        ? Math.round(Number(dto.taxAmount) * 100) / 100
+        : existingInvoice.taxAmount != null
+          ? Number(existingInvoice.taxAmount)
+          : undefined;
+    const hasSubtotalOrTaxUpdate =
+      dto.subtotal !== undefined || dto.taxAmount !== undefined;
+
+    let nextTotalAmount = Number(existingInvoice.totalAmount);
+    if (dto.totalAmount !== undefined) {
+      nextTotalAmount = Math.round(Number(dto.totalAmount) * 100) / 100;
+      if (
+        hasSubtotalOrTaxUpdate &&
+        nextSubtotal !== undefined &&
+        nextTaxAmount !== undefined &&
+        Math.abs(nextSubtotal + nextTaxAmount - nextTotalAmount) > 0.01
+      ) {
+        throw new BadRequestException(
+          `Tổng tiền thanh toán (${nextTotalAmount.toLocaleString('vi-VN')} VNĐ) không khớp với tiền hàng và thuế GTGT (${nextSubtotal.toLocaleString('vi-VN')} + ${nextTaxAmount.toLocaleString('vi-VN')})!`,
+        );
+      }
+    } else if (
+      hasSubtotalOrTaxUpdate &&
+      nextSubtotal !== undefined &&
+      nextTaxAmount !== undefined
+    ) {
+      nextTotalAmount = Math.round((nextSubtotal + nextTaxAmount) * 100) / 100;
+    }
+
+    const paidAmount = Number(existingInvoice.paidAmount || 0);
+    if (nextTotalAmount < paidAmount) {
+      throw new BadRequestException(
+        'Tổng tiền hóa đơn không được nhỏ hơn số tiền đã thanh toán!',
+      );
+    }
+
+    const nextInvoiceNumber =
+      dto.invoiceNumber?.trim() ?? existingInvoice.invoiceNumber;
+    const nextSellerTaxCode =
+      dto.sellerTaxCode?.trim() ?? existingInvoice.sellerTaxCode;
+    const nextBuyerTaxCode =
+      dto.buyerTaxCode?.trim() ?? existingInvoice.buyerTaxCode;
+
+    let nextDuplicateStatus = dto.duplicateStatus;
+    if (
+      nextDuplicateStatus === undefined &&
+      (dto.invoiceNumber !== undefined || dto.sellerTaxCode !== undefined)
+    ) {
+      const duplicate = await this.prisma.purchaseInvoice.findFirst({
+        where: {
+          invoiceNumber: nextInvoiceNumber,
+          sellerTaxCode: nextSellerTaxCode,
+          NOT: { id },
+        },
+      });
+      nextDuplicateStatus = duplicate
+        ? PurchaseDuplicateStatus.DUPLICATE
+        : PurchaseDuplicateStatus.VALID;
+    }
+
+    let nextBuyerTaxStatus = dto.buyerTaxStatus;
+    if (nextBuyerTaxStatus === undefined && dto.buyerTaxCode !== undefined) {
+      const { taxCode: companyTaxCode } = await getPrimaryCompanyInfo(
+        this.prisma,
+      );
+      nextBuyerTaxStatus =
+        nextBuyerTaxCode === companyTaxCode
+          ? BuyerTaxStatus.MATCHED
+          : BuyerTaxStatus.MISMATCHED;
+    }
+
+    const totalChanged =
+      nextTotalAmount !== Number(existingInvoice.totalAmount);
 
     const updated = await this.prisma.purchaseInvoice.update({
       where: { id },
@@ -447,15 +548,19 @@ export class PurchaseInvoicesService {
         invoiceNumber: dto.invoiceNumber?.trim(),
         sellerTaxCode: dto.sellerTaxCode?.trim(),
         buyerTaxCode: dto.buyerTaxCode?.trim(),
-        invoiceDate: dto.invoiceDate ? toVnDate(dto.invoiceDate) : undefined,
-        dueDate: dto.dueDate ? toVnDate(dto.dueDate) : undefined,
-        subtotal: dto.subtotal !== undefined ? Number(dto.subtotal) : undefined,
-        taxAmount:
-          dto.taxAmount !== undefined ? Number(dto.taxAmount) : undefined,
+        invoiceDate: dto.invoiceDate ? nextInvoiceDate : undefined,
+        dueDate: dto.dueDate ? nextDueDate : undefined,
+        subtotal: dto.subtotal !== undefined ? nextSubtotal : undefined,
+        taxAmount: dto.taxAmount !== undefined ? nextTaxAmount : undefined,
         totalAmount:
-          dto.totalAmount !== undefined ? Number(dto.totalAmount) : undefined,
-        duplicateStatus: dto.duplicateStatus,
-        buyerTaxStatus: dto.buyerTaxStatus,
+          dto.totalAmount !== undefined || totalChanged
+            ? nextTotalAmount
+            : undefined,
+        outstandingAmount: totalChanged
+          ? Math.max(0, Math.round((nextTotalAmount - paidAmount) * 100) / 100)
+          : undefined,
+        duplicateStatus: nextDuplicateStatus,
+        buyerTaxStatus: nextBuyerTaxStatus,
       },
       include: {
         document: true,
@@ -480,6 +585,18 @@ export class PurchaseInvoicesService {
    */
   async confirm(id: number, userId?: number) {
     const invoice = await this.findOne(id);
+
+    if (invoice.duplicateStatus === PurchaseDuplicateStatus.DUPLICATE) {
+      throw new BadRequestException(
+        `Hóa đơn ${invoice.invoiceNumber} đang bị cảnh báo TRÙNG LẶP (BR-03). Vui lòng chỉnh sửa số hóa đơn/MST cho đúng hoặc từ chối hóa đơn!`,
+      );
+    }
+
+    if (invoice.buyerTaxStatus === BuyerTaxStatus.MISMATCHED) {
+      throw new BadRequestException(
+        `Hóa đơn ${invoice.invoiceNumber} có MST người mua chưa khớp với MST doanh nghiệp (BR-04). Vui lòng chỉnh sửa MST cho khớp hoặc từ chối hóa đơn!`,
+      );
+    }
 
     const nextPaymentStatus =
       invoice.paymentStatus === PurchasePaymentStatus.REJECTED
