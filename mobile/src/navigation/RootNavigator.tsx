@@ -8,12 +8,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandLogo } from '../components/common';
 import { useAuth } from '../context/AuthContext';
+import { useBadges } from '../context/BadgeContext';
 import { ApprovalsScreen } from '../screens/approvals/ApprovalsScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { InvoiceCaptureScreen } from '../screens/capture/InvoiceCaptureScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { InvoicesScreen } from '../screens/invoices/InvoicesScreen';
 import { MenuScreen } from '../screens/menu/MenuScreen';
+import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
 import { COLORS } from '../theme/colors';
 import { FONT_SIZE, RADIUS, SHADOW } from '../theme/tokens';
 
@@ -29,11 +31,18 @@ export type MainTabParamList = {
   Menu: undefined;
 };
 
+export type MainStackParamList = {
+  MainTabs: undefined;
+  Notifications: undefined;
+};
+
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const MainStack = createNativeStackNavigator<MainStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const MainTabs: React.FC = () => {
   const insets = useSafeAreaInsets();
+  const { pendingApprovals } = useBadges();
   const bottomPad = Math.max(insets.bottom, 8);
 
   return (
@@ -99,6 +108,13 @@ const MainTabs: React.FC = () => {
         component={ApprovalsScreen}
         options={{
           tabBarLabel: 'Phê duyệt',
+          tabBarBadge: pendingApprovals > 0 ? pendingApprovals : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: COLORS.danger,
+            color: COLORS.textInverse,
+            fontSize: 10,
+            fontWeight: '800',
+          },
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? 'checkmark-done-circle' : 'checkmark-done-circle-outline'}
@@ -142,7 +158,10 @@ export const RootNavigator: React.FC = () => {
   return (
     <NavigationContainer>
       {isAuthenticated ? (
-        <MainTabs />
+        <MainStack.Navigator screenOptions={{ headerShown: false }}>
+          <MainStack.Screen name="MainTabs" component={MainTabs} />
+          <MainStack.Screen name="Notifications" component={NotificationsScreen} />
+        </MainStack.Navigator>
       ) : (
         <AuthStack.Navigator screenOptions={{ headerShown: false }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />

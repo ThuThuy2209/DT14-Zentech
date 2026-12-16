@@ -1,9 +1,13 @@
 // src/screens/menu/MenuScreen.tsx
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppButton, AppCard, ScreenHeader, UserAvatar } from '../../components/common';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { AppButton, AppCard, ScreenHeader, StatusBadge, UserAvatar } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
+import { useBadges } from '../../context/BadgeContext';
+import type { MainStackParamList } from '../../navigation/RootNavigator';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { getApiBaseUrl } from '../../utils/storage';
@@ -13,7 +17,6 @@ const UPCOMING_MODULES: {
   stage: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { label: 'Thông báo hệ thống', stage: 'GĐ 2', icon: 'notifications-outline' },
   { label: 'Công nợ & Nhắc nợ', stage: 'GĐ 4', icon: 'time-outline' },
   { label: 'Tài chính & Chi phí', stage: 'GĐ 4', icon: 'wallet-outline' },
   { label: 'Lịch nghĩa vụ pháp lý & Thuế', stage: 'GĐ 4', icon: 'calendar-outline' },
@@ -21,8 +24,12 @@ const UPCOMING_MODULES: {
   { label: 'Khách hàng, Báo giá & Hợp đồng', stage: 'GĐ 5', icon: 'briefcase-outline' },
 ];
 
+type StackNav = NativeStackNavigationProp<MainStackParamList>;
+
 export const MenuScreen: React.FC = () => {
+  const navigation = useNavigation<StackNav>();
   const { user, company, signOut } = useAuth();
+  const { unreadNotifications } = useBadges();
   const [apiUrl, setApiUrl] = useState<string>('');
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
 
@@ -71,7 +78,29 @@ export const MenuScreen: React.FC = () => {
         </AppCard>
 
         <AppCard style={styles.listCard}>
-          <Text style={styles.listTitle}>Các phân hệ trên ứng dụng</Text>
+          <Text style={styles.listTitle}>Tiện ích đã kích hoạt</Text>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            onPress={() => navigation.navigate('Notifications')}
+            style={styles.listRow}
+          >
+            <View style={styles.listRowLeft}>
+              <View style={styles.rowIcon}>
+                <Ionicons name="notifications-outline" size={18} color={COLORS.primary} />
+              </View>
+              <Text style={styles.rowLabel}>Thông báo &amp; Cảnh báo</Text>
+            </View>
+            <View style={styles.rowRight}>
+              {unreadNotifications > 0 && (
+                <StatusBadge label={`${unreadNotifications} mới`} tone="danger" />
+              )}
+              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            </View>
+          </TouchableOpacity>
+        </AppCard>
+
+        <AppCard style={styles.listCard}>
+          <Text style={styles.listTitle}>Các phân hệ tiếp theo</Text>
           {UPCOMING_MODULES.map((item, idx) => (
             <View
               key={item.label}
@@ -143,6 +172,7 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   listRowLeft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, flex: 1 },
+  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowIcon: {
     width: 32,
     height: 32,
