@@ -9,6 +9,7 @@ import {
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { REGEX_ISO_DATE } from '../../../common/constants/regex.constant.js';
 
 export class UpdateObligationPeriodDto {
   @IsOptional()
@@ -18,14 +19,14 @@ export class UpdateObligationPeriodDto {
 
   @IsOptional()
   @IsDateString({ strict: true }, { message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD' })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'Ngày bắt đầu kỳ phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   startDate?: string;
 
   @IsOptional()
   @IsDateString({ strict: true }, { message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD' })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'Hạn hoàn thành phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   dueDate?: string;

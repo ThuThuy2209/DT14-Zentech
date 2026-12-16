@@ -12,7 +12,7 @@
   Post,
   Query,
 } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { ExpensesService } from './expenses.service.js';
 import { CreateExpenseDto } from './dto/create-expense.dto.js';
 import { UpdateExpenseDto } from './dto/update-expense.dto.js';
@@ -40,6 +40,12 @@ export class ExpensesController {
   }
 
   @ApiOperation({ summary: 'Lấy thống kê chi phí' })
+  @ApiQuery({
+    name: 'year',
+    required: false,
+    type: Number,
+    description: 'Năm thống kê (2000 - 2100), bỏ trống để lấy tất cả',
+  })
   @Get('statistics')
   async getStatistics(@Query('year') year?: string) {
     let parsedYear: number | undefined;

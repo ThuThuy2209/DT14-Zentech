@@ -10,6 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { REGEX_PERSON_NAME } from '../../../common/constants/regex.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -20,7 +21,7 @@ export class AddSignerDto {
   @IsString({ message: 'Tên người ký phải là chuỗi' })
   @MinLength(2, { message: 'Tên người ký phải có ít nhất 2 ký tự' })
   @MaxLength(255, { message: 'Tên người ký tối đa 255 ký tự' })
-  @Matches(/^[\p{L}\s.'-]+$/u, {
+  @Matches(REGEX_PERSON_NAME, {
     message:
       'Tên người ký chỉ được chứa chữ cái và khoảng trắng (không chứa số hoặc ký tự đặc biệt)',
   })

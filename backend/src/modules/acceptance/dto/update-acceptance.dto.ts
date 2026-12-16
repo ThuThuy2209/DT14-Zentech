@@ -8,6 +8,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { REGEX_HAS_LETTER } from '../../../common/constants/regex.constant.js';
 
 const trimOptionalString = ({ value }: { value: unknown }) => {
   if (typeof value !== 'string') return value;
@@ -24,7 +25,7 @@ export class UpdateAcceptanceDto {
   @IsOptional()
   @IsString({ message: 'Nội dung nghiệm thu phải là chuỗi' })
   @MinLength(5, { message: 'Nội dung nghiệm thu phải có ít nhất 5 ký tự' })
-  @Matches(/^(?=.*[\p{L}]).+$/su, {
+  @Matches(REGEX_HAS_LETTER, {
     message: 'Nội dung nghiệm thu phải chứa chữ cái mô tả hợp lệ',
   })
   content?: string;

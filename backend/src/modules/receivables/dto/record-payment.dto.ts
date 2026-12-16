@@ -12,6 +12,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { REGEX_ASCII_CODE } from '../../../common/constants/regex.constant.js';
 
 const trimOptionalString = ({ value }: { value: unknown }) => {
   if (typeof value !== 'string') return value;
@@ -47,7 +48,7 @@ export class RecordPaymentDto {
   @IsString({ message: 'Mã tham chiếu ngân hàng phải là chuỗi' })
   @MinLength(3, { message: 'Mã tham chiếu ngân hàng phải có ít nhất 3 ký tự' })
   @MaxLength(100, { message: 'Mã tham chiếu ngân hàng tối đa 100 ký tự' })
-  @Matches(/^[A-Za-z0-9\-_/]+$/, {
+  @Matches(REGEX_ASCII_CODE, {
     message:
       'Mã tham chiếu ngân hàng chỉ được chứa chữ cái không dấu, chữ số và các ký tự -, _, /',
   })

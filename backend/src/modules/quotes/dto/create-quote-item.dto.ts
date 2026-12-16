@@ -11,6 +11,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { REGEX_HAS_LETTER } from '../../../common/constants/regex.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -25,7 +26,7 @@ export class CreateQuoteItemDto {
   @IsNotEmpty({ message: 'Mô tả dịch vụ / hạng mục không được để trống' })
   @IsString({ message: 'Mô tả dịch vụ phải là chuỗi ký tự' })
   @MinLength(3, { message: 'Mô tả hạng mục phải có ít nhất 3 ký tự' })
-  @Matches(/^(?=.*[\p{L}]).+$/su, {
+  @Matches(REGEX_HAS_LETTER, {
     message: 'Mô tả hạng mục báo giá phải chứa chữ cái hợp lệ',
   })
   description: string;

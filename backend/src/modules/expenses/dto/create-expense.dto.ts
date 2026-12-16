@@ -14,6 +14,10 @@ import {
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ExpenseStatus } from '../../../common/constants/status.constant.js';
+import {
+  REGEX_ISO_DATE,
+  REGEX_TITLE_TEXT,
+} from '../../../common/constants/regex.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -24,7 +28,7 @@ export class CreateExpenseDto {
   @IsString({ message: 'Danh mục chi phí phải là chuỗi ký tự' })
   @MinLength(2, { message: 'Danh mục chi phí phải có ít nhất 2 ký tự' })
   @MaxLength(100, { message: 'Danh mục chi phí tối đa 100 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/,:_]+$/u, {
+  @Matches(REGEX_TITLE_TEXT, {
     message: 'Danh mục chi phí phải chứa chữ cái và không có ký tự đặc biệt lạ',
   })
   category!: string;
@@ -45,7 +49,7 @@ export class CreateExpenseDto {
     { strict: true },
     { message: 'Ngày phát sinh chi phí phải đúng định dạng YYYY-MM-DD' },
   )
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'Ngày phát sinh chi phí phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   expenseDate!: string;
@@ -55,7 +59,7 @@ export class CreateExpenseDto {
     { strict: true },
     { message: 'Hạn thanh toán phải đúng định dạng YYYY-MM-DD' },
   )
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'Hạn thanh toán phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   dueDate?: string;
