@@ -14,24 +14,54 @@ import { getApiBaseUrl } from '../../utils/storage';
 
 const ACTIVE_MODULES: {
   label: string;
+  subtitle: string;
   route: Exclude<keyof MainStackParamList, 'MainTabs'>;
   icon: keyof typeof Ionicons.glyphMap;
   showUnread?: boolean;
 }[] = [
-  { label: 'Thông báo & Cảnh báo', route: 'Notifications', icon: 'notifications-outline', showUnread: true },
-  { label: 'Công nợ & Nhắc nợ', route: 'DebtReminders', icon: 'time-outline' },
-  { label: 'Tài chính & Chi phí', route: 'Finance', icon: 'wallet-outline' },
-  { label: 'Lịch pháp lý & Tờ khai thuế', route: 'TaxCalendar', icon: 'calendar-outline' },
-  { label: 'Trợ lý OPC SmartOffice', route: 'Copilot', icon: 'sparkles-outline' },
-];
-
-const UPCOMING_MODULES: {
-  label: string;
-  stage: string;
-  icon: keyof typeof Ionicons.glyphMap;
-}[] = [
-  { label: 'Khách hàng, Báo giá & Hợp đồng', stage: 'GĐ 5', icon: 'briefcase-outline' },
-  { label: 'Cập nhật hồ sơ & Đổi mật khẩu', stage: 'GĐ 5', icon: 'person-circle-outline' },
+  {
+    label: 'Thông báo & Cảnh báo',
+    subtitle: 'Cảnh báo công nợ, thuế và phê duyệt',
+    route: 'Notifications',
+    icon: 'notifications-outline',
+    showUnread: true,
+  },
+  {
+    label: 'Khách hàng, Báo giá & Hợp đồng',
+    subtitle: 'Danh bạ đối tác, gửi báo giá và ký số Sandbox',
+    route: 'BusinessHub',
+    icon: 'briefcase-outline',
+  },
+  {
+    label: 'Công nợ & Nhắc nợ',
+    subtitle: 'Theo dõi khoản quá hạn, ghi nhận thu tiền & nhắc nợ',
+    route: 'DebtReminders',
+    icon: 'time-outline',
+  },
+  {
+    label: 'Tài chính & Chi phí',
+    subtitle: 'Số dư ngân hàng, giao dịch sao kê và sổ chi phí',
+    route: 'Finance',
+    icon: 'wallet-outline',
+  },
+  {
+    label: 'Lịch pháp lý & Tờ khai thuế',
+    subtitle: 'Kỳ nghĩa vụ pháp lý và Tờ khai GTGT 01/GTGT',
+    route: 'TaxCalendar',
+    icon: 'calendar-outline',
+  },
+  {
+    label: 'Trợ lý OPC SmartOffice',
+    subtitle: 'Tra cứu nhanh dòng tiền, công nợ và thuế thời gian thực',
+    route: 'Copilot',
+    icon: 'sparkles-outline',
+  },
+  {
+    label: 'Hồ sơ doanh nghiệp & Bảo mật',
+    subtitle: 'Cập nhật thông tin pháp nhân và đổi mật khẩu',
+    route: 'Profile',
+    icon: 'person-circle-outline',
+  },
 ];
 
 type StackNav = NativeStackNavigationProp<MainStackParamList>;
@@ -71,21 +101,26 @@ export const MenuScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      <ScreenHeader title="Danh mục & Hồ sơ" subtitle="Tài khoản và các phân hệ OPC SmartOffice" />
+      <ScreenHeader title="Danh mục & Hồ sơ" subtitle="Toàn bộ phân hệ OPC SmartOffice" />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <AppCard style={styles.profileCard}>
-          <UserAvatar size="lg" showOnlineDot />
-          <View style={styles.profileInfo}>
-            <Text style={styles.name}>{user?.fullName || user?.username || 'Anh Minh'}</Text>
-            <Text style={styles.role} numberOfLines={2}>
-              {company?.companyName || 'Công ty TNHH Một thành viên Minh Software'}
-            </Text>
-            <Text style={styles.meta}>
-              MST: {company?.taxCode || '0319002001'} • {user?.email || company?.email || '—'}
-            </Text>
-          </View>
-        </AppCard>
+        <TouchableOpacity activeOpacity={0.82} onPress={() => navigation.navigate('Profile')}>
+          <AppCard style={styles.profileCard}>
+            <UserAvatar size="lg" showOnlineDot />
+            <View style={styles.profileInfo}>
+              <Text style={styles.name}>
+                {company?.representative || user?.fullName || user?.username || 'Anh Minh'}
+              </Text>
+              <Text style={styles.role} numberOfLines={2}>
+                {company?.companyName || 'Công ty TNHH Một thành viên Minh Software'}
+              </Text>
+              <Text style={styles.meta}>
+                MST: {company?.taxCode || '0319002001'} • Chạm để sửa hồ sơ
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+          </AppCard>
+        </TouchableOpacity>
 
         <AppCard style={styles.listCard}>
           <Text style={styles.listTitle}>Phân hệ vận hành &amp; Tra cứu</Text>
@@ -100,7 +135,12 @@ export const MenuScreen: React.FC = () => {
                 <View style={styles.rowIcon}>
                   <Ionicons name={item.icon} size={18} color={COLORS.primary} />
                 </View>
-                <Text style={styles.rowLabel}>{item.label}</Text>
+                <View style={styles.rowTextWrap}>
+                  <Text style={styles.rowLabel}>{item.label}</Text>
+                  <Text style={styles.rowSub} numberOfLines={1}>
+                    {item.subtitle}
+                  </Text>
+                </View>
               </View>
               <View style={styles.rowRight}>
                 {item.showUnread && unreadNotifications > 0 && (
@@ -109,26 +149,6 @@ export const MenuScreen: React.FC = () => {
                 <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
               </View>
             </TouchableOpacity>
-          ))}
-        </AppCard>
-
-        <AppCard style={styles.listCard}>
-          <Text style={styles.listTitle}>Các phân hệ tiếp theo</Text>
-          {UPCOMING_MODULES.map((item, idx) => (
-            <View
-              key={item.label}
-              style={[styles.listRow, idx > 0 && styles.listRowBorder]}
-            >
-              <View style={styles.listRowLeft}>
-                <View style={styles.rowIcon}>
-                  <Ionicons name={item.icon} size={18} color={COLORS.primary} />
-                </View>
-                <Text style={styles.rowLabel}>{item.label}</Text>
-              </View>
-              <View style={styles.stagePill}>
-                <Text style={styles.stagePillText}>{item.stage}</Text>
-              </View>
-            </View>
           ))}
         </AppCard>
 
@@ -164,7 +184,7 @@ const styles = StyleSheet.create({
   profileInfo: { flex: 1 },
   name: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
   role: { fontSize: FONT_SIZE.sm, color: COLORS.textSecondary, marginTop: 2 },
-  meta: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, marginTop: 4 },
+  meta: { fontSize: FONT_SIZE.xs, color: COLORS.primary, fontWeight: '600', marginTop: 4 },
   listCard: { paddingVertical: SPACING.md },
   listTitle: {
     fontSize: FONT_SIZE.xs,
@@ -178,30 +198,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 10,
+    paddingVertical: 11,
+    gap: 8,
   },
   listRowBorder: {
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
   },
   listRowLeft: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, flex: 1 },
+  rowTextWrap: { flex: 1 },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowIcon: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     borderRadius: RADIUS.md,
     backgroundColor: COLORS.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowLabel: { fontSize: FONT_SIZE.md, fontWeight: '600', color: COLORS.textPrimary },
-  stagePill: {
-    backgroundColor: COLORS.surfaceMuted,
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  stagePillText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  rowLabel: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
+  rowSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, marginTop: 1 },
   serverCard: { gap: 6 },
   serverRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   serverTitle: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textPrimary },

@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext';
 import { useBadges } from '../context/BadgeContext';
 import { ApprovalsScreen } from '../screens/approvals/ApprovalsScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
+import { BusinessHubScreen } from '../screens/business/BusinessHubScreen';
 import { InvoiceCaptureScreen } from '../screens/capture/InvoiceCaptureScreen';
 import { CopilotScreen } from '../screens/copilot/CopilotScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
@@ -19,6 +20,7 @@ import { FinanceScreen } from '../screens/finance/FinanceScreen';
 import { InvoicesScreen } from '../screens/invoices/InvoicesScreen';
 import { MenuScreen } from '../screens/menu/MenuScreen';
 import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
+import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { TaxCalendarScreen } from '../screens/tax/TaxCalendarScreen';
 import { COLORS } from '../theme/colors';
 import { FONT_SIZE, RADIUS, SHADOW } from '../theme/tokens';
@@ -42,6 +44,8 @@ export type MainStackParamList = {
   Finance: undefined;
   TaxCalendar: undefined;
   Copilot: undefined;
+  BusinessHub: undefined;
+  Profile: undefined;
 };
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
@@ -173,6 +177,8 @@ export const RootNavigator: React.FC = () => {
           <MainStack.Screen name="Finance" component={FinanceScreen} />
           <MainStack.Screen name="TaxCalendar" component={TaxCalendarScreen} />
           <MainStack.Screen name="Copilot" component={CopilotScreen} />
+          <MainStack.Screen name="BusinessHub" component={BusinessHubScreen} />
+          <MainStack.Screen name="Profile" component={ProfileScreen} />
         </MainStack.Navigator>
       ) : (
         <AuthStack.Navigator screenOptions={{ headerShown: false }}>
