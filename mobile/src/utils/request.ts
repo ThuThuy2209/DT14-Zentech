@@ -16,6 +16,7 @@ export const setUnauthorizedListener = (listener: UnauthorizedListener | null): 
 };
 
 const REQUEST_TIMEOUT_MS = 15000;
+const UPLOAD_TIMEOUT_MS = 60000;
 
 /**
  * HTTP Client dùng chung cho toàn bộ ứng dụng Mobile.
@@ -23,7 +24,8 @@ const REQUEST_TIMEOUT_MS = 15000;
  */
 export async function request<T = unknown>(
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  timeoutMs = REQUEST_TIMEOUT_MS
 ): Promise<ApiResponse<T>> {
   const [token, baseUrl] = await Promise.all([getAccessToken(), getApiBaseUrl()]);
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
@@ -42,7 +44,7 @@ export async function request<T = unknown>(
   const url = `${baseUrl}${cleanEndpoint}`;
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -124,4 +126,4 @@ export const put = <T = unknown>(endpoint: string, body?: unknown) =>
 export const del = <T = unknown>(endpoint: string) => request<T>(endpoint, { method: 'DELETE' });
 
 export const uploadFormData = <T = unknown>(endpoint: string, formData: FormData) =>
-  request<T>(endpoint, { method: 'POST', body: formData });
+  request<T>(endpoint, { method: 'POST', body: formData }, UPLOAD_TIMEOUT_MS);
