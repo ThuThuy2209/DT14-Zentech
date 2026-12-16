@@ -12,16 +12,26 @@ import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { getApiBaseUrl } from '../../utils/storage';
 
+const ACTIVE_MODULES: {
+  label: string;
+  route: Exclude<keyof MainStackParamList, 'MainTabs'>;
+  icon: keyof typeof Ionicons.glyphMap;
+  showUnread?: boolean;
+}[] = [
+  { label: 'Thông báo & Cảnh báo', route: 'Notifications', icon: 'notifications-outline', showUnread: true },
+  { label: 'Công nợ & Nhắc nợ', route: 'DebtReminders', icon: 'time-outline' },
+  { label: 'Tài chính & Chi phí', route: 'Finance', icon: 'wallet-outline' },
+  { label: 'Lịch pháp lý & Tờ khai thuế', route: 'TaxCalendar', icon: 'calendar-outline' },
+  { label: 'Trợ lý OPC SmartOffice', route: 'Copilot', icon: 'sparkles-outline' },
+];
+
 const UPCOMING_MODULES: {
   label: string;
   stage: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  { label: 'Công nợ & Nhắc nợ', stage: 'GĐ 4', icon: 'time-outline' },
-  { label: 'Tài chính & Chi phí', stage: 'GĐ 4', icon: 'wallet-outline' },
-  { label: 'Lịch nghĩa vụ pháp lý & Thuế', stage: 'GĐ 4', icon: 'calendar-outline' },
-  { label: 'Trợ lý OPC', stage: 'GĐ 4', icon: 'sparkles-outline' },
   { label: 'Khách hàng, Báo giá & Hợp đồng', stage: 'GĐ 5', icon: 'briefcase-outline' },
+  { label: 'Cập nhật hồ sơ & Đổi mật khẩu', stage: 'GĐ 5', icon: 'person-circle-outline' },
 ];
 
 type StackNav = NativeStackNavigationProp<MainStackParamList>;
@@ -78,25 +88,28 @@ export const MenuScreen: React.FC = () => {
         </AppCard>
 
         <AppCard style={styles.listCard}>
-          <Text style={styles.listTitle}>Tiện ích đã kích hoạt</Text>
-          <TouchableOpacity
-            activeOpacity={0.78}
-            onPress={() => navigation.navigate('Notifications')}
-            style={styles.listRow}
-          >
-            <View style={styles.listRowLeft}>
-              <View style={styles.rowIcon}>
-                <Ionicons name="notifications-outline" size={18} color={COLORS.primary} />
+          <Text style={styles.listTitle}>Phân hệ vận hành &amp; Tra cứu</Text>
+          {ACTIVE_MODULES.map((item, idx) => (
+            <TouchableOpacity
+              key={item.route}
+              activeOpacity={0.78}
+              onPress={() => navigation.navigate(item.route)}
+              style={[styles.listRow, idx > 0 && styles.listRowBorder]}
+            >
+              <View style={styles.listRowLeft}>
+                <View style={styles.rowIcon}>
+                  <Ionicons name={item.icon} size={18} color={COLORS.primary} />
+                </View>
+                <Text style={styles.rowLabel}>{item.label}</Text>
               </View>
-              <Text style={styles.rowLabel}>Thông báo &amp; Cảnh báo</Text>
-            </View>
-            <View style={styles.rowRight}>
-              {unreadNotifications > 0 && (
-                <StatusBadge label={`${unreadNotifications} mới`} tone="danger" />
-              )}
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-            </View>
-          </TouchableOpacity>
+              <View style={styles.rowRight}>
+                {item.showUnread && unreadNotifications > 0 && (
+                  <StatusBadge label={`${unreadNotifications} mới`} tone="danger" />
+                )}
+                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              </View>
+            </TouchableOpacity>
+          ))}
         </AppCard>
 
         <AppCard style={styles.listCard}>

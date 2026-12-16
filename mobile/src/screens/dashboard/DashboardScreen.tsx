@@ -137,7 +137,7 @@ export const DashboardScreen: React.FC = () => {
       icon: 'wallet-outline' as const,
       accent: COLORS.primary,
       bg: COLORS.primarySoft,
-      onPress: () => navigation.navigate('Menu'),
+      onPress: () => navigation.navigate('Finance'),
     },
     {
       key: 'debt',
@@ -147,7 +147,7 @@ export const DashboardScreen: React.FC = () => {
       icon: 'time-outline' as const,
       accent: COLORS.danger,
       bg: COLORS.dangerBg,
-      onPress: () => navigation.navigate('Approvals'),
+      onPress: () => navigation.navigate('DebtReminders'),
     },
     {
       key: 'approvals',
@@ -333,25 +333,25 @@ export const DashboardScreen: React.FC = () => {
               onPress: () => navigation.navigate('Capture'),
             },
             {
-              label: 'Phê duyệt',
-              icon: 'checkmark-done-outline' as const,
-              color: COLORS.warning,
-              bg: COLORS.warningBg,
-              onPress: () => navigation.navigate('Approvals'),
-            },
-            {
-              label: 'Thông báo',
-              icon: 'notifications-outline' as const,
+              label: 'Công nợ',
+              icon: 'time-outline' as const,
               color: COLORS.danger,
               bg: COLORS.dangerBg,
-              onPress: () => navigation.navigate('Notifications'),
+              onPress: () => navigation.navigate('DebtReminders'),
             },
             {
-              label: 'Hóa đơn',
-              icon: 'receipt-outline' as const,
+              label: 'Pháp lý & Thuế',
+              icon: 'calendar-outline' as const,
+              color: COLORS.warning,
+              bg: COLORS.warningBg,
+              onPress: () => navigation.navigate('TaxCalendar'),
+            },
+            {
+              label: 'Trợ lý OPC',
+              icon: 'sparkles-outline' as const,
               color: COLORS.info,
               bg: COLORS.infoBg,
-              onPress: () => navigation.navigate('Invoices'),
+              onPress: () => navigation.navigate('Copilot'),
             },
           ].map((act) => (
             <TouchableOpacity

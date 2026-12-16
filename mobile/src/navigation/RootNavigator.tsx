@@ -12,10 +12,14 @@ import { useBadges } from '../context/BadgeContext';
 import { ApprovalsScreen } from '../screens/approvals/ApprovalsScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { InvoiceCaptureScreen } from '../screens/capture/InvoiceCaptureScreen';
+import { CopilotScreen } from '../screens/copilot/CopilotScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
+import { DebtRemindersScreen } from '../screens/debt/DebtRemindersScreen';
+import { FinanceScreen } from '../screens/finance/FinanceScreen';
 import { InvoicesScreen } from '../screens/invoices/InvoicesScreen';
 import { MenuScreen } from '../screens/menu/MenuScreen';
 import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
+import { TaxCalendarScreen } from '../screens/tax/TaxCalendarScreen';
 import { COLORS } from '../theme/colors';
 import { FONT_SIZE, RADIUS, SHADOW } from '../theme/tokens';
 
@@ -34,6 +38,10 @@ export type MainTabParamList = {
 export type MainStackParamList = {
   MainTabs: undefined;
   Notifications: undefined;
+  DebtReminders: undefined;
+  Finance: undefined;
+  TaxCalendar: undefined;
+  Copilot: undefined;
 };
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
@@ -161,6 +169,10 @@ export const RootNavigator: React.FC = () => {
         <MainStack.Navigator screenOptions={{ headerShown: false }}>
           <MainStack.Screen name="MainTabs" component={MainTabs} />
           <MainStack.Screen name="Notifications" component={NotificationsScreen} />
+          <MainStack.Screen name="DebtReminders" component={DebtRemindersScreen} />
+          <MainStack.Screen name="Finance" component={FinanceScreen} />
+          <MainStack.Screen name="TaxCalendar" component={TaxCalendarScreen} />
+          <MainStack.Screen name="Copilot" component={CopilotScreen} />
         </MainStack.Navigator>
       ) : (
         <AuthStack.Navigator screenOptions={{ headerShown: false }}>

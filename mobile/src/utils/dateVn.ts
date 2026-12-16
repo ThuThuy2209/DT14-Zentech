@@ -22,3 +22,8 @@ export const formatVnDateTime = (input?: string | Date | null): string => {
 export const getCurrentQuarter = (date: Date = new Date()): number => {
   return Math.ceil((date.getMonth() + 1) / 3);
 };
+
+/** Trả về chuỗi ngày hôm nay dạng YYYY-MM-DD */
+export const getTodayIso = (date: Date = new Date()): string => {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+};
