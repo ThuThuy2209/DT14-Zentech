@@ -3,11 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import {
   AppButton,
   AppCard,
+  AppModal,
   EmptyState,
   ScreenHeader,
   SkeletonBox,
@@ -224,7 +221,10 @@ export const BusinessHubScreen: React.FC = () => {
             try {
               const res = await signContractSandbox(item.id);
               if (res.success) {
-                Alert.alert('Ký số thành công', res.message || `Đã ký số hợp đồng ${item.contractCode}!`);
+                Alert.alert(
+                  'Ký số thành công',
+                  res.message || `Đã ký số hợp đồng ${item.contractCode}!`
+                );
                 await loadData(true);
               } else {
                 Alert.alert('Lỗi', res.message || 'Không thể ký số hợp đồng.');
@@ -283,7 +283,9 @@ export const BusinessHubScreen: React.FC = () => {
                 size={14}
                 color={active ? COLORS.primary : COLORS.textMuted}
               />
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
+              <Text numberOfLines={1} style={[styles.tabText, active && styles.tabTextActive]}>
+                {t.label}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -349,7 +351,7 @@ export const BusinessHubScreen: React.FC = () => {
           }
           renderItem={({ item }) => (
             <AppCard style={styles.itemCard}>
-              <View style={styles.rowBetween}>
+              <View style={styles.rowTop}>
                 <Text style={styles.itemTitle}>{item.customerName}</Text>
                 <StatusBadge
                   label={item.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng'}
@@ -398,19 +400,23 @@ export const BusinessHubScreen: React.FC = () => {
             return (
               <AppCard style={styles.itemCard}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.codeText}>{item.quotationCode}</Text>
+                  <Text style={styles.codeText} numberOfLines={1}>
+                    {item.quotationCode}
+                  </Text>
                   <StatusBadge label={st.label} tone={st.tone} />
                 </View>
                 <Text style={styles.itemTitle}>
                   {item.customer?.customerName || `Khách hàng #${item.customerId}`}
                 </Text>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.mutedSub}>
+                  <Text style={styles.mutedSubFlex}>
                     Hiệu lực: {formatVnDate(item.validUntil || item.createdAt)}
                   </Text>
                   <Text style={styles.amountVal}>{formatVND(item.totalAmount)}</Text>
                 </View>
-                {(item.status === 'DRAFT' || item.status === 'SENT' || item.status === 'ACCEPTED') && (
+                {(item.status === 'DRAFT' ||
+                  item.status === 'SENT' ||
+                  item.status === 'ACCEPTED') && (
                   <View style={styles.actionsRow}>
                     {(item.status === 'DRAFT' || item.status === 'SENT') && (
                       <TouchableOpacity
@@ -420,7 +426,9 @@ export const BusinessHubScreen: React.FC = () => {
                         style={[styles.miniBtn, styles.miniBtnSoft]}
                       >
                         <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
-                        <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>Gửi Email</Text>
+                        <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
+                          Gửi Email
+                        </Text>
                       </TouchableOpacity>
                     )}
                     {item.status === 'ACCEPTED' && (
@@ -469,7 +477,9 @@ export const BusinessHubScreen: React.FC = () => {
             return (
               <AppCard style={styles.itemCard}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.codeText}>{item.contractCode}</Text>
+                  <Text style={styles.codeText} numberOfLines={1}>
+                    {item.contractCode}
+                  </Text>
                   <StatusBadge label={st.label} tone={st.tone} />
                 </View>
                 <Text style={styles.itemTitle}>{item.contractName}</Text>
@@ -477,7 +487,7 @@ export const BusinessHubScreen: React.FC = () => {
                   {item.customer?.customerName || `Khách hàng #${item.customerId}`}
                 </Text>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.mutedSub}>Lập: {formatVnDate(item.createdAt)}</Text>
+                  <Text style={styles.mutedSubFlex}>Lập: {formatVnDate(item.createdAt)}</Text>
                   <Text style={styles.amountVal}>{formatVND(item.contractValue)}</Text>
                 </View>
                 {canSign && (
@@ -488,7 +498,11 @@ export const BusinessHubScreen: React.FC = () => {
                       onPress={() => handleSignContract(item)}
                       style={[styles.miniBtn, styles.miniBtnPrimary]}
                     >
-                      <Ionicons name="shield-checkmark-outline" size={14} color={COLORS.textInverse} />
+                      <Ionicons
+                        name="shield-checkmark-outline"
+                        size={14}
+                        color={COLORS.textInverse}
+                      />
                       <Text style={styles.miniBtnTextLight}>
                         {processingId === item.id ? 'Đang ký số...' : 'Duyệt & Ký số Sandbox'}
                       </Text>
@@ -501,74 +515,65 @@ export const BusinessHubScreen: React.FC = () => {
         />
       )}
 
-      {/* Modal thêm khách hàng nhanh */}
-      <Modal
+      {/* Modal thêm khách hàng nhanh chuẩn AppModal */}
+      <AppModal
         visible={showAddCustomer}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAddCustomer(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Thêm khách hàng mới</Text>
-            <ScrollView contentContainerStyle={{ gap: 8 }}>
-              <Text style={styles.modalLabel}>Tên công ty / Khách hàng *</Text>
-              <TextInput
-                value={custName}
-                onChangeText={setCustName}
-                placeholder="Ví dụ: Công ty TNHH ABC"
-                style={styles.modalInput}
-              />
-              <Text style={styles.modalLabel}>Mã số thuế</Text>
-              <TextInput
-                value={custTax}
-                onChangeText={setCustTax}
-                placeholder="031xxxxxxx"
-                style={styles.modalInput}
-              />
-              <Text style={styles.modalLabel}>Người liên hệ</Text>
-              <TextInput
-                value={custContact}
-                onChangeText={setCustContact}
-                placeholder="Họ và tên"
-                style={styles.modalInput}
-              />
-              <Text style={styles.modalLabel}>Số điện thoại</Text>
-              <TextInput
-                value={custPhone}
-                onChangeText={setCustPhone}
-                keyboardType="phone-pad"
-                style={styles.modalInput}
-              />
-              <Text style={styles.modalLabel}>Email</Text>
-              <TextInput
-                value={custEmail}
-                onChangeText={setCustEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                style={styles.modalInput}
-              />
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setShowAddCustomer(false)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Lưu khách hàng"
-                isLoading={isSavingCustomer}
-                onPress={() => void handleCreateCustomer()}
-                style={styles.flex}
-              />
-            </View>
+        title="Thêm khách hàng mới"
+        onClose={() => setShowAddCustomer(false)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setShowAddCustomer(false)}
+              style={styles.flex}
+            />
+            <AppButton
+              title="Lưu khách hàng"
+              isLoading={isSavingCustomer}
+              onPress={() => void handleCreateCustomer()}
+              style={styles.flex}
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Tên công ty / Khách hàng *</Text>
+        <TextInput
+          value={custName}
+          onChangeText={setCustName}
+          placeholder="Ví dụ: Công ty TNHH ABC"
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Mã số thuế</Text>
+        <TextInput
+          value={custTax}
+          onChangeText={setCustTax}
+          placeholder="031xxxxxxx"
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Người liên hệ</Text>
+        <TextInput
+          value={custContact}
+          onChangeText={setCustContact}
+          placeholder="Họ và tên"
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Số điện thoại</Text>
+        <TextInput
+          value={custPhone}
+          onChangeText={setCustPhone}
+          keyboardType="phone-pad"
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Email</Text>
+        <TextInput
+          value={custEmail}
+          onChangeText={setCustEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          style={styles.modalInput}
+        />
+      </AppModal>
     </View>
   );
 };
@@ -603,13 +608,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
+    paddingHorizontal: 4,
     paddingVertical: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   tabBtnActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryAccent },
-  tabText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textMuted },
+  tabText: { flexShrink: 1, fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textMuted },
   tabTextActive: { color: COLORS.primary },
   searchBar: {
     backgroundColor: COLORS.surface,
@@ -632,22 +638,41 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, paddingVertical: 6 },
   listContent: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
   itemCard: { padding: SPACING.md, gap: 6 },
+  rowTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
-  codeText: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.primary },
-  itemTitle: { flex: 1, fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
+  codeText: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  itemTitle: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.md,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
   mutedSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  mutedSubFlex: { flex: 1, flexShrink: 1, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
   countMeta: {
     fontSize: 11,
     fontWeight: '600',
     color: COLORS.primary,
     marginTop: 2,
   },
-  amountVal: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
+  amountVal: { flexShrink: 0, fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
   actionsRow: {
     flexDirection: 'row',
     gap: 8,
@@ -670,22 +695,6 @@ const styles = StyleSheet.create({
   miniBtnSoft: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
   miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700' },
   miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: 8,
-    maxHeight: '85%',
-  },
-  modalTitle: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
   modalLabel: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
   modalInput: {
     minHeight: 42,
@@ -698,5 +707,5 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.sm,
     color: COLORS.textPrimary,
   },
-  modalFooter: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  modalFooter: { flexDirection: 'row', gap: SPACING.sm },
 });

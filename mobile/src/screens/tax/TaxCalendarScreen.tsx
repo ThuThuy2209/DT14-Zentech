@@ -303,7 +303,7 @@ export const TaxCalendarScreen: React.FC = () => {
                     </Text>
                     <View style={styles.rowBetween}>
                       <Text style={styles.dueText}>Hạn chót: {formatVnDate(item.dueDate)}</Text>
-                      <Text style={styles.mutedSub}>{remainingLabel}</Text>
+                      <Text style={styles.remainingText}>{remainingLabel}</Text>
                     </View>
                     {!isDone && (
                       <AppButton
@@ -509,7 +509,14 @@ const styles = StyleSheet.create({
   },
   itemTitle: { flex: 1, fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   mutedSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  dueText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  remainingText: { flexShrink: 0, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  dueText: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
   doneBtn: { marginTop: 4, minHeight: 38, paddingVertical: 6 },
   vatCard: { gap: SPACING.sm },
   vatTitle: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.textPrimary, flex: 1 },

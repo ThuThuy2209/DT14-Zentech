@@ -1,6 +1,14 @@
 // src/screens/menu/MenuScreen.tsx
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Alert,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -10,7 +18,7 @@ import { useBadges } from '../../context/BadgeContext';
 import type { MainStackParamList } from '../../navigation/RootNavigator';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
-import { getApiBaseUrl } from '../../utils/storage';
+import { getApiBaseUrl, setApiBaseUrlOverride } from '../../utils/storage';
 
 const ACTIVE_MODULES: {
   label: string;
@@ -25,6 +33,12 @@ const ACTIVE_MODULES: {
     route: 'Notifications',
     icon: 'notifications-outline',
     showUnread: true,
+  },
+  {
+    label: 'Báo cáo & Biểu đồ thống kê',
+    subtitle: '5 nhóm biểu đồ Thu – Chi, Hóa đơn, Công nợ, Hợp đồng & Pháp lý',
+    route: 'Reports',
+    icon: 'bar-chart-outline',
   },
   {
     label: 'Khách hàng, Báo giá & Hợp đồng',
@@ -68,13 +82,18 @@ type StackNav = NativeStackNavigationProp<MainStackParamList>;
 
 export const MenuScreen: React.FC = () => {
   const navigation = useNavigation<StackNav>();
-  const { user, company, signOut } = useAuth();
+  const { user, company, signOut, refreshSession } = useAuth();
   const { unreadNotifications } = useBadges();
   const [apiUrl, setApiUrl] = useState<string>('');
+  const [editingServer, setEditingServer] = useState<boolean>(false);
+  const [draftApiUrl, setDraftApiUrl] = useState<string>('');
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
 
   useEffect(() => {
-    void getApiBaseUrl().then(setApiUrl);
+    void getApiBaseUrl().then((url) => {
+      setApiUrl(url);
+      setDraftApiUrl(url);
+    });
   }, []);
 
   const handleConfirmLogout = () => {
@@ -153,11 +172,61 @@ export const MenuScreen: React.FC = () => {
         </AppCard>
 
         <AppCard style={styles.serverCard}>
-          <View style={styles.serverRow}>
-            <Ionicons name="server-outline" size={16} color={COLORS.primary} />
-            <Text style={styles.serverTitle}>Máy chủ đang kết nối</Text>
+          <View style={styles.serverHead}>
+            <View style={styles.serverRow}>
+              <Ionicons name="server-outline" size={16} color={COLORS.primary} />
+              <Text style={styles.serverTitle}>Máy chủ đang kết nối</Text>
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => setEditingServer((prev) => !prev)}
+            >
+              <Text style={styles.serverEditLink}>
+                {editingServer ? 'Thu gọn' : 'Đổi IP'}
+              </Text>
+            </TouchableOpacity>
           </View>
           <Text style={styles.serverUrl}>{apiUrl || 'Đang tải...'}</Text>
+
+          {editingServer && (
+            <View style={styles.serverEditBox}>
+              <TextInput
+                value={draftApiUrl}
+                onChangeText={setDraftApiUrl}
+                placeholder="Ví dụ: 192.168.110.179"
+                placeholderTextColor={COLORS.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.serverInput}
+              />
+              <View style={styles.serverBtns}>
+                <AppButton
+                  title="Tự nhận IP LAN"
+                  variant="secondary"
+                  onPress={async () => {
+                    const next = await setApiBaseUrlOverride('');
+                    setApiUrl(next);
+                    setDraftApiUrl(next);
+                    await refreshSession();
+                    Alert.alert('Đã đồng bộ IP', `Đang dùng máy chủ:\n${next}`);
+                  }}
+                  style={styles.flexBtn}
+                />
+                <AppButton
+                  title="Lưu IP"
+                  onPress={async () => {
+                    const next = await setApiBaseUrlOverride(draftApiUrl);
+                    setApiUrl(next);
+                    setDraftApiUrl(next);
+                    setEditingServer(false);
+                    await refreshSession();
+                    Alert.alert('Thành công', `Đã chuyển máy chủ sang:\n${next}`);
+                  }}
+                  style={styles.flexBtn}
+                />
+              </View>
+            </View>
+          )}
         </AppCard>
 
         <AppButton
@@ -218,8 +287,28 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   rowSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, marginTop: 1 },
-  serverCard: { gap: 6 },
-  serverRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  serverCard: { gap: 8 },
+  serverHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  serverRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
   serverTitle: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textPrimary },
+  serverEditLink: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.primary },
   serverUrl: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  serverEditBox: { gap: 8, marginTop: 4 },
+  serverInput: {
+    minHeight: 40,
+    paddingHorizontal: SPACING.md,
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.md,
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textPrimary,
+  },
+  serverBtns: { flexDirection: 'row', gap: 8 },
+  flexBtn: { flex: 1 },
 });

@@ -5,12 +5,14 @@
 ## Công nghệ sử dụng
 - **React Native 0.88** + **Expo SDK 58** + **TypeScript (strict)**
 - **React Navigation v7** (`native-stack` + `bottom-tabs` 5 tab)
+- **react-native-svg** vẽ biểu trưng chữ **OPC** lồng 3D đồng nhất 100% với bản Web và bộ biểu đồ thống kê (Biểu đồ cột đơn/đôi, Thanh ngang & Biểu đồ tròn Donut tương tác)
 - **AsyncStorage** lưu JWT phiên đăng nhập và cấu hình máy chủ LAN
 - **expo-image-picker** & **expo-document-picker** chụp ảnh hóa đơn bằng Camera thật và chọn tệp PDF/Ảnh gửi AI OCR
 
 ## Các màn hình & nghiệp vụ đã kết nối API thật
 1. **Xác thực (`LoginScreen`)**: Đăng nhập JWT (`POST /auth/login`), khôi phục phiên tự động (`GET /auth/me`), cấu hình địa chỉ máy chủ LAN ngay trên app.
-2. **Tổng quan (`DashboardScreen`)**: 4 KPI thời gian thực (Dòng tiền, Công nợ quá hạn, Chờ duyệt, Hóa đơn cần kiểm tra), tóm tắt tài chính/pháp lý, danh sách hồ sơ chờ duyệt và Pull-to-Refresh.
+2. **Tổng quan (`DashboardScreen`)**: 4 KPI thời gian thực, **Biểu đồ cột Toàn cảnh Tài chính & Dòng tiền**, **Biểu đồ Donut Cơ cấu chi phí**, tóm tắt tài chính/pháp lý và danh sách chờ duyệt.
+3. **Báo cáo & Biểu đồ thống kê (`ReportsScreen`)**: Đầy đủ **5 tab biểu đồ phân tích** (Tổng quan Thu – Chi – Lợi nhuận, So sánh & Kiểm soát Hóa đơn, Top Công nợ & Tuổi nợ, Hợp đồng theo trạng thái, Tỷ lệ tuân thủ Pháp lý).
 3. **Thông báo (`NotificationsScreen`)**: Danh sách cảnh báo, quét cảnh báo mới (`POST /notifications/sync-alerts`), đánh dấu đã đọc và xóa.
 4. **Trung tâm Phê duyệt (`ApprovalsScreen`)**: Yêu cầu duyệt & Nhật ký Email; hỗ trợ Xem chi tiết, Sửa bản nháp, Phê duyệt, Từ chối có lý do và Gửi Email.
 5. **Hóa đơn & Chứng từ (`InvoicesScreen`)**: Quản lý Hóa đơn mua vào (lọc Cần kiểm tra / Hợp lệ / Từ chối, cảnh báo trùng số & sai MST, Sửa, Xác nhận, Từ chối) và Hóa đơn bán ra (Phát hành, Hủy).

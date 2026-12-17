@@ -434,8 +434,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  resultHeadLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  resultTitle: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.textPrimary },
+  resultHeadLeft: { flex: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  resultTitle: {
+    flexShrink: 1,
+    fontSize: FONT_SIZE.md,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
   resultRows: { gap: 8 },
   resultLine: {
     flexDirection: 'row',

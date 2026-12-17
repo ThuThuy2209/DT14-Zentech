@@ -3,9 +3,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -20,6 +17,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import {
   AppButton,
   AppCard,
+  AppModal,
   EmptyState,
   ScreenHeader,
   SkeletonBox,
@@ -348,7 +346,10 @@ export const InvoicesScreen: React.FC = () => {
             size={15}
             color={mainMode === 'purchase' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.modeText, mainMode === 'purchase' && styles.modeTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.modeText, mainMode === 'purchase' && styles.modeTextActive]}
+          >
             Mua vào OCR ({tabCounts.all})
           </Text>
         </TouchableOpacity>
@@ -363,7 +364,10 @@ export const InvoicesScreen: React.FC = () => {
             size={15}
             color={mainMode === 'sales' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.modeText, mainMode === 'sales' && styles.modeTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.modeText, mainMode === 'sales' && styles.modeTextActive]}
+          >
             Bán ra
           </Text>
         </TouchableOpacity>
@@ -462,7 +466,9 @@ export const InvoicesScreen: React.FC = () => {
                 return (
                   <AppCard style={[styles.itemCard, hasWarning && !isRejected && styles.cardWarn]}>
                     <View style={styles.itemTop}>
-                      <Text style={styles.invCode}>HĐ #{item.invoiceNumber}</Text>
+                      <Text style={styles.invCode} numberOfLines={1}>
+                        HĐ #{item.invoiceNumber}
+                      </Text>
                       <StatusBadge label={badge.label} tone={badge.tone} />
                     </View>
 
@@ -627,7 +633,9 @@ export const InvoicesScreen: React.FC = () => {
                 return (
                   <AppCard style={styles.itemCard}>
                     <View style={styles.itemTop}>
-                      <Text style={styles.invCode}>{item.invoiceNumber}</Text>
+                      <Text style={styles.invCode} numberOfLines={1}>
+                        {item.invoiceNumber}
+                      </Text>
                       <StatusBadge label={st.label} tone={st.tone} />
                     </View>
 
@@ -690,180 +698,163 @@ export const InvoicesScreen: React.FC = () => {
         </>
       )}
 
-      {/* Modal Chi tiết Hóa đơn mua vào */}
-      <Modal
+      {/* Modal Chi tiết Hóa đơn mua vào (AppModal boxed - cuộn trọn vẹn không cắt chữ) */}
+      <AppModal
         visible={Boolean(detailPurchase)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDetailPurchase(null)}
+        title={`Hóa đơn #${detailPurchase?.invoiceNumber ?? ''}`}
+        boxed
+        onClose={() => setDetailPurchase(null)}
+        footer={
+          <AppButton
+            title="Đóng"
+            variant="secondary"
+            fullWidth
+            onPress={() => setDetailPurchase(null)}
+          />
+        }
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              Hóa đơn #{detailPurchase?.invoiceNumber}
-            </Text>
-            <ScrollView style={styles.detailBox}>
-              <DetailRow label="Nhà cung cấp" value={detailPurchase?.supplierName} />
-              <DetailRow label="MST người bán" value={detailPurchase?.sellerTaxCode || '—'} />
-              <DetailRow label="MST người mua" value={detailPurchase?.buyerTaxCode || '—'} />
-              <DetailRow label="Ngày lập" value={formatVnDate(detailPurchase?.invoiceDate)} />
-              <DetailRow label="Hạn thanh toán" value={formatVnDate(detailPurchase?.dueDate)} />
-              <DetailRow label="Tổng tiền" value={formatVND(detailPurchase?.totalAmount)} strong />
-              <DetailRow label="Trạng thái OCR" value={detailPurchase?.ocrStatus || '—'} />
-              <DetailRow label="Kiểm tra trùng" value={detailPurchase?.duplicateStatus || '—'} />
-              <DetailRow label="Đối chiếu MST mua" value={detailPurchase?.buyerTaxStatus || '—'} />
-              <DetailRow
-                label="Tệp chứng từ"
-                value={detailPurchase?.document?.documentName || 'Không đính kèm'}
-              />
-            </ScrollView>
-            <AppButton
-              title="Đóng"
-              variant="secondary"
-              fullWidth
-              onPress={() => setDetailPurchase(null)}
-            />
-          </View>
-        </View>
-      </Modal>
+        <DetailRow label="Nhà cung cấp" value={detailPurchase?.supplierName} />
+        <DetailRow label="MST người bán" value={detailPurchase?.sellerTaxCode || '—'} />
+        <DetailRow label="MST người mua" value={detailPurchase?.buyerTaxCode || '—'} />
+        <DetailRow label="Ngày lập" value={formatVnDate(detailPurchase?.invoiceDate)} />
+        <DetailRow label="Hạn thanh toán" value={formatVnDate(detailPurchase?.dueDate)} />
+        <DetailRow label="Tổng tiền" value={formatVND(detailPurchase?.totalAmount)} strong />
+        <DetailRow label="Trạng thái OCR" value={detailPurchase?.ocrStatus || '—'} />
+        <DetailRow label="Kiểm tra trùng" value={detailPurchase?.duplicateStatus || '—'} />
+        <DetailRow label="Đối chiếu MST mua" value={detailPurchase?.buyerTaxStatus || '—'} />
+        <DetailRow
+          label="Tệp chứng từ"
+          value={detailPurchase?.document?.documentName || 'Không đính kèm'}
+          isLast
+        />
+      </AppModal>
 
-      {/* Modal Chi tiết Hóa đơn bán ra */}
-      <Modal
+      {/* Modal Chi tiết Hóa đơn bán ra (AppModal boxed - cuộn trọn vẹn không cắt chữ) */}
+      <AppModal
         visible={Boolean(detailSales)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDetailSales(null)}
+        title={`Hóa đơn ${detailSales?.invoiceNumber ?? ''}`}
+        boxed
+        onClose={() => setDetailSales(null)}
+        footer={
+          <AppButton
+            title="Đóng"
+            variant="secondary"
+            fullWidth
+            onPress={() => setDetailSales(null)}
+          />
+        }
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Hóa đơn {detailSales?.invoiceNumber}</Text>
-            <ScrollView style={styles.detailBox}>
-              <DetailRow
-                label="Khách hàng"
-                value={detailSales?.customer?.customerName || '—'}
-              />
-              <DetailRow label="MST khách hàng" value={detailSales?.customer?.taxCode || '—'} />
-              <DetailRow label="Hợp đồng" value={detailSales?.contract?.contractCode || '—'} />
-              <DetailRow label="Ngày lập" value={formatVnDate(detailSales?.invoiceDate)} />
-              <DetailRow label="Hạn thanh toán" value={formatVnDate(detailSales?.dueDate)} />
-              <DetailRow label="Tiền trước thuế" value={formatVND(detailSales?.subtotal)} />
-              <DetailRow label="Thuế GTGT" value={formatVND(detailSales?.taxAmount)} />
-              <DetailRow label="Tổng thanh toán" value={formatVND(detailSales?.totalAmount)} strong />
-              <DetailRow label="Đã thu" value={formatVND(detailSales?.paidAmount)} />
-              <DetailRow label="Còn phải thu" value={formatVND(detailSales?.outstandingAmount)} />
-            </ScrollView>
-            <AppButton
-              title="Đóng"
-              variant="secondary"
-              fullWidth
-              onPress={() => setDetailSales(null)}
-            />
-          </View>
-        </View>
-      </Modal>
+        <DetailRow label="Khách hàng" value={detailSales?.customer?.customerName || '—'} />
+        <DetailRow label="MST khách hàng" value={detailSales?.customer?.taxCode || '—'} />
+        <DetailRow label="Hợp đồng" value={detailSales?.contract?.contractCode || '—'} />
+        <DetailRow label="Ngày lập" value={formatVnDate(detailSales?.invoiceDate)} />
+        <DetailRow label="Hạn thanh toán" value={formatVnDate(detailSales?.dueDate)} />
+        <DetailRow label="Tiền trước thuế" value={formatVND(detailSales?.subtotal)} />
+        <DetailRow label="Thuế GTGT" value={formatVND(detailSales?.taxAmount)} />
+        <DetailRow label="Tổng thanh toán" value={formatVND(detailSales?.totalAmount)} strong />
+        <DetailRow label="Đã thu" value={formatVND(detailSales?.paidAmount)} />
+        <DetailRow
+          label="Còn phải thu"
+          value={formatVND(detailSales?.outstandingAmount)}
+          tone={Number(detailSales?.outstandingAmount) > 0 ? 'danger' : 'default'}
+          isLast
+        />
+      </AppModal>
 
       {/* Modal Chỉnh sửa hóa đơn đầu vào */}
-      <Modal
+      <AppModal
         visible={Boolean(editTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Sửa thông tin hóa đơn</Text>
-            <ScrollView contentContainerStyle={{ gap: 8 }}>
-              <Text style={styles.modalLabel}>Nhà cung cấp *</Text>
-              <TextInput value={editSupplier} onChangeText={setEditSupplier} style={styles.modalInput} />
-              <Text style={styles.modalLabel}>Số hóa đơn *</Text>
-              <TextInput value={editNumber} onChangeText={setEditNumber} style={styles.modalInput} />
-              <Text style={styles.modalLabel}>MST người bán</Text>
-              <TextInput value={editSellerTax} onChangeText={setEditSellerTax} style={styles.modalInput} />
-              <Text style={styles.modalLabel}>MST người mua</Text>
-              <TextInput value={editBuyerTax} onChangeText={setEditBuyerTax} style={styles.modalInput} />
-              <Text style={styles.modalLabel}>Tổng tiền (VNĐ)</Text>
-              <TextInput
-                value={editTotal}
-                onChangeText={setEditTotal}
-                keyboardType="numeric"
-                style={styles.modalInput}
-              />
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setEditTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Lưu"
-                isLoading={isSavingEdit}
-                onPress={() => void handleSaveEdit()}
-                style={styles.flex}
-              />
-            </View>
+        title="Sửa thông tin hóa đơn"
+        onClose={() => setEditTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setEditTarget(null)}
+              style={styles.flex}
+            />
+            <AppButton
+              title="Lưu"
+              isLoading={isSavingEdit}
+              onPress={() => void handleSaveEdit()}
+              style={styles.flex}
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Nhà cung cấp *</Text>
+        <TextInput value={editSupplier} onChangeText={setEditSupplier} style={styles.modalInput} />
+        <Text style={styles.modalLabel}>Số hóa đơn *</Text>
+        <TextInput value={editNumber} onChangeText={setEditNumber} style={styles.modalInput} />
+        <Text style={styles.modalLabel}>MST người bán</Text>
+        <TextInput value={editSellerTax} onChangeText={setEditSellerTax} style={styles.modalInput} />
+        <Text style={styles.modalLabel}>MST người mua</Text>
+        <TextInput value={editBuyerTax} onChangeText={setEditBuyerTax} style={styles.modalInput} />
+        <Text style={styles.modalLabel}>Tổng tiền (VNĐ)</Text>
+        <TextInput
+          value={editTotal}
+          onChangeText={setEditTotal}
+          keyboardType="numeric"
+          style={styles.modalInput}
+        />
+      </AppModal>
 
       {/* Modal Từ chối hóa đơn */}
-      <Modal
+      <AppModal
         visible={Boolean(rejectTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRejectTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Từ chối hóa đơn #{rejectTarget?.invoiceNumber}</Text>
-            <Text style={styles.modalLabel}>Lý do từ chối</Text>
-            <TextInput
-              value={rejectReason}
-              onChangeText={setRejectReason}
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-              placeholder="Ví dụ: Hóa đơn trùng lặp hoặc sai MST doanh nghiệp..."
-              placeholderTextColor={COLORS.textMuted}
-              style={[styles.modalInput, { minHeight: 82 }]}
+        title={`Từ chối hóa đơn #${rejectTarget?.invoiceNumber ?? ''}`}
+        onClose={() => setRejectTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setRejectTarget(null)}
+              style={styles.flex}
             />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setRejectTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Từ chối"
-                variant="danger"
-                isLoading={isRejecting}
-                onPress={() => void handleSubmitReject()}
-                style={styles.flex}
-              />
-            </View>
+            <AppButton
+              title="Từ chối"
+              variant="danger"
+              isLoading={isRejecting}
+              onPress={() => void handleSubmitReject()}
+              style={styles.flex}
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Lý do từ chối</Text>
+        <TextInput
+          value={rejectReason}
+          onChangeText={setRejectReason}
+          multiline
+          numberOfLines={3}
+          textAlignVertical="top"
+          placeholder="Ví dụ: Hóa đơn trùng lặp hoặc sai MST doanh nghiệp..."
+          placeholderTextColor={COLORS.textMuted}
+          style={[styles.modalInput, { minHeight: 86 }]}
+        />
+      </AppModal>
     </View>
   );
 };
 
-const DetailRow: React.FC<{ label: string; value?: string | null; strong?: boolean }> = ({
-  label,
-  value,
-  strong = false,
-}) => (
-  <View style={styles.detailRow}>
+const DetailRow: React.FC<{
+  label: string;
+  value?: string | null;
+  strong?: boolean;
+  tone?: 'danger' | 'default';
+  isLast?: boolean;
+}> = ({ label, value, strong = false, tone = 'default', isLast = false }) => (
+  <View style={[styles.detailRow, isLast && styles.detailRowLast]}>
     <Text style={styles.detailLabel}>{label}</Text>
-    <Text style={[styles.detailVal, strong && { color: COLORS.primary, fontWeight: '800' }]}>
+    <Text
+      style={[
+        styles.detailVal,
+        strong && { color: COLORS.primary, fontWeight: '800' },
+        tone === 'danger' && { color: COLORS.danger, fontWeight: '800' },
+      ]}
+    >
       {value || '—'}
     </Text>
   </View>
@@ -899,6 +890,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 6,
     paddingVertical: 9,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -908,7 +900,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
     borderColor: COLORS.primaryAccent,
   },
-  modeText: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
+  modeText: { flexShrink: 1, fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
   modeTextActive: { color: COLORS.primary },
   filterPanel: {
     backgroundColor: COLORS.surface,
@@ -951,16 +943,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  invCode: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.primary },
+  invCode: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
   supplierName: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   amountRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginTop: 2,
   },
-  dateMeta: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  amountVal: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
+  dateMeta: { flex: 1, flexShrink: 1, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  amountVal: { flexShrink: 0, fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
   debtText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.danger },
   warnStrip: {
     flexDirection: 'row',
@@ -998,45 +997,35 @@ const styles = StyleSheet.create({
   miniBtnDanger: { backgroundColor: COLORS.dangerBg, borderColor: COLORS.dangerBorder },
   miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
   miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-    maxHeight: '85%',
-  },
-  modalTitle: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
-  detailBox: {
-    maxHeight: 340,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-  },
   detailRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  detailLabel: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, fontWeight: '600' },
+  detailRowLast: {
+    borderBottomWidth: 0,
+    paddingBottom: 2,
+  },
+  detailLabel: {
+    flexShrink: 0,
+    maxWidth: '44%',
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+    lineHeight: 19,
+  },
   detailVal: {
     flex: 1,
+    flexShrink: 1,
     textAlign: 'right',
     fontSize: FONT_SIZE.sm,
     color: COLORS.textPrimary,
     fontWeight: '600',
+    lineHeight: 20,
   },
   modalLabel: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
   modalInput: {
@@ -1050,5 +1039,5 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.sm,
     color: COLORS.textPrimary,
   },
-  modalFooter: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  modalFooter: { flexDirection: 'row', gap: SPACING.sm },
 });

@@ -3,9 +3,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,6 +16,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   AppButton,
   AppCard,
+  AppModal,
   EmptyState,
   ScreenHeader,
   SkeletonBox,
@@ -344,7 +342,10 @@ export const ApprovalsScreen: React.FC = () => {
             size={16}
             color={mainTab === 'requests' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.tabBtnText, mainTab === 'requests' && styles.tabBtnTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.tabBtnText, mainTab === 'requests' && styles.tabBtnTextActive]}
+          >
             Yêu cầu duyệt ({pendingCount})
           </Text>
         </TouchableOpacity>
@@ -359,7 +360,10 @@ export const ApprovalsScreen: React.FC = () => {
             size={16}
             color={mainTab === 'email-logs' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.tabBtnText, mainTab === 'email-logs' && styles.tabBtnTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.tabBtnText, mainTab === 'email-logs' && styles.tabBtnTextActive]}
+          >
             Nhật ký Email
           </Text>
         </TouchableOpacity>
@@ -502,7 +506,11 @@ export const ApprovalsScreen: React.FC = () => {
                             onPress={() => handleApprove(item)}
                             style={[styles.miniBtn, styles.miniBtnApprove]}
                           >
-                            <Ionicons name="checkmark-circle-outline" size={14} color={COLORS.textInverse} />
+                            <Ionicons
+                              name="checkmark-circle-outline"
+                              size={14}
+                              color={COLORS.textInverse}
+                            />
                             <Text style={styles.miniBtnTextLight}>
                               {processingId === item.id ? 'Đang duyệt...' : 'Duyệt'}
                             </Text>
@@ -517,7 +525,9 @@ export const ApprovalsScreen: React.FC = () => {
                             style={[styles.miniBtn, styles.miniBtnReject]}
                           >
                             <Ionicons name="close-circle-outline" size={14} color={COLORS.danger} />
-                            <Text style={[styles.miniBtnText, { color: COLORS.danger }]}>Từ chối</Text>
+                            <Text style={[styles.miniBtnText, { color: COLORS.danger }]}>
+                              Từ chối
+                            </Text>
                           </TouchableOpacity>
                         </>
                       )}
@@ -529,7 +539,9 @@ export const ApprovalsScreen: React.FC = () => {
                           style={[styles.miniBtn, styles.miniBtnEmail]}
                         >
                           <Ionicons name="send-outline" size={13} color={COLORS.primary} />
-                          <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>Gửi Email</Text>
+                          <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
+                            Gửi Email
+                          </Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -611,7 +623,9 @@ export const ApprovalsScreen: React.FC = () => {
                   <TouchableOpacity activeOpacity={0.82} onPress={() => setSelectedLog(item)}>
                     <AppCard style={styles.itemCard}>
                       <View style={styles.itemTop}>
-                        <Text style={styles.itemId}>#{item.id} • {item.recipient || '—'}</Text>
+                        <Text style={styles.itemRecipient} numberOfLines={1}>
+                          #{item.id} • {item.recipient || '—'}
+                        </Text>
                         <StatusBadge label={st.label} tone={st.tone} />
                       </View>
                       <Text style={styles.itemTitle} numberOfLines={2}>
@@ -629,204 +643,171 @@ export const ApprovalsScreen: React.FC = () => {
         </>
       )}
 
-      {/* Modal Xem chi tiết yêu cầu */}
-      <Modal
+      {/* Modal Xem chi tiết yêu cầu (AppModal boxed - không bị cắt dòng cuối) */}
+      <AppModal
         visible={Boolean(detailTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDetailTarget(null)}
+        title={detailTarget ? `#${detailTarget.id} • ${detailTarget.title}` : 'Chi tiết yêu cầu'}
+        boxed
+        onClose={() => setDetailTarget(null)}
+        footer={
+          <AppButton
+            title="Đóng"
+            variant="secondary"
+            fullWidth
+            onPress={() => setDetailTarget(null)}
+          />
+        }
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {detailTarget ? `#${detailTarget.id} • ${detailTarget.title}` : ''}
-            </Text>
-            <ScrollView style={styles.modalBodyScroll}>
-              <Text style={styles.modalContentText}>{formatApprovalDetail(detailTarget)}</Text>
-            </ScrollView>
-            <AppButton
-              title="Đóng"
-              variant="secondary"
-              fullWidth
-              onPress={() => setDetailTarget(null)}
-            />
-          </View>
-        </View>
-      </Modal>
+        <Text style={styles.modalContentText}>{formatApprovalDetail(detailTarget)}</Text>
+      </AppModal>
 
       {/* Modal Sửa bản nháp */}
-      <Modal
+      <AppModal
         visible={Boolean(editTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Chỉnh sửa yêu cầu #{editTarget?.id}</Text>
-            <Text style={styles.modalLabel}>Tiêu đề yêu cầu *</Text>
-            <TextInput
-              value={editTitle}
-              onChangeText={setEditTitle}
-              style={styles.modalInput}
-              placeholder="Nhập tiêu đề..."
+        title={`Chỉnh sửa yêu cầu #${editTarget?.id ?? ''}`}
+        onClose={() => setEditTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setEditTarget(null)}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Nội dung chi tiết</Text>
-            <TextInput
-              value={editContent}
-              onChangeText={setEditContent}
-              multiline
-              numberOfLines={5}
-              textAlignVertical="top"
-              style={[styles.modalInput, styles.modalTextarea]}
-              placeholder="Nhập nội dung..."
+            <AppButton
+              title="Lưu thay đổi"
+              isLoading={isSavingEdit}
+              onPress={() => void handleSubmitEdit()}
+              style={styles.flex}
             />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setEditTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Lưu thay đổi"
-                isLoading={isSavingEdit}
-                onPress={() => void handleSubmitEdit()}
-                style={styles.flex}
-              />
-            </View>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Tiêu đề yêu cầu *</Text>
+        <TextInput
+          value={editTitle}
+          onChangeText={setEditTitle}
+          style={styles.modalInput}
+          placeholder="Nhập tiêu đề..."
+        />
+        <Text style={styles.modalLabel}>Nội dung chi tiết</Text>
+        <TextInput
+          value={editContent}
+          onChangeText={setEditContent}
+          multiline
+          numberOfLines={6}
+          textAlignVertical="top"
+          style={[styles.modalInput, styles.modalTextarea]}
+          placeholder="Nhập nội dung..."
+        />
+      </AppModal>
 
       {/* Modal Nhập lý do từ chối */}
-      <Modal
+      <AppModal
         visible={Boolean(rejectTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRejectTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Từ chối yêu cầu #{rejectTarget?.id}</Text>
-            <Text style={styles.modalSub}>{rejectTarget?.title}</Text>
-            <Text style={styles.modalLabel}>Lý do từ chối *</Text>
-            <TextInput
-              value={rejectReason}
-              onChangeText={setRejectReason}
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              placeholder="Nhập lý do cần điều chỉnh..."
-              placeholderTextColor={COLORS.textMuted}
-              style={[styles.modalInput, styles.modalTextarea]}
+        title={`Từ chối yêu cầu #${rejectTarget?.id ?? ''}`}
+        subtitle={rejectTarget?.title}
+        onClose={() => setRejectTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setRejectTarget(null)}
+              style={styles.flex}
             />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setRejectTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Xác nhận từ chối"
-                variant="danger"
-                isLoading={isRejecting}
-                onPress={() => void handleSubmitReject()}
-                style={styles.flex}
-              />
-            </View>
+            <AppButton
+              title="Xác nhận từ chối"
+              variant="danger"
+              isLoading={isRejecting}
+              onPress={() => void handleSubmitReject()}
+              style={styles.flex}
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Lý do từ chối *</Text>
+        <TextInput
+          value={rejectReason}
+          onChangeText={setRejectReason}
+          multiline
+          numberOfLines={4}
+          textAlignVertical="top"
+          placeholder="Nhập lý do cần điều chỉnh..."
+          placeholderTextColor={COLORS.textMuted}
+          style={[styles.modalInput, styles.modalTextarea]}
+        />
+      </AppModal>
 
       {/* Modal Gửi Email */}
-      <Modal
+      <AppModal
         visible={Boolean(emailTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEmailTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Gửi Email từ hồ sơ #{emailTarget?.id}</Text>
-            <Text style={styles.modalLabel}>Email người nhận *</Text>
-            <TextInput
-              value={emailRecipient}
-              onChangeText={setEmailRecipient}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="khachhang@doanhnghiep.vn"
-              placeholderTextColor={COLORS.textMuted}
-              style={styles.modalInput}
+        title={`Gửi Email từ hồ sơ #${emailTarget?.id ?? ''}`}
+        onClose={() => setEmailTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setEmailTarget(null)}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Tiêu đề Email</Text>
-            <TextInput
-              value={emailSubject}
-              onChangeText={setEmailSubject}
-              style={styles.modalInput}
+            <AppButton
+              title="Gửi Email"
+              isLoading={isSendingEmail}
+              onPress={() => void handleSubmitSendEmail()}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Nội dung Email</Text>
-            <TextInput
-              value={emailBody}
-              onChangeText={setEmailBody}
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              style={[styles.modalInput, styles.modalTextarea]}
-            />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setEmailTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Gửi Email"
-                isLoading={isSendingEmail}
-                onPress={() => void handleSubmitSendEmail()}
-                style={styles.flex}
-              />
-            </View>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Email người nhận *</Text>
+        <TextInput
+          value={emailRecipient}
+          onChangeText={setEmailRecipient}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          placeholder="khachhang@doanhnghiep.vn"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Tiêu đề Email</Text>
+        <TextInput
+          value={emailSubject}
+          onChangeText={setEmailSubject}
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Nội dung Email</Text>
+        <TextInput
+          value={emailBody}
+          onChangeText={setEmailBody}
+          multiline
+          numberOfLines={5}
+          textAlignVertical="top"
+          style={[styles.modalInput, styles.modalTextarea]}
+        />
+      </AppModal>
 
       {/* Modal Xem nội dung Email Log */}
-      <Modal
+      <AppModal
         visible={Boolean(selectedLog)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedLog(null)}
+        title={selectedLog?.subject || 'Nội dung Email'}
+        subtitle={`Người nhận: ${selectedLog?.recipient || '—'}`}
+        boxed
+        onClose={() => setSelectedLog(null)}
+        footer={
+          <AppButton
+            title="Đóng"
+            variant="secondary"
+            fullWidth
+            onPress={() => setSelectedLog(null)}
+          />
+        }
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{selectedLog?.subject || 'Nội dung Email'}</Text>
-            <Text style={styles.modalSub}>Người nhận: {selectedLog?.recipient || '—'}</Text>
-            <ScrollView style={styles.modalBodyScroll}>
-              <Text style={styles.modalContentText}>
-                {selectedLog?.content || 'Không có nội dung văn bản.'}
-              </Text>
-            </ScrollView>
-            <AppButton
-              title="Đóng"
-              variant="secondary"
-              fullWidth
-              onPress={() => setSelectedLog(null)}
-            />
-          </View>
-        </View>
-      </Modal>
+        <Text style={styles.modalContentText}>
+          {selectedLog?.content || 'Không có nội dung văn bản.'}
+        </Text>
+      </AppModal>
     </View>
   );
 };
@@ -849,6 +830,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 6,
     paddingVertical: 9,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -859,7 +841,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
     borderColor: COLORS.primaryAccent,
   },
-  tabBtnText: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
+  tabBtnText: { flexShrink: 1, fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
   tabBtnTextActive: { color: COLORS.primary },
   filterPanel: {
     backgroundColor: COLORS.surface,
@@ -904,8 +886,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  itemTopLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  itemTopLeft: { flex: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   itemId: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.textSecondary },
+  itemRecipient: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+  },
   itemTitle: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   itemDate: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
   rejectNoteBox: {
@@ -949,34 +938,13 @@ const styles = StyleSheet.create({
   },
   miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
   miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-    maxHeight: '85%',
-  },
-  modalTitle: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
-  modalSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  modalBodyScroll: {
-    maxHeight: 280,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    marginVertical: 4,
-  },
   modalContentText: { fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, lineHeight: 21 },
-  modalLabel: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary, marginTop: 4 },
+  modalLabel: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
   modalInput: {
     minHeight: 42,
     paddingHorizontal: SPACING.md,
@@ -988,6 +956,6 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.sm,
     color: COLORS.textPrimary,
   },
-  modalTextarea: { minHeight: 96 },
-  modalFooter: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  modalTextarea: { minHeight: 104 },
+  modalFooter: { flexDirection: 'row', gap: SPACING.sm },
 });

@@ -2,9 +2,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,9 +12,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { DonutChartCard } from '../../components/charts/MobileCharts';
 import {
   AppButton,
   AppCard,
+  AppModal,
   EmptyState,
   ScreenHeader,
   SkeletonBox,
@@ -49,6 +48,7 @@ const EXPENSE_CATEGORIES = [
   'Phần mềm & Cloud',
   'Khác',
 ];
+const CHART_PALETTE = ['#197A42', '#B45309', '#145A32', '#229954', '#64748B', '#BE123C'];
 
 export const FinanceScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -99,6 +99,14 @@ export const FinanceScreen: React.FC = () => {
 
   const totalBalance = accounts.reduce((sum, a) => sum + (Number(a.currentBalance) || 0), 0);
 
+  const expenseSlices = (stats?.categoryBreakdown || [])
+    .filter((c) => Number(c.amount) > 0)
+    .map((cat, idx) => ({
+      name: cat.category,
+      value: Number(cat.amount) || 0,
+      color: CHART_PALETTE[idx % CHART_PALETTE.length]!,
+    }));
+
   const handleCreateExpense = async () => {
     const numAmount = Number(amount);
     if (!Number.isFinite(numAmount) || numAmount <= 0) {
@@ -129,25 +137,21 @@ export const FinanceScreen: React.FC = () => {
   };
 
   const handleDeleteExpense = (item: ExpenseItem) => {
-    Alert.alert(
-      'Xóa khoản chi phí?',
-      `${item.category} • ${formatVND(item.amount)}`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Xóa',
-          style: 'destructive',
-          onPress: async () => {
-            const res = await deleteExpense(item.id);
-            if (res.success) {
-              await loadData(true);
-            } else {
-              Alert.alert('Lỗi', res.message || 'Không thể xóa khoản chi phí.');
-            }
-          },
+    Alert.alert('Xóa khoản chi phí?', `${item.category} • ${formatVND(item.amount)}`, [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: async () => {
+          const res = await deleteExpense(item.id);
+          if (res.success) {
+            await loadData(true);
+          } else {
+            Alert.alert('Lỗi', res.message || 'Không thể xóa khoản chi phí.');
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   return (
@@ -181,7 +185,10 @@ export const FinanceScreen: React.FC = () => {
             size={15}
             color={activeTab === 'bank' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.tabText, activeTab === 'bank' && styles.tabTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.tabText, activeTab === 'bank' && styles.tabTextActive]}
+          >
             Tài khoản NH ({accounts.length})
           </Text>
         </TouchableOpacity>
@@ -196,7 +203,10 @@ export const FinanceScreen: React.FC = () => {
             size={15}
             color={activeTab === 'expenses' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.tabText, activeTab === 'expenses' && styles.tabTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.tabText, activeTab === 'expenses' && styles.tabTextActive]}
+          >
             Chi phí ({expenses.length})
           </Text>
         </TouchableOpacity>
@@ -230,14 +240,16 @@ export const FinanceScreen: React.FC = () => {
 
             <Text style={styles.sectionTitle}>Danh sách tài khoản ngân hàng</Text>
             {isLoading ? (
-              <AppCard><SkeletonBox height={56} /></AppCard>
+              <AppCard>
+                <SkeletonBox height={56} />
+              </AppCard>
             ) : accounts.length === 0 ? (
               <EmptyState icon="card-outline" title="Chưa có tài khoản ngân hàng" />
             ) : (
               accounts.map((acc) => (
                 <AppCard key={acc.id} style={styles.itemCard}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle}>{acc.bankName}</Text>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.itemTitleFlex}>{acc.bankName}</Text>
                     <StatusBadge
                       label={acc.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng'}
                       tone={acc.status === 'ACTIVE' ? 'success' : 'neutral'}
@@ -252,7 +264,9 @@ export const FinanceScreen: React.FC = () => {
 
             <Text style={styles.sectionTitle}>Giao dịch ngân hàng gần nhất</Text>
             {isLoading ? (
-              <AppCard><SkeletonBox height={56} /></AppCard>
+              <AppCard>
+                <SkeletonBox height={56} />
+              </AppCard>
             ) : transactions.length === 0 ? (
               <EmptyState icon="swap-horizontal-outline" title="Chưa có giao dịch sao kê" />
             ) : (
@@ -261,7 +275,7 @@ export const FinanceScreen: React.FC = () => {
                 return (
                   <AppCard key={tx.id} style={styles.txCard}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.mutedSub}>{formatVnDate(tx.transactionDate)}</Text>
+                      <Text style={styles.mutedSubFlex}>{formatVnDate(tx.transactionDate)}</Text>
                       <Text
                         style={[
                           styles.txAmount,
@@ -294,23 +308,38 @@ export const FinanceScreen: React.FC = () => {
               </Text>
             </AppCard>
 
+            {!isLoading && expenseSlices.length > 0 && (
+              <DonutChartCard
+                title={`Phân bổ chi phí năm ${currentYear}`}
+                subtitle="Chạm vào từng mục để xem tỷ trọng"
+                centerLabel="Tổng chi"
+                slices={expenseSlices}
+              />
+            )}
+
             <AppButton
               title="Ghi nhận khoản chi phí mới"
               onPress={() => setShowAddModal(true)}
               fullWidth
-              leftIcon={<Ionicons name="add-circle-outline" size={18} color={COLORS.textInverse} />}
+              leftIcon={
+                <Ionicons name="add-circle-outline" size={18} color={COLORS.textInverse} />
+              }
             />
 
             <Text style={styles.sectionTitle}>Sổ theo dõi chi phí ({expenses.length})</Text>
             {isLoading ? (
-              <AppCard><SkeletonBox height={56} /></AppCard>
+              <AppCard>
+                <SkeletonBox height={56} />
+              </AppCard>
             ) : expenses.length === 0 ? (
               <EmptyState icon="wallet-outline" title="Chưa có khoản chi phí nào" />
             ) : (
               expenses.map((exp) => (
                 <AppCard key={exp.id} style={styles.itemCard}>
                   <View style={styles.rowBetween}>
-                    <StatusBadge label={exp.category} tone="primary" />
+                    <View style={styles.flexShrinkBox}>
+                      <StatusBadge label={exp.category} tone="primary" />
+                    </View>
                     <StatusBadge
                       label={exp.status === 'PAID' ? 'Đã chi' : 'Chưa chi'}
                       tone={exp.status === 'PAID' ? 'success' : 'warning'}
@@ -318,7 +347,7 @@ export const FinanceScreen: React.FC = () => {
                   </View>
                   <Text style={styles.itemTitle}>{exp.description || exp.category}</Text>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.mutedSub}>{formatVnDate(exp.expenseDate)}</Text>
+                    <Text style={styles.mutedSubFlex}>{formatVnDate(exp.expenseDate)}</Text>
                     <View style={styles.expRight}>
                       <Text style={styles.balanceVal}>{formatVND(exp.amount)}</Text>
                       <TouchableOpacity onPress={() => handleDeleteExpense(exp)} hitSlop={8}>
@@ -333,85 +362,77 @@ export const FinanceScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* Modal thêm chi phí */}
-      <Modal
+      {/* Modal thêm chi phí chuẩn AppModal */}
+      <AppModal
         visible={showAddModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowAddModal(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Ghi nhận chi phí mới</Text>
-            <Text style={styles.modalLabel}>Danh mục chi phí</Text>
-            <View style={styles.catWrap}>
-              {EXPENSE_CATEGORIES.map((cat) => (
-                <TouchableOpacity
-                  key={cat}
-                  onPress={() => setCategory(cat)}
-                  style={[styles.chip, category === cat && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, category === cat && styles.chipTextActive]}>
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.modalLabel}>Số tiền (VNĐ) *</Text>
-            <TextInput
-              value={amount}
-              onChangeText={setAmount}
-              keyboardType="numeric"
-              placeholder="Ví dụ: 500000"
-              placeholderTextColor={COLORS.textMuted}
-              style={styles.modalInput}
+        title="Ghi nhận chi phí mới"
+        onClose={() => setShowAddModal(false)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setShowAddModal(false)}
+              style={styles.flex}
             />
-
-            <Text style={styles.modalLabel}>Diễn giải nội dung</Text>
-            <TextInput
-              value={description}
-              onChangeText={setDescription}
-              placeholder="Ví dụ: Cước internet văn phòng tháng này"
-              placeholderTextColor={COLORS.textMuted}
-              style={styles.modalInput}
+            <AppButton
+              title="Lưu chi phí"
+              isLoading={isSubmitting}
+              onPress={() => void handleCreateExpense()}
+              style={styles.flex}
             />
-
-            <Text style={styles.modalLabel}>Trạng thái</Text>
-            <View style={styles.catWrap}>
-              {(['PAID', 'UNPAID'] as const).map((st) => (
-                <TouchableOpacity
-                  key={st}
-                  onPress={() => setStatus(st)}
-                  style={[styles.chip, status === st && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, status === st && styles.chipTextActive]}>
-                    {st === 'PAID' ? 'Đã chi' : 'Chưa chi'}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setShowAddModal(false)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Lưu chi phí"
-                isLoading={isSubmitting}
-                onPress={() => void handleCreateExpense()}
-                style={styles.flex}
-              />
-            </View>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Danh mục chi phí</Text>
+        <View style={styles.catWrap}>
+          {EXPENSE_CATEGORIES.map((cat) => (
+            <TouchableOpacity
+              key={cat}
+              onPress={() => setCategory(cat)}
+              style={[styles.chip, category === cat && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, category === cat && styles.chipTextActive]}>
+                {cat}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={styles.modalLabel}>Số tiền (VNĐ) *</Text>
+        <TextInput
+          value={amount}
+          onChangeText={setAmount}
+          keyboardType="numeric"
+          placeholder="Ví dụ: 500000"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.modalInput}
+        />
+
+        <Text style={styles.modalLabel}>Diễn giải nội dung</Text>
+        <TextInput
+          value={description}
+          onChangeText={setDescription}
+          placeholder="Ví dụ: Cước internet văn phòng tháng này"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.modalInput}
+        />
+
+        <Text style={styles.modalLabel}>Trạng thái</Text>
+        <View style={styles.catWrap}>
+          {(['PAID', 'UNPAID'] as const).map((st) => (
+            <TouchableOpacity
+              key={st}
+              onPress={() => setStatus(st)}
+              style={[styles.chip, status === st && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, status === st && styles.chipTextActive]}>
+                {st === 'PAID' ? 'Đã chi' : 'Chưa chi'}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </AppModal>
     </View>
   );
 };
@@ -419,6 +440,7 @@ export const FinanceScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
+  flexShrinkBox: { flex: 1, flexShrink: 1 },
   addHeaderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -446,13 +468,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 6,
     paddingVertical: 9,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   tabBtnActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryAccent },
-  tabText: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
+  tabText: { flexShrink: 1, fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
   tabTextActive: { color: COLORS.primary },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
   heroCard: {
@@ -473,6 +496,12 @@ const styles = StyleSheet.create({
   },
   itemCard: { padding: SPACING.md, gap: 6 },
   txCard: { padding: SPACING.md, gap: 4 },
+  rowTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   rowBetween: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -480,28 +509,27 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   itemTitle: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
+  itemTitleFlex: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.md,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    lineHeight: 21,
+  },
   monoSub: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
   mutedSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  balanceVal: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
-  txAmount: { fontSize: FONT_SIZE.sm, fontWeight: '800' },
+  mutedSubFlex: { flex: 1, flexShrink: 1, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  balanceVal: { flexShrink: 0, fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
+  txAmount: { flexShrink: 0, fontSize: FONT_SIZE.sm, fontWeight: '800' },
   txDesc: { fontSize: FONT_SIZE.sm, color: COLORS.textPrimary },
-  expRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
+  expRight: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  modalLabel: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: 8,
-  },
-  modalTitle: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
-  modalLabel: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary, marginTop: 2 },
   modalInput: {
     minHeight: 42,
     paddingHorizontal: SPACING.md,
@@ -525,5 +553,5 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryAccent },
   chipText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
   chipTextActive: { color: COLORS.primary },
-  modalFooter: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  modalFooter: { flexDirection: 'row', gap: SPACING.sm },
 });
