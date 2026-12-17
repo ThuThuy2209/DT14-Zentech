@@ -41,7 +41,8 @@ export interface ApprovalRequestItem {
   content?: string | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
   rejectionReason?: string | null;
-  createdAt: string;
+  reviewedAt?: string | null;
+  createdAt?: string | null;
   updatedAt?: string;
   emailLogs?: ApprovalEmailLogItem[];
 }

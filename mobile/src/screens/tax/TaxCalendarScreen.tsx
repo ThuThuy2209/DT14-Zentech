@@ -402,8 +402,11 @@ export const TaxCalendarScreen: React.FC = () => {
               taxDrafts.map((d) => (
                 <AppCard key={d.id} style={styles.itemCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle} numberOfLines={2}>
-                      #{d.id} • {d.title}
+                    <Text style={styles.itemTitle} numberOfLines={1}>
+                      #{d.id} •{' '}
+                      {(d.title || '')
+                        .replace(/^Bản\s+nháp\s+Tờ\s+khai\s+thuế\s+GTGT\s+/i, 'Tờ khai GTGT ')
+                        .replace(/\s*\(Mẫu\s*01\/GTGT\)/gi, '')}
                     </Text>
                     <StatusBadge
                       label={

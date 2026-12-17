@@ -19,7 +19,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DonutChartCard, VerticalBarChartCard } from '../../components/charts/MobileCharts';
 import {
   AppCard,
-  EmptyState,
   ScreenHeader,
   SkeletonBox,
   StatusBadge,
@@ -27,7 +26,6 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useBadges } from '../../context/BadgeContext';
 import type { MainStackParamList, MainTabParamList } from '../../navigation/RootNavigator';
-import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import {
   getBankAccounts,
   getOverviewReport,
@@ -36,7 +34,7 @@ import {
 import { getExpenseStatistics, type ExpenseStatistics } from '../../services/financeService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
-import { formatVnDate, getCurrentQuarter } from '../../utils/dateVn';
+import { getCurrentQuarter } from '../../utils/dateVn';
 import { formatCompactVND, formatVND } from '../../utils/format';
 import { setApiBaseUrlOverride } from '../../utils/storage';
 
@@ -46,21 +44,6 @@ type DashboardNav = CompositeNavigationProp<
 >;
 
 const CHART_PALETTE = ['#197A42', '#B45309', '#145A32', '#229954', '#64748B', '#BE123C'];
-
-const getApprovalTypeLabel = (type: string): string => {
-  switch (type) {
-    case 'DEBT_REMINDER':
-      return 'Nhắc công nợ';
-    case 'PURCHASE_INVOICE':
-      return 'Hóa đơn mua vào';
-    case 'CONTRACT':
-      return 'Hợp đồng';
-    case 'TAX_DECLARATION':
-      return 'Tờ khai thuế';
-    default:
-      return type;
-  }
-};
 
 export const DashboardScreen: React.FC = () => {
   const navigation = useNavigation<DashboardNav>();
@@ -73,7 +56,6 @@ export const DashboardScreen: React.FC = () => {
   const [expenseStats, setExpenseStats] = useState<ExpenseStatistics | null>(null);
   const [totalBankBalance, setTotalBankBalance] = useState<number>(0);
   const [bankCount, setBankCount] = useState<number>(0);
-  const [pendingList, setPendingList] = useState<ApprovalRequestItem[]>([]);
   const [errorMessage, setErrorMessage] = useState<string>('');
 
   const now = new Date();
@@ -86,10 +68,9 @@ export const DashboardScreen: React.FC = () => {
       if (!isPullRefresh) setIsLoading(true);
       setErrorMessage('');
       try {
-        const [overviewRes, bankRes, approvalRes, expStatRes] = await Promise.all([
+        const [overviewRes, bankRes, expStatRes] = await Promise.all([
           getOverviewReport(),
           getBankAccounts(),
-          getApprovals({ status: 'PENDING', page: 1, limit: 4 }),
           getExpenseStatistics(currentYear),
         ]);
 
@@ -106,13 +87,6 @@ export const DashboardScreen: React.FC = () => {
           setBankCount(items.length);
           setTotalBankBalance(
             items.reduce((sum, acc) => sum + (Number(acc.currentBalance) || 0), 0)
-          );
-        }
-
-        if (approvalRes.success && approvalRes.data) {
-          setPendingList(approvalRes.data.items || []);
-          setPendingApprovals(
-            Number(approvalRes.data.pendingCount ?? approvalRes.data.total ?? 0)
           );
         }
 
@@ -192,7 +166,7 @@ export const DashboardScreen: React.FC = () => {
     {
       key: 'approvals',
       label: 'Chờ phê duyệt',
-      value: `${overview?.system.pendingApprovals ?? pendingList.length} hồ sơ`,
+      value: `${overview?.system.pendingApprovals ?? 0} hồ sơ`,
       sub: 'Chạm để xử lý',
       icon: 'checkmark-done-outline' as const,
       accent: COLORS.warning,
@@ -339,7 +313,7 @@ export const DashboardScreen: React.FC = () => {
               ))}
         </View>
 
-        {/* BIỂU ĐỒ THỐNG KÊ TỔNG QUAN (Đồng bộ với DashboardCharts trên Web) */}
+        {/* BIỂU ĐỒ THỐNG KÊ TỔNG QUAN */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>Biểu đồ tài chính</Text>
           <TouchableOpacity activeOpacity={0.75} onPress={() => navigation.navigate('Reports')}>
@@ -487,58 +461,6 @@ export const DashboardScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
-
-        {/* Hồ sơ chờ phê duyệt mới nhất */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Phê duyệt và Kiểm tra</Text>
-          <TouchableOpacity activeOpacity={0.75} onPress={() => navigation.navigate('Approvals')}>
-            <Text style={styles.linkText}>Tất cả</Text>
-          </TouchableOpacity>
-        </View>
-
-        {showSkeleton ? (
-          <View style={{ gap: SPACING.sm }}>
-            <AppCard>
-              <SkeletonBox height={44} />
-            </AppCard>
-            <AppCard>
-              <SkeletonBox height={44} />
-            </AppCard>
-          </View>
-        ) : pendingList.length === 0 ? (
-          <EmptyState
-            icon="checkmark-circle-outline"
-            title="Không có hồ sơ chờ duyệt"
-            description="Các yêu cầu hiện tại đã xử lý xong."
-          />
-        ) : (
-          <View style={{ gap: SPACING.sm }}>
-            {pendingList.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                activeOpacity={0.8}
-                onPress={() => navigation.navigate('Approvals')}
-              >
-                <AppCard style={styles.pendingCard}>
-                  <View style={styles.pendingTop}>
-                    <StatusBadge label={getApprovalTypeLabel(item.approvalType)} tone="info" />
-                    <Text style={styles.pendingDate}>{formatVnDate(item.createdAt)}</Text>
-                  </View>
-                  <Text style={styles.pendingTitle} numberOfLines={2}>
-                    #{item.id} • {item.title}
-                  </Text>
-                  <View style={styles.pendingFoot}>
-                    <StatusBadge label="Chờ phê duyệt" tone="warning" />
-                    <View style={styles.pendingGoRow}>
-                      <Text style={styles.pendingGoText}>Xử lý</Text>
-                      <Ionicons name="chevron-forward" size={14} color={COLORS.primary} />
-                    </View>
-                  </View>
-                </AppCard>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
       </ScrollView>
     </View>
   );
@@ -611,7 +533,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 8,
   },
-  errorText: { flex: 1, fontSize: FONT_SIZE.xs, color: COLORS.danger, fontWeight: '600', lineHeight: 17 },
+  errorText: {
+    flex: 1,
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.danger,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
   errorActionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -739,21 +667,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
-  pendingCard: { padding: SPACING.md, gap: 8 },
-  pendingTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  pendingDate: { flexShrink: 0, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  pendingTitle: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
-  pendingFoot: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 2,
-  },
-  pendingGoRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  pendingGoText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.primary },
 });
