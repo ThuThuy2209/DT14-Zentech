@@ -2,6 +2,7 @@
 import { API_BASE_URL } from '../constants/api';
 import { type ApprovalStatusType } from '../constants/status.constant';
 import { get, post, type ApiResponse } from '../utils/request';
+import { getAccessToken } from '../utils/authStorage';
 
 export type TaxPeriodType = 'QUARTER' | 'MONTH' | 'YEAR';
 export type TaxDeclarationStatus = ApprovalStatusType;
@@ -180,7 +181,7 @@ export const approveTaxDeclaration = async (
 };
 
 export const exportTaxDeclarationExcel = async (id: number): Promise<Blob> => {
-  const token = localStorage.getItem('accessToken');
+  const token = getAccessToken();
   const response = await fetch(`${API_BASE_URL}/tax-declarations/${id}/export`, {
     method: 'GET',
     headers: token ? { Authorization: `Bearer ${token}` } : {},

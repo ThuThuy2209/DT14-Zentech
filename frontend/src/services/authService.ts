@@ -1,11 +1,17 @@
 import { get, post, patch } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
+import {
+  clearAuthSession,
+  getAccessToken,
+  saveAuthSession,
+} from '../utils/authStorage';
 
 // Interface nhận từ form đăng nhập
 export interface LoginPayload {
   email?: string;
   usernameOrEmail?: string;
   password: string;
+  rememberMe?: boolean;
 }
 
 // Interface Backend trả về khi đăng nhập
@@ -68,9 +74,7 @@ export async function login(payload: LoginPayload): Promise<ApiResponse<LoginDat
 
   if (response.success && response.data) {
     const { accessToken, user, company } = response.data;
-    if (accessToken) localStorage.setItem('accessToken', accessToken);
-    if (user) localStorage.setItem('user', JSON.stringify(user));
-    if (company) localStorage.setItem('company', JSON.stringify(company));
+    saveAuthSession({ accessToken, user, company }, Boolean(payload.rememberMe));
   }
 
   return response;
@@ -85,9 +89,7 @@ export async function logout(): Promise<void> {
   } catch (e) {
     console.error('Logout error:', e);
   } finally {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('user');
-    localStorage.removeItem('company');
+    clearAuthSession();
   }
 }
 
@@ -130,5 +132,5 @@ export async function getSystemConfig(): Promise<ApiResponse<SystemConfigData>> 
  * 8. Kiểm tra trạng thái đăng nhập
  */
 export function isAuthenticated(): boolean {
-  return !!localStorage.getItem('accessToken');
+  return !!getAccessToken();
 }

@@ -21,6 +21,7 @@ import {
   type SystemConfigData,
 } from '../../services/authService';
 import { getBankAccounts } from '../../services/financeService';
+import { setStoredCompany } from '../../utils/authStorage';
 import type {
   ServiceFormState,
   ServiceStatusFilter,
@@ -98,7 +99,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
           setPhone(c.phone || '');
           setAddress(c.address || '');
           setEmail(c.email || '');
-          localStorage.setItem('company', JSON.stringify(c));
+          setStoredCompany(c);
         }
         if (bankRes.status === 'fulfilled' && bankRes.value.success && bankRes.value.data) {
           const firstAcc = bankRes.value.data.items?.[0];
@@ -124,7 +125,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
         email: email.trim() || undefined,
       });
       if (res.success && res.data) {
-        localStorage.setItem('company', JSON.stringify(res.data));
+        setStoredCompany(res.data);
         showToast('Đã lưu hồ sơ doanh nghiệp thành công!');
       } else {
         void notifyError(res.message || 'Không thể lưu hồ sơ doanh nghiệp!');

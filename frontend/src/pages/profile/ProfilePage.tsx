@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { logout, getCompany, updateCompany, changePassword, getProfile } from '../../services/authService';
 import { ProfileContent } from '../../components/web/profile/ProfileContent';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import { setStoredCompany } from '../../utils/authStorage';
 
 interface ProfilePageProps {
   onNavigate?: (tab: string) => void;
@@ -44,7 +45,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
           if (comp.email) setEmail(comp.email);
           if (comp.phone) setPhone(comp.phone);
           if (comp.representative) setFullName(comp.representative);
-          localStorage.setItem('company', JSON.stringify(comp));
+          setStoredCompany(comp);
         }
       } catch (err) {
         console.error('Lỗi khi tải dữ liệu hồ sơ:', err);
@@ -60,7 +61,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
     try {
       const res = await updateCompany({ companyName, taxCode, address, email, phone, representative: fullName });
       if (res.success) {
-        if (res.data) localStorage.setItem('company', JSON.stringify(res.data));
+        if (res.data) setStoredCompany(res.data);
         setShowEditModal(false);
         void notifySuccess('Cập nhật thông tin doanh nghiệp thành công!');
       } else {

@@ -2,16 +2,15 @@ import { useState } from 'react';
 import { LoginPage } from './pages/auth/LoginPage';
 import { AppLayout } from './layout/AppLayout/AppLayout';
 import { AppRoutes } from './routes/AppRoutes';
+import { clearAuthSession, getAccessToken } from './utils/authStorage';
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return !!localStorage.getItem('accessToken');
+    return !!getAccessToken();
   });
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('user');
-    localStorage.removeItem('company');
+    clearAuthSession();
     if (typeof window !== 'undefined') {
       window.history.replaceState({}, '', '/');
     }
