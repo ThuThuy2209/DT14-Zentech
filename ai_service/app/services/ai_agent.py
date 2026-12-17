@@ -375,48 +375,94 @@ def extract_invoice_structured_data(
 
 def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
     """
-    Sử dụng Gemini để soạn thảo bản nháp email nhắc nợ quá hạn
+    Sử dụng Gemini để soạn thảo bản nháp email nhắc nợ quá hạn kèm thông tin tài khoản ngân hàng
     theo nguyên tắc Human-in-the-Loop (giữ trạng thái DRAFT chờ duyệt).
     Tự động fallback về template chuẩn khi offline hoặc Gemini API lỗi.
     """
     formatted_amount = f"{request.amount:,.0f}".replace(",", ".")
     recipient = request.recipient_email or "accounting@customer.com"
+    company_name = settings.COMPANY_NAME
+    account_holder = request.bank_account_holder or company_name.upper()
+    account_number = request.bank_account_number or "102099000001"
+    bank_name = request.bank_name or "Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)"
+    company_phone = request.company_phone or "02835122001"
+    company_email = request.company_email or "ketoan@minhsoftware.example"
+    representative = request.representative or "Nguyễn Minh Tuấn"
+    status_text = request.status_text or (
+        f"Đã quá hạn {request.overdue_days} ngày"
+        if request.overdue_days > 0
+        else "Đến hạn thanh toán"
+    )
 
-    fallback_subject = f"[Thông báo] Nhắc nợ quá hạn thanh toán - Hóa đơn #{request.invoice_no}"
+    invoice_meta_lines = [f"• Số hóa đơn: {request.invoice_no}"]
+    if request.issue_date:
+        invoice_meta_lines.append(f"• Ngày phát hành: {request.issue_date}")
+    if request.due_date:
+        invoice_meta_lines.append(f"• Ngày đến hạn: {request.due_date}")
+    invoice_meta_lines.append(f"• Tình trạng: {status_text}")
+    invoice_meta_lines.append(f"• Số tiền còn phải thanh toán: {formatted_amount} VND")
+    invoice_meta_block = "\n".join(invoice_meta_lines)
+
+    fallback_subject = f"[Nhắc thanh toán] Hóa đơn {request.invoice_no} - {company_name}"
     fallback_body = (
-        f"Kính gửi Quý khách hàng {request.customer_name},\n\n"
-        f"Công ty TNHH Một thành viên Minh Software xin trân trọng thông báo về khoản công nợ của hóa đơn số "
-        f"#{request.invoice_no} với số tiền {formatted_amount} VNĐ hiện đã quá hạn thanh toán {request.overdue_days} ngày.\n\n"
-        f"Chúng tôi hiểu rằng việc thanh toán có thể bị chậm trễ do các nguyên nhân khách quan. "
-        f"Rất mong Quý công ty sắp xếp đối chiếu và hoàn tất thanh toán trong thời gian sớm nhất.\n\n"
-        f"Nếu Quý khách hàng đã thực hiện thanh toán trước đó, xin vui lòng bỏ qua thư này hoặc gửi lại phản hồi kèm ủy nhiệm chi để chúng tôi cập nhật hệ thống.\n\n"
-        f"Trân trọng cảm ơn sự hợp tác của Quý công ty,\n"
-        f"Bộ phận Kế toán - Công ty TNHH Một thành viên Minh Software"
+        f"Kính gửi: Quý khách hàng {request.customer_name},\n\n"
+        f"{company_name} xin gửi lời chào trân trọng và lời cảm ơn chân thành đến Quý khách đã luôn tin tưởng sử dụng dịch vụ của chúng tôi.\n\n"
+        f"Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn {request.invoice_no} như sau:\n"
+        f"--------------------------------------------------\n"
+        f"{invoice_meta_block}\n"
+        f"--------------------------------------------------\n\n"
+        f"Quý khách vui lòng thu xếp thanh toán khoản công nợ trên vào tài khoản ngân hàng chính thức của chúng tôi:\n"
+        f"- Tên chủ tài khoản: {account_holder}\n"
+        f"- Số tài khoản: {account_number}\n"
+        f"- Ngân hàng: {bank_name}\n"
+        f"- Nội dung chuyển khoản: TT {request.invoice_no}\n\n"
+        f"Nếu Quý khách đã thực hiện chuyển khoản trong 24 giờ qua, xin vui lòng bỏ qua thông báo này hoặc gửi lại giấy báo có để chúng tôi đối soát.\n\n"
+        f"Mọi thắc mắc xin vui lòng liên hệ:\n"
+        f"- Hotline: {company_phone}\n"
+        f"- Email: {company_email}\n\n"
+        f"Kính chúc Quý khách nhiều sức khỏe và kinh doanh thành đạt!\n\n"
+        f"Trân trọng,\n"
+        f"{representative} - Giám đốc điều hành\n"
+        f"{company_name}"
     )
     fallback_audit = (
-        f"AI Agent tự động đề xuất tạo bản nháp email do khoản công nợ của khách hàng '{request.customer_name}' "
-        f"vượt mốc quy định {request.overdue_days} ngày. Cần người dùng phê duyệt trước khi gửi."
+        f"AI Agent tự động đề xuất tạo bản nháp email nhắc nợ cho khách hàng '{request.customer_name}' "
+        f"(Hóa đơn {request.invoice_no}, {status_text}). Cần người dùng phê duyệt trước khi gửi."
     )
 
     if not _is_offline_mode():
         prompt = f"""
-        Bạn là Trợ lý AI Kế toán của {settings.COMPANY_NAME}.
+        Bạn là Trợ lý AI Kế toán của {company_name}.
         Nhiệm vụ của bạn là soạn thảo một BẢN NHÁP EMAIL NHẮC NỢ QUÁ HẠN gửi cho khách hàng.
 
         THÔNG TIN CÔNG NỢ:
-        - Đơn vị gửi: {settings.COMPANY_NAME}
+        - Đơn vị gửi: {company_name}
         - Khách hàng nợ: {request.customer_name}
-        - Mã hóa đơn: #{request.invoice_no}
-        - Số tiền quá hạn: {formatted_amount} VNĐ
-        - Số ngày quá hạn: {request.overdue_days} ngày
+        - Mã hóa đơn: {request.invoice_no}
+        - Ngày phát hành: {request.issue_date or 'N/A'}
+        - Ngày đến hạn: {request.due_date or 'N/A'}
+        - Tình trạng: {status_text}
+        - Số tiền cần thanh toán: {formatted_amount} VND
         - Email người nhận: {recipient}
+
+        THÔNG TIN TÀI KHOẢN NGÂN HÀNG NHẬN THANH TOÁN (BẮT BUỘC ĐƯA VÀO EMAIL):
+        - Tên chủ tài khoản: {account_holder}
+        - Số tài khoản: {account_number}
+        - Ngân hàng: {bank_name}
+        - Nội dung chuyển khoản: TT {request.invoice_no}
+
+        THÔNG TIN LIÊN HỆ:
+        - Hotline: {company_phone}
+        - Email: {company_email}
+        - Người đại diện: {representative} - Giám đốc điều hành
 
         YÊU CẦU NỘI DUNG:
         1. Giọng văn: Lịch sự, trang trọng, chuyên nghiệp nhưng rõ ràng và dứt khoát về nghĩa vụ thanh toán.
-        2. Nêu rõ mã số hóa đơn, số tiền cần thanh toán và số ngày đã quá hạn.
-        3. Đề nghị khách hàng sắp xếp thanh toán hoặc phản hồi nếu đã chuyển tiền.
-        4. Trạng thái hành động luôn là "DRAFT" (bản nháp).
-        5. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
+        2. Nêu rõ mã số hóa đơn, ngày đến hạn, số tiền cần thanh toán và tình trạng công nợ.
+        3. Bắt buộc ghi đầy đủ thông tin tài khoản ngân hàng (chủ tài khoản, số tài khoản, tên ngân hàng, nội dung chuyển khoản `TT {request.invoice_no}`).
+        4. Đề nghị khách hàng phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán, kèm thông tin liên hệ Hotline & Email.
+        5. Trạng thái hành động luôn là "DRAFT" (bản nháp).
+        6. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
         """
         cleaned_text = _call_gemini_structured(prompt, ReminderEmailData, temperature=0.3)
         if cleaned_text:

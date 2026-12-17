@@ -20,6 +20,33 @@ class ReminderEmailRequest(BaseModel):
     due_date: Optional[str] = Field(
         default="", description="Ngày hết hạn ban đầu (định dạng YYYY-MM-DD nếu có)"
     )
+    issue_date: Optional[str] = Field(
+        default="", description="Ngày phát hành hóa đơn (định dạng YYYY-MM-DD nếu có)"
+    )
+    status_text: Optional[str] = Field(
+        default="", description="Mô tả tình trạng công nợ (ví dụ: Đã quá hạn 30 ngày)"
+    )
+    bank_account_holder: Optional[str] = Field(
+        default="CÔNG TY TNHH MỘT THÀNH VIÊN MINH SOFTWARE",
+        description="Tên chủ tài khoản ngân hàng nhận thanh toán",
+    )
+    bank_account_number: Optional[str] = Field(
+        default="102099000001",
+        description="Số tài khoản ngân hàng nhận thanh toán",
+    )
+    bank_name: Optional[str] = Field(
+        default="Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)",
+        description="Tên ngân hàng nhận thanh toán",
+    )
+    company_phone: Optional[str] = Field(
+        default="02835122001", description="Hotline liên hệ công ty"
+    )
+    company_email: Optional[str] = Field(
+        default="ketoan@minhsoftware.example", description="Email liên hệ bộ phận kế toán"
+    )
+    representative: Optional[str] = Field(
+        default="Nguyễn Minh Tuấn", description="Người đại diện ký tên cuối thư"
+    )
 
 
 class ReminderEmailData(BaseModel):
