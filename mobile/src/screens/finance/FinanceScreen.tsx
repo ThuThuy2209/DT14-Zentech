@@ -229,16 +229,16 @@ export const FinanceScreen: React.FC = () => {
         {activeTab === 'bank' ? (
           <>
             <AppCard style={styles.heroCard}>
-              <Text style={styles.heroLabel}>Tổng số dư ngân hàng khả dụng</Text>
+              <Text style={styles.heroLabel}>Số dư ngân hàng khả dụng</Text>
               {isLoading ? (
                 <SkeletonBox width="65%" height={26} style={{ marginTop: 6 }} />
               ) : (
                 <Text style={styles.heroVal}>{formatVND(totalBalance)}</Text>
               )}
-              <Text style={styles.heroSub}>{accounts.length} tài khoản doanh nghiệp</Text>
+              <Text style={styles.heroSub}>{accounts.length} tài khoản</Text>
             </AppCard>
 
-            <Text style={styles.sectionTitle}>Danh sách tài khoản ngân hàng</Text>
+            <Text style={styles.sectionTitle}>Tài khoản ngân hàng</Text>
             {isLoading ? (
               <AppCard>
                 <SkeletonBox height={56} />
@@ -262,7 +262,7 @@ export const FinanceScreen: React.FC = () => {
               ))
             )}
 
-            <Text style={styles.sectionTitle}>Giao dịch ngân hàng gần nhất</Text>
+            <Text style={styles.sectionTitle}>Giao dịch gần nhất</Text>
             {isLoading ? (
               <AppCard>
                 <SkeletonBox height={56} />
@@ -297,7 +297,7 @@ export const FinanceScreen: React.FC = () => {
         ) : (
           <>
             <AppCard style={styles.heroCard}>
-              <Text style={styles.heroLabel}>Tổng chi phí ghi nhận năm {currentYear}</Text>
+              <Text style={styles.heroLabel}>Tổng chi năm {currentYear}</Text>
               {isLoading && !stats ? (
                 <SkeletonBox width="60%" height={26} style={{ marginTop: 6 }} />
               ) : (
@@ -310,7 +310,7 @@ export const FinanceScreen: React.FC = () => {
 
             {!isLoading && expenseSlices.length > 0 && (
               <DonutChartCard
-                title={`Phân bổ chi phí năm ${currentYear}`}
+                title={`Phân bổ chi phí ${currentYear}`}
                 subtitle="Chạm vào từng mục để xem tỷ trọng"
                 centerLabel="Tổng chi"
                 slices={expenseSlices}
@@ -318,7 +318,7 @@ export const FinanceScreen: React.FC = () => {
             )}
 
             <AppButton
-              title="Ghi nhận khoản chi phí mới"
+              title="Thêm khoản chi"
               onPress={() => setShowAddModal(true)}
               fullWidth
               leftIcon={
@@ -326,7 +326,7 @@ export const FinanceScreen: React.FC = () => {
               }
             />
 
-            <Text style={styles.sectionTitle}>Sổ theo dõi chi phí ({expenses.length})</Text>
+            <Text style={styles.sectionTitle}>Sổ chi phí ({expenses.length})</Text>
             {isLoading ? (
               <AppCard>
                 <SkeletonBox height={56} />

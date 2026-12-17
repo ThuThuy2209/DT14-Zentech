@@ -104,7 +104,7 @@ export const ProfileScreen: React.FC = () => {
     <View style={styles.root}>
       <ScreenHeader
         title="Hồ sơ & Bảo mật"
-        subtitle="Thông tin pháp nhân doanh nghiệp OPC"
+        subtitle="Pháp nhân & tài khoản"
         onPressBack={() => navigation.goBack()}
       />
 
@@ -171,7 +171,7 @@ export const ProfileScreen: React.FC = () => {
             />
 
             <AppButton
-              title={isSavingInfo ? 'Đang lưu...' : 'Lưu thông tin doanh nghiệp'}
+              title={isSavingInfo ? 'Đang lưu...' : 'Lưu thông tin'}
               isLoading={isSavingInfo}
               onPress={() => void handleSaveCompany()}
               fullWidth

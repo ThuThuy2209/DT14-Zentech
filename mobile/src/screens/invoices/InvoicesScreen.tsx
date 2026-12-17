@@ -316,21 +316,11 @@ export const InvoicesScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Hóa đơn & Chứng từ"
+        title="Hóa đơn"
         subtitle={
           mainMode === 'purchase'
-            ? `${tabCounts.all} HĐ đầu vào • ${tabCounts.needsReview} cần kiểm tra`
+            ? `${tabCounts.all} mua vào • ${tabCounts.needsReview} cần kiểm tra`
             : `${salesItems.length} hóa đơn bán ra`
-        }
-        rightSlot={
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate('Capture')}
-            style={styles.headerActionBtn}
-          >
-            <Ionicons name="camera-outline" size={16} color={COLORS.textInverse} />
-            <Text style={styles.headerActionText}>Chụp HĐ</Text>
-          </TouchableOpacity>
         }
       />
 
@@ -350,7 +340,7 @@ export const InvoicesScreen: React.FC = () => {
             numberOfLines={1}
             style={[styles.modeText, mainMode === 'purchase' && styles.modeTextActive]}
           >
-            Mua vào OCR ({tabCounts.all})
+            Mua vào ({tabCounts.all})
           </Text>
         </TouchableOpacity>
 
@@ -381,7 +371,7 @@ export const InvoicesScreen: React.FC = () => {
               <TextInput
                 value={purchaseSearch}
                 onChangeText={setPurchaseSearch}
-                placeholder="Tìm số hóa đơn, nhà cung cấp, MST..."
+                placeholder="Tìm số HĐ, nhà cung cấp, MST..."
                 placeholderTextColor={COLORS.textMuted}
                 style={styles.searchInput}
               />
@@ -451,9 +441,9 @@ export const InvoicesScreen: React.FC = () => {
               ListEmptyComponent={
                 <EmptyState
                   icon="receipt-outline"
-                  title="Chưa có hóa đơn đầu vào phù hợp"
-                  description="Bấm nút Chụp HĐ để chụp hóa đơn giấy hoặc tải PDF lên trích xuất OCR."
-                  actionLabel="Chụp & Tải hóa đơn ngay"
+                  title="Chưa có hóa đơn phù hợp"
+                  description="Chạm mục Chụp HĐ để tải chứng từ mới."
+                  actionLabel="Chụp hóa đơn"
                   onAction={() => navigation.navigate('Capture')}
                 />
               }

@@ -6,12 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { BrandLogo } from './BrandLogo';
+import { OpcAssistantButton } from './OpcAssistantButton';
 import { UserAvatar } from './UserAvatar';
 
 interface ScreenHeaderProps {
   title?: string;
   subtitle?: string;
   showBrand?: boolean;
+  /** Hiển thị biểu tượng Trợ lý OPC ở góc phải thanh Header (mặc định bật) */
+  showAssistant?: boolean;
   onPressBack?: () => void;
   onPressAvatar?: () => void;
   rightSlot?: React.ReactNode;
@@ -21,6 +24,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   title,
   subtitle,
   showBrand = false,
+  showAssistant = true,
   onPressBack,
   onPressAvatar,
   rightSlot,
@@ -58,6 +62,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
       </View>
 
       <View style={styles.right}>
+        {showAssistant && <OpcAssistantButton />}
         {rightSlot}
         {onPressAvatar && (
           <TouchableOpacity activeOpacity={0.8} onPress={onPressAvatar}>
@@ -77,10 +82,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   left: {
     flex: 1,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
@@ -88,6 +94,7 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 34,
     height: 34,
+    flexShrink: 0,
     borderRadius: RADIUS.md,
     backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
@@ -95,11 +102,13 @@ const styles = StyleSheet.create({
   },
   titleWrap: {
     flex: 1,
+    flexShrink: 1,
   },
   right: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: 8,
   },
   title: {
     color: COLORS.textInverse,
@@ -109,6 +118,6 @@ const styles = StyleSheet.create({
   subtitle: {
     color: 'rgba(255,255,255,0.8)',
     fontSize: FONT_SIZE.xs,
-    marginTop: 2,
+    marginTop: 1,
   },
 });

@@ -241,8 +241,8 @@ export const BusinessHubScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Kinh doanh OPC"
-        subtitle="Khách hàng, Báo giá & Hợp đồng ký số"
+        title="Kinh doanh"
+        subtitle="Khách hàng, báo giá & hợp đồng"
         onPressBack={() => navigation.goBack()}
         rightSlot={
           activeTab === 'customers' ? (
@@ -504,7 +504,7 @@ export const BusinessHubScreen: React.FC = () => {
                         color={COLORS.textInverse}
                       />
                       <Text style={styles.miniBtnTextLight}>
-                        {processingId === item.id ? 'Đang ký số...' : 'Duyệt & Ký số Sandbox'}
+                        {processingId === item.id ? 'Đang ký...' : 'Ký số Sandbox'}
                       </Text>
                     </TouchableOpacity>
                   </View>

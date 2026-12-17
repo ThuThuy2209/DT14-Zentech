@@ -172,8 +172,8 @@ export const TaxCalendarScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Pháp lý & Tờ khai thuế"
-        subtitle={`Năm ${currentYear} • Thông tư 80/2021/TT-BTC`}
+        title="Pháp lý & Thuế"
+        subtitle={`Năm ${currentYear} • Mẫu 01/GTGT`}
         onPressBack={() => navigation.goBack()}
       />
 
@@ -307,7 +307,7 @@ export const TaxCalendarScreen: React.FC = () => {
                     </View>
                     {!isDone && (
                       <AppButton
-                        title={completingId === item.id ? 'Đang cập nhật...' : 'Đánh dấu hoàn thành'}
+                        title={completingId === item.id ? 'Đang lưu...' : 'Hoàn thành'}
                         variant="secondary"
                         isLoading={completingId === item.id}
                         onPress={() => handleCompletePeriod(item)}

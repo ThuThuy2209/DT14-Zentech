@@ -376,7 +376,7 @@ export const DebtRemindersScreen: React.FC = () => {
                       style={[styles.miniBtn, styles.miniBtnPrimary]}
                     >
                       <Ionicons name="cash-outline" size={14} color={COLORS.textInverse} />
-                      <Text style={styles.miniBtnTextLight}>Ghi nhận thu</Text>
+                      <Text style={styles.miniBtnTextLight}>Thu tiền</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -387,7 +387,7 @@ export const DebtRemindersScreen: React.FC = () => {
                     >
                       <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
                       <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
-                        {draftingId === item.id ? 'Đang soạn...' : 'Soạn nhắc nợ'}
+                        {draftingId === item.id ? 'Đang soạn...' : 'Nhắc nợ'}
                       </Text>
                     </TouchableOpacity>
                   </View>

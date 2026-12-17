@@ -45,10 +45,10 @@ interface LiveSnapshot {
 }
 
 const QUICK_PROMPTS = [
-  'Tóm tắt dòng tiền & tài chính',
-  'Kiểm tra công nợ quá hạn',
-  'Ước tính thuế GTGT quý này',
-  'Tổng chi phí năm nay',
+  'Dòng tiền & tài chính',
+  'Nợ quá hạn',
+  'Thuế GTGT quý này',
+  'Chi phí năm nay',
 ];
 
 const getTimeLabel = (): string => {
@@ -194,8 +194,9 @@ export const CopilotScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Trợ lý OPC SmartOffice"
-        subtitle={isLoading ? 'Đang đồng bộ số liệu sổ sách...' : 'Đã đồng bộ dữ liệu thời gian thực'}
+        title="Trợ lý OPC"
+        subtitle={isLoading ? 'Đang đồng bộ...' : 'Số liệu trực tuyến'}
+        showAssistant={false}
         onPressBack={() => navigation.goBack()}
       />
 

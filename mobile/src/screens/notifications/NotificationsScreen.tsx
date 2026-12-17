@@ -170,8 +170,8 @@ export const NotificationsScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Thông báo & Cảnh báo"
-        subtitle={`${unreadCount} thông báo chưa đọc`}
+        title="Thông báo"
+        subtitle={`${unreadCount} chưa đọc`}
         onPressBack={() => navigation.goBack()}
       />
 

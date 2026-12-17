@@ -142,21 +142,20 @@ export const InvoiceCaptureScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Chụp & Tải hóa đơn OCR"
-        subtitle="Chụp ảnh trực tiếp hoặc chọn PDF gửi AI trích xuất"
+        title="Chụp hóa đơn"
+        subtitle="Trích xuất tự động ảnh & PDF"
       />
 
       <ScrollView contentContainerStyle={styles.content}>
         {/* Khối 3 nguồn chọn tệp */}
         <AppCard style={styles.pickerCard}>
-          <Text style={styles.sectionHeading}>Chọn nguồn chứng từ đầu vào</Text>
+          <Text style={styles.sectionHeading}>Nguồn chứng từ</Text>
           <Text style={styles.sectionSub}>
-            Hỗ trợ ảnh chụp JPG/PNG hoặc hóa đơn điện tử PDF (tối đa 15MB). Hệ thống tự động bóc
-            tách MST, số hóa đơn, tổng tiền và cảnh báo trùng lặp.
+            Ảnh JPG/PNG hoặc PDF (tối đa 15MB)
           </Text>
 
           <AppButton
-            title="Chụp ảnh hóa đơn bằng Camera"
+            title="Camera"
             onPress={() => void handleOpenCamera()}
             fullWidth
             disabled={isUploading}
@@ -173,7 +172,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
               <View style={styles.pickTileIcon}>
                 <Ionicons name="images-outline" size={20} color={COLORS.primary} />
               </View>
-              <Text style={styles.pickTileLabel}>Thư viện ảnh</Text>
+              <Text style={styles.pickTileLabel}>Thư viện</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -183,9 +182,9 @@ export const InvoiceCaptureScreen: React.FC = () => {
               style={styles.pickTile}
             >
               <View style={styles.pickTileIcon}>
-                <Ionicons name="document-attach-outline" size={20} color={COLORS.primary} />
+                <Ionicons name="cloud-upload-outline" size={20} color={COLORS.primary} />
               </View>
-              <Text style={styles.pickTileLabel}>Chọn file PDF / Ảnh</Text>
+              <Text style={styles.pickTileLabel}>Tải lên</Text>
             </TouchableOpacity>
           </View>
         </AppCard>
@@ -225,7 +224,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
             ) : (
               <View style={styles.pdfPreviewBox}>
                 <Ionicons name="document-text" size={34} color={COLORS.primary} />
-                <Text style={styles.pdfHint}>Tệp PDF sẵn sàng gửi hệ thống bóc tách OCR</Text>
+                <Text style={styles.pdfHint}>Tệp PDF sẵn sàng trích xuất</Text>
               </View>
             )}
 
@@ -233,7 +232,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
               <View style={styles.uploadingBox}>
                 <ActivityIndicator size="small" color={COLORS.primary} />
                 <Text style={styles.uploadingText}>
-                  Đang tải lên &amp; phân tích OCR... Quá trình có thể mất 10–30 giây.
+                  Đang trích xuất dữ liệu (10–30 giây)...
                 </Text>
               </View>
             )}
@@ -251,7 +250,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
                 style={styles.flex}
               />
               <AppButton
-                title={isUploading ? 'Đang trích xuất...' : 'Gửi trích xuất OCR'}
+                title={isUploading ? 'Đang xử lý...' : 'Trích xuất'}
                 isLoading={isUploading}
                 onPress={() => void handleUploadOcr()}
                 style={styles.flexBig}
@@ -267,7 +266,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
             <View style={styles.resultHead}>
               <View style={styles.resultHeadLeft}>
                 <Ionicons name="checkmark-circle" size={20} color={COLORS.success} />
-                <Text style={styles.resultTitle}>Kết quả bóc tách hóa đơn</Text>
+                <Text style={styles.resultTitle}>Kết quả trích xuất</Text>
               </View>
               <StatusBadge
                 label={
@@ -311,7 +310,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
                 style={styles.flex}
               />
               <AppButton
-                title="Xem ds Hóa đơn"
+                title="Danh sách HĐ"
                 onPress={() => navigation.navigate('Invoices')}
                 style={styles.flexBig}
                 leftIcon={<Ionicons name="receipt-outline" size={16} color={COLORS.textInverse} />}

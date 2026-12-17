@@ -171,9 +171,9 @@ export const DashboardScreen: React.FC = () => {
   const kpiCards = [
     {
       key: 'cash',
-      label: 'Dòng tiền khả dụng',
+      label: 'Số dư khả dụng',
       value: formatCompactVND(totalBankBalance),
-      sub: `${bankCount} tài khoản ngân hàng`,
+      sub: `${bankCount} tài khoản NH`,
       icon: 'wallet-outline' as const,
       accent: COLORS.primary,
       bg: COLORS.primarySoft,
@@ -181,7 +181,7 @@ export const DashboardScreen: React.FC = () => {
     },
     {
       key: 'debt',
-      label: 'Công nợ quá hạn',
+      label: 'Nợ quá hạn',
       value: formatCompactVND(overview?.receivables.totalOverdue ?? 0),
       sub: `${overview?.receivables.overdueCount ?? 0} khoản quá hạn`,
       icon: 'time-outline' as const,
@@ -193,7 +193,7 @@ export const DashboardScreen: React.FC = () => {
       key: 'approvals',
       label: 'Chờ phê duyệt',
       value: `${overview?.system.pendingApprovals ?? pendingList.length} hồ sơ`,
-      sub: 'Bấm để xử lý ngay',
+      sub: 'Chạm để xử lý',
       icon: 'checkmark-done-outline' as const,
       accent: COLORS.warning,
       bg: COLORS.warningBg,
@@ -201,9 +201,9 @@ export const DashboardScreen: React.FC = () => {
     },
     {
       key: 'invoices',
-      label: 'Hóa đơn cần kiểm tra',
+      label: 'Cần kiểm tra',
       value: `${invoiceAlertsCount} cảnh báo`,
-      sub: `Tổng ${overview?.invoices.purchaseCount ?? 0} HĐ mua vào`,
+      sub: `${overview?.invoices.purchaseCount ?? 0} HĐ mua vào`,
       icon: 'receipt-outline' as const,
       accent: COLORS.info,
       bg: COLORS.infoBg,
@@ -263,7 +263,7 @@ export const DashboardScreen: React.FC = () => {
           <View style={styles.metaRow}>
             <Ionicons name="business-outline" size={14} color={COLORS.primary} />
             <Text style={styles.metaText} numberOfLines={1}>
-              MST: {company?.taxCode || '0319002001'} • Dữ liệu đồng bộ trực tiếp
+              MST: {company?.taxCode || '0319002001'}
             </Text>
           </View>
         </AppCard>
@@ -301,7 +301,7 @@ export const DashboardScreen: React.FC = () => {
         )}
 
         {/* 4 thẻ KPI chính (2x2) */}
-        <Text style={styles.sectionTitle}>Chỉ số vận hành hôm nay</Text>
+        <Text style={styles.sectionTitle}>Chỉ số hôm nay</Text>
         <View style={styles.kpiGrid}>
           {showSkeleton
             ? Array.from({ length: 4 }).map((_, idx) => (
@@ -341,9 +341,9 @@ export const DashboardScreen: React.FC = () => {
 
         {/* BIỂU ĐỒ THỐNG KÊ TỔNG QUAN (Đồng bộ với DashboardCharts trên Web) */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Biểu đồ phân tích tài chính</Text>
+          <Text style={styles.sectionTitle}>Biểu đồ tài chính</Text>
           <TouchableOpacity activeOpacity={0.75} onPress={() => navigation.navigate('Reports')}>
-            <Text style={styles.linkText}>5 báo cáo chi tiết</Text>
+            <Text style={styles.linkText}>Xem báo cáo</Text>
           </TouchableOpacity>
         </View>
 
@@ -355,14 +355,14 @@ export const DashboardScreen: React.FC = () => {
         ) : (
           <>
             <VerticalBarChartCard
-              title="Toàn cảnh Tài chính & Dòng tiền"
-              subtitle="Chạm vào từng cột để xem số tiền chi tiết"
+              title="Thu – Chi & Dòng tiền"
+              subtitle="Chạm vào cột để xem chi tiết"
               badgeLabel={periodLabel}
               items={financialBars}
-              emptyMessage="Chưa có số liệu tài chính để hiển thị biểu đồ."
+              emptyMessage="Chưa có số liệu tài chính."
               metrics={[
-                { label: 'Đã thực thu', value: formatCompactVND(collectedVal), tone: 'green' },
-                { label: 'Tổng chi phí', value: formatCompactVND(expenseVal) },
+                { label: 'Đã thu', value: formatCompactVND(collectedVal), tone: 'green' },
+                { label: 'Tổng chi', value: formatCompactVND(expenseVal) },
                 {
                   label: 'Lợi nhuận',
                   value: formatCompactVND(profitVal),
@@ -370,20 +370,20 @@ export const DashboardScreen: React.FC = () => {
                 },
               ]}
               footerLink={{
-                label: 'Mở Báo cáo & Biểu đồ thống kê',
+                label: 'Chi tiết 5 báo cáo',
                 onPress: () => navigation.navigate('Reports'),
               }}
             />
 
             <DonutChartCard
-              title={`Cơ cấu chi phí năm ${currentYear}`}
-              subtitle="Tỷ trọng chi phí vận hành theo từng danh mục"
+              title={`Cơ cấu chi phí ${currentYear}`}
+              subtitle="Tỷ trọng theo danh mục"
               badgeLabel={formatCompactVND(expenseStats?.totalAmount ?? 0)}
               centerLabel="Tổng chi"
               slices={expenseSlices}
-              emptyMessage={`Chưa có khoản chi phí nào ghi nhận trong năm ${currentYear}.`}
+              emptyMessage={`Chưa có chi phí năm ${currentYear}.`}
               footerLink={{
-                label: 'Xem chi tiết sổ chi phí',
+                label: 'Sổ chi phí',
                 onPress: () => navigation.navigate('Finance'),
               }}
             />
@@ -393,7 +393,7 @@ export const DashboardScreen: React.FC = () => {
         {/* Tóm tắt tài chính & nghĩa vụ pháp lý */}
         <AppCard style={styles.summaryCard}>
           <View style={styles.cardTitleRow}>
-            <Text style={styles.cardTitle}>Tình hình tài chính &amp; Pháp lý</Text>
+            <Text style={styles.cardTitle}>Tài chính &amp; Pháp lý</Text>
             <StatusBadge
               label={
                 (overview?.legalObligations.overdueCount || 0) > 0
@@ -413,25 +413,23 @@ export const DashboardScreen: React.FC = () => {
           ) : (
             <View style={styles.summaryList}>
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Tổng doanh thu bán ra</Text>
+                <Text style={styles.summaryLabel}>Doanh thu bán ra</Text>
                 <Text style={[styles.summaryVal, { color: COLORS.primary }]}>
                   {formatVND(overview?.financial.totalRevenue)}
                 </Text>
               </View>
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>Tổng chi phí vận hành &amp; mua vào</Text>
+                <Text style={styles.summaryLabel}>Tổng chi phí</Text>
                 <Text style={styles.summaryVal}>{formatVND(overview?.financial.totalExpense)}</Text>
               </View>
               <View style={styles.summaryRow}>
-                <Text style={styles.summaryLabel}>
-                  Phải thu còn lại ({overview?.receivables.totalInvoiced ? 'đang mở' : 'hiện tại'})
-                </Text>
+                <Text style={styles.summaryLabel}>Phải thu còn lại</Text>
                 <Text style={styles.summaryVal}>
                   {formatVND(overview?.receivables.totalOutstanding)}
                 </Text>
               </View>
               <View style={[styles.summaryRow, styles.summaryRowLast]}>
-                <Text style={styles.summaryLabel}>Nghĩa vụ pháp lý sắp tới / hoàn thành</Text>
+                <Text style={styles.summaryLabel}>Nghĩa vụ pháp lý</Text>
                 <Text style={styles.summaryVal}>
                   {overview?.legalObligations.upcomingCount ?? 0} sắp tới •{' '}
                   {overview?.legalObligations.completedCount ?? 0} xong
@@ -441,12 +439,12 @@ export const DashboardScreen: React.FC = () => {
           )}
         </AppCard>
 
-        {/* Thao tác nhanh */}
-        <Text style={styles.sectionTitle}>Thao tác nhanh</Text>
+        {/* Truy cập nhanh */}
+        <Text style={styles.sectionTitle}>Truy cập nhanh</Text>
         <View style={styles.actionsGrid}>
           {[
             {
-              label: 'Báo cáo & Biểu đồ',
+              label: 'Báo cáo',
               icon: 'bar-chart-outline' as const,
               color: COLORS.primary,
               bg: COLORS.primarySoft,
@@ -460,18 +458,18 @@ export const DashboardScreen: React.FC = () => {
               onPress: () => navigation.navigate('DebtReminders'),
             },
             {
-              label: 'Pháp lý & Thuế',
+              label: 'Thuế & Pháp lý',
               icon: 'calendar-outline' as const,
               color: COLORS.warning,
               bg: COLORS.warningBg,
               onPress: () => navigation.navigate('TaxCalendar'),
             },
             {
-              label: 'Trợ lý OPC',
-              icon: 'sparkles-outline' as const,
+              label: 'Kinh doanh',
+              icon: 'briefcase-outline' as const,
               color: COLORS.info,
               bg: COLORS.infoBg,
-              onPress: () => navigation.navigate('Copilot'),
+              onPress: () => navigation.navigate('BusinessHub'),
             },
           ].map((act) => (
             <TouchableOpacity
@@ -492,9 +490,9 @@ export const DashboardScreen: React.FC = () => {
 
         {/* Hồ sơ chờ phê duyệt mới nhất */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Chờ phê duyệt gần nhất</Text>
+          <Text style={styles.sectionTitle}>Phê duyệt và Kiểm tra</Text>
           <TouchableOpacity activeOpacity={0.75} onPress={() => navigation.navigate('Approvals')}>
-            <Text style={styles.linkText}>Xem tất cả</Text>
+            <Text style={styles.linkText}>Tất cả</Text>
           </TouchableOpacity>
         </View>
 
@@ -510,8 +508,8 @@ export const DashboardScreen: React.FC = () => {
         ) : pendingList.length === 0 ? (
           <EmptyState
             icon="checkmark-circle-outline"
-            title="Không có hồ sơ nào chờ duyệt"
-            description="Mọi yêu cầu phê duyệt hiện tại đã được xử lý hoàn tất."
+            title="Không có hồ sơ chờ duyệt"
+            description="Các yêu cầu hiện tại đã xử lý xong."
           />
         ) : (
           <View style={{ gap: SPACING.sm }}>

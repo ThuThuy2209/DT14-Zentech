@@ -326,8 +326,8 @@ export const ApprovalsScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Trung tâm Phê duyệt"
-        subtitle={`${pendingCount} hồ sơ đang chờ xử lý`}
+        title="Phê duyệt"
+        subtitle={`${pendingCount} hồ sơ chờ duyệt`}
       />
 
       {/* Tab chuyển Yêu cầu / Nhật ký Email */}
@@ -346,7 +346,7 @@ export const ApprovalsScreen: React.FC = () => {
             numberOfLines={1}
             style={[styles.tabBtnText, mainTab === 'requests' && styles.tabBtnTextActive]}
           >
-            Yêu cầu duyệt ({pendingCount})
+            Yêu cầu ({pendingCount})
           </Text>
         </TouchableOpacity>
 
@@ -377,7 +377,7 @@ export const ApprovalsScreen: React.FC = () => {
               <TextInput
                 value={search}
                 onChangeText={setSearch}
-                placeholder="Tìm theo tiêu đề yêu cầu..."
+                placeholder="Tìm tiêu đề yêu cầu..."
                 placeholderTextColor={COLORS.textMuted}
                 style={styles.searchInput}
               />
@@ -447,8 +447,8 @@ export const ApprovalsScreen: React.FC = () => {
               ListEmptyComponent={
                 <EmptyState
                   icon="checkmark-done-circle-outline"
-                  title="Không có yêu cầu phê duyệt nào"
-                  description="Thử chuyển bộ lọc trạng thái hoặc kéo xuống để làm mới dữ liệu."
+                  title="Không có yêu cầu phê duyệt"
+                  description="Kéo xuống để làm mới dữ liệu."
                 />
               }
               renderItem={({ item }) => {
@@ -613,8 +613,8 @@ export const ApprovalsScreen: React.FC = () => {
               ListEmptyComponent={
                 <EmptyState
                   icon="mail-open-outline"
-                  title="Chưa có nhật ký gửi Email"
-                  description="Các email nhắc nợ hoặc thông báo gửi từ hồ sơ đã duyệt sẽ hiển thị tại đây."
+                  title="Chưa có nhật ký Email"
+                  description="Email gửi từ hồ sơ đã duyệt sẽ lưu tại đây."
                 />
               }
               renderItem={({ item }) => {

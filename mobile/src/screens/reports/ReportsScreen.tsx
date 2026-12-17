@@ -153,21 +153,21 @@ export const ReportsScreen: React.FC = () => {
           </View>
 
           <VerticalBarChartCard
-            title="Biểu đồ Cân đối Thu – Chi – Lợi nhuận"
-            subtitle="Số liệu thực tế đồng bộ từ hóa đơn và sổ chi phí"
-            badgeLabel={overview.periodLabel || 'Toàn thời gian'}
+            title="Thu – Chi – Lợi nhuận"
+            subtitle="Theo hóa đơn và sổ chi phí"
+            badgeLabel={overview.periodLabel || 'Toàn kỳ'}
             items={financeBars}
-            emptyMessage="Chưa có phát sinh thu chi trong kỳ báo cáo này."
+            emptyMessage="Chưa có phát sinh thu chi."
           />
 
           <DonutChartCard
-            title="Phân bổ Tình trạng Công nợ"
-            subtitle="Theo nhóm tuổi nợ phải thu khách hàng"
+            title="Tình trạng Công nợ"
+            subtitle="Theo nhóm tuổi nợ phải thu"
             badgeLabel={`${totalRecCount} khoản`}
             slices={receivableSlices}
             valueType="count"
             countUnit="khoản"
-            emptyMessage="Chưa có khoản công nợ nào trong kỳ này."
+            emptyMessage="Chưa có khoản công nợ nào."
           />
         </>
       );
@@ -222,8 +222,8 @@ export const ReportsScreen: React.FC = () => {
           </View>
 
           <VerticalBarChartCard
-            title="So sánh Hóa đơn Bán ra & Mua vào"
-            subtitle="Đối chiếu tiền hàng, thuế GTGT và tổng thanh toán"
+            title="Bán ra & Mua vào"
+            subtitle="Tiền hàng, thuế GTGT và tổng thanh toán"
             badgeLabel={`${invoices.summary.sales.count} ra • ${pTotal} vào`}
             items={comparisonItems}
             seriesLegend={{
@@ -235,13 +235,13 @@ export const ReportsScreen: React.FC = () => {
           />
 
           <DonutChartCard
-            title="Kiểm soát Hóa đơn Mua vào"
-            subtitle="Phân loại chứng từ hợp lệ và cảnh báo rủi ro thuế"
+            title="Kiểm soát HĐ Mua vào"
+            subtitle="Hợp lệ, trùng số và sai MST"
             badgeLabel={`${pTotal} HĐ`}
             slices={healthSlices}
             valueType="count"
             countUnit="HĐ"
-            emptyMessage="Chưa có hóa đơn mua vào trong kỳ này."
+            emptyMessage="Chưa có hóa đơn mua vào."
           />
         </>
       );
@@ -291,16 +291,16 @@ export const ReportsScreen: React.FC = () => {
           </View>
 
           <HorizontalBarChartCard
-            title="Top Khách hàng còn Công nợ phải thu"
-            subtitle="Xếp hạng theo số tiền còn phải thu cao nhất"
+            title="Top Khách hàng còn nợ"
+            subtitle="Xếp hạng theo dư nợ cao nhất"
             badgeLabel={formatCompactVND(receivables.summary.totalOutstanding)}
             items={topDebtors}
-            emptyMessage="Toàn bộ công nợ trong kỳ đã được thanh toán đủ."
+            emptyMessage="Toàn bộ công nợ đã thu đủ."
           />
 
           <DonutChartCard
             title="Phân loại Tuổi nợ"
-            subtitle="Tỷ lệ số khoản theo tình trạng thanh toán"
+            subtitle="Tỷ lệ theo tình trạng thanh toán"
             badgeLabel={`${receivables.summary.totalCount} khoản`}
             slices={agingSlices}
             valueType="count"
@@ -341,21 +341,21 @@ export const ReportsScreen: React.FC = () => {
           </View>
 
           <VerticalBarChartCard
-            title="Giá trị Hợp đồng theo Trạng thái"
-            subtitle="Tổng hợp giá trị kinh tế theo tiến độ ký kết"
+            title="Giá trị Hợp đồng"
+            subtitle="Tổng hợp theo tiến độ ký kết"
             badgeLabel={formatCompactVND(contracts.summary.totalValue)}
             items={statusRows.map((r) => ({ label: r.label, value: r.value, color: r.color }))}
-            emptyMessage="Chưa có hợp đồng kinh tế nào trong hệ thống."
+            emptyMessage="Chưa có hợp đồng kinh tế."
           />
 
           <DonutChartCard
-            title="Tỷ trọng Số lượng Hợp đồng"
-            subtitle="Phân bố số hợp đồng theo trạng thái"
+            title="Số lượng Hợp đồng"
+            subtitle="Phân bố theo trạng thái"
             badgeLabel={`${contracts.summary.totalCount} HĐ`}
             slices={statusRows.map((r) => ({ name: r.name, value: r.count, color: r.color }))}
             valueType="count"
             countUnit="HĐ"
-            emptyMessage="Chưa có dữ liệu trạng thái hợp đồng."
+            emptyMessage="Chưa có dữ liệu hợp đồng."
           />
         </>
       );
@@ -398,20 +398,20 @@ export const ReportsScreen: React.FC = () => {
         </View>
 
         <DonutChartCard
-          title="Tỷ lệ Tuân thủ Nghĩa vụ Pháp lý"
-          subtitle="Phân bổ các kỳ nghĩa vụ thuế & bảo hiểm"
-          badgeLabel={`Hoàn thành ${complianceRate}%`}
+          title="Tuân thủ Pháp lý"
+          subtitle="Thuế & bảo hiểm định kỳ"
+          badgeLabel={`Xong ${complianceRate}%`}
           centerLabel="Tuân thủ"
           centerValue={`${complianceRate}%`}
           slices={legalRows.map((r) => ({ name: r.name, value: r.value, color: r.color }))}
           valueType="count"
           countUnit="kỳ"
-          emptyMessage="Chưa có kỳ nghĩa vụ pháp lý trong năm."
+          emptyMessage="Chưa có kỳ nghĩa vụ pháp lý."
         />
 
         <VerticalBarChartCard
-          title="Số lượng Kỳ nghĩa vụ theo Trạng thái"
-          subtitle="Theo dõi nhanh các kỳ quá hạn và sắp đến hạn"
+          title="Kỳ nghĩa vụ theo trạng thái"
+          subtitle="Theo dõi quá hạn và sắp đến hạn"
           badgeLabel={`${legal.summary.totalCount} kỳ`}
           items={legalRows.map((r) => ({ label: r.label, value: r.value, color: r.color }))}
           valueType="count"
