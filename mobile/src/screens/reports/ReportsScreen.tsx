@@ -15,6 +15,7 @@ import {
   HorizontalBarChartCard,
   VerticalBarChartCard,
 } from '../../components/charts/MobileCharts';
+import { WeeklyAiSummaryCard } from '../../components/charts/WeeklyAiSummaryCard';
 import { AppCard, EmptyState, ScreenHeader, SkeletonBox } from '../../components/common';
 import type { OverviewReportData } from '../../services/dashboardService';
 import {
@@ -23,11 +24,13 @@ import {
   getLegalObligationsReport,
   getReceivablesReport,
   getReportOverview,
+  getWeeklySummaryReport,
   type ContractsReportData,
   type InvoicesReportData,
   type LegalObligationsReportData,
   type ReceivablesReportData,
   type ReportTabKey,
+  type WeeklyFinancialSummaryResult,
 } from '../../services/reportService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
@@ -63,10 +66,24 @@ export const ReportsScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
   const [overview, setOverview] = useState<OverviewReportData | null>(null);
+  const [weeklySummary, setWeeklySummary] = useState<WeeklyFinancialSummaryResult | null>(null);
+  const [isLoadingWeekly, setIsLoadingWeekly] = useState<boolean>(false);
   const [invoices, setInvoices] = useState<InvoicesReportData | null>(null);
   const [receivables, setReceivables] = useState<ReceivablesReportData | null>(null);
   const [contracts, setContracts] = useState<ContractsReportData | null>(null);
   const [legal, setLegal] = useState<LegalObligationsReportData | null>(null);
+
+  const loadWeeklySummary = useCallback(async () => {
+    setIsLoadingWeekly(true);
+    try {
+      const res = await getWeeklySummaryReport();
+      if (res.success && res.data) {
+        setWeeklySummary(res.data);
+      }
+    } finally {
+      setIsLoadingWeekly(false);
+    }
+  }, []);
 
   const loadReports = useCallback(async (isPull = false) => {
     if (!isPull) setIsLoading(true);
@@ -91,7 +108,8 @@ export const ReportsScreen: React.FC = () => {
 
   useEffect(() => {
     void loadReports();
-  }, [loadReports]);
+    void loadWeeklySummary();
+  }, [loadReports, loadWeeklySummary]);
 
   const renderTabBody = () => {
     if (isLoading) {
@@ -168,6 +186,12 @@ export const ReportsScreen: React.FC = () => {
             valueType="count"
             countUnit="khoản"
             emptyMessage="Chưa có khoản công nợ nào."
+          />
+
+          <WeeklyAiSummaryCard
+            summary={weeklySummary}
+            isLoading={isLoadingWeekly}
+            onRefresh={() => void loadWeeklySummary()}
           />
         </>
       );
@@ -467,6 +491,7 @@ export const ReportsScreen: React.FC = () => {
             onRefresh={() => {
               setRefreshing(true);
               void loadReports(true);
+              void loadWeeklySummary();
             }}
             tintColor={COLORS.primary}
             colors={[COLORS.primary]}

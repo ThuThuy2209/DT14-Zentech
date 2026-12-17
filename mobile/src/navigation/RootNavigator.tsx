@@ -17,6 +17,7 @@ import { CopilotScreen } from '../screens/copilot/CopilotScreen';
 import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { DebtRemindersScreen } from '../screens/debt/DebtRemindersScreen';
 import { DocumentsScreen } from '../screens/documents/DocumentsScreen';
+import { EmailsScreen } from '../screens/emails/EmailsScreen';
 import { FinanceScreen } from '../screens/finance/FinanceScreen';
 import { InvoicesScreen } from '../screens/invoices/InvoicesScreen';
 import { ActivityLogsScreen } from '../screens/activity-logs/ActivityLogsScreen';
@@ -50,6 +51,7 @@ export type MainStackParamList = {
   Copilot: undefined;
   BusinessHub: undefined;
   Documents: undefined;
+  Emails: undefined;
   ActivityLogs: undefined;
   Profile: undefined;
 };
@@ -186,6 +188,7 @@ export const RootNavigator: React.FC = () => {
           <MainStack.Screen name="Copilot" component={CopilotScreen} />
           <MainStack.Screen name="BusinessHub" component={BusinessHubScreen} />
           <MainStack.Screen name="Documents" component={DocumentsScreen} />
+          <MainStack.Screen name="Emails" component={EmailsScreen} />
           <MainStack.Screen name="ActivityLogs" component={ActivityLogsScreen} />
           <MainStack.Screen name="Profile" component={ProfileScreen} />
         </MainStack.Navigator>

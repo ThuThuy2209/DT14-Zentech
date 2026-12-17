@@ -1,6 +1,26 @@
 // src/services/reportService.ts
-import { get, type ApiResponse } from '../utils/request';
+import { AI_REQUEST_TIMEOUT_MS, get, type ApiResponse } from '../utils/request';
 import type { OverviewReportData } from './dashboardService';
+
+export interface WeeklyFinancialSummaryResult {
+  source: 'AI_SERVICE' | 'LOCAL_FALLBACK';
+  period: string;
+  executiveSummary: string;
+  keyMetrics: {
+    totalRevenue: number;
+    totalExpense: number;
+    netCashflow: number;
+    profitMargin: string;
+    overdueCount: number;
+    overdueTotalAmount: number;
+    upcomingObligationsCount: number;
+  };
+  risksAndAlerts: string[];
+  actionRecommendations: string[];
+  disclaimer: string;
+  auditExplanation: string;
+  fallbackReason?: string;
+}
 
 export type ReportTabKey =
   | 'OVERVIEW'
@@ -102,4 +122,13 @@ export async function getLegalObligationsReport(): Promise<
   ApiResponse<LegalObligationsReportData>
 > {
   return get<LegalObligationsReportData>('/dashboard-reports/legal-obligations');
+}
+
+export async function getWeeklySummaryReport(): Promise<
+  ApiResponse<WeeklyFinancialSummaryResult>
+> {
+  return get<WeeklyFinancialSummaryResult>(
+    '/dashboard-reports/weekly-summary',
+    AI_REQUEST_TIMEOUT_MS
+  );
 }

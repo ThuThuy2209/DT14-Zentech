@@ -64,6 +64,12 @@ const ACTIVE_MODULES: {
     icon: 'folder-open-outline',
   },
   {
+    label: 'Hộp thư Email (IMAP)',
+    subtitle: 'Đồng bộ thư đến & đẩy OCR',
+    route: 'Emails',
+    icon: 'mail-outline',
+  },
+  {
     label: 'Nhật ký hoạt động',
     subtitle: 'Lịch sử thao tác hệ thống',
     route: 'ActivityLogs',
