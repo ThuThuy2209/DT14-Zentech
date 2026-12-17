@@ -105,6 +105,14 @@ class ChatResponseData(BaseModel):
         default="LEGAL_QA",
         description="Loại tương tác để lưu vào bảng ai_interactions của Database",
     )
+    suggested_action: Optional[str] = Field(
+        default=None,
+        description="Hành động đề xuất cho Backend thực thi (ví dụ: 'CREATE_DEBT_REMINDER_DRAFT' hoặc None)",
+    )
+    target_invoice_no: Optional[str] = Field(
+        default=None,
+        description="Mã hóa đơn mục tiêu khi suggested_action là 'CREATE_DEBT_REMINDER_DRAFT'",
+    )
 
 
 # ============================================================================
