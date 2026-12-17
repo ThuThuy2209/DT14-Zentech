@@ -116,7 +116,7 @@ export const ProfileScreen: React.FC = () => {
           <AppCard style={styles.bannerCard}>
             <UserAvatar size="lg" showOnlineDot />
             <View style={styles.flex}>
-              <Text style={styles.name}>{representative || user?.username || 'Anh Minh'}</Text>
+              <Text style={styles.name}>{representative || user?.username || 'Nguyễn Văn Minh'}</Text>
               <Text style={styles.role}>Chủ sở hữu &amp; Giám đốc (OPC)</Text>
               <View style={{ marginTop: 6 }}>
                 <StatusBadge label={`MST: ${company?.taxCode || '0319002001'}`} tone="primary" />

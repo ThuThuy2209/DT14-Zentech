@@ -11,11 +11,11 @@ interface UserAvatarProps {
 }
 
 export const UserAvatar: React.FC<UserAvatarProps> = ({
-  initials = 'AM',
+  initials = 'VM',
   size = 'md',
   showOnlineDot = false,
   showVerifiedBadge = false,
-  title = 'Anh Minh',
+  title = 'Nguyễn Văn Minh',
 }) => {
   return (
     <span className="user-avatar-wrap" title={title}>

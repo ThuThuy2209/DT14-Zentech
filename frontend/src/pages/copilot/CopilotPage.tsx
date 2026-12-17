@@ -38,7 +38,7 @@ const CURRENT_PERIOD_LABEL = `Quý ${CURRENT_QUARTER}/${CURRENT_YEAR}`;
 
 const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   companyName: 'Doanh nghiệp OPC',
-  representativeName: 'Anh Minh',
+  representativeName: 'Nguyễn Văn Minh',
   totalBankBalance: 0,
   totalRevenue: 0,
   totalExpenses: 0,

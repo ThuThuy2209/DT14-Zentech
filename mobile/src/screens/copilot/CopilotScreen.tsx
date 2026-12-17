@@ -117,7 +117,7 @@ export const CopilotScreen: React.FC = () => {
       vatCarriedForward: number;
       periodName: string;
     }): ChatMessage => {
-      const bossName = user?.fullName || company?.representative || 'Anh Minh';
+      const bossName = company?.representative || user?.fullName || 'Nguyễn Văn Minh';
       if (!summary) {
         return {
           id: 'welcome',

@@ -85,7 +85,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
   const cachedCompany = readCachedCompany();
   const [representativeName, setRepresentativeName] = useState<string>(
-    cachedCompany.representative || 'Anh Minh'
+    cachedCompany.representative || 'Nguyễn Văn Minh'
   );
   const [companyName, setCompanyName] = useState<string>(
     cachedCompany.companyName || 'Doanh nghiệp OPC'

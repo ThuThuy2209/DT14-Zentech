@@ -27,8 +27,10 @@ import type { ApprovalRequestItem } from '../../services/approvalService';
 import {
   approveReminder,
   createReminderDraft,
+  getReceivableDetail,
   getReceivables,
   getReceivableSummary,
+  getReminderHistory,
   recordReceivablePayment,
   type PaymentMethodType,
   type ReceivableItem,
@@ -80,6 +82,11 @@ export const DebtRemindersScreen: React.FC = () => {
     content: string;
   } | null>(null);
   const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
+
+  // Detail modal (thanh toán + lịch sử nhắc nợ)
+  const [detailItem, setDetailItem] = useState<ReceivableItem | null>(null);
+  const [reminderHistory, setReminderHistory] = useState<ApprovalRequestItem[]>([]);
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
 
   const loadData = useCallback(
     async (isPull = false) => {
@@ -187,6 +194,26 @@ export const DebtRemindersScreen: React.FC = () => {
       }
     } finally {
       setIsSendingReminder(false);
+    }
+  };
+
+  const handleOpenDetail = async (item: ReceivableItem) => {
+    setDetailItem(item);
+    setReminderHistory([]);
+    setIsLoadingDetail(true);
+    try {
+      const [detailRes, histRes] = await Promise.all([
+        getReceivableDetail(item.id),
+        getReminderHistory(item.id),
+      ]);
+      if (detailRes.success && detailRes.data) {
+        setDetailItem(detailRes.data);
+      }
+      if (histRes.success && Array.isArray(histRes.data)) {
+        setReminderHistory(histRes.data);
+      }
+    } finally {
+      setIsLoadingDetail(false);
     }
   };
 
@@ -368,30 +395,45 @@ export const DebtRemindersScreen: React.FC = () => {
                   </View>
                 </View>
 
-                {hasDebt && (
-                  <View style={styles.actionsRow}>
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      onPress={() => handleOpenPayment(item)}
-                      style={[styles.miniBtn, styles.miniBtnPrimary]}
-                    >
-                      <Ionicons name="cash-outline" size={14} color={COLORS.textInverse} />
-                      <Text style={styles.miniBtnTextLight}>Thu tiền</Text>
-                    </TouchableOpacity>
+                <View style={styles.actionsRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => void handleOpenDetail(item)}
+                    style={[styles.miniBtn, styles.miniBtnOutline]}
+                  >
+                    <Ionicons name="eye-outline" size={14} color={COLORS.textSecondary} />
+                    <Text style={[styles.miniBtnText, { color: COLORS.textSecondary }]} numberOfLines={1}>
+                      Chi tiết
+                    </Text>
+                  </TouchableOpacity>
 
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      disabled={draftingId === item.id}
-                      onPress={() => void handleCreateReminder(item)}
-                      style={[styles.miniBtn, styles.miniBtnSoft]}
-                    >
-                      <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
-                      <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
-                        {draftingId === item.id ? 'Đang soạn...' : 'Nhắc nợ'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
+                  {hasDebt && (
+                    <>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => handleOpenPayment(item)}
+                        style={[styles.miniBtn, styles.miniBtnPrimary]}
+                      >
+                        <Ionicons name="cash-outline" size={14} color={COLORS.textInverse} />
+                        <Text style={styles.miniBtnTextLight} numberOfLines={1}>
+                          Thu tiền
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        disabled={draftingId === item.id}
+                        onPress={() => void handleCreateReminder(item)}
+                        style={[styles.miniBtn, styles.miniBtnSoft]}
+                      >
+                        <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
+                        <Text style={[styles.miniBtnText, { color: COLORS.primary }]} numberOfLines={1}>
+                          {draftingId === item.id ? 'Đang soạn...' : 'Nhắc nợ'}
+                        </Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </View>
               </AppCard>
             );
           }}
@@ -510,6 +552,126 @@ export const DebtRemindersScreen: React.FC = () => {
           style={[styles.modalInput, { minHeight: 108 }]}
         />
       </AppModal>
+
+      {/* Modal Chi tiết công nợ, lịch sử thanh toán & nhắc nợ */}
+      <AppModal
+        visible={Boolean(detailItem)}
+        title={detailItem?.invoiceNumber || 'Chi tiết công nợ'}
+        subtitle={detailItem?.customer?.customerName || undefined}
+        onClose={() => setDetailItem(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Đóng"
+              variant="secondary"
+              onPress={() => setDetailItem(null)}
+              style={styles.flex}
+            />
+            {detailItem && Number(detailItem.outstandingAmount) > 0 && (
+              <AppButton
+                title="Thu tiền"
+                onPress={() => {
+                  const target = detailItem;
+                  setDetailItem(null);
+                  handleOpenPayment(target);
+                }}
+                style={styles.flex}
+              />
+            )}
+          </View>
+        }
+      >
+        {detailItem && (
+          <View style={styles.detailWrap}>
+            <View style={styles.detailSummaryBox}>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Tổng hóa đơn</Text>
+                <Text style={styles.detailVal}>{formatVND(detailItem.totalAmount)}</Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Đã thanh toán</Text>
+                <Text style={[styles.detailVal, { color: COLORS.success }]}>
+                  {formatVND(detailItem.paidAmount)}
+                </Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Còn phải thu</Text>
+                <Text style={[styles.detailVal, { color: COLORS.danger }]}>
+                  {formatVND(detailItem.outstandingAmount)}
+                </Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Hạn thanh toán</Text>
+                <Text style={styles.detailVal}>{formatVnDate(detailItem.dueDate)}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.detailSectionTitle}>
+              Lịch sử thanh toán ({detailItem.payments?.length ?? 0})
+            </Text>
+            {isLoadingDetail ? (
+              <SkeletonBox height={52} />
+            ) : !detailItem.payments || detailItem.payments.length === 0 ? (
+              <Text style={styles.emptyHistoryText}>Chưa có phiếu thu tiền nào.</Text>
+            ) : (
+              detailItem.payments.map((pay) => (
+                <View key={pay.id} style={styles.historyCard}>
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailVal, { color: COLORS.success }]}>
+                      +{formatVND(pay.amount)}
+                    </Text>
+                    <Text style={styles.dateMeta}>{formatVnDate(pay.paymentDate)}</Text>
+                  </View>
+                  <Text style={styles.historyMeta}>
+                    Phương thức: {pay.paymentMethod || 'BANK_TRANSFER'}
+                    {pay.transactionReference ? ` • Mã GD: ${pay.transactionReference}` : ''}
+                  </Text>
+                  {Boolean(pay.note) && <Text style={styles.historyMeta}>{pay.note}</Text>}
+                </View>
+              ))
+            )}
+
+            <Text style={styles.detailSectionTitle}>
+              Lịch sử nhắc nợ ({reminderHistory.length})
+            </Text>
+            {isLoadingDetail ? (
+              <SkeletonBox height={52} />
+            ) : reminderHistory.length === 0 ? (
+              <Text style={styles.emptyHistoryText}>Chưa gửi email nhắc nợ nào.</Text>
+            ) : (
+              reminderHistory.map((rem) => {
+                const badgeTone: BadgeTone =
+                  rem.status === 'APPROVED'
+                    ? 'success'
+                    : rem.status === 'REJECTED'
+                      ? 'danger'
+                      : 'warning';
+                const badgeLabel =
+                  rem.status === 'APPROVED'
+                    ? 'Đã duyệt & gửi'
+                    : rem.status === 'REJECTED'
+                      ? 'Đã từ chối'
+                      : 'Chờ duyệt';
+                const latestLog = rem.emailLogs?.[0];
+                return (
+                  <View key={rem.id} style={styles.historyCard}>
+                    <View style={styles.detailRow}>
+                      <Text style={styles.historyTitle} numberOfLines={1}>
+                        {rem.title}
+                      </Text>
+                      <StatusBadge label={badgeLabel} tone={badgeTone} />
+                    </View>
+                    <Text style={styles.dateMeta}>
+                      Ngày tạo: {formatVnDate(rem.createdAt || '')}
+                      {latestLog?.recipient ? ` • Tới: ${latestLog.recipient}` : ''}
+                    </Text>
+                  </View>
+                );
+              })
+            )}
+          </View>
+        )}
+      </AppModal>
     </View>
   );
 };
@@ -619,8 +781,44 @@ const styles = StyleSheet.create({
   },
   miniBtnPrimary: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   miniBtnSoft: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
+  miniBtnOutline: { backgroundColor: COLORS.surfaceMuted, borderColor: COLORS.borderStrong },
   miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700' },
   miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
+  detailWrap: { gap: SPACING.sm },
+  detailSummaryBox: {
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: 6,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  detailKey: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary },
+  detailVal: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
+  detailSectionTitle: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.primary,
+    marginTop: 6,
+    textTransform: 'uppercase',
+  },
+  historyCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
+    gap: 4,
+  },
+  historyTitle: { flex: 1, fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
+  historyMeta: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary },
+  emptyHistoryText: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, fontStyle: 'italic' },
   modalLabel: {
     fontSize: FONT_SIZE.xs,
     fontWeight: '700',

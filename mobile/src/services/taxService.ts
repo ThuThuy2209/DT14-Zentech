@@ -57,16 +57,43 @@ export interface TaxDeclarationDetail {
   id: number;
   title: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  rejectionReason?: string | null;
   calculation: TaxDeclarationCalculationResult;
 }
 
-export async function previewTaxDeclaration(payload: {
+export interface TaxDeclarationPayload {
   periodType?: TaxPeriodType;
   periodValue: number;
   year: number;
   item22PreviousDeduction?: number;
-}): Promise<ApiResponse<TaxDeclarationCalculationResult>> {
+  notes?: string;
+}
+
+export interface GenerateTaxDeclarationResult {
+  id: number;
+  title: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  calculation: TaxDeclarationCalculationResult;
+}
+
+export interface ApproveTaxDeclarationPayload {
+  status: 'APPROVED' | 'REJECTED';
+  rejectionReason?: string;
+  notes?: string;
+}
+
+export async function previewTaxDeclaration(
+  payload: TaxDeclarationPayload
+): Promise<ApiResponse<TaxDeclarationCalculationResult>> {
   return post<TaxDeclarationCalculationResult>('/tax-declarations/preview', payload);
+}
+
+export async function generateTaxDeclaration(
+  payload: TaxDeclarationPayload
+): Promise<ApiResponse<GenerateTaxDeclarationResult>> {
+  return post<GenerateTaxDeclarationResult>('/tax-declarations/generate', payload);
 }
 
 export async function getTaxDeclarations(params?: {
@@ -80,4 +107,11 @@ export async function getTaxDeclarationById(
   id: number
 ): Promise<ApiResponse<TaxDeclarationDetail>> {
   return get<TaxDeclarationDetail>(`/tax-declarations/${id}`);
+}
+
+export async function approveTaxDeclaration(
+  id: number,
+  payload: ApproveTaxDeclarationPayload
+): Promise<ApiResponse<TaxDeclarationDetail>> {
+  return post<TaxDeclarationDetail>(`/tax-declarations/${id}/approve`, payload);
 }

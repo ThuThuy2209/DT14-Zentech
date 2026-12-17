@@ -4,6 +4,7 @@ import {
   Alert,
   FlatList,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
 import { useNavigation } from '@react-navigation/native';
 import {
   AppButton,
@@ -23,30 +25,70 @@ import {
   type BadgeTone,
 } from '../../components/common';
 import {
+  addContractSigner,
   convertQuoteToContract,
+  createAcceptance,
   createCatalogService,
+  createContract,
   createCustomer,
+  createQuote,
   deleteCatalogService,
+  deleteContract,
+  deleteCustomer,
+  deleteQuote,
+  getAcceptances,
   getCatalogServices,
+  getContractById,
   getContracts,
+  getContractSigners,
+  getContractSigningStatus,
+  getContractTemplates,
   getCustomers,
+  getQuoteById,
+  getQuoteHistory,
   getQuotes,
   sendQuoteEmail,
   signContractSandbox,
   toggleCatalogServiceStatus,
+  updateAcceptance,
   updateCatalogService,
+  updateContract,
+  updateCustomer,
+  updateQuoteStatus,
+  uploadAcceptanceEvidence,
+  type AcceptanceRecordItem,
+  type AcceptanceResultType,
   type CatalogServiceItem,
   type ContractItem,
+  type ContractSigner,
+  type ContractTemplateItem,
   type CustomerItem,
   type QuotationItem,
+  type QuoteHistoryEntry,
+  type SigningStatusResponse,
 } from '../../services/businessService';
+import { createSalesInvoiceFromAcceptance } from '../../services/invoiceService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
-import { formatVnDate } from '../../utils/dateVn';
+import { formatVnDate, getTodayIso } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
+import {
+  AcceptanceFormModal,
+  BusinessCustomerModal,
+  ContractDetailModal,
+  ContractFormModal,
+  QuoteCreateModal,
+  QuoteDetailModal,
+} from './BusinessModals';
 
-type BusinessTab = 'customers' | 'services' | 'quotes' | 'contracts';
+type BusinessTab = 'customers' | 'services' | 'quotes' | 'contracts' | 'acceptances';
 const UNIT_PRESETS = ['Gói', 'Tháng', 'Dự án', 'Giờ', 'Năm'];
+
+const getFutureIso = (daysAhead: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  return getTodayIso(d);
+};
 
 const getQuoteBadge = (status: string): { label: string; tone: BadgeTone } => {
   switch (status) {
@@ -79,6 +121,17 @@ const getContractBadge = (status: string): { label: string; tone: BadgeTone } =>
   }
 };
 
+const getAcceptanceBadge = (result: string): { label: string; tone: BadgeTone } => {
+  switch (result) {
+    case 'PASSED':
+      return { label: 'Đạt nghiệm thu', tone: 'success' };
+    case 'FAILED':
+      return { label: 'Không đạt', tone: 'danger' };
+    default:
+      return { label: 'Cần sửa', tone: 'warning' };
+  }
+};
+
 export const BusinessHubScreen: React.FC = () => {
   const navigation = useNavigation();
   const [activeTab, setActiveTab] = useState<BusinessTab>('customers');
@@ -91,17 +144,21 @@ export const BusinessHubScreen: React.FC = () => {
   const [services, setServices] = useState<CatalogServiceItem[]>([]);
   const [quotes, setQuotes] = useState<QuotationItem[]>([]);
   const [contracts, setContracts] = useState<ContractItem[]>([]);
+  const [acceptances, setAcceptances] = useState<AcceptanceRecordItem[]>([]);
+  const [templates, setTemplates] = useState<ContractTemplateItem[]>([]);
 
-  // Modal tạo khách hàng mới
-  const [showAddCustomer, setShowAddCustomer] = useState<boolean>(false);
+  // Customer modal
+  const [showCustomerModal, setShowCustomerModal] = useState<boolean>(false);
+  const [editingCustomer, setEditingCustomer] = useState<CustomerItem | null>(null);
   const [custName, setCustName] = useState<string>('');
   const [custTax, setCustTax] = useState<string>('');
   const [custContact, setCustContact] = useState<string>('');
   const [custPhone, setCustPhone] = useState<string>('');
   const [custEmail, setCustEmail] = useState<string>('');
+  const [custAddress, setCustAddress] = useState<string>('');
   const [isSavingCustomer, setIsSavingCustomer] = useState<boolean>(false);
 
-  // Modal thêm / sửa Dịch vụ & Đơn giá
+  // Service modal
   const [showServiceModal, setShowServiceModal] = useState<boolean>(false);
   const [editingService, setEditingService] = useState<CatalogServiceItem | null>(null);
   const [svcName, setSvcName] = useState<string>('');
@@ -109,6 +166,47 @@ export const BusinessHubScreen: React.FC = () => {
   const [svcPrice, setSvcPrice] = useState<string>('');
   const [svcDesc, setSvcDesc] = useState<string>('');
   const [isSavingService, setIsSavingService] = useState<boolean>(false);
+
+  // Quote modals
+  const [showQuoteModal, setShowQuoteModal] = useState<boolean>(false);
+  const [qCustomerId, setQCustomerId] = useState<number | null>(null);
+  const [qServiceId, setQServiceId] = useState<number | null>(null);
+  const [qQuantity, setQQuantity] = useState<string>('1');
+  const [qValidUntil, setQValidUntil] = useState<string>(getFutureIso(14));
+  const [qNote, setQNote] = useState<string>('');
+  const [isSavingQuote, setIsSavingQuote] = useState<boolean>(false);
+  const [detailQuote, setDetailQuote] = useState<QuotationItem | null>(null);
+  const [quoteHistory, setQuoteHistory] = useState<QuoteHistoryEntry[]>([]);
+  const [isLoadingQuoteDetail, setIsLoadingQuoteDetail] = useState<boolean>(false);
+
+  // Contract modals
+  const [showContractModal, setShowContractModal] = useState<boolean>(false);
+  const [editingContract, setEditingContract] = useState<ContractItem | null>(null);
+  const [ctrCustomerId, setCtrCustomerId] = useState<number | null>(null);
+  const [ctrTemplateVerId, setCtrTemplateVerId] = useState<number | null>(null);
+  const [ctrName, setCtrName] = useState<string>('');
+  const [ctrCode, setCtrCode] = useState<string>('');
+  const [ctrValue, setCtrValue] = useState<string>('');
+  const [ctrStartDate, setCtrStartDate] = useState<string>(getTodayIso());
+  const [ctrEndDate, setCtrEndDate] = useState<string>(getFutureIso(90));
+  const [ctrContent, setCtrContent] = useState<string>('');
+  const [isSavingContract, setIsSavingContract] = useState<boolean>(false);
+
+  const [detailContract, setDetailContract] = useState<ContractItem | null>(null);
+  const [contractSigners, setContractSigners] = useState<ContractSigner[]>([]);
+  const [signingStatus, setSigningStatus] = useState<SigningStatusResponse | null>(null);
+  const [isLoadingContractDetail, setIsLoadingContractDetail] = useState<boolean>(false);
+  const [isAddingSigner, setIsAddingSigner] = useState<boolean>(false);
+
+  // Acceptance modal
+  const [showAcceptanceModal, setShowAcceptanceModal] = useState<boolean>(false);
+  const [editingAcceptance, setEditingAcceptance] = useState<AcceptanceRecordItem | null>(null);
+  const [accContractId, setAccContractId] = useState<number | null>(null);
+  const [accDate, setAccDate] = useState<string>(getTodayIso());
+  const [accContent, setAccContent] = useState<string>('');
+  const [accResult, setAccResult] = useState<AcceptanceResultType>('PASSED');
+  const [accIssues, setAccIssues] = useState<string>('');
+  const [isSavingAcceptance, setIsSavingAcceptance] = useState<boolean>(false);
 
   const loadData = useCallback(
     async (isPull = false) => {
@@ -124,9 +222,12 @@ export const BusinessHubScreen: React.FC = () => {
         } else if (activeTab === 'quotes') {
           const res = await getQuotes({ search: keyword, page: 1, limit: 50 });
           if (res.success && res.data) setQuotes(res.data.items || []);
-        } else {
+        } else if (activeTab === 'contracts') {
           const res = await getContracts({ search: keyword, page: 1, limit: 50 });
           if (res.success && res.data) setContracts(res.data.items || []);
+        } else {
+          const res = await getAcceptances({ search: keyword, page: 1, limit: 50 });
+          if (res.success && res.data) setAcceptances(res.data.items || []);
         }
       } finally {
         setIsLoading(false);
@@ -141,38 +242,112 @@ export const BusinessHubScreen: React.FC = () => {
     return () => clearTimeout(timer);
   }, [loadData]);
 
-  const handleCreateCustomer = async () => {
+  const ensurePickerRefs = async (): Promise<{
+    custs: CustomerItem[];
+    svcs: CatalogServiceItem[];
+    ctrs: ContractItem[];
+  }> => {
+    const [custRes, svcRes, ctrRes, tplRes] = await Promise.all([
+      customers.length ? Promise.resolve({ success: true, data: { items: customers } }) : getCustomers({ limit: 50 }),
+      services.length ? Promise.resolve({ success: true, data: { items: services } }) : getCatalogServices({ limit: 50 }),
+      contracts.length ? Promise.resolve({ success: true, data: { items: contracts } }) : getContracts({ limit: 50 }),
+      templates.length ? Promise.resolve({ success: true, data: templates }) : getContractTemplates(),
+    ]);
+    const nextCusts = custRes.success && custRes.data?.items ? custRes.data.items : customers;
+    const nextSvcs = svcRes.success && svcRes.data?.items ? svcRes.data.items : services;
+    const nextCtrs = ctrRes.success && ctrRes.data?.items ? ctrRes.data.items : contracts;
+    if (!customers.length && nextCusts.length) setCustomers(nextCusts);
+    if (!services.length && nextSvcs.length) setServices(nextSvcs);
+    if (!contracts.length && nextCtrs.length) setContracts(nextCtrs);
+    if (!templates.length && tplRes.success && Array.isArray(tplRes.data)) {
+      setTemplates(tplRes.data);
+    }
+    return { custs: nextCusts, svcs: nextSvcs, ctrs: nextCtrs };
+  };
+
+  // Customers CRUD
+  const openCreateCustomer = () => {
+    setEditingCustomer(null);
+    setCustName('');
+    setCustTax('');
+    setCustContact('');
+    setCustPhone('');
+    setCustEmail('');
+    setCustAddress('');
+    setShowCustomerModal(true);
+  };
+
+  const openEditCustomer = (c: CustomerItem) => {
+    setEditingCustomer(c);
+    setCustName(c.customerName);
+    setCustTax(c.taxCode || '');
+    setCustContact(c.contactPerson || '');
+    setCustPhone(c.phone || '');
+    setCustEmail(c.email || '');
+    setCustAddress(c.address || '');
+    setShowCustomerModal(true);
+  };
+
+  const handleSaveCustomer = async () => {
     if (!custName.trim()) {
       Alert.alert('Thiếu thông tin', 'Vui lòng nhập tên khách hàng.');
       return;
     }
     setIsSavingCustomer(true);
     try {
-      const res = await createCustomer({
+      const payload = {
         customerName: custName.trim(),
         taxCode: custTax.trim() || undefined,
         contactPerson: custContact.trim() || undefined,
         phone: custPhone.trim() || undefined,
         email: custEmail.trim() || undefined,
-        status: 'ACTIVE',
-      });
+        address: custAddress.trim() || undefined,
+        status: (editingCustomer?.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') as 'ACTIVE' | 'INACTIVE',
+      };
+      const res = editingCustomer
+        ? await updateCustomer(editingCustomer.id, payload)
+        : await createCustomer(payload);
+
       if (res.success) {
-        setShowAddCustomer(false);
-        setCustName('');
-        setCustTax('');
-        setCustContact('');
-        setCustPhone('');
-        setCustEmail('');
-        Alert.alert('Thành công', 'Đã thêm khách hàng mới!');
+        setShowCustomerModal(false);
+        Alert.alert(
+          'Thành công',
+          editingCustomer ? 'Đã cập nhật khách hàng!' : 'Đã thêm khách hàng mới!'
+        );
         await loadData(true);
       } else {
-        Alert.alert('Lỗi', res.message || 'Không thể tạo khách hàng.');
+        Alert.alert('Lỗi', res.message || 'Không thể lưu khách hàng.');
       }
     } finally {
       setIsSavingCustomer(false);
     }
   };
 
+  const handleDeleteCustomer = (item: CustomerItem) => {
+    Alert.alert('Ngừng / Xóa khách hàng?', item.customerName, [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xác nhận',
+        style: 'destructive',
+        onPress: async () => {
+          setProcessingId(item.id);
+          try {
+            const res = await deleteCustomer(item.id);
+            if (res.success) {
+              Alert.alert('Hoàn tất', 'Đã cập nhật / xóa khách hàng.');
+              await loadData(true);
+            } else {
+              Alert.alert('Lỗi', res.message || 'Không thể xóa khách hàng.');
+            }
+          } finally {
+            setProcessingId(null);
+          }
+        },
+      },
+    ]);
+  };
+
+  // Services CRUD
   const openCreateService = () => {
     setEditingService(null);
     setSvcName('');
@@ -234,11 +409,8 @@ export const BusinessHubScreen: React.FC = () => {
     setProcessingId(item.id);
     try {
       const res = await toggleCatalogServiceStatus(item.id, nextStatus);
-      if (res.success) {
-        await loadData(true);
-      } else {
-        Alert.alert('Lỗi', res.message || 'Không thể đổi trạng thái dịch vụ.');
-      }
+      if (res.success) await loadData(true);
+      else Alert.alert('Lỗi', res.message || 'Không thể đổi trạng thái dịch vụ.');
     } finally {
       setProcessingId(null);
     }
@@ -254,10 +426,111 @@ export const BusinessHubScreen: React.FC = () => {
           setProcessingId(item.id);
           try {
             const res = await deleteCatalogService(item.id);
+            if (res.success) await loadData(true);
+            else Alert.alert('Lỗi', res.message || 'Không thể xóa dịch vụ.');
+          } finally {
+            setProcessingId(null);
+          }
+        },
+      },
+    ]);
+  };
+
+  // Quotes Actions
+  const openCreateQuote = async () => {
+    const { custs, svcs } = await ensurePickerRefs();
+    setQCustomerId(custs[0]?.id ?? null);
+    const activeSvc = svcs.find((s) => s.status === 'ACTIVE') ?? svcs[0];
+    setQServiceId(activeSvc?.id ?? null);
+    setQQuantity('1');
+    setQValidUntil(getFutureIso(14));
+    setQNote('');
+    setShowQuoteModal(true);
+  };
+
+  const handleCreateQuote = async () => {
+    const svc = services.find((s) => s.id === qServiceId);
+    if (!qCustomerId || !svc) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng chọn khách hàng và dịch vụ.');
+      return;
+    }
+    setIsSavingQuote(true);
+    try {
+      const res = await createQuote({
+        customerId: qCustomerId,
+        validUntil: qValidUntil.trim() || undefined,
+        note: qNote.trim() || undefined,
+        items: [
+          {
+            serviceId: svc.id,
+            description: svc.serviceName,
+            quantity: Math.max(1, Number(qQuantity) || 1),
+            unitPrice: Number(svc.unitPrice) || 0,
+          },
+        ],
+      });
+      if (res.success) {
+        setShowQuoteModal(false);
+        Alert.alert('Thành công', 'Đã tạo báo giá mới!');
+        await loadData(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể tạo báo giá.');
+      }
+    } finally {
+      setIsSavingQuote(false);
+    }
+  };
+
+  const handleOpenQuoteDetail = async (item: QuotationItem) => {
+    setDetailQuote(item);
+    setQuoteHistory([]);
+    setIsLoadingQuoteDetail(true);
+    try {
+      const [detRes, histRes] = await Promise.all([
+        getQuoteById(item.id),
+        getQuoteHistory(item.id),
+      ]);
+      if (detRes.success && detRes.data) setDetailQuote(detRes.data);
+      if (histRes.success && Array.isArray(histRes.data)) setQuoteHistory(histRes.data);
+    } finally {
+      setIsLoadingQuoteDetail(false);
+    }
+  };
+
+  const handleUpdateQuoteStatus = async (status: 'SENT' | 'ACCEPTED' | 'REJECTED') => {
+    if (!detailQuote) return;
+    setProcessingId(detailQuote.id);
+    try {
+      const res = await updateQuoteStatus(detailQuote.id, status);
+      if (res.success) {
+        Alert.alert('Thành công', 'Đã cập nhật trạng thái báo giá!');
+        setDetailQuote(null);
+        await loadData(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể cập nhật trạng thái báo giá.');
+      }
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleDeleteQuote = () => {
+    if (!detailQuote) return;
+    Alert.alert('Xóa báo giá?', `Xóa ${detailQuote.quotationCode}?`, [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: async () => {
+          setProcessingId(detailQuote.id);
+          try {
+            const res = await deleteQuote(detailQuote.id);
             if (res.success) {
+              setDetailQuote(null);
+              Alert.alert('Đã xóa', 'Đã xóa báo giá.');
               await loadData(true);
             } else {
-              Alert.alert('Lỗi', res.message || 'Không thể xóa dịch vụ.');
+              Alert.alert('Lỗi', res.message || 'Không thể xóa báo giá.');
             }
           } finally {
             setProcessingId(null);
@@ -318,6 +591,146 @@ export const BusinessHubScreen: React.FC = () => {
     ]);
   };
 
+  // Contracts Actions
+  const openCreateContract = async () => {
+    const { custs } = await ensurePickerRefs();
+    setEditingContract(null);
+    setCtrCustomerId(custs[0]?.id ?? null);
+    setCtrTemplateVerId(templates[0]?.versions?.[0]?.id ?? null);
+    setCtrName('');
+    setCtrCode('');
+    setCtrValue('');
+    setCtrStartDate(getTodayIso());
+    setCtrEndDate(getFutureIso(90));
+    setCtrContent(templates[0]?.versions?.[0]?.content || '');
+    setShowContractModal(true);
+  };
+
+  const openEditContract = (c: ContractItem) => {
+    setEditingContract(c);
+    setCtrCustomerId(c.customerId);
+    setCtrTemplateVerId(null);
+    setCtrName(c.contractName);
+    setCtrCode(c.contractCode);
+    setCtrValue(String(Math.round(Number(c.contractValue) || 0)));
+    setCtrStartDate(c.startDate ? c.startDate.slice(0, 10) : getTodayIso());
+    setCtrEndDate(c.endDate ? c.endDate.slice(0, 10) : getFutureIso(90));
+    setCtrContent(c.contractContent || '');
+    setShowContractModal(true);
+  };
+
+  const handleSaveContract = async () => {
+    const valNum = Number(ctrValue);
+    if (!ctrName.trim() || ctrName.trim().length < 5 || !Number.isFinite(valNum) || valNum <= 0) {
+      Alert.alert(
+        'Thông tin chưa hợp lệ',
+        'Vui lòng nhập tên hợp đồng (>= 5 ký tự) và giá trị lớn hơn 0.'
+      );
+      return;
+    }
+    if (!editingContract && !ctrCustomerId) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng chọn khách hàng.');
+      return;
+    }
+
+    setIsSavingContract(true);
+    try {
+      const payload = {
+        customerId: ctrCustomerId || editingContract!.customerId,
+        contractName: ctrName.trim(),
+        contractCode: ctrCode.trim() || undefined,
+        contractValue: valNum,
+        startDate: ctrStartDate.trim() || undefined,
+        endDate: ctrEndDate.trim() || undefined,
+        contractContent: ctrContent.trim() || undefined,
+        templateVersionId: !editingContract ? ctrTemplateVerId || undefined : undefined,
+      };
+      const res = editingContract
+        ? await updateContract(editingContract.id, payload)
+        : await createContract(payload);
+      if (res.success) {
+        setShowContractModal(false);
+        Alert.alert(
+          'Thành công',
+          editingContract ? 'Đã cập nhật hợp đồng!' : 'Đã tạo hợp đồng mới!'
+        );
+        await loadData(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể lưu hợp đồng.');
+      }
+    } finally {
+      setIsSavingContract(false);
+    }
+  };
+
+  const openContractDetail = async (c: ContractItem) => {
+    setDetailContract(c);
+    setContractSigners([]);
+    setSigningStatus(null);
+    setIsLoadingContractDetail(true);
+    try {
+      const [detRes, signersRes, statusRes] = await Promise.all([
+        getContractById(c.id),
+        getContractSigners(c.id),
+        getContractSigningStatus(c.id),
+      ]);
+      if (detRes.success && detRes.data) setDetailContract(detRes.data);
+      if (signersRes.success && Array.isArray(signersRes.data)) setContractSigners(signersRes.data);
+      if (statusRes.success && statusRes.data) setSigningStatus(statusRes.data);
+    } finally {
+      setIsLoadingContractDetail(false);
+    }
+  };
+
+  const handleAddSigner = async (payload: {
+    signerName: string;
+    signerEmail: string;
+    signerRole: string;
+  }): Promise<boolean> => {
+    if (!detailContract) return false;
+    if (!payload.signerName || !payload.signerEmail) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập họ tên và email người ký.');
+      return false;
+    }
+    setIsAddingSigner(true);
+    try {
+      const res = await addContractSigner(detailContract.id, {
+        ...payload,
+        signingOrder: contractSigners.length + 1,
+      });
+      if (res.success && res.data) {
+        setContractSigners((prev) => [...prev, res.data!]);
+        Alert.alert('Thành công', 'Đã thêm người ký vào hợp đồng!');
+        return true;
+      }
+      Alert.alert('Lỗi', res.message || 'Không thể thêm người ký.');
+      return false;
+    } finally {
+      setIsAddingSigner(false);
+    }
+  };
+
+  const handleDeleteContract = () => {
+    if (!detailContract) return;
+    Alert.alert('Xóa hợp đồng?', `Xóa hợp đồng ${detailContract.contractCode}?`, [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Xóa',
+        style: 'destructive',
+        onPress: async () => {
+          const res = await deleteContract(detailContract.id);
+          if (res.success) {
+            setDetailContract(null);
+            Alert.alert('Đã xóa', 'Đã xóa hợp đồng.');
+            await loadData(true);
+          } else {
+            Alert.alert('Lỗi', res.message || 'Không thể xóa hợp đồng.');
+          }
+        },
+      },
+    ]);
+  };
+
   const handleSignContract = (item: ContractItem) => {
     Alert.alert(
       'Ký số Sandbox?',
@@ -345,63 +758,188 @@ export const BusinessHubScreen: React.FC = () => {
     );
   };
 
-  const headerAddButton =
-    activeTab === 'customers' ? (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => setShowAddCustomer(true)}
-        style={styles.addHeaderBtn}
-      >
-        <Ionicons name="add" size={16} color={COLORS.textInverse} />
-        <Text style={styles.addHeaderText}>Thêm</Text>
-      </TouchableOpacity>
-    ) : activeTab === 'services' ? (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={openCreateService}
-        style={styles.addHeaderBtn}
-      >
-        <Ionicons name="add" size={16} color={COLORS.textInverse} />
-        <Text style={styles.addHeaderText}>Thêm</Text>
-      </TouchableOpacity>
-    ) : undefined;
+  // Acceptances Actions
+  const openCreateAcceptance = async (presetContract?: ContractItem) => {
+    const { ctrs } = await ensurePickerRefs();
+    setEditingAcceptance(null);
+    const chosen = presetContract ?? ctrs[0];
+    setAccContractId(chosen?.id ?? null);
+    setAccDate(getTodayIso());
+    setAccContent(
+      chosen ? `Nghiệm thu hoàn thành hợp đồng ${chosen.contractName}` : ''
+    );
+    setAccResult('PASSED');
+    setAccIssues('');
+    setShowAcceptanceModal(true);
+  };
+
+  const openEditAcceptance = (item: AcceptanceRecordItem) => {
+    setEditingAcceptance(item);
+    setAccContractId(item.contractId);
+    setAccDate(item.acceptanceDate ? item.acceptanceDate.slice(0, 10) : getTodayIso());
+    setAccContent(item.content || '');
+    setAccResult(
+      item.result === 'FAILED' || item.result === 'NEED_FIX' ? item.result : 'PASSED'
+    );
+    setAccIssues(item.issues || '');
+    setShowAcceptanceModal(true);
+  };
+
+  const handleSaveAcceptance = async () => {
+    if (!accContent.trim() || accContent.trim().length < 5) {
+      Alert.alert('Thiếu thông tin', 'Nội dung nghiệm thu phải có ít nhất 5 ký tự.');
+      return;
+    }
+    if (!editingAcceptance && !accContractId) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng chọn hợp đồng nghiệm thu.');
+      return;
+    }
+    setIsSavingAcceptance(true);
+    try {
+      const res = editingAcceptance
+        ? await updateAcceptance(editingAcceptance.id, {
+            acceptanceDate: accDate.trim() || undefined,
+            content: accContent.trim(),
+            result: accResult,
+            issues: accIssues.trim() || undefined,
+          })
+        : await createAcceptance({
+            contractId: accContractId!,
+            acceptanceDate: accDate.trim() || undefined,
+            content: accContent.trim(),
+            result: accResult,
+            issues: accIssues.trim() || undefined,
+          });
+      if (res.success) {
+        setShowAcceptanceModal(false);
+        Alert.alert(
+          'Thành công',
+          editingAcceptance ? 'Đã cập nhật biên bản nghiệm thu!' : 'Đã lập biên bản nghiệm thu!'
+        );
+        setActiveTab('acceptances');
+        await loadData(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể lưu biên bản nghiệm thu.');
+      }
+    } finally {
+      setIsSavingAcceptance(false);
+    }
+  };
+
+  const handleUploadAcceptanceEvidence = async (item: AcceptanceRecordItem) => {
+    const picked = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*', '*/*'],
+      copyToCacheDirectory: true,
+    });
+    if (picked.canceled || !picked.assets?.[0]) return;
+    const asset = picked.assets[0];
+    setProcessingId(item.id);
+    try {
+      const res = await uploadAcceptanceEvidence(item.id, {
+        uri: asset.uri,
+        name: asset.name || `bien-ban-${item.id}.pdf`,
+        mimeType: asset.mimeType || 'application/pdf',
+      });
+      if (res.success) {
+        Alert.alert('Thành công', 'Đã đính kèm tài liệu minh chứng nghiệm thu!');
+        await loadData(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể đính kèm minh chứng.');
+      }
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleCreateInvoiceFromAcceptance = (item: AcceptanceRecordItem) => {
+    Alert.alert(
+      'Lập hóa đơn bán ra?',
+      `Sinh hóa đơn bán ra từ biên bản nghiệm thu ${item.acceptanceCode}?`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Lập hóa đơn',
+          onPress: async () => {
+            setProcessingId(item.id);
+            try {
+              const res = await createSalesInvoiceFromAcceptance(item.id);
+              if (res.success) {
+                Alert.alert(
+                  'Thành công',
+                  `Đã tạo hóa đơn ${res.data?.invoiceNumber || ''} từ nghiệm thu!`
+                );
+                await loadData(true);
+              } else {
+                Alert.alert('Lỗi', res.message || 'Không thể lập hóa đơn bán ra.');
+              }
+            } finally {
+              setProcessingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleHeaderAdd = () => {
+    if (activeTab === 'customers') openCreateCustomer();
+    else if (activeTab === 'services') openCreateService();
+    else if (activeTab === 'quotes') void openCreateQuote();
+    else if (activeTab === 'contracts') void openCreateContract();
+    else void openCreateAcceptance();
+  };
 
   return (
     <View style={styles.root}>
       <ScreenHeader
         title="Kinh doanh"
-        subtitle="Khách hàng, dịch vụ, báo giá & HĐ"
+        subtitle="Khách hàng, dịch vụ, báo giá, HĐ"
         onPressBack={() => navigation.goBack()}
-        rightSlot={headerAddButton}
+        rightSlot={
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleHeaderAdd}
+            style={styles.addHeaderBtn}
+          >
+            <Ionicons name="add" size={16} color={COLORS.textInverse} />
+            <Text style={styles.addHeaderText}>Thêm</Text>
+          </TouchableOpacity>
+        }
       />
 
-      {/* 4 tab Kinh doanh: Khách hàng | Dịch vụ | Báo giá | Hợp đồng */}
       <View style={styles.tabSwitch}>
-        {(
-          [
-            { key: 'customers', label: 'Khách hàng' },
-            { key: 'services', label: 'Dịch vụ' },
-            { key: 'quotes', label: 'Báo giá' },
-            { key: 'contracts', label: 'Hợp đồng' },
-          ] as { key: BusinessTab; label: string }[]
-        ).map((t) => {
-          const active = activeTab === t.key;
-          return (
-            <TouchableOpacity
-              key={t.key}
-              activeOpacity={0.8}
-              onPress={() => {
-                setActiveTab(t.key);
-                setSearch('');
-              }}
-              style={[styles.tabBtn, active && styles.tabBtnActive]}
-            >
-              <Text numberOfLines={1} style={[styles.tabText, active && styles.tabTextActive]}>
-                {t.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabSwitchRow}
+        >
+          {(
+            [
+              { key: 'customers', label: 'Khách hàng' },
+              { key: 'services', label: 'Dịch vụ' },
+              { key: 'quotes', label: 'Báo giá' },
+              { key: 'contracts', label: 'Hợp đồng' },
+              { key: 'acceptances', label: 'Nghiệm thu' },
+            ] as { key: BusinessTab; label: string }[]
+          ).map((t) => {
+            const active = activeTab === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setActiveTab(t.key);
+                  setSearch('');
+                }}
+                style={[styles.tabBtn, active && styles.tabBtnActive]}
+              >
+                <Text numberOfLines={1} style={[styles.tabText, active && styles.tabTextActive]}>
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
 
       <View style={styles.searchBar}>
@@ -417,7 +955,9 @@ export const BusinessHubScreen: React.FC = () => {
                   ? 'Tìm tên dịch vụ...'
                   : activeTab === 'quotes'
                     ? 'Tìm mã báo giá, khách hàng...'
-                    : 'Tìm mã hợp đồng...'
+                    : activeTab === 'contracts'
+                      ? 'Tìm mã hợp đồng...'
+                      : 'Tìm mã nghiệm thu, hợp đồng...'
             }
             placeholderTextColor={COLORS.textMuted}
             style={styles.searchInput}
@@ -461,7 +1001,7 @@ export const BusinessHubScreen: React.FC = () => {
               icon="people-outline"
               title="Chưa có khách hàng"
               actionLabel="Thêm khách hàng"
-              onAction={() => setShowAddCustomer(true)}
+              onAction={openCreateCustomer}
             />
           }
           renderItem={({ item }) => (
@@ -488,6 +1028,24 @@ export const BusinessHubScreen: React.FC = () => {
                   {item._count.salesInvoices} hóa đơn
                 </Text>
               )}
+              <View style={styles.actionsRow}>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => openEditCustomer(item)}
+                  style={[styles.miniBtn, styles.miniBtnSoft]}
+                >
+                  <Ionicons name="create-outline" size={14} color={COLORS.primary} />
+                  <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>Sửa</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  disabled={processingId === item.id}
+                  onPress={() => handleDeleteCustomer(item)}
+                  style={styles.iconDeleteBtn}
+                >
+                  <Ionicons name="trash-outline" size={15} color={COLORS.danger} />
+                </TouchableOpacity>
+              </View>
             </AppCard>
           )}
         />
@@ -594,7 +1152,12 @@ export const BusinessHubScreen: React.FC = () => {
             />
           }
           ListEmptyComponent={
-            <EmptyState icon="document-text-outline" title="Chưa có báo giá nào" />
+            <EmptyState
+              icon="document-text-outline"
+              title="Chưa có báo giá nào"
+              actionLabel="Tạo báo giá"
+              onAction={() => void openCreateQuote()}
+            />
           }
           renderItem={({ item }) => {
             const st = getQuoteBadge(item.status);
@@ -615,41 +1178,45 @@ export const BusinessHubScreen: React.FC = () => {
                   </Text>
                   <Text style={styles.amountVal}>{formatVND(item.totalAmount)}</Text>
                 </View>
-                {(item.status === 'DRAFT' ||
-                  item.status === 'SENT' ||
-                  item.status === 'ACCEPTED') && (
-                  <View style={styles.actionsRow}>
-                    {(item.status === 'DRAFT' || item.status === 'SENT') && (
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        disabled={processingId === item.id}
-                        onPress={() => handleSendQuote(item)}
-                        style={[styles.miniBtn, styles.miniBtnSoft]}
-                      >
-                        <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
-                        <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
-                          Gửi mail
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                    {item.status === 'ACCEPTED' && (
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        disabled={processingId === item.id}
-                        onPress={() => handleConvertQuote(item)}
-                        style={[styles.miniBtn, styles.miniBtnPrimary]}
-                      >
-                        <Ionicons name="document-outline" size={14} color={COLORS.textInverse} />
-                        <Text style={styles.miniBtnTextLight}>Tạo hợp đồng</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                )}
+                <View style={styles.actionsRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => void handleOpenQuoteDetail(item)}
+                    style={[styles.miniBtn, styles.miniBtnNeutral]}
+                  >
+                    <Ionicons name="eye-outline" size={14} color={COLORS.textSecondary} />
+                    <Text style={[styles.miniBtnText, { color: COLORS.textSecondary }]}>
+                      Chi tiết
+                    </Text>
+                  </TouchableOpacity>
+                  {(item.status === 'DRAFT' || item.status === 'SENT') && (
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      disabled={processingId === item.id}
+                      onPress={() => handleSendQuote(item)}
+                      style={[styles.miniBtn, styles.miniBtnSoft]}
+                    >
+                      <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
+                      <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>Gửi mail</Text>
+                    </TouchableOpacity>
+                  )}
+                  {item.status === 'ACCEPTED' && (
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      disabled={processingId === item.id}
+                      onPress={() => handleConvertQuote(item)}
+                      style={[styles.miniBtn, styles.miniBtnPrimary]}
+                    >
+                      <Ionicons name="document-outline" size={14} color={COLORS.textInverse} />
+                      <Text style={styles.miniBtnTextLight}>Tạo HĐ</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </AppCard>
             );
           }}
         />
-      ) : (
+      ) : activeTab === 'contracts' ? (
         <FlatList
           data={contracts}
           keyExtractor={(item) => String(item.id)}
@@ -666,7 +1233,12 @@ export const BusinessHubScreen: React.FC = () => {
             />
           }
           ListEmptyComponent={
-            <EmptyState icon="create-outline" title="Chưa có hợp đồng kinh tế" />
+            <EmptyState
+              icon="create-outline"
+              title="Chưa có hợp đồng kinh tế"
+              actionLabel="Tạo hợp đồng"
+              onAction={() => void openCreateContract()}
+            />
           }
           renderItem={({ item }) => {
             const st = getContractBadge(item.status);
@@ -691,92 +1263,164 @@ export const BusinessHubScreen: React.FC = () => {
                   <Text style={styles.mutedSubFlex}>Lập: {formatVnDate(item.createdAt)}</Text>
                   <Text style={styles.amountVal}>{formatVND(item.contractValue)}</Text>
                 </View>
-                {canSign && (
-                  <View style={styles.actionsRow}>
+                <View style={styles.actionsRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => void openContractDetail(item)}
+                    style={[styles.miniBtn, styles.miniBtnNeutral]}
+                  >
+                    <Ionicons name="people-outline" size={14} color={COLORS.textSecondary} />
+                    <Text style={[styles.miniBtnText, { color: COLORS.textSecondary }]}>
+                      Chi tiết
+                    </Text>
+                  </TouchableOpacity>
+                  {canSign && (
+                    <>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => openEditContract(item)}
+                        style={[styles.miniBtn, styles.miniBtnSoft]}
+                      >
+                        <Ionicons name="create-outline" size={14} color={COLORS.primary} />
+                        <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>Sửa</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        disabled={processingId === item.id}
+                        onPress={() => handleSignContract(item)}
+                        style={[styles.miniBtn, styles.miniBtnPrimary]}
+                      >
+                        <Ionicons
+                          name="shield-checkmark-outline"
+                          size={14}
+                          color={COLORS.textInverse}
+                        />
+                        <Text style={styles.miniBtnTextLight}>Ký số</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                  {item.status === 'SIGNED' && (
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => void openCreateAcceptance(item)}
+                      style={[styles.miniBtn, styles.miniBtnSoft]}
+                    >
+                      <Ionicons name="clipboard-outline" size={14} color={COLORS.primary} />
+                      <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
+                        Nghiệm thu
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </AppCard>
+            );
+          }}
+        />
+      ) : (
+        <FlatList
+          data={acceptances}
+          keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={styles.listContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                void loadData(true);
+              }}
+              tintColor={COLORS.primary}
+              colors={[COLORS.primary]}
+            />
+          }
+          ListEmptyComponent={
+            <EmptyState
+              icon="clipboard-outline"
+              title="Chưa có biên bản nghiệm thu"
+              actionLabel="Lập biên bản"
+              onAction={() => void openCreateAcceptance()}
+            />
+          }
+          renderItem={({ item }) => {
+            const st = getAcceptanceBadge(item.result);
+            const hasInvoice = (item.salesInvoices?.length ?? 0) > 0;
+            return (
+              <AppCard style={styles.itemCard}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.codeText} numberOfLines={1}>
+                    {item.acceptanceCode}
+                  </Text>
+                  <StatusBadge label={st.label} tone={st.tone} />
+                </View>
+                <Text style={styles.itemTitle}>
+                  {item.contract?.contractName || `HĐ #${item.contractId}`}
+                </Text>
+                <Text style={styles.mutedSub} numberOfLines={2}>
+                  {item.content}
+                </Text>
+                <Text style={styles.mutedSub}>
+                  Ngày NT: {formatVnDate(item.acceptanceDate || item.createdAt)}
+                  {item.evidenceDocument ? ` • Đính kèm: ${item.evidenceDocument.documentName}` : ''}
+                </Text>
+                <View style={styles.actionsRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => openEditAcceptance(item)}
+                    style={[styles.miniBtn, styles.miniBtnNeutral]}
+                  >
+                    <Ionicons name="create-outline" size={14} color={COLORS.textSecondary} />
+                    <Text style={[styles.miniBtnText, { color: COLORS.textSecondary }]}>Sửa</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    disabled={processingId === item.id}
+                    onPress={() => void handleUploadAcceptanceEvidence(item)}
+                    style={[styles.miniBtn, styles.miniBtnSoft]}
+                  >
+                    <Ionicons name="attach-outline" size={14} color={COLORS.primary} />
+                    <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
+                      Minh chứng
+                    </Text>
+                  </TouchableOpacity>
+                  {item.result === 'PASSED' && !hasInvoice && (
                     <TouchableOpacity
                       activeOpacity={0.8}
                       disabled={processingId === item.id}
-                      onPress={() => handleSignContract(item)}
+                      onPress={() => handleCreateInvoiceFromAcceptance(item)}
                       style={[styles.miniBtn, styles.miniBtnPrimary]}
                     >
-                      <Ionicons
-                        name="shield-checkmark-outline"
-                        size={14}
-                        color={COLORS.textInverse}
-                      />
-                      <Text style={styles.miniBtnTextLight}>
-                        {processingId === item.id ? 'Đang ký...' : 'Ký số Sandbox'}
-                      </Text>
+                      <Ionicons name="receipt-outline" size={14} color={COLORS.textInverse} />
+                      <Text style={styles.miniBtnTextLight}>Xuất HĐ</Text>
                     </TouchableOpacity>
-                  </View>
-                )}
+                  )}
+                </View>
               </AppCard>
             );
           }}
         />
       )}
 
-      {/* Modal thêm khách hàng */}
-      <AppModal
-        visible={showAddCustomer}
-        title="Thêm khách hàng"
-        onClose={() => setShowAddCustomer(false)}
-        footer={
-          <View style={styles.modalFooter}>
-            <AppButton
-              title="Hủy"
-              variant="secondary"
-              onPress={() => setShowAddCustomer(false)}
-              style={styles.flex}
-            />
-            <AppButton
-              title="Lưu"
-              isLoading={isSavingCustomer}
-              onPress={() => void handleCreateCustomer()}
-              style={styles.flex}
-            />
-          </View>
-        }
-      >
-        <Text style={styles.modalLabel}>Tên công ty / Khách hàng *</Text>
-        <TextInput
-          value={custName}
-          onChangeText={setCustName}
-          placeholder="Ví dụ: Công ty TNHH ABC"
-          style={styles.modalInput}
-        />
-        <Text style={styles.modalLabel}>Mã số thuế</Text>
-        <TextInput
-          value={custTax}
-          onChangeText={setCustTax}
-          placeholder="031xxxxxxx"
-          style={styles.modalInput}
-        />
-        <Text style={styles.modalLabel}>Người liên hệ</Text>
-        <TextInput
-          value={custContact}
-          onChangeText={setCustContact}
-          placeholder="Họ và tên"
-          style={styles.modalInput}
-        />
-        <Text style={styles.modalLabel}>Số điện thoại</Text>
-        <TextInput
-          value={custPhone}
-          onChangeText={setCustPhone}
-          keyboardType="phone-pad"
-          style={styles.modalInput}
-        />
-        <Text style={styles.modalLabel}>Email</Text>
-        <TextInput
-          value={custEmail}
-          onChangeText={setCustEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          style={styles.modalInput}
-        />
-      </AppModal>
+      {/* Modals */}
+      <BusinessCustomerModal
+        visible={showCustomerModal}
+        isEditing={Boolean(editingCustomer)}
+        isSaving={isSavingCustomer}
+        name={custName}
+        taxCode={custTax}
+        contactPerson={custContact}
+        phone={custPhone}
+        email={custEmail}
+        address={custAddress}
+        onChangeName={setCustName}
+        onChangeTax={setCustTax}
+        onChangeContact={setCustContact}
+        onChangePhone={setCustPhone}
+        onChangeEmail={setCustEmail}
+        onChangeAddress={setCustAddress}
+        onClose={() => setShowCustomerModal(false)}
+        onSave={() => void handleSaveCustomer()}
+      />
 
-      {/* Modal thêm / sửa Dịch vụ & Đơn giá */}
+      {/* Service modal */}
       <AppModal
         visible={showServiceModal}
         title={editingService ? 'Sửa dịch vụ & đơn giá' : 'Thêm dịch vụ mới'}
@@ -805,7 +1449,6 @@ export const BusinessHubScreen: React.FC = () => {
           placeholder="Ví dụ: Triển khai phần mềm ERP"
           style={styles.modalInput}
         />
-
         <Text style={styles.modalLabel}>Đơn giá (VNĐ) *</Text>
         <TextInput
           value={svcPrice}
@@ -814,7 +1457,6 @@ export const BusinessHubScreen: React.FC = () => {
           placeholder="Ví dụ: 15000000"
           style={styles.modalInput}
         />
-
         <Text style={styles.modalLabel}>Đơn vị tính</Text>
         <View style={styles.unitChipsRow}>
           {UNIT_PRESETS.map((u) => {
@@ -825,14 +1467,11 @@ export const BusinessHubScreen: React.FC = () => {
                 onPress={() => setSvcUnit(u)}
                 style={[styles.unitChip, active && styles.unitChipActive]}
               >
-                <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
-                  {u}
-                </Text>
+                <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>{u}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
-
         <Text style={styles.modalLabel}>Mô tả ngắn</Text>
         <TextInput
           value={svcDesc}
@@ -844,6 +1483,94 @@ export const BusinessHubScreen: React.FC = () => {
           style={[styles.modalInput, { minHeight: 72 }]}
         />
       </AppModal>
+
+      <QuoteCreateModal
+        visible={showQuoteModal}
+        isSaving={isSavingQuote}
+        customers={customers}
+        services={services}
+        customerId={qCustomerId}
+        serviceId={qServiceId}
+        quantity={qQuantity}
+        validUntil={qValidUntil}
+        note={qNote}
+        onSelectCustomer={setQCustomerId}
+        onSelectService={setQServiceId}
+        onChangeQuantity={setQQuantity}
+        onChangeValidUntil={setQValidUntil}
+        onChangeNote={setQNote}
+        onClose={() => setShowQuoteModal(false)}
+        onSubmit={() => void handleCreateQuote()}
+      />
+
+      <QuoteDetailModal
+        quote={detailQuote}
+        history={quoteHistory}
+        isLoading={isLoadingQuoteDetail}
+        processing={detailQuote ? processingId === detailQuote.id : false}
+        onClose={() => setDetailQuote(null)}
+        onUpdateStatus={(st) => void handleUpdateQuoteStatus(st)}
+        onDelete={handleDeleteQuote}
+      />
+
+      <ContractFormModal
+        visible={showContractModal}
+        isEditing={Boolean(editingContract)}
+        isSaving={isSavingContract}
+        customers={customers}
+        templates={templates}
+        customerId={ctrCustomerId}
+        templateVersionId={ctrTemplateVerId}
+        contractName={ctrName}
+        contractCode={ctrCode}
+        contractValue={ctrValue}
+        startDate={ctrStartDate}
+        endDate={ctrEndDate}
+        contractContent={ctrContent}
+        onSelectCustomer={setCtrCustomerId}
+        onSelectTemplateVersion={(vid, content) => {
+          setCtrTemplateVerId(vid);
+          if (content) setCtrContent(content);
+        }}
+        onChangeName={setCtrName}
+        onChangeCode={setCtrCode}
+        onChangeValue={setCtrValue}
+        onChangeStartDate={setCtrStartDate}
+        onChangeEndDate={setCtrEndDate}
+        onChangeContent={setCtrContent}
+        onClose={() => setShowContractModal(false)}
+        onSubmit={() => void handleSaveContract()}
+      />
+
+      <ContractDetailModal
+        contract={detailContract}
+        signers={contractSigners}
+        signingStatus={signingStatus}
+        isLoading={isLoadingContractDetail}
+        isAddingSigner={isAddingSigner}
+        onAddSigner={handleAddSigner}
+        onDelete={handleDeleteContract}
+        onClose={() => setDetailContract(null)}
+      />
+
+      <AcceptanceFormModal
+        visible={showAcceptanceModal}
+        editingItem={editingAcceptance}
+        isSaving={isSavingAcceptance}
+        contracts={contracts}
+        contractId={accContractId}
+        acceptanceDate={accDate}
+        content={accContent}
+        result={accResult}
+        issues={accIssues}
+        onSelectContract={setAccContractId}
+        onChangeDate={setAccDate}
+        onChangeContent={setAccContent}
+        onChangeResult={setAccResult}
+        onChangeIssues={setAccIssues}
+        onClose={() => setShowAcceptanceModal(false)}
+        onSubmit={() => void handleSaveAcceptance()}
+      />
     </View>
   );
 };
@@ -864,19 +1591,20 @@ const styles = StyleSheet.create({
   },
   addHeaderText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
   tabSwitch: {
-    flexDirection: 'row',
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
+  },
+  tabSwitchRow: {
+    flexDirection: 'row',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     gap: 6,
   },
   tabBtn: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -943,6 +1671,7 @@ const styles = StyleSheet.create({
   amountVal: { flexShrink: 0, fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
   actionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginTop: 4,
@@ -952,11 +1681,13 @@ const styles = StyleSheet.create({
   },
   miniBtn: {
     flex: 1,
+    minWidth: 78,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
     paddingVertical: 7,
+    paddingHorizontal: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },

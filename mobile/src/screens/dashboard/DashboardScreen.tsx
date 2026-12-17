@@ -61,7 +61,8 @@ export const DashboardScreen: React.FC = () => {
   const now = new Date();
   const currentYear = now.getFullYear();
   const periodLabel = `Quý ${getCurrentQuarter(now)}/${currentYear}`;
-  const displayName = user?.fullName || user?.username || 'Anh Minh';
+  const displayName =
+    company?.representative || user?.fullName || user?.username || 'Nguyễn Văn Minh';
 
   const loadDashboard = useCallback(
     async (isPullRefresh = false) => {
