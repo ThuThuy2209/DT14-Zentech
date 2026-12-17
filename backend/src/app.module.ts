@@ -11,25 +11,39 @@ import { AcceptanceModule } from './modules/acceptance/acceptance.module.js';
 import { InvoicesModule } from './modules/invoices/invoices.module.js';
 import { ReceivablesModule } from './modules/receivables/receivables.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
-import { BankAccountsModule } from './modules/bank-accounts/bank-accounts.module.js';
-import { BankStatementsModule } from './modules/bank-statements/bank-statements.module.js';
-import { BankTransactionsModule } from './modules/bank-transactions/bank-transactions.module.js';
+import { BankModule } from './modules/bank/bank.module.js';
+import { TaxDeclarationsModule } from './modules/tax-declarations/tax-declarations.module.js';
+import { LegalsModule } from './modules/legals/legals.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module.js';
+import { DocumentsModule } from './modules/documents/documents.module.js';
+import { ApprovalsModule } from './modules/approvals/approvals.module.js';
+import { DashboardReportsModule } from './modules/dashboard-reports/dashboard-reports.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'backend',
-    }),
-
-    // config module for environment variables
+    // ConfigModule for environment variables
     ConfigModule.forRoot({
       isGlobal: true,
+    }),
+
+    ObserveModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const appKey = configService.get<string>('OBSERVE_APP_KEY');
+        const appSecret = configService.get<string>('OBSERVE_APP_SECRET');
+
+        return {
+          enabled: Boolean(appKey && appSecret),
+          appKey,
+          appSecret,
+          serviceId: 'backend',
+        };
+      },
     }),
 
     AuthModule,
@@ -41,9 +55,14 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     InvoicesModule,
     ReceivablesModule,
     ExpensesModule,
-    BankAccountsModule,
-    BankStatementsModule,
-    BankTransactionsModule,
+    BankModule,
+    TaxDeclarationsModule,
+    LegalsModule,
+    NotificationsModule,
+    ActivityLogsModule,
+    DocumentsModule,
+    ApprovalsModule,
+    DashboardReportsModule,
     PrismaModule,
   ],
   controllers: [AppController],

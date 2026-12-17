@@ -1,15 +1,23 @@
+"""Router xử lý OCR và bóc tách dữ liệu hóa đơn mua vào (PDF / Hình ảnh)."""
+
+import traceback
 from fastapi import APIRouter, UploadFile, File
 from app.core.config import settings
 from app.core.response import success_response, error_response
-from app.services.pdf_parser import parse_pdf_to_text
+from app.services.pdf_parser import parse_pdf_to_text, render_pdf_pages_to_png_bytes
 from app.services.ocr_service import parse_image_to_text
 from app.services.ai_agent import extract_invoice_structured_data
+from app.services.anomaly_detector import detect_duplicate
 
 router = APIRouter(prefix="/invoices", tags=["Invoice Processing"])
 
 
 @router.post("/extract-ocr")
 async def extract_invoice(file: UploadFile = File(...)):
+    """
+    Nhận tệp hóa đơn mua vào (.pdf, .jpg, .jpeg, .png), đọc văn bản thô qua PDF/OCR,
+    bóc tách JSON chuẩn hóa đơn bằng AI và gắn cờ cảnh báo bất thường tự động.
+    """
     filename = (file.filename or "").lower()
 
     # 1. Kiểm tra định dạng file
@@ -24,11 +32,22 @@ async def extract_invoice(file: UploadFile = File(...)):
     if not file_bytes:
         return error_response("ERR_EMPTY_FILE", "File tải lên không có dữ liệu", status_code=400)
 
-    # 2. Bóc tách văn bản thô (PDF / OCR Ảnh)
+    # 2. Bóc tách văn bản thô (PDF dạng text, PDF dạng scan qua OCR, hoặc Ảnh chụp)
     raw_text = ""
     try:
         if filename.endswith(".pdf"):
             raw_text = parse_pdf_to_text(file_bytes)
+            # Nếu PDF không có lớp văn bản (PDF scan), tự động render từng trang sang ảnh để chạy OCR
+            if not raw_text.strip():
+                try:
+                    page_images = render_pdf_pages_to_png_bytes(file_bytes)
+                    ocr_pages = [parse_image_to_text(img_bytes) for img_bytes in page_images]
+                    raw_text = "\n".join(p for p in ocr_pages if p).strip()
+                except RuntimeError:
+                    # Giữ nguyên raw_text rỗng để trả về thông báo rõ ràng bên dưới nếu chưa cài OCR
+                    pass
+                except Exception as scan_err:
+                    print(f"[Invoice OCR] Không thể render PDF scan sang ảnh: {scan_err}")
         elif filename.endswith((".png", ".jpg", ".jpeg")):
             raw_text = parse_image_to_text(file_bytes)
     except RuntimeError as ocr_err:
@@ -51,8 +70,6 @@ async def extract_invoice(file: UploadFile = File(...)):
         invoice_data = structured_data.model_dump()
 
         # 4. Kiểm tra tự động các cờ cảnh báo bất thường (flags)
-        # 4. Kiểm tra bất thường: duplicate detection
-        from app.services.anomaly_detector import detect_duplicate
         duplicate_flags = detect_duplicate(
             supplier_tax_id=structured_data.supplier_tax_id,
             invoice_number=structured_data.invoice_number,
@@ -70,7 +87,7 @@ async def extract_invoice(file: UploadFile = File(...)):
         ):
             flags.add("WARNING_CALCULATION_MISMATCH")
 
-        # Cảnh báo 2: Sai MST bên mua (không trùng 0318888888 của Minh Software)
+        # Cảnh báo 2: Sai MST bên mua (không trùng MST của Minh Software)
         if (
             structured_data.buyer_tax_id
             and structured_data.buyer_tax_id.strip() != settings.COMPANY_TAX_ID
@@ -85,11 +102,9 @@ async def extract_invoice(file: UploadFile = File(...)):
             message="Trích xuất và kiểm tra hóa đơn thành công",
         )
     except ValueError as ve:
-        import traceback
         traceback.print_exc()
         return error_response("ERR_CONFIG_OR_VALIDATION", str(ve), status_code=400)
     except Exception as e:
-        import traceback
         traceback.print_exc()
         return error_response(
             "ERR_AI_EXTRACTION_FAILED", f"Lỗi bóc tách AI: {str(e)}", status_code=500

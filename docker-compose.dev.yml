@@ -24,8 +24,8 @@ services:
       POSTGRES_DB: ${DATABASE_NAME:-opc_smartoffice}
       POSTGRES_USER: ${DATABASE_USER:-postgres}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-postgres123}
-      TZ: Asia/Ho_Chi_Minh
-      PGTZ: Asia/Ho_Chi_Minh
+      TZ: UTC
+      PGTZ: UTC
     ports:
       - "127.0.0.1:5433:5432"
     volumes:

@@ -1,0 +1,1054 @@
+// src/screens/invoices/InvoicesScreen.tsx
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import {
+  AppButton,
+  AppCard,
+  EmptyState,
+  ScreenHeader,
+  SkeletonBox,
+  StatusBadge,
+  type BadgeTone,
+} from '../../components/common';
+import type { MainTabParamList } from '../../navigation/RootNavigator';
+import {
+  cancelSalesInvoice,
+  confirmPurchaseInvoice,
+  getPurchaseInvoices,
+  getSalesInvoices,
+  issueSalesInvoice,
+  rejectPurchaseInvoice,
+  updatePurchaseInvoice,
+  type PurchaseInvoiceItem,
+  type SalesInvoiceItem,
+} from '../../services/invoiceService';
+import { COLORS } from '../../theme/colors';
+import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
+import { formatVnDate } from '../../utils/dateVn';
+import { formatVND } from '../../utils/format';
+
+type MainMode = 'purchase' | 'sales';
+type PurchaseTabFilter = 'ALL' | 'NEEDS_REVIEW' | 'VALID' | 'REJECTED';
+type SalesStatusFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID';
+type InvoicesNav = BottomTabNavigationProp<MainTabParamList, 'Invoices'>;
+
+const getPurchaseStatusBadge = (
+  item: PurchaseInvoiceItem
+): { label: string; tone: BadgeTone } => {
+  if (item.paymentStatus === 'REJECTED') {
+    return { label: 'Đã từ chối', tone: 'danger' };
+  }
+  if (item.duplicateStatus === 'DUPLICATE') {
+    return { label: 'Trùng lặp', tone: 'danger' };
+  }
+  if (item.buyerTaxStatus === 'MISMATCHED') {
+    return { label: 'Sai MST mua', tone: 'warning' };
+  }
+  if (item.paymentStatus === 'PAID') {
+    return { label: 'Đã thanh toán', tone: 'success' };
+  }
+  return { label: 'Hợp lệ', tone: 'primary' };
+};
+
+const getSalesStatusBadge = (status: string): { label: string; tone: BadgeTone } => {
+  switch (status) {
+    case 'PAID':
+      return { label: 'Đã thu đủ', tone: 'success' };
+    case 'PARTIALLY_PAID':
+      return { label: 'Thu một phần', tone: 'info' };
+    case 'ISSUED':
+      return { label: 'Đã phát hành', tone: 'primary' };
+    case 'CANCELLED':
+      return { label: 'Đã hủy', tone: 'danger' };
+    default:
+      return { label: 'Bản nháp', tone: 'neutral' };
+  }
+};
+
+export const InvoicesScreen: React.FC = () => {
+  const navigation = useNavigation<InvoicesNav>();
+  const [mainMode, setMainMode] = useState<MainMode>('purchase');
+
+  // Purchase state
+  const [purchaseItems, setPurchaseItems] = useState<PurchaseInvoiceItem[]>([]);
+  const [tabCounts, setTabCounts] = useState({ all: 0, needsReview: 0, valid: 0, rejected: 0 });
+  const [purchaseTab, setPurchaseTab] = useState<PurchaseTabFilter>('ALL');
+  const [purchaseSearch, setPurchaseSearch] = useState<string>('');
+  const [isLoadingPurchase, setIsLoadingPurchase] = useState<boolean>(true);
+  const [processingId, setProcessingId] = useState<number | null>(null);
+
+  // Sales state
+  const [salesItems, setSalesItems] = useState<SalesInvoiceItem[]>([]);
+  const [salesStatus, setSalesStatus] = useState<SalesStatusFilter>('ALL');
+  const [salesSearch, setSalesSearch] = useState<string>('');
+  const [isLoadingSales, setIsLoadingSales] = useState<boolean>(false);
+
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  // Modals
+  const [detailPurchase, setDetailPurchase] = useState<PurchaseInvoiceItem | null>(null);
+  const [detailSales, setDetailSales] = useState<SalesInvoiceItem | null>(null);
+
+  const [editTarget, setEditTarget] = useState<PurchaseInvoiceItem | null>(null);
+  const [editSupplier, setEditSupplier] = useState<string>('');
+  const [editNumber, setEditNumber] = useState<string>('');
+  const [editSellerTax, setEditSellerTax] = useState<string>('');
+  const [editBuyerTax, setEditBuyerTax] = useState<string>('');
+  const [editTotal, setEditTotal] = useState<string>('');
+  const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
+
+  const [rejectTarget, setRejectTarget] = useState<PurchaseInvoiceItem | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>('');
+  const [isRejecting, setIsRejecting] = useState<boolean>(false);
+
+  const loadPurchase = useCallback(
+    async (isPull = false) => {
+      if (!isPull) setIsLoadingPurchase(true);
+      try {
+        const res = await getPurchaseInvoices({
+          tab: purchaseTab,
+          search: purchaseSearch.trim() || undefined,
+          page: 1,
+          limit: 50,
+        });
+        if (res.success && res.data) {
+          setPurchaseItems(res.data.items || []);
+          if (res.data.tabCounts) {
+            setTabCounts(res.data.tabCounts);
+          }
+        }
+      } finally {
+        setIsLoadingPurchase(false);
+        setRefreshing(false);
+      }
+    },
+    [purchaseTab, purchaseSearch]
+  );
+
+  const loadSales = useCallback(
+    async (isPull = false) => {
+      if (!isPull) setIsLoadingSales(true);
+      try {
+        const res = await getSalesInvoices({
+          page: 1,
+          limit: 50,
+          search: salesSearch.trim() || undefined,
+          invoiceStatus: salesStatus === 'ALL' ? undefined : salesStatus,
+        });
+        if (res.success && res.data) {
+          setSalesItems(res.data.items || []);
+        }
+      } finally {
+        setIsLoadingSales(false);
+        setRefreshing(false);
+      }
+    },
+    [salesStatus, salesSearch]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (mainMode === 'purchase') {
+        void loadPurchase(purchaseItems.length > 0);
+      } else {
+        void loadSales(salesItems.length > 0);
+      }
+    }, [mainMode, loadPurchase, loadSales, purchaseItems.length, salesItems.length])
+  );
+
+  useEffect(() => {
+    if (mainMode !== 'purchase') return;
+    const timer = setTimeout(() => void loadPurchase(), 250);
+    return () => clearTimeout(timer);
+  }, [mainMode, purchaseTab, purchaseSearch, loadPurchase]);
+
+  useEffect(() => {
+    if (mainMode !== 'sales') return;
+    const timer = setTimeout(() => void loadSales(), 250);
+    return () => clearTimeout(timer);
+  }, [mainMode, salesStatus, salesSearch, loadSales]);
+
+  const handleOpenEdit = (item: PurchaseInvoiceItem) => {
+    setEditTarget(item);
+    setEditSupplier(item.supplierName || '');
+    setEditNumber(item.invoiceNumber || '');
+    setEditSellerTax(item.sellerTaxCode || '');
+    setEditBuyerTax(item.buyerTaxCode || '');
+    setEditTotal(String(Math.round(Number(item.totalAmount) || 0)));
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editTarget) return;
+    if (!editSupplier.trim() || !editNumber.trim()) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập đầy đủ nhà cung cấp và số hóa đơn.');
+      return;
+    }
+    setIsSavingEdit(true);
+    try {
+      const res = await updatePurchaseInvoice(editTarget.id, {
+        supplierName: editSupplier.trim(),
+        invoiceNumber: editNumber.trim(),
+        sellerTaxCode: editSellerTax.trim() || undefined,
+        buyerTaxCode: editBuyerTax.trim() || undefined,
+        totalAmount: Number(editTotal) || 0,
+      });
+      if (res.success) {
+        setEditTarget(null);
+        Alert.alert('Thành công', 'Đã cập nhật thông tin hóa đơn đầu vào!');
+        await loadPurchase(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể cập nhật hóa đơn.');
+      }
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleConfirmPurchase = (item: PurchaseInvoiceItem) => {
+    Alert.alert(
+      'Xác nhận ghi sổ hóa đơn?',
+      `Số HĐ: ${item.invoiceNumber}\nNCC: ${item.supplierName}\nTổng tiền: ${formatVND(item.totalAmount)}`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Xác nhận',
+          onPress: async () => {
+            setProcessingId(item.id);
+            try {
+              const res = await confirmPurchaseInvoice(item.id);
+              if (res.success) {
+                Alert.alert('Thành công', `Đã xác nhận hóa đơn ${item.invoiceNumber}!`);
+                await loadPurchase(true);
+              } else {
+                Alert.alert('Lỗi', res.message || 'Không thể xác nhận hóa đơn.');
+              }
+            } finally {
+              setProcessingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleSubmitReject = async () => {
+    if (!rejectTarget) return;
+    setIsRejecting(true);
+    try {
+      const res = await rejectPurchaseInvoice(
+        rejectTarget.id,
+        rejectReason.trim() || 'Hóa đơn trùng lặp hoặc sai thông tin thuế'
+      );
+      if (res.success) {
+        setRejectTarget(null);
+        setRejectReason('');
+        Alert.alert('Đã từ chối', `Đã loại trừ hóa đơn ${rejectTarget.invoiceNumber}.`);
+        await loadPurchase(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể từ chối hóa đơn.');
+      }
+    } finally {
+      setIsRejecting(false);
+    }
+  };
+
+  const handleIssueSales = (item: SalesInvoiceItem) => {
+    Alert.alert('Phát hành hóa đơn bán ra?', `Phát hành hóa đơn ${item.invoiceNumber}?`, [
+      { text: 'Hủy', style: 'cancel' },
+      {
+        text: 'Phát hành',
+        onPress: async () => {
+          setProcessingId(item.id);
+          try {
+            const res = await issueSalesInvoice(item.id);
+            if (res.success) {
+              Alert.alert('Thành công', `Đã phát hành hóa đơn ${item.invoiceNumber}!`);
+              await loadSales(true);
+            } else {
+              Alert.alert('Lỗi', res.message || 'Không thể phát hành hóa đơn.');
+            }
+          } finally {
+            setProcessingId(null);
+          }
+        },
+      },
+    ]);
+  };
+
+  const handleCancelSales = (item: SalesInvoiceItem) => {
+    Alert.alert('Hủy hóa đơn bán ra?', `Bạn chắc chắn muốn hủy hóa đơn ${item.invoiceNumber}?`, [
+      { text: 'Không', style: 'cancel' },
+      {
+        text: 'Hủy hóa đơn',
+        style: 'destructive',
+        onPress: async () => {
+          setProcessingId(item.id);
+          try {
+            const res = await cancelSalesInvoice(item.id);
+            if (res.success) {
+              Alert.alert('Đã hủy', `Hóa đơn ${item.invoiceNumber} đã được hủy.`);
+              await loadSales(true);
+            } else {
+              Alert.alert('Lỗi', res.message || 'Không thể hủy hóa đơn.');
+            }
+          } finally {
+            setProcessingId(null);
+          }
+        },
+      },
+    ]);
+  };
+
+  return (
+    <View style={styles.root}>
+      <ScreenHeader
+        title="Hóa đơn & Chứng từ"
+        subtitle={
+          mainMode === 'purchase'
+            ? `${tabCounts.all} HĐ đầu vào • ${tabCounts.needsReview} cần kiểm tra`
+            : `${salesItems.length} hóa đơn bán ra`
+        }
+        rightSlot={
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('Capture')}
+            style={styles.headerActionBtn}
+          >
+            <Ionicons name="camera-outline" size={16} color={COLORS.textInverse} />
+            <Text style={styles.headerActionText}>Chụp HĐ</Text>
+          </TouchableOpacity>
+        }
+      />
+
+      {/* Tab Mua vào / Bán ra */}
+      <View style={styles.modeSwitch}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => setMainMode('purchase')}
+          style={[styles.modeBtn, mainMode === 'purchase' && styles.modeBtnActive]}
+        >
+          <Ionicons
+            name="download-outline"
+            size={15}
+            color={mainMode === 'purchase' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.modeText, mainMode === 'purchase' && styles.modeTextActive]}>
+            Mua vào OCR ({tabCounts.all})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => setMainMode('sales')}
+          style={[styles.modeBtn, mainMode === 'sales' && styles.modeBtnActive]}
+        >
+          <Ionicons
+            name="share-outline"
+            size={15}
+            color={mainMode === 'sales' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.modeText, mainMode === 'sales' && styles.modeTextActive]}>
+            Bán ra
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {mainMode === 'purchase' ? (
+        <>
+          <View style={styles.filterPanel}>
+            <View style={styles.searchWrap}>
+              <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
+              <TextInput
+                value={purchaseSearch}
+                onChangeText={setPurchaseSearch}
+                placeholder="Tìm số hóa đơn, nhà cung cấp, MST..."
+                placeholderTextColor={COLORS.textMuted}
+                style={styles.searchInput}
+              />
+              {Boolean(purchaseSearch) && (
+                <TouchableOpacity onPress={() => setPurchaseSearch('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsRow}
+            >
+              {(
+                [
+                  { key: 'ALL', label: `Tất cả (${tabCounts.all})` },
+                  { key: 'NEEDS_REVIEW', label: `Cần kiểm tra (${tabCounts.needsReview})` },
+                  { key: 'VALID', label: `Hợp lệ (${tabCounts.valid})` },
+                  { key: 'REJECTED', label: `Từ chối (${tabCounts.rejected})` },
+                ] as { key: PurchaseTabFilter; label: string }[]
+              ).map((chip) => {
+                const active = purchaseTab === chip.key;
+                return (
+                  <TouchableOpacity
+                    key={chip.key}
+                    activeOpacity={0.8}
+                    onPress={() => setPurchaseTab(chip.key)}
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {chip.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {isLoadingPurchase ? (
+            <View style={styles.listContent}>
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <AppCard key={`psk-${idx}`} style={{ gap: 8 }}>
+                  <SkeletonBox width="45%" height={14} />
+                  <SkeletonBox width="85%" height={16} />
+                  <SkeletonBox width="60%" height={14} />
+                </AppCard>
+              ))}
+            </View>
+          ) : (
+            <FlatList
+              data={purchaseItems}
+              keyExtractor={(item) => String(item.id)}
+              contentContainerStyle={styles.listContent}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={() => {
+                    setRefreshing(true);
+                    void loadPurchase(true);
+                  }}
+                  tintColor={COLORS.primary}
+                  colors={[COLORS.primary]}
+                />
+              }
+              ListEmptyComponent={
+                <EmptyState
+                  icon="receipt-outline"
+                  title="Chưa có hóa đơn đầu vào phù hợp"
+                  description="Bấm nút Chụp HĐ để chụp hóa đơn giấy hoặc tải PDF lên trích xuất OCR."
+                  actionLabel="Chụp & Tải hóa đơn ngay"
+                  onAction={() => navigation.navigate('Capture')}
+                />
+              }
+              renderItem={({ item }) => {
+                const badge = getPurchaseStatusBadge(item);
+                const hasWarning =
+                  item.duplicateStatus === 'DUPLICATE' || item.buyerTaxStatus === 'MISMATCHED';
+                const isRejected = item.paymentStatus === 'REJECTED';
+
+                return (
+                  <AppCard style={[styles.itemCard, hasWarning && !isRejected && styles.cardWarn]}>
+                    <View style={styles.itemTop}>
+                      <Text style={styles.invCode}>HĐ #{item.invoiceNumber}</Text>
+                      <StatusBadge label={badge.label} tone={badge.tone} />
+                    </View>
+
+                    <Text style={styles.supplierName} numberOfLines={2}>
+                      {item.supplierName}
+                    </Text>
+
+                    <View style={styles.amountRow}>
+                      <Text style={styles.dateMeta}>
+                        Ngày lập: {formatVnDate(item.invoiceDate)}
+                      </Text>
+                      <Text style={styles.amountVal}>{formatVND(item.totalAmount)}</Text>
+                    </View>
+
+                    {hasWarning && !isRejected && (
+                      <View style={styles.warnStrip}>
+                        <Ionicons name="warning-outline" size={14} color={COLORS.danger} />
+                        <Text style={styles.warnStripText}>
+                          {item.duplicateStatus === 'DUPLICATE'
+                            ? 'Phát hiện trùng số hóa đơn và nhà cung cấp.'
+                            : `MST người mua (${item.buyerTaxCode || 'trống'}) không khớp MST doanh nghiệp.`}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View style={styles.actionsRow}>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => setDetailPurchase(item)}
+                        style={styles.miniBtn}
+                      >
+                        <Ionicons name="eye-outline" size={14} color={COLORS.textSecondary} />
+                        <Text style={styles.miniBtnText}>Chi tiết</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => handleOpenEdit(item)}
+                        style={styles.miniBtn}
+                      >
+                        <Ionicons name="create-outline" size={14} color={COLORS.textSecondary} />
+                        <Text style={styles.miniBtnText}>Sửa</Text>
+                      </TouchableOpacity>
+
+                      {!isRejected && item.paymentStatus !== 'PAID' && (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          disabled={processingId === item.id}
+                          onPress={() => handleConfirmPurchase(item)}
+                          style={[styles.miniBtn, styles.miniBtnPrimary]}
+                        >
+                          <Ionicons name="checkmark-outline" size={14} color={COLORS.textInverse} />
+                          <Text style={styles.miniBtnTextLight}>Xác nhận</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {!isRejected && (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setRejectTarget(item);
+                            setRejectReason('');
+                          }}
+                          style={[styles.miniBtn, styles.miniBtnDanger]}
+                        >
+                          <Ionicons name="close-outline" size={14} color={COLORS.danger} />
+                          <Text style={[styles.miniBtnText, { color: COLORS.danger }]}>Từ chối</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  </AppCard>
+                );
+              }}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          <View style={styles.filterPanel}>
+            <View style={styles.searchWrap}>
+              <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
+              <TextInput
+                value={salesSearch}
+                onChangeText={setSalesSearch}
+                placeholder="Tìm số hóa đơn, tên khách hàng..."
+                placeholderTextColor={COLORS.textMuted}
+                style={styles.searchInput}
+              />
+              {Boolean(salesSearch) && (
+                <TouchableOpacity onPress={() => setSalesSearch('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsRow}
+            >
+              {(
+                [
+                  { key: 'ALL', label: 'Tất cả' },
+                  { key: 'DRAFT', label: 'Bản nháp' },
+                  { key: 'ISSUED', label: 'Đã phát hành' },
+                  { key: 'PARTIALLY_PAID', label: 'Thu một phần' },
+                  { key: 'PAID', label: 'Đã thu đủ' },
+                ] as { key: SalesStatusFilter; label: string }[]
+              ).map((chip) => {
+                const active = salesStatus === chip.key;
+                return (
+                  <TouchableOpacity
+                    key={chip.key}
+                    activeOpacity={0.8}
+                    onPress={() => setSalesStatus(chip.key)}
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {chip.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          {isLoadingSales ? (
+            <View style={styles.listContent}>
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <AppCard key={`ssk-${idx}`} style={{ gap: 8 }}>
+                  <SkeletonBox width="45%" height={14} />
+                  <SkeletonBox width="80%" height={16} />
+                  <SkeletonBox width="55%" height={14} />
+                </AppCard>
+              ))}
+            </View>
+          ) : (
+            <FlatList
+              data={salesItems}
+              keyExtractor={(item) => String(item.id)}
+              contentContainerStyle={styles.listContent}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={() => {
+                    setRefreshing(true);
+                    void loadSales(true);
+                  }}
+                  tintColor={COLORS.primary}
+                  colors={[COLORS.primary]}
+                />
+              }
+              ListEmptyComponent={
+                <EmptyState
+                  icon="document-text-outline"
+                  title="Chưa có hóa đơn bán ra nào"
+                  description="Hóa đơn bán ra tạo từ hợp đồng hoặc biên bản nghiệm thu sẽ xuất hiện tại đây."
+                />
+              }
+              renderItem={({ item }) => {
+                const st = getSalesStatusBadge(item.invoiceStatus);
+                return (
+                  <AppCard style={styles.itemCard}>
+                    <View style={styles.itemTop}>
+                      <Text style={styles.invCode}>{item.invoiceNumber}</Text>
+                      <StatusBadge label={st.label} tone={st.tone} />
+                    </View>
+
+                    <Text style={styles.supplierName}>
+                      {item.customer?.customerName || `Khách hàng #${item.customerId}`}
+                    </Text>
+
+                    <View style={styles.amountRow}>
+                      <Text style={styles.dateMeta}>
+                        Ngày lập: {formatVnDate(item.invoiceDate)}
+                      </Text>
+                      <Text style={styles.amountVal}>{formatVND(item.totalAmount)}</Text>
+                    </View>
+
+                    {Number(item.outstandingAmount) > 0 && (
+                      <Text style={styles.debtText}>
+                        Còn phải thu: {formatVND(item.outstandingAmount)}
+                      </Text>
+                    )}
+
+                    <View style={styles.actionsRow}>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => setDetailSales(item)}
+                        style={styles.miniBtn}
+                      >
+                        <Ionicons name="eye-outline" size={14} color={COLORS.textSecondary} />
+                        <Text style={styles.miniBtnText}>Chi tiết</Text>
+                      </TouchableOpacity>
+
+                      {item.invoiceStatus === 'DRAFT' && (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          disabled={processingId === item.id}
+                          onPress={() => handleIssueSales(item)}
+                          style={[styles.miniBtn, styles.miniBtnPrimary]}
+                        >
+                          <Ionicons name="send-outline" size={13} color={COLORS.textInverse} />
+                          <Text style={styles.miniBtnTextLight}>Phát hành</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {item.invoiceStatus !== 'CANCELLED' && item.invoiceStatus !== 'PAID' && (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          disabled={processingId === item.id}
+                          onPress={() => handleCancelSales(item)}
+                          style={[styles.miniBtn, styles.miniBtnDanger]}
+                        >
+                          <Ionicons name="close-outline" size={14} color={COLORS.danger} />
+                          <Text style={[styles.miniBtnText, { color: COLORS.danger }]}>Hủy HĐ</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  </AppCard>
+                );
+              }}
+            />
+          )}
+        </>
+      )}
+
+      {/* Modal Chi tiết Hóa đơn mua vào */}
+      <Modal
+        visible={Boolean(detailPurchase)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDetailPurchase(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              Hóa đơn #{detailPurchase?.invoiceNumber}
+            </Text>
+            <ScrollView style={styles.detailBox}>
+              <DetailRow label="Nhà cung cấp" value={detailPurchase?.supplierName} />
+              <DetailRow label="MST người bán" value={detailPurchase?.sellerTaxCode || '—'} />
+              <DetailRow label="MST người mua" value={detailPurchase?.buyerTaxCode || '—'} />
+              <DetailRow label="Ngày lập" value={formatVnDate(detailPurchase?.invoiceDate)} />
+              <DetailRow label="Hạn thanh toán" value={formatVnDate(detailPurchase?.dueDate)} />
+              <DetailRow label="Tổng tiền" value={formatVND(detailPurchase?.totalAmount)} strong />
+              <DetailRow label="Trạng thái OCR" value={detailPurchase?.ocrStatus || '—'} />
+              <DetailRow label="Kiểm tra trùng" value={detailPurchase?.duplicateStatus || '—'} />
+              <DetailRow label="Đối chiếu MST mua" value={detailPurchase?.buyerTaxStatus || '—'} />
+              <DetailRow
+                label="Tệp chứng từ"
+                value={detailPurchase?.document?.documentName || 'Không đính kèm'}
+              />
+            </ScrollView>
+            <AppButton
+              title="Đóng"
+              variant="secondary"
+              fullWidth
+              onPress={() => setDetailPurchase(null)}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Chi tiết Hóa đơn bán ra */}
+      <Modal
+        visible={Boolean(detailSales)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDetailSales(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Hóa đơn {detailSales?.invoiceNumber}</Text>
+            <ScrollView style={styles.detailBox}>
+              <DetailRow
+                label="Khách hàng"
+                value={detailSales?.customer?.customerName || '—'}
+              />
+              <DetailRow label="MST khách hàng" value={detailSales?.customer?.taxCode || '—'} />
+              <DetailRow label="Hợp đồng" value={detailSales?.contract?.contractCode || '—'} />
+              <DetailRow label="Ngày lập" value={formatVnDate(detailSales?.invoiceDate)} />
+              <DetailRow label="Hạn thanh toán" value={formatVnDate(detailSales?.dueDate)} />
+              <DetailRow label="Tiền trước thuế" value={formatVND(detailSales?.subtotal)} />
+              <DetailRow label="Thuế GTGT" value={formatVND(detailSales?.taxAmount)} />
+              <DetailRow label="Tổng thanh toán" value={formatVND(detailSales?.totalAmount)} strong />
+              <DetailRow label="Đã thu" value={formatVND(detailSales?.paidAmount)} />
+              <DetailRow label="Còn phải thu" value={formatVND(detailSales?.outstandingAmount)} />
+            </ScrollView>
+            <AppButton
+              title="Đóng"
+              variant="secondary"
+              fullWidth
+              onPress={() => setDetailSales(null)}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal Chỉnh sửa hóa đơn đầu vào */}
+      <Modal
+        visible={Boolean(editTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditTarget(null)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Sửa thông tin hóa đơn</Text>
+            <ScrollView contentContainerStyle={{ gap: 8 }}>
+              <Text style={styles.modalLabel}>Nhà cung cấp *</Text>
+              <TextInput value={editSupplier} onChangeText={setEditSupplier} style={styles.modalInput} />
+              <Text style={styles.modalLabel}>Số hóa đơn *</Text>
+              <TextInput value={editNumber} onChangeText={setEditNumber} style={styles.modalInput} />
+              <Text style={styles.modalLabel}>MST người bán</Text>
+              <TextInput value={editSellerTax} onChangeText={setEditSellerTax} style={styles.modalInput} />
+              <Text style={styles.modalLabel}>MST người mua</Text>
+              <TextInput value={editBuyerTax} onChangeText={setEditBuyerTax} style={styles.modalInput} />
+              <Text style={styles.modalLabel}>Tổng tiền (VNĐ)</Text>
+              <TextInput
+                value={editTotal}
+                onChangeText={setEditTotal}
+                keyboardType="numeric"
+                style={styles.modalInput}
+              />
+            </ScrollView>
+            <View style={styles.modalFooter}>
+              <AppButton
+                title="Hủy"
+                variant="secondary"
+                onPress={() => setEditTarget(null)}
+                style={styles.flex}
+              />
+              <AppButton
+                title="Lưu"
+                isLoading={isSavingEdit}
+                onPress={() => void handleSaveEdit()}
+                style={styles.flex}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Modal Từ chối hóa đơn */}
+      <Modal
+        visible={Boolean(rejectTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRejectTarget(null)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Từ chối hóa đơn #{rejectTarget?.invoiceNumber}</Text>
+            <Text style={styles.modalLabel}>Lý do từ chối</Text>
+            <TextInput
+              value={rejectReason}
+              onChangeText={setRejectReason}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              placeholder="Ví dụ: Hóa đơn trùng lặp hoặc sai MST doanh nghiệp..."
+              placeholderTextColor={COLORS.textMuted}
+              style={[styles.modalInput, { minHeight: 82 }]}
+            />
+            <View style={styles.modalFooter}>
+              <AppButton
+                title="Hủy"
+                variant="secondary"
+                onPress={() => setRejectTarget(null)}
+                style={styles.flex}
+              />
+              <AppButton
+                title="Từ chối"
+                variant="danger"
+                isLoading={isRejecting}
+                onPress={() => void handleSubmitReject()}
+                style={styles.flex}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </View>
+  );
+};
+
+const DetailRow: React.FC<{ label: string; value?: string | null; strong?: boolean }> = ({
+  label,
+  value,
+  strong = false,
+}) => (
+  <View style={styles.detailRow}>
+    <Text style={styles.detailLabel}>{label}</Text>
+    <Text style={[styles.detailVal, strong && { color: COLORS.primary, fontWeight: '800' }]}>
+      {value || '—'}
+    </Text>
+  </View>
+);
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
+  headerActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  headerActionText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
+  modeSwitch: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    gap: SPACING.sm,
+  },
+  modeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modeBtnActive: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primaryAccent,
+  },
+  modeText: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
+  modeTextActive: { color: COLORS.primary },
+  filterPanel: {
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    gap: SPACING.sm,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 40,
+    paddingHorizontal: SPACING.md,
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+  },
+  searchInput: { flex: 1, fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, paddingVertical: 6 },
+  chipsRow: { flexDirection: 'row', gap: SPACING.sm },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+  },
+  chipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryAccent },
+  chipText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  chipTextActive: { color: COLORS.primary },
+  listContent: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
+  itemCard: { padding: SPACING.md, gap: 6 },
+  cardWarn: { borderLeftWidth: 4, borderLeftColor: COLORS.danger },
+  itemTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  invCode: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.primary },
+  supplierName: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
+  amountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
+  },
+  dateMeta: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  amountVal: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
+  debtText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.danger },
+  warnStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    padding: 8,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.dangerBg,
+    borderWidth: 1,
+    borderColor: COLORS.dangerBorder,
+    marginTop: 2,
+  },
+  warnStripText: { flex: 1, fontSize: FONT_SIZE.xs, color: COLORS.danger, fontWeight: '600' },
+  actionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  miniBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+  },
+  miniBtnPrimary: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  miniBtnDanger: { backgroundColor: COLORS.dangerBg, borderColor: COLORS.dangerBorder },
+  miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
+  miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    padding: SPACING.lg,
+  },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.lg,
+    gap: SPACING.sm,
+    maxHeight: '85%',
+  },
+  modalTitle: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
+  detailBox: {
+    maxHeight: 340,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 7,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  detailLabel: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, fontWeight: '600' },
+  detailVal: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textPrimary,
+    fontWeight: '600',
+  },
+  modalLabel: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  modalInput: {
+    minHeight: 42,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 8,
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.md,
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textPrimary,
+  },
+  modalFooter: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+});

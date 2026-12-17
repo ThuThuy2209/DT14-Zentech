@@ -9,17 +9,20 @@ import {
   Patch,
   Post,
   Query,
-  UseGuards,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AcceptanceService } from './acceptance.service.js';
 import { CreateAcceptanceDto } from './dto/create-acceptance.dto.js';
 import { UpdateAcceptanceDto } from './dto/update-acceptance.dto.js';
 import { FilterAcceptanceDto } from './dto/filter-acceptance.dto.js';
 import { AttachEvidenceDto } from './dto/attach-evidence.dto.js';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { docMulterOptions } from '../documents/multer.config.js';
 
-@UseGuards(JwtAuthGuard)
+@ApiTags('Acceptance')
 @Controller('acceptances')
 export class AcceptanceController {
   constructor(private readonly acceptanceService: AcceptanceService) {}
@@ -27,6 +30,7 @@ export class AcceptanceController {
   /**
    * Xem danh sách tất cả hồ sơ nghiệm thu (Phân trang, tìm kiếm, lọc)
    */
+  @ApiOperation({ summary: 'Xem danh sách hồ sơ nghiệm thu' })
   @Get()
   async findAll(@Query() query: FilterAcceptanceDto) {
     const data = await this.acceptanceService.findAll(query);
@@ -40,6 +44,7 @@ export class AcceptanceController {
   /**
    * Xem chi tiết 1 hồ sơ nghiệm thu
    */
+  @ApiOperation({ summary: 'Xem chi tiết 1 hồ sơ nghiệm thu' })
   @Get(':id')
   async findOne(@Param('id', ParseIntPipe) id: number) {
     const data = await this.acceptanceService.findOne(id);
@@ -53,13 +58,17 @@ export class AcceptanceController {
   /**
    * Tạo mới hồ sơ nghiệm thu
    */
+  @ApiOperation({ summary: 'Tạo mới hồ sơ nghiệm thu' })
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createAcceptanceDto: CreateAcceptanceDto,
     @CurrentUser() user: { id: number },
   ) {
-    const data = await this.acceptanceService.create(createAcceptanceDto, user?.id);
+    const data = await this.acceptanceService.create(
+      createAcceptanceDto,
+      user?.id,
+    );
     return {
       success: true,
       message: 'Tạo hồ sơ nghiệm thu thành công',
@@ -70,6 +79,7 @@ export class AcceptanceController {
   /**
    * Cập nhật hồ sơ nghiệm thu (nội dung, kết quả, vấn đề cần khắc phục...)
    */
+  @ApiOperation({ summary: 'Cập nhật hồ sơ nghiệm thu' })
   @Patch(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
@@ -90,17 +100,37 @@ export class AcceptanceController {
 
   /**
    * Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu
+   * (hỗ trợ cả upload file FormData hoặc truyền documentId JSON)
    */
+  @ApiOperation({
+    summary: 'Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu',
+  })
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        documentId: { type: 'number' },
+        documentName: { type: 'string' },
+        filePath: { type: 'string' },
+        fileType: { type: 'string' },
+      },
+    },
+  })
   @Post(':id/evidence')
+  @UseInterceptors(FileInterceptor('file', docMulterOptions()))
   async attachEvidence(
     @Param('id', ParseIntPipe) id: number,
     @Body() attachEvidenceDto: AttachEvidenceDto,
     @CurrentUser() user: { id: number },
+    @UploadedFile() file?: Express.Multer.File,
   ) {
     const data = await this.acceptanceService.attachEvidence(
       id,
       attachEvidenceDto,
       user?.id,
+      file,
     );
     return {
       success: true,

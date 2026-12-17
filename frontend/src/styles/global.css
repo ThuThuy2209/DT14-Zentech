@@ -1,0 +1,164 @@
+/* src/styles/global.css */
+/* Khai báo dùng chung: màu thương hiệu, font chữ, cỡ chữ, bo góc (<= 8px), scrollbar & style thư viện */
+
+:root {
+  /* Bảng màu Forest Green - OPC SmartOffice */
+  --brand-primary: #197a42;
+  --brand-primary-hover: #145a32;
+  --brand-primary-soft: #e8f5ee;
+  --brand-primary-border: #bce3cc;
+  --brand-sidebar: #145a32;
+  --brand-sidebar-elevated: #1c6e3f;
+  --brand-mint-bright: #4ade80;
+  --brand-gold: #b45309;
+
+  /* Nền & viền */
+  --surface-canvas: #f7f9f8;
+  --surface-card: #ffffff;
+  --border-subtle: #e4e7e5;
+
+  /* Màu chữ */
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  /* Khai báo chung Font chữ & Thang cỡ chữ */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+
+  /* Thang bo góc chuẩn (tối đa 8px) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+}
+
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  background-color: var(--surface-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* Thanh cuộn gọn nhẹ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: var(--radius-xs);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Style thư viện SweetAlert2 đồng bộ OPC SmartOffice (bo góc <= 8px) */
+.opc-swal-popup {
+  border-radius: var(--radius-md) !important;
+  padding: 22px 24px !important;
+  font-family: var(--font-sans) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 18px 40px -12px rgba(20, 90, 50, 0.18) !important;
+}
+
+.opc-swal-title {
+  font-size: var(--text-lg) !important;
+  font-weight: 700 !important;
+  color: var(--text-primary) !important;
+  line-height: var(--leading-tight) !important;
+}
+
+.opc-swal-text {
+  font-size: var(--text-sm) !important;
+  color: var(--text-secondary) !important;
+  line-height: var(--leading-normal) !important;
+}
+
+.opc-swal-btn {
+  border-radius: var(--radius-sm) !important;
+  font-family: var(--font-sans) !important;
+  font-size: var(--text-xs) !important;
+  font-weight: 600 !important;
+  padding: 9px 18px !important;
+  box-shadow: none !important;
+}
+
+.opc-swal-input {
+  border-radius: var(--radius-sm) !important;
+  font-family: var(--font-sans) !important;
+  font-size: var(--text-sm) !important;
+  border: 1px solid #d4d4d8 !important;
+  box-shadow: none !important;
+}
+
+.opc-swal-input:focus {
+  border-color: var(--brand-primary) !important;
+  box-shadow: 0 0 0 3px rgba(25, 122, 66, 0.14) !important;
+}
+
+.opc-swal-toast {
+  border-radius: var(--radius-sm) !important;
+  border: 1px solid var(--border-subtle) !important;
+  font-family: var(--font-sans) !important;
+  padding: 10px 14px !important;
+  box-shadow: 0 10px 24px -6px rgba(20, 90, 50, 0.16) !important;
+}
+
+.opc-swal-toast-title {
+  font-size: var(--text-sm) !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+}
+
+.swal2-timer-progress-bar {
+  background: var(--brand-primary) !important;
+}
+
+/* Style thư viện Recharts đồng bộ font & bo góc */
+.recharts-wrapper,
+.recharts-surface {
+  font-family: var(--font-sans) !important;
+}
+
+.recharts-default-tooltip {
+  border-radius: var(--radius-md) !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: 0 10px 24px -8px rgba(24, 24, 27, 0.12) !important;
+  font-size: var(--text-xs) !important;
+}
+
+.recharts-legend-item-text {
+  font-size: var(--text-xs) !important;
+  color: var(--text-secondary) !important;
+}

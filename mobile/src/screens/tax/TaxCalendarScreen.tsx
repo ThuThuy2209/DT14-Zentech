@@ -1,0 +1,531 @@
+// src/screens/tax/TaxCalendarScreen.tsx
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import {
+  AppButton,
+  AppCard,
+  EmptyState,
+  ScreenHeader,
+  SkeletonBox,
+  StatusBadge,
+  type BadgeTone,
+} from '../../components/common';
+import { ApprovalStatus, LegalPeriodComputedStatus } from '../../constants/status';
+import {
+  completeLegalObligationPeriod,
+  getLegalObligationPeriods,
+  type LegalObligationPeriodData,
+} from '../../services/legalService';
+import {
+  getTaxDeclarationById,
+  getTaxDeclarations,
+  previewTaxDeclaration,
+  type TaxDeclarationCalculationResult,
+  type TaxDeclarationSummary,
+} from '../../services/taxService';
+import { COLORS } from '../../theme/colors';
+import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
+import { formatVnDate, getCurrentQuarter } from '../../utils/dateVn';
+import { formatVND } from '../../utils/format';
+
+type TaxTab = 'legal' | 'vat';
+type LegalFilter = '' | 'OVERDUE' | 'UPCOMING' | 'COMPLETED';
+
+const getLegalStatusMeta = (status: string): { label: string; tone: BadgeTone } => {
+  switch (status) {
+    case LegalPeriodComputedStatus.OVERDUE:
+      return { label: 'Quá hạn', tone: 'danger' };
+    case LegalPeriodComputedStatus.UPCOMING:
+      return { label: 'Sắp đến hạn', tone: 'warning' };
+    case LegalPeriodComputedStatus.COMPLETED:
+      return { label: 'Đã hoàn thành', tone: 'success' };
+    case LegalPeriodComputedStatus.IN_PROGRESS:
+      return { label: 'Đang thực hiện', tone: 'info' };
+    default:
+      return { label: 'Chưa đến hạn', tone: 'neutral' };
+  }
+};
+
+export const TaxCalendarScreen: React.FC = () => {
+  const navigation = useNavigation();
+  const now = new Date();
+  const currentYear = now.getFullYear();
+
+  const [activeTab, setActiveTab] = useState<TaxTab>('legal');
+  const [legalFilter, setLegalFilter] = useState<LegalFilter>('');
+  const [periods, setPeriods] = useState<LegalObligationPeriodData[]>([]);
+  const [isLoadingLegal, setIsLoadingLegal] = useState<boolean>(true);
+  const [completingId, setCompletingId] = useState<number | null>(null);
+
+  const [selectedQuarter, setSelectedQuarter] = useState<number>(getCurrentQuarter(now));
+  const [taxCalc, setTaxCalc] = useState<TaxDeclarationCalculationResult | null>(null);
+  const [taxDrafts, setTaxDrafts] = useState<TaxDeclarationSummary[]>([]);
+  const [approvedDraftId, setApprovedDraftId] = useState<number | null>(null);
+  const [isLoadingVat, setIsLoadingVat] = useState<boolean>(false);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const loadLegal = useCallback(
+    async (isPull = false) => {
+      if (!isPull) setIsLoadingLegal(true);
+      try {
+        const res = await getLegalObligationPeriods({
+          year: currentYear,
+          status: legalFilter || undefined,
+        });
+        if (res.success && Array.isArray(res.data)) {
+          setPeriods(res.data);
+        }
+      } finally {
+        setIsLoadingLegal(false);
+        setRefreshing(false);
+      }
+    },
+    [currentYear, legalFilter]
+  );
+
+  const loadVat = useCallback(
+    async (isPull = false) => {
+      if (!isPull) setIsLoadingVat(true);
+      try {
+        const targetPeriod = `Quý ${selectedQuarter}/${currentYear}`;
+        const draftsRes = await getTaxDeclarations({ year: currentYear });
+        const drafts =
+          draftsRes.success && Array.isArray(draftsRes.data) ? draftsRes.data : [];
+        setTaxDrafts(drafts);
+
+        const approved = drafts.find(
+          (d) => d.status === ApprovalStatus.APPROVED && d.periodName === targetPeriod
+        );
+        if (approved) {
+          const detailRes = await getTaxDeclarationById(approved.id);
+          if (detailRes.success && detailRes.data) {
+            setTaxCalc(detailRes.data.calculation);
+            setApprovedDraftId(approved.id);
+            return;
+          }
+        }
+
+        setApprovedDraftId(null);
+        const previewRes = await previewTaxDeclaration({
+          periodType: 'QUARTER',
+          periodValue: selectedQuarter,
+          year: currentYear,
+        });
+        if (previewRes.success && previewRes.data) {
+          setTaxCalc(previewRes.data);
+        }
+      } finally {
+        setIsLoadingVat(false);
+        setRefreshing(false);
+      }
+    },
+    [selectedQuarter, currentYear]
+  );
+
+  useEffect(() => {
+    if (activeTab === 'legal') {
+      void loadLegal();
+    } else {
+      void loadVat();
+    }
+  }, [activeTab, loadLegal, loadVat]);
+
+  const handleCompletePeriod = (item: LegalObligationPeriodData) => {
+    Alert.alert(
+      'Xác nhận hoàn thành nghĩa vụ?',
+      `${item.obligation.obligationName}\nKỳ: ${item.periodName}`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Hoàn thành',
+          onPress: async () => {
+            setCompletingId(item.id);
+            try {
+              const res = await completeLegalObligationPeriod(item.id);
+              if (res.success) {
+                Alert.alert('Thành công', 'Đã đánh dấu hoàn thành kỳ nghĩa vụ pháp lý!');
+                await loadLegal(true);
+              } else {
+                Alert.alert('Lỗi', res.message || 'Không thể cập nhật kỳ nghĩa vụ.');
+              }
+            } finally {
+              setCompletingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const ind = taxCalc?.indicators;
+
+  return (
+    <View style={styles.root}>
+      <ScreenHeader
+        title="Pháp lý & Tờ khai thuế"
+        subtitle={`Năm ${currentYear} • Thông tư 80/2021/TT-BTC`}
+        onPressBack={() => navigation.goBack()}
+      />
+
+      <View style={styles.tabSwitch}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => setActiveTab('legal')}
+          style={[styles.tabBtn, activeTab === 'legal' && styles.tabBtnActive]}
+        >
+          <Ionicons
+            name="calendar-outline"
+            size={15}
+            color={activeTab === 'legal' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.tabText, activeTab === 'legal' && styles.tabTextActive]}>
+            Lịch pháp lý
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => setActiveTab('vat')}
+          style={[styles.tabBtn, activeTab === 'vat' && styles.tabBtnActive]}
+        >
+          <Ionicons
+            name="document-text-outline"
+            size={15}
+            color={activeTab === 'vat' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.tabText, activeTab === 'vat' && styles.tabTextActive]}>
+            Tờ khai 01/GTGT
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              if (activeTab === 'legal') void loadLegal(true);
+              else void loadVat(true);
+            }}
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
+          />
+        }
+      >
+        {activeTab === 'legal' ? (
+          <>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsRow}
+            >
+              {(
+                [
+                  { key: '', label: 'Tất cả' },
+                  { key: 'OVERDUE', label: 'Quá hạn' },
+                  { key: 'UPCOMING', label: 'Sắp đến hạn' },
+                  { key: 'COMPLETED', label: 'Hoàn thành' },
+                ] as { key: LegalFilter; label: string }[]
+              ).map((c) => {
+                const active = legalFilter === c.key;
+                return (
+                  <TouchableOpacity
+                    key={c.key || 'all'}
+                    onPress={() => setLegalFilter(c.key)}
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {c.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {isLoadingLegal ? (
+              Array.from({ length: 3 }).map((_, idx) => (
+                <AppCard key={`lsk-${idx}`} style={{ gap: 8 }}>
+                  <SkeletonBox width="70%" height={15} />
+                  <SkeletonBox width="45%" height={12} />
+                </AppCard>
+              ))
+            ) : periods.length === 0 ? (
+              <EmptyState
+                icon="calendar-clear-outline"
+                title="Không có kỳ nghĩa vụ pháp lý nào"
+                description="Các nghĩa vụ thuế, BHXH và báo cáo định kỳ trong năm sẽ hiển thị ở đây."
+              />
+            ) : (
+              periods.map((item) => {
+                const st = getLegalStatusMeta(item.computedStatus);
+                const isDone = item.computedStatus === LegalPeriodComputedStatus.COMPLETED;
+                const remainingLabel = isDone
+                  ? item.completedDate
+                    ? `Xong ngày ${formatVnDate(item.completedDate)}`
+                    : 'Đã hoàn thành'
+                  : item.daysRemaining < 0
+                    ? `Quá hạn ${Math.abs(item.daysRemaining)} ngày`
+                    : item.daysRemaining === 0
+                      ? 'Đến hạn hôm nay'
+                      : `Còn ${item.daysRemaining} ngày`;
+
+                return (
+                  <AppCard
+                    key={item.id}
+                    style={[
+                      styles.itemCard,
+                      st.tone === 'danger' && { borderLeftWidth: 4, borderLeftColor: COLORS.danger },
+                    ]}
+                  >
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.itemTitle} numberOfLines={2}>
+                        {item.obligation.obligationName}
+                      </Text>
+                      <StatusBadge label={st.label} tone={st.tone} />
+                    </View>
+                    <Text style={styles.mutedSub}>
+                      {item.periodName}
+                      {item.obligation.obligationType?.typeName
+                        ? ` • ${item.obligation.obligationType.typeName}`
+                        : ''}
+                    </Text>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.dueText}>Hạn chót: {formatVnDate(item.dueDate)}</Text>
+                      <Text style={styles.mutedSub}>{remainingLabel}</Text>
+                    </View>
+                    {!isDone && (
+                      <AppButton
+                        title={completingId === item.id ? 'Đang cập nhật...' : 'Đánh dấu hoàn thành'}
+                        variant="secondary"
+                        isLoading={completingId === item.id}
+                        onPress={() => handleCompletePeriod(item)}
+                        style={styles.doneBtn}
+                        leftIcon={
+                          <Ionicons name="checkmark-circle-outline" size={16} color={COLORS.primary} />
+                        }
+                      />
+                    )}
+                  </AppCard>
+                );
+              })
+            )}
+          </>
+        ) : (
+          <>
+            {/* Chọn quý */}
+            <View style={styles.chipsRow}>
+              {[1, 2, 3, 4].map((q) => {
+                const active = selectedQuarter === q;
+                return (
+                  <TouchableOpacity
+                    key={q}
+                    onPress={() => setSelectedQuarter(q)}
+                    style={[styles.chip, styles.flex, active && styles.chipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { textAlign: 'center' },
+                        active && styles.chipTextActive,
+                      ]}
+                    >
+                      Quý {q}/{currentYear}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <AppCard style={styles.vatCard}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.vatTitle}>
+                  Mẫu 01/GTGT • {taxCalc?.periodName || `Quý ${selectedQuarter}/${currentYear}`}
+                </Text>
+                <StatusBadge
+                  label={approvedDraftId ? `Đã duyệt #${approvedDraftId}` : 'Tính trực tiếp'}
+                  tone={approvedDraftId ? 'success' : 'primary'}
+                />
+              </View>
+
+              {isLoadingVat ? (
+                <View style={{ gap: 10, marginTop: 8 }}>
+                  <SkeletonBox height={18} />
+                  <SkeletonBox height={18} />
+                  <SkeletonBox height={18} />
+                  <SkeletonBox height={22} />
+                </View>
+              ) : taxCalc ? (
+                <View style={styles.vatTable}>
+                  <VatRow code="[22]" label="Thuế GTGT kỳ trước chuyển sang" val={ind?.item22_previousVatDeduction} />
+                  <VatRow code="[23]" label="Giá trị HHDV mua vào chưa thuế" val={ind?.item23_inputPreTaxAmount} />
+                  <VatRow code="[24]" label="Thuế GTGT HHDV mua vào" val={ind?.item24_inputTaxAmount} />
+                  <VatRow code="[25]" label="Thuế GTGT đầu vào được khấu trừ" val={ind?.item25_deductibleInputTax} highlight />
+                  <VatRow code="[34]" label="Tổng doanh thu HHDV bán ra" val={ind?.item34_totalRevenue} />
+                  <VatRow code="[35]" label="Tổng thuế GTGT bán ra" val={ind?.item35_totalOutputTax} />
+                  <VatRow code="[36]" label="Thuế GTGT phát sinh trong kỳ" val={ind?.item36_taxDifference} />
+                  <VatRow code="[40]" label="Thuế GTGT còn phải nộp trong kỳ" val={ind?.item40_taxPayable} highlight />
+                  <VatRow code="[43]" label="Khấu trừ chuyển kỳ sau" val={ind?.item43_taxCarriedForward} highlight />
+
+                  <Text style={styles.vatFootNote}>
+                    Đối soát: {taxCalc.inputInvoicesSummary.validInvoicesCount} HĐ đầu vào hợp lệ •{' '}
+                    {taxCalc.inputInvoicesSummary.invalidInvoicesCount} HĐ loại trừ •{' '}
+                    {taxCalc.outputInvoicesSummary.totalInvoicesCount} HĐ bán ra.
+                  </Text>
+                </View>
+              ) : (
+                <EmptyState icon="document-outline" title="Chưa có dữ liệu tờ khai thuế" />
+              )}
+            </AppCard>
+
+            <Text style={styles.sectionTitle}>
+              Bản nháp tờ khai năm {currentYear} ({taxDrafts.length})
+            </Text>
+            {taxDrafts.length === 0 ? (
+              <EmptyState
+                icon="folder-open-outline"
+                title={`Chưa có bản nháp năm ${currentYear}`}
+                description="Bản nháp đã lưu từ hệ thống sẽ đồng bộ tại đây."
+              />
+            ) : (
+              taxDrafts.map((d) => (
+                <AppCard key={d.id} style={styles.itemCard}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.itemTitle} numberOfLines={2}>
+                      #{d.id} • {d.title}
+                    </Text>
+                    <StatusBadge
+                      label={
+                        d.status === ApprovalStatus.APPROVED
+                          ? 'Đã duyệt'
+                          : d.status === ApprovalStatus.REJECTED
+                            ? 'Từ chối'
+                            : 'Chờ duyệt'
+                      }
+                      tone={
+                        d.status === ApprovalStatus.APPROVED
+                          ? 'success'
+                          : d.status === ApprovalStatus.REJECTED
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    />
+                  </View>
+                  <Text style={styles.mutedSub}>
+                    Phải nộp [40]: {formatVND(d.item40_taxPayable)} • Khấu trừ [43]:{' '}
+                    {formatVND(d.item43_taxCarriedForward)}
+                  </Text>
+                </AppCard>
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+};
+
+const VatRow: React.FC<{ code: string; label: string; val?: number; highlight?: boolean }> = ({
+  code,
+  label,
+  val,
+  highlight = false,
+}) => (
+  <View style={[styles.vatRow, highlight && styles.vatRowHighlight]}>
+    <Text style={styles.vatCode}>{code}</Text>
+    <Text style={[styles.vatLabel, highlight && { fontWeight: '700', color: COLORS.textPrimary }]}>
+      {label}
+    </Text>
+    <Text style={[styles.vatVal, highlight && { color: COLORS.primary, fontWeight: '800' }]}>
+      {formatVND(val)}
+    </Text>
+  </View>
+);
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
+  tabSwitch: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    gap: SPACING.sm,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  tabBtnActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryAccent },
+  tabText: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
+  tabTextActive: { color: COLORS.primary },
+  content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
+  chipsRow: { flexDirection: 'row', gap: SPACING.sm },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+  },
+  chipActive: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryAccent },
+  chipText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  chipTextActive: { color: COLORS.primary },
+  sectionTitle: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginTop: 4,
+  },
+  itemCard: { padding: SPACING.md, gap: 6 },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  itemTitle: { flex: 1, fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
+  mutedSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  dueText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  doneBtn: { marginTop: 4, minHeight: 38, paddingVertical: 6 },
+  vatCard: { gap: SPACING.sm },
+  vatTitle: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.textPrimary, flex: 1 },
+  vatTable: { marginTop: 4 },
+  vatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  vatRowHighlight: { backgroundColor: COLORS.primarySoft, borderRadius: RADIUS.sm },
+  vatCode: { width: 34, fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.primary },
+  vatLabel: { flex: 1, fontSize: FONT_SIZE.xs, color: COLORS.textSecondary },
+  vatVal: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
+  vatFootNote: { fontSize: 11, color: COLORS.textMuted, marginTop: 10 },
+});

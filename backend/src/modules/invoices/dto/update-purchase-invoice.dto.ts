@@ -40,6 +40,18 @@ export class UpdatePurchaseInvoiceDto {
 
   @IsOptional()
   @Type(() => Number)
+  @IsNumber({}, { message: 'Tiền hàng chưa thuế phải là số' })
+  @Min(0, { message: 'Tiền hàng chưa thuế không được âm' })
+  subtotal?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Tiền thuế GTGT phải là số' })
+  @Min(0, { message: 'Tiền thuế GTGT không được âm' })
+  taxAmount?: number;
+
+  @IsOptional()
+  @Type(() => Number)
   @IsNumber({}, { message: 'Tổng tiền thanh toán phải là số' })
   @Min(0, { message: 'Tổng tiền thanh toán không được âm' })
   totalAmount?: number;

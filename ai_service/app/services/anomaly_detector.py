@@ -1,30 +1,24 @@
-"""Anomaly detector for invoice extraction.
+"""Bộ phát hiện bất thường cho quá trình bóc tách hóa đơn.
 
-Provides a very lightweight, in‑memory duplicate detection. It keeps a
-global ``_seen_invoices`` set of keys that uniquely identify an invoice.
-The key is a tuple of ``(supplier_tax_id, invoice_number, invoice_date)``
-– enough to catch exact repeats in the current session.
+Cung cấp cơ chế kiểm tra trùng lặp hóa đơn gọn nhẹ trên bộ nhớ RAM thông qua
+tập ``_seen_invoices`` lưu khóa định danh duy nhất gồm
+``(supplier_tax_id, invoice_number, invoice_date)``.
 
-The function returns a list of flag identifiers (currently only
-``"WARNING_DUPLICATE"``). Callers should merge this list with any existing
-``flags`` field before returning the response.
+Trả về danh sách cờ cảnh báo (hiện tại gồm ``"WARNING_DUPLICATE"``) để ghép
+vào trường ``flags`` của kết quả bóc tách.
 """
 
 from __future__ import annotations
 
 from typing import List, Set, Tuple
 
-# Global store of processed invoice identifiers (in‑memory only).
+# Lưu tạm danh sách định danh hóa đơn đã xử lý trong phiên chạy (chỉ lưu trên RAM)
 _seen_invoices: Set[Tuple[str, str, str]] = set()
 
 
 def _make_key(supplier_tax_id: str, invoice_number: str,
               invoice_date: str) -> Tuple[str, str, str]:
-    """Create a hashable key for an invoice.
-
-    The values are stripped of surrounding whitespace to avoid mismatches
-    due to accidental spaces.
-    """
+    """Tạo khóa định danh duy nhất cho hóa đơn (loại bỏ khoảng trắng thừa)."""
     return (
         supplier_tax_id.strip(),
         invoice_number.strip(),
@@ -37,10 +31,10 @@ def detect_duplicate(
     invoice_number: str,
     invoice_date: str,
 ) -> List[str]:
-    """Detect whether the supplied invoice has already been processed.
+    """Kiểm tra hóa đơn đã từng được xử lý trước đó hay chưa.
 
-    The function updates the global ``_seen_invoices`` set and returns a list
-    of flag strings. Currently only ``"WARNING_DUPLICATE"`` is defined.
+    Cập nhật tập ``_seen_invoices`` và trả về danh sách cờ cảnh báo
+    (hiện tại trả về ``["WARNING_DUPLICATE"]`` nếu phát hiện trùng lặp).
     """
     flags: List[str] = []
     key = _make_key(supplier_tax_id, invoice_number, invoice_date)

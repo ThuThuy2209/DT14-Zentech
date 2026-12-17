@@ -8,6 +8,13 @@ import { CreateAcceptanceDto } from './dto/create-acceptance.dto.js';
 import { UpdateAcceptanceDto } from './dto/update-acceptance.dto.js';
 import { FilterAcceptanceDto } from './dto/filter-acceptance.dto.js';
 import { AttachEvidenceDto } from './dto/attach-evidence.dto.js';
+import {
+  buildNextMonthlyCode,
+  getTodayVnDate,
+  getVnYearMonth,
+  toVnDate,
+} from '../../common/utils/date-vn.util.js';
+import { getDocRelPath } from '../documents/multer.config.js';
 
 @Injectable()
 export class AcceptanceService {
@@ -21,7 +28,9 @@ export class AcceptanceService {
       where: { id: dto.contractId },
     });
     if (!contract) {
-      throw new NotFoundException(`Không tìm thấy hợp đồng với ID #${dto.contractId}`);
+      throw new NotFoundException(
+        `Không tìm thấy hợp đồng với ID #${dto.contractId}`,
+      );
     }
 
     if (dto.evidenceDocumentId) {
@@ -29,26 +38,33 @@ export class AcceptanceService {
         where: { id: dto.evidenceDocumentId },
       });
       if (!doc) {
-        throw new NotFoundException(`Không tìm thấy tài liệu minh chứng với ID #${dto.evidenceDocumentId}`);
+        throw new NotFoundException(
+          `Không tìm thấy tài liệu minh chứng với ID #${dto.evidenceDocumentId}`,
+        );
       }
     }
 
     // Tự sinh mã nghiệm thu: NT-YYYYMM-XXXX
     let acceptanceCode = dto.acceptanceCode?.trim();
     if (!acceptanceCode) {
-      const now = new Date();
-      const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const count = await this.prisma.acceptanceRecord.count({
-        where: { acceptanceCode: { startsWith: `NT-${yearMonth}` } },
+      const prefix = `NT-${getVnYearMonth()}-`;
+      const existingCodes = await this.prisma.acceptanceRecord.findMany({
+        where: { acceptanceCode: { startsWith: prefix } },
+        select: { acceptanceCode: true },
       });
-      acceptanceCode = `NT-${yearMonth}-${String(count + 1).padStart(4, '0')}`;
+      acceptanceCode = buildNextMonthlyCode(
+        'NT',
+        existingCodes.map((r) => r.acceptanceCode),
+      );
     }
 
     const acceptance = await this.prisma.acceptanceRecord.create({
       data: {
         contractId: dto.contractId,
         acceptanceCode,
-        acceptanceDate: dto.acceptanceDate ? new Date(dto.acceptanceDate) : new Date(),
+        acceptanceDate: dto.acceptanceDate
+          ? toVnDate(dto.acceptanceDate)
+          : getTodayVnDate(),
         content: dto.content.trim(),
         result: dto.result,
         issues: dto.issues?.trim() || null,
@@ -122,7 +138,6 @@ export class AcceptanceService {
                 select: {
                   id: true,
                   customerName: true,
-                  companyName: true,
                 },
               },
             },
@@ -178,7 +193,9 @@ export class AcceptanceService {
     });
 
     if (!acceptance) {
-      throw new NotFoundException(`Không tìm thấy hồ sơ nghiệm thu với ID #${id}`);
+      throw new NotFoundException(
+        `Không tìm thấy hồ sơ nghiệm thu với ID #${id}`,
+      );
     }
 
     return acceptance;
@@ -217,18 +234,30 @@ export class AcceptanceService {
         where: { id: dto.evidenceDocumentId },
       });
       if (!doc) {
-        throw new NotFoundException(`Không tìm thấy tài liệu minh chứng với ID #${dto.evidenceDocumentId}`);
+        throw new NotFoundException(
+          `Không tìm thấy tài liệu minh chứng với ID #${dto.evidenceDocumentId}`,
+        );
       }
     }
 
     const updated = await this.prisma.acceptanceRecord.update({
       where: { id },
       data: {
-        acceptanceDate: dto.acceptanceDate ? new Date(dto.acceptanceDate) : undefined,
+        acceptanceDate: dto.acceptanceDate
+          ? toVnDate(dto.acceptanceDate)
+          : undefined,
         content: dto.content !== undefined ? dto.content.trim() : undefined,
         result: dto.result !== undefined ? dto.result : undefined,
-        issues: dto.issues !== undefined ? (dto.issues ? dto.issues.trim() : null) : undefined,
-        evidenceDocumentId: dto.evidenceDocumentId !== undefined ? dto.evidenceDocumentId : undefined,
+        issues:
+          dto.issues !== undefined
+            ? dto.issues
+              ? dto.issues.trim()
+              : null
+            : undefined,
+        evidenceDocumentId:
+          dto.evidenceDocumentId !== undefined
+            ? dto.evidenceDocumentId
+            : undefined,
       },
       include: {
         contract: {
@@ -257,14 +286,37 @@ export class AcceptanceService {
   /**
    * ĐÍNH KÈM TÀI LIỆU MINH CHỨNG
    */
-  async attachEvidence(id: number, dto: AttachEvidenceDto, userId?: number) {
+  async attachEvidence(
+    id: number,
+    dto: AttachEvidenceDto,
+    userId?: number,
+    file?: Express.Multer.File,
+  ) {
     const existing = await this.findOne(id);
-    let docId = dto.documentId;
+    // Đã có sẵn dto.documentId → dùng luôn
+    let docId = dto?.documentId;
 
-    if (!docId && dto.filePath) {
+    // Có upload file mới → tạo dòng mới trong bảng Document, lấy id.
+    if (!docId && file) {
       const newDoc = await this.prisma.document.create({
         data: {
-          documentName: dto.documentName || `Minh chứng nghiệm thu - ${existing.acceptanceCode}`,
+          documentName: dto?.documentName?.trim() || file.originalname,
+          filePath: getDocRelPath(file.filename),
+          fileType: file.mimetype || 'application/octet-stream',
+          fileSize: BigInt(file.size),
+          documentType: 'ACCEPTANCE_EVIDENCE',
+          uploadedBy: userId || null,
+        },
+      });
+      docId = newDoc.id;
+    }
+    // Có gửi link dto.filePath → cũng tạo dòng mới trong bảng Document, lấy id.
+    else if (!docId && dto?.filePath) {
+      const newDoc = await this.prisma.document.create({
+        data: {
+          documentName:
+            dto.documentName ||
+            `Minh chứng nghiệm thu - ${existing.acceptanceCode}`,
           filePath: dto.filePath,
           fileType: dto.fileType || 'PDF',
           documentType: 'ACCEPTANCE_EVIDENCE',
@@ -275,9 +327,12 @@ export class AcceptanceService {
     }
 
     if (!docId) {
-      throw new BadRequestException('Vui lòng cung cấp documentId hoặc (filePath, documentName) của tài liệu minh chứng');
+      throw new BadRequestException(
+        'Vui lòng tải tệp minh chứng (file) hoặc cung cấp documentId / filePath',
+      );
     }
 
+    // gắn docId vào hồ sơ nghiệm thu
     const updated = await this.prisma.acceptanceRecord.update({
       where: { id },
       data: {

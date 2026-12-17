@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "OPC SmartOffice",
+    "slug": "opc-smartoffice",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Cho phép OPC SmartOffice dùng camera để chụp hóa đơn GTGT và chứng từ kế toán.",
+        "NSPhotoLibraryUsageDescription": "Cho phép OPC SmartOffice chọn ảnh hóa đơn từ thư viện để trích xuất OCR."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#145A32",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

@@ -167,6 +167,8 @@ model PurchaseInvoice {
   buyerTaxCode      String?   @map("buyer_tax_code") @db.VarChar(50)
   invoiceDate       DateTime? @map("invoice_date") @db.Date
   dueDate           DateTime? @map("due_date") @db.Date
+  subtotal          Decimal?  @map("subtotal") @db.Decimal(15, 2)
+  taxAmount         Decimal?  @map("tax_amount") @db.Decimal(15, 2)
   totalAmount       Decimal   @map("total_amount") @db.Decimal(15, 2)
   paidAmount        Decimal   @default(0) @map("paid_amount") @db.Decimal(18, 2)
   outstandingAmount Decimal   @default(0) @map("outstanding_amount") @db.Decimal(18, 2)

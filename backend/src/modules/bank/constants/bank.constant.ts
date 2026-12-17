@@ -1,0 +1,77 @@
+// Kiểu giao dịch
+export enum TransactionType {
+  IN = 'IN',
+  OUT = 'OUT',
+  ALL = 'ALL',
+}
+
+// Mức độ tin cậy khi đối chiếu
+export type ReconciliationConfidence = 'HIGH' | 'MEDIUM' | 'LOW';
+
+// Danh sách từ dừng phổ biến trong mô tả chi phí / giao dịch chuyển khoản
+export const EXPENSE_STOP_WORDS = new Set([
+  'tien',
+  'chi',
+  'phi',
+  'thanh',
+  'toan',
+  'chuyen',
+  'khoan',
+  'cho',
+  'mua',
+  'ban',
+  'thang',
+  'nam',
+  'quy',
+  'ngay',
+  'ck',
+  'tt',
+  'nop',
+  'ung',
+  'tam',
+  'ho',
+]);
+
+// Danh sách từ dừng phổ biến trong tên doanh nghiệp / loại hình pháp lý tại Việt Nam
+export const BUSINESS_STOP_WORDS = new Set([
+  'cong',
+  'ty',
+  'tnhh',
+  'cp',
+  'cpn',
+  'thuong',
+  'mai',
+  'dich',
+  'vu',
+  'san',
+  'xuat',
+  'mtv',
+  'co',
+  'phan',
+  'chi',
+  'nhanh',
+  'tap',
+  'doan',
+  'doanh',
+  'nghiep',
+  'tu',
+  'nhan',
+  'xnk',
+  'nhap',
+  'khau',
+  'dau',
+  'phat',
+  'trien',
+  'tm',
+  'dv',
+  'sx',
+  'xd',
+  'xay',
+  'dung',
+  'viet',
+  'nam',
+  'quoc',
+  'te',
+  'toan',
+  'cau',
+]);

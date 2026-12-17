@@ -1,6 +1,12 @@
+"""Định nghĩa các Pydantic Schema cho các API của AI Agent (nhắc nợ, hỏi đáp, tóm tắt tài chính)."""
+
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
+
+# ============================================================================
+# CÁC SCHEMA CHO TÍNH NĂNG SOẠN BẢN NHÁP EMAIL NHẮC NỢ (BR-AI-06)
+# ============================================================================
 
 class ReminderEmailRequest(BaseModel):
     customer_name: str = Field(description="Tên khách hàng hoặc doanh nghiệp cần nhắc nợ")
@@ -46,7 +52,7 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(description="Câu hỏi của chủ doanh nghiệp cần hỗ trợ hoặc tra cứu")
     history: Optional[List[ChatMessage]] = Field(
-        default=[], description="Lịch sử đối thoại trước đó (nếu có) để duy trì ngữ cảnh"
+        default_factory=list, description="Lịch sử đối thoại trước đó (nếu có) để duy trì ngữ cảnh"
     )
     context_type: Optional[str] = Field(
         default="GENERAL",
@@ -56,7 +62,6 @@ class ChatRequest(BaseModel):
         default=None,
         description="Dữ liệu nghiệp vụ thực tế truyền từ Backend (công nợ quá hạn, lịch thuế, bảo hiểm...)",
     )
-
 
 
 class ChatResponseData(BaseModel):
@@ -105,10 +110,10 @@ class WeeklySummaryRequest(BaseModel):
         default=None, description="Dòng tiền ròng trong tuần (Doanh thu - Chi phí)"
     )
     overdue_receivables: Optional[List[OverdueReceivableItem]] = Field(
-        default=[], description="Danh sách các khoản công nợ khách hàng đang quá hạn"
+        default_factory=list, description="Danh sách các khoản công nợ khách hàng đang quá hạn"
     )
     upcoming_obligations: Optional[List[UpcomingObligationItem]] = Field(
-        default=[], description="Danh sách các nghĩa vụ thuế, bảo hiểm sắp đến hạn tuần tới"
+        default_factory=list, description="Danh sách các nghĩa vụ thuế, bảo hiểm sắp đến hạn tuần tới"
     )
 
 
@@ -121,10 +126,10 @@ class WeeklySummaryResponseData(BaseModel):
         description="Các chỉ số tài chính cơ bản trong tuần (doanh thu, chi phí, dòng tiền ròng, tỷ suất)"
     )
     risks_and_alerts: List[str] = Field(
-        default=[], description="Danh sách các rủi ro, cảnh báo cần chú ý (nợ xấu, hạn thuế cận kề...)"
+        default_factory=list, description="Danh sách các rủi ro, cảnh báo cần chú ý (nợ xấu, hạn thuế cận kề...)"
     )
     action_recommendations: List[str] = Field(
-        default=[], description="Đề xuất hành động cụ thể cho chủ doanh nghiệp trong tuần tới"
+        default_factory=list, description="Đề xuất hành động cụ thể cho chủ doanh nghiệp trong tuần tới"
     )
     disclaimer: str = Field(
         default="Lưu ý (FR-107): Báo cáo tóm tắt được khởi tạo tự động bởi AI nhằm mục đích tham khảo hỗ trợ quản trị, không thay thế cho báo cáo tài chính chính thức.",

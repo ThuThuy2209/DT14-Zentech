@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 56" fill="none">
+  <defs>
+    <clipPath id="opc-full-clip">
+      <rect width="32" height="32" rx="3.5" />
+    </clipPath>
+  </defs>
+  <rect width="280" height="56" rx="8" fill="#145A32" />
+  <g transform="translate(14, 12)" clip-path="url(#opc-full-clip)">
+    <polygon points="0,0 16.4,0 6,6.2 6,13.8 0,17.4" fill="#FFFFFF" />
+    <polygon points="22.8,0 32,0 32,18.2 26,14.6 26,8 17.8,3.1" fill="#50D07D" />
+    <polygon points="16.6,3.8 8.8,8.5 8.8,12.8 16.6,17.4" fill="#FFFFFF" />
+    <polygon points="0,20.6 6,17 6,32 0,32" fill="#FFFFFF" />
+    <polygon points="8.8,16 14.6,19.4 14.6,32 8.8,32" fill="#50D07D" />
+    <polygon points="17.4,21.2 23.2,17.7 23.2,32 17.4,32" fill="#FFFFFF" />
+    <polygon points="26,18.4 32,22 32,32 26,32" fill="#50D07D" />
+  </g>
+  <text x="58" y="36" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.4">
+    <tspan fill="#76E0B2">OPC</tspan>
+    <tspan fill="#FFFFFF"> SmartOffice</tspan>
+  </text>
+</svg>

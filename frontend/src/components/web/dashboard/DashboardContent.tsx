@@ -1,0 +1,762 @@
+// src/components/web/dashboard/DashboardContent.tsx
+import React from 'react';
+import {
+  ShieldCheck,
+  Calendar,
+  Download,
+  AlertTriangle,
+  FileText,
+  Mail,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+} from 'lucide-react';
+import type { BankAccountItem, ExpenseStatistics } from '../../../services/financeService';
+import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
+import type { LegalObligationPeriodData } from '../../../services/legalService';
+import type { ApprovalRequestItem } from '../../../services/approvalService';
+import type { OverviewReportData } from '../../../services/reportService';
+import { formatVND } from '../../../utils/format';
+import { formatVnDate, getDaysRemainingText, getQuarter } from '../../../utils/dateVn';
+import { SkeletonCardList, SkeletonChartGrid, SkeletonKpiGrid } from '../../common';
+import { MobileDashboardView } from '../../mobile/MobileDashboardView/MobileDashboardView';
+import { DashboardCharts } from './DashboardCharts';
+import './DashboardContent.css';
+
+interface DashboardContentProps {
+  onNavigate?: (tab: string) => void;
+  representativeName: string;
+  companyName?: string;
+  isLoading: boolean;
+  isExportingReport?: boolean;
+  isUploadingInvoice?: boolean;
+  onRefresh: () => void;
+  onExportReport?: () => void;
+  onUploadInvoiceFile?: (file: File) => void | Promise<void>;
+  showCalendar: boolean;
+  onToggleCalendar: (value: boolean) => void;
+  selectedPeriod: string;
+  onChangePeriod: (period: string) => void;
+  viewYear: number;
+  viewMonth: number;
+  currentYear: number;
+  currentMonth: number;
+  currentDay: number;
+  onPrevMonth: () => void;
+  onNextMonth: () => void;
+  onSelectToday: () => void;
+  onSelectCurrentMonth: () => void;
+  onSelectCurrentQuarter: () => void;
+  selectedDay: number;
+  onSelectDay: (day: number) => void;
+  daysInMonth: number[];
+  leadingEmptyDays: number;
+  totalRevenue: number;
+  totalContractsCount: number;
+  totalBankBalance: number;
+  bankAccounts: BankAccountItem[];
+  totalOverdueDebt: number;
+  overdueDebtCount?: number;
+  needsReviewInvoices: PurchaseInvoiceItem[];
+  pendingApprovals?: ApprovalRequestItem[];
+  pendingApprovalsCount?: number;
+  totalCustomersCount: number;
+  expenseStats: ExpenseStatistics | null;
+  legalPeriods: LegalObligationPeriodData[];
+  overviewReport?: OverviewReportData | null;
+}
+
+export const DashboardContent: React.FC<DashboardContentProps> = ({
+  onNavigate,
+  representativeName,
+  companyName = 'Doanh nghiệp OPC',
+  isLoading,
+  isExportingReport = false,
+  isUploadingInvoice = false,
+  onRefresh,
+  onExportReport,
+  onUploadInvoiceFile,
+  showCalendar,
+  onToggleCalendar,
+  selectedPeriod,
+  onChangePeriod,
+  viewYear,
+  viewMonth,
+  currentYear,
+  currentMonth,
+  currentDay,
+  onPrevMonth,
+  onNextMonth,
+  onSelectToday,
+  onSelectCurrentMonth,
+  onSelectCurrentQuarter,
+  selectedDay,
+  onSelectDay,
+  daysInMonth,
+  leadingEmptyDays,
+  totalRevenue,
+  totalContractsCount,
+  totalBankBalance,
+  bankAccounts,
+  totalOverdueDebt,
+  overdueDebtCount = 0,
+  needsReviewInvoices,
+  pendingApprovals = [],
+  pendingApprovalsCount = 0,
+  totalCustomersCount,
+  expenseStats,
+  legalPeriods,
+  overviewReport = null,
+}) => {
+  const realPendingTotal =
+    needsReviewInvoices.length + (pendingApprovalsCount || pendingApprovals.length);
+  const pendingAiCount = realPendingTotal;
+  const hasRealHitlItems = needsReviewInvoices.length > 0 || pendingApprovals.length > 0;
+  const upcomingLegal = legalPeriods.filter((p) => p.computedStatus !== 'COMPLETED').slice(0, 3);
+  const nearestLegal = upcomingLegal[0];
+
+  return (
+    <>
+      <div className="block md:hidden">
+        <MobileDashboardView
+          onNavigate={onNavigate}
+          representativeName={representativeName}
+          isLoading={isLoading}
+          onRefresh={onRefresh}
+          onUploadInvoiceFile={onUploadInvoiceFile}
+          isUploadingInvoice={isUploadingInvoice}
+          totalRevenue={totalRevenue}
+          totalContractsCount={totalContractsCount}
+          totalBankBalance={totalBankBalance}
+          bankAccountsCount={bankAccounts.length}
+          totalOverdueDebt={totalOverdueDebt}
+          overdueDebtCount={overdueDebtCount}
+          needsReviewInvoices={needsReviewInvoices}
+          pendingApprovals={pendingApprovals}
+          pendingApprovalsCount={pendingApprovalsCount}
+          totalCustomersCount={totalCustomersCount}
+          expenseStats={expenseStats}
+          legalPeriods={legalPeriods}
+        />
+      </div>
+
+      <div className="hidden md:block space-y-6">
+        {/* Header Dashboard */}
+        <div className="dashboard-header">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-400 mb-1">
+              Tổng quan / <span className="text-slate-600">Bảng điều khiển</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Chào buổi sáng, {representativeName}!
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Tình hình vận hành{' '}
+              <span className="font-semibold text-slate-700">{companyName}</span> • Dữ liệu
+              đồng bộ hôm nay
+            </p>
+          </div>
+
+          <div className="dashboard-header-actions">
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isLoading}
+              className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+              title="Làm mới số liệu"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới</span>
+            </button>
+
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => onToggleCalendar(!showCalendar)}
+                className={`flex items-center gap-2 px-3.5 py-2 border rounded-md text-xs font-semibold shadow-xs transition-all cursor-pointer whitespace-nowrap ${
+                  showCalendar
+                    ? 'bg-[#e8f5ee] border-[#197a42] text-[#145a32] ring-2 ring-[#197a42]/10'
+                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Calendar className="w-3.5 h-3.5 text-[#197a42] shrink-0" />
+                <span>{selectedPeriod}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 ml-1 shrink-0 transition-transform duration-200 ${
+                    showCalendar ? 'rotate-180 text-[#197a42]' : ''
+                  }`}
+                />
+              </button>
+
+              {showCalendar && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => onToggleCalendar(false)} />
+                  <div className="dashboard-calendar-popover bg-white border border-slate-200 rounded-lg p-4 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150 space-y-4">
+                    <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-md text-[11px] font-semibold text-slate-600 text-center">
+                      <button
+                        type="button"
+                        onClick={onSelectToday}
+                        className={`py-1 px-2 rounded transition-all cursor-pointer ${
+                          selectedPeriod.startsWith('Hôm nay')
+                            ? 'bg-white text-[#197a42] shadow-2xs font-bold'
+                            : 'hover:bg-white hover:text-[#197a42]'
+                        }`}
+                      >
+                        Hôm nay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onSelectCurrentMonth}
+                        className={`py-1 px-2 rounded transition-all cursor-pointer ${
+                          selectedPeriod.startsWith('Tháng')
+                            ? 'bg-white text-[#197a42] shadow-2xs font-bold'
+                            : 'hover:bg-white hover:text-[#197a42]'
+                        }`}
+                      >
+                        Tháng {viewMonth}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onSelectCurrentQuarter}
+                        className={`py-1 px-2 rounded transition-all cursor-pointer ${
+                          selectedPeriod.startsWith('Quý')
+                            ? 'bg-white text-[#197a42] shadow-2xs font-bold'
+                            : 'hover:bg-white hover:text-[#197a42]'
+                        }`}
+                      >
+                        Quý {getQuarter(viewMonth)}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={onPrevMonth}
+                          className="p-1 rounded border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                          title="Tháng trước"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-sm font-bold text-slate-900 min-w-[105px] text-center">
+                          Tháng {viewMonth}, {viewYear}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={onNextMonth}
+                          className="p-1 rounded border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors cursor-pointer"
+                          title="Tháng sau"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        Tài khóa Q{getQuarter(viewMonth)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 uppercase mb-2">
+                        <span>T2</span>
+                        <span>T3</span>
+                        <span>T4</span>
+                        <span>T5</span>
+                        <span>T6</span>
+                        <span>T7</span>
+                        <span className="text-rose-500">CN</span>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1 text-center text-xs">
+                        {Array.from({ length: leadingEmptyDays }).map((_, i) => (
+                          <div key={`empty-${i}`} className="h-8" />
+                        ))}
+
+                        {daysInMonth.map((day) => {
+                          const isToday =
+                            viewYear === currentYear &&
+                            viewMonth === currentMonth &&
+                            day === currentDay;
+                          const isTaxDeadline = day === 20;
+                          const isTNDNDeadline =
+                            (viewMonth === 11 || [1, 4, 7, 10].includes(viewMonth)) && day === 30;
+                          const isSelected = selectedDay === day;
+
+                          return (
+                            <button
+                              key={day}
+                              type="button"
+                              onClick={() => {
+                                onSelectDay(day);
+                                onChangePeriod(`Ngày ${day}/${viewMonth}/${viewYear}`);
+                                onToggleCalendar(false);
+                              }}
+                              className={`h-8 w-8 mx-auto rounded flex flex-col items-center justify-center font-semibold relative transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#197a42] text-white shadow-sm font-bold'
+                                  : isToday
+                                    ? 'bg-[#e8f5ee] text-[#145a32] font-bold border border-[#bce3cc]'
+                                    : 'text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              <span>{day}</span>
+                              {isTaxDeadline && !isSelected && (
+                                <span
+                                  className="absolute bottom-1 w-1.5 h-1.5 bg-rose-500 rounded-sm"
+                                  title="Hạn nộp tờ khai thuế GTGT"
+                                />
+                              )}
+                              {isTNDNDeadline && !isSelected && (
+                                <span
+                                  className="absolute bottom-1 w-1.5 h-1.5 bg-amber-500 rounded-sm"
+                                  title={`Hạn tạm nộp thuế TNDN Q${getQuarter(viewMonth)}`}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 space-y-1.5 text-[11px]">
+                      <div className="flex items-center justify-between text-slate-600">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-sm bg-rose-500" />
+                          <span>20/{viewMonth}: Hạn nộp thuế &amp; Đóng BHXH</span>
+                        </div>
+                        <span className="text-rose-600 font-bold">
+                          {getDaysRemainingText(viewYear, viewMonth, 20)}
+                        </span>
+                      </div>
+
+                      {(viewMonth === 11 || [1, 4, 7, 10].includes(viewMonth)) && (
+                        <div className="flex items-center justify-between text-slate-600">
+                          <div className="flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-sm bg-amber-500" />
+                            <span>30/{viewMonth}: Hạn tạm nộp TNDN</span>
+                          </div>
+                          <span className="text-slate-500">
+                            {getDaysRemainingText(viewYear, viewMonth, 30)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onToggleCalendar(false);
+                        onNavigate?.('tax-calendar');
+                      }}
+                      className="w-full py-2 bg-slate-50 hover:bg-[#e8f5ee] text-[#145a32] border border-slate-200 hover:border-[#86c9a0] rounded-md text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Calendar className="w-3.5 h-3.5" />
+                      <span>Mở Lịch Nghĩa Vụ Thuế Chi Tiết →</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={isExportingReport}
+              onClick={() => (onExportReport ? onExportReport() : onNavigate?.('reports'))}
+              className="flex items-center gap-2 px-3.5 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>{isExportingReport ? 'Đang xuất...' : 'Xuất báo cáo'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Banner cảnh báo việc cần phê duyệt & hạn pháp lý */}
+        {(pendingAiCount > 0 || upcomingLegal.length > 0) && (
+          <div className="dashboard-alert-banner">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="dashboard-alert-icon">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900">
+                  Có {pendingAiCount} việc cần phê duyệt &amp; {upcomingLegal.length} hạn pháp lý
+                  đang mở
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Hóa đơn đầu vào có bất thường và các khoản công nợ/nghĩa vụ pháp lý đang chờ bạn phê
+                  duyệt.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onNavigate?.(pendingAiCount > 0 ? 'invoices' : 'tax-calendar')}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors cursor-pointer shrink-0"
+            >
+              Xử lý ngay ({pendingAiCount > 0 ? pendingAiCount : upcomingLegal.length})
+            </button>
+          </div>
+        )}
+
+        {/* 4 KPI Cards */}
+        {isLoading && totalRevenue === 0 && totalBankBalance === 0 && totalContractsCount === 0 ? (
+          <SkeletonKpiGrid count={4} />
+        ) : (
+        <div className="dashboard-kpi-grid">
+          <div
+            onClick={() => onNavigate?.('contracts')}
+            className="dashboard-kpi-card dashboard-kpi-card--blue bg-white p-5 rounded-lg border border-slate-200 shadow-sm cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+                DOANH THU HỢP ĐỒNG
+              </span>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#e8f5ee] text-[#145a32]">
+                {totalContractsCount} HĐ
+              </span>
+            </div>
+            <div className="mt-3">
+              <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                {formatVND(totalRevenue)}
+              </span>
+              <p className="mt-2 text-xs text-slate-500">
+                Đã ký {totalContractsCount} hợp đồng kinh tế
+              </p>
+            </div>
+          </div>
+
+          <div
+            onClick={() => onNavigate?.('bank-accounts')}
+            className="dashboard-kpi-card dashboard-kpi-card--green bg-white p-5 rounded-lg border border-slate-200 shadow-sm cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+                SỐ DƯ NGÂN HÀNG
+              </span>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                Khả dụng
+              </span>
+            </div>
+            <div className="mt-3">
+              <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                {formatVND(totalBankBalance)}
+              </span>
+              <p className="mt-2 text-xs text-slate-500">
+                {bankAccounts.length} tài khoản ngân hàng
+              </p>
+            </div>
+          </div>
+
+          <div
+            onClick={() => onNavigate?.('debt-reminders')}
+            className="dashboard-kpi-card dashboard-kpi-card--red bg-white p-5 rounded-lg border border-slate-200 shadow-sm cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+                CÔNG NỢ PHẢI THU
+              </span>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">
+                Cần đòi
+              </span>
+            </div>
+            <div className="mt-3">
+              <span className="text-2xl font-extrabold text-rose-600 tracking-tight">
+                {formatVND(totalOverdueDebt)}
+              </span>
+              <p className="mt-2 text-xs text-rose-600 font-medium">
+                {overdueDebtCount > 0
+                  ? `${overdueDebtCount} khoản công nợ quá hạn`
+                  : 'Không có công nợ quá hạn'}
+              </p>
+            </div>
+          </div>
+
+          <div
+            onClick={() => onNavigate?.('tax-calendar')}
+            className="dashboard-kpi-card dashboard-kpi-card--amber bg-white p-5 rounded-lg border border-slate-200 shadow-sm cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-400 tracking-wider uppercase">
+                HẠN PHÁP LÝ GẦN NHẤT
+              </span>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700">
+                {nearestLegal?.computedStatus === 'OVERDUE' ? 'Quá hạn' : 'Sắp tới'}
+              </span>
+            </div>
+            <div className="mt-3">
+              <span className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                {nearestLegal ? formatVnDate(nearestLegal.dueDate) : 'Chưa có hạn'}
+              </span>
+              <p className="mt-2 text-xs text-slate-500 truncate">
+                {nearestLegal
+                  ? nearestLegal.obligation?.obligationName || nearestLegal.periodName
+                  : 'Không có kỳ nghĩa vụ sắp đến hạn'}
+              </p>
+            </div>
+          </div>
+        </div>
+        )}
+
+        {/* Biểu đồ trực quan Tài chính & Chi phí */}
+        {isLoading && !overviewReport && !expenseStats ? (
+          <SkeletonChartGrid count={2} />
+        ) : (
+          <DashboardCharts
+            currentYear={currentYear}
+            totalRevenue={totalRevenue}
+            totalOverdueDebt={totalOverdueDebt}
+            expenseStats={expenseStats}
+            overviewReport={overviewReport}
+            onNavigate={onNavigate}
+          />
+        )}
+
+        {/* Nội dung 2 cột */}
+        <div className="dashboard-bottom-grid">
+          {/* Cột trái: Việc AI đề xuất cần phê duyệt */}
+          <div className="dashboard-bottom-main space-y-6">
+            <div className="bg-white rounded-lg border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="p-5 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Đề xuất chờ phê duyệt
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Chứng từ bất thường và bản nháp tự động chỉ được thực thi sau khi bạn xác nhận.
+                  </p>
+                </div>
+                <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded text-[11px] font-bold bg-[#e8f5ee] text-[#145a32] border border-[#d1ecdc] shrink-0">
+                  {pendingAiCount} chờ duyệt
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-100">
+                {isLoading && !hasRealHitlItems ? (
+                  <div className="p-4">
+                    <SkeletonCardList count={3} />
+                  </div>
+                ) : hasRealHitlItems ? (
+                  <>
+                    {needsReviewInvoices.slice(0, 3).map((inv) => (
+                      <div
+                        key={`inv-${inv.id}`}
+                        className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div
+                            className={`w-9 h-9 rounded-md flex items-center justify-center shrink-0 ${
+                              inv.duplicateStatus === 'DUPLICATE'
+                                ? 'bg-rose-50 text-rose-500'
+                                : 'bg-[#e8f5ee] text-[#197a42]'
+                            }`}
+                          >
+                            <FileText className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {inv.duplicateStatus === 'DUPLICATE' ? (
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded">
+                                  Khẩn cấp
+                                </span>
+                              ) : inv.buyerTaxStatus === 'MISMATCHED' ? (
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">
+                                  Sai MST
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-[#197a42] bg-[#e8f5ee] px-2 py-0.5 rounded">
+                                  Cần duyệt
+                                </span>
+                              )}
+                              <span className="text-xs font-bold text-slate-900">
+                                Hóa đơn #{inv.invoiceNumber}
+                              </span>
+                              <span className="text-xs text-slate-400">• {inv.supplierName}</span>
+                            </div>
+                            <div className="flex items-center gap-2 mt-1">
+                              <span className="text-xs font-semibold text-slate-700 whitespace-nowrap">
+                                {formatVND(inv.totalAmount)}
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                •{' '}
+                                {inv.duplicateStatus === 'DUPLICATE'
+                                  ? 'Phát hiện trùng số hóa đơn'
+                                  : inv.buyerTaxStatus === 'MISMATCHED'
+                                    ? 'Mã số thuế người mua không khớp'
+                                    : 'Cần đối soát điều khoản'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.('invoices')}
+                            className="px-3.5 py-1.5 bg-[#197a42] hover:bg-[#145a32] active:scale-95 text-white text-xs font-semibold rounded-md shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
+                          >
+                            Kiểm tra &amp; Duyệt
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {pendingApprovals.slice(0, 3).map((apr) => {
+                      const targetTab =
+                        apr.approvalType === 'DEBT_REMINDER'
+                          ? 'debt-reminders'
+                          : apr.approvalType === 'CONTRACT'
+                            ? 'contracts'
+                            : apr.approvalType === 'TAX_DECLARATION'
+                              ? 'tax-declarations'
+                              : 'invoices';
+                      const typeLabel =
+                        apr.approvalType === 'DEBT_REMINDER'
+                          ? 'Nhắc nợ'
+                          : apr.approvalType === 'CONTRACT'
+                            ? 'Hợp đồng'
+                            : 'Đề xuất';
+                      return (
+                        <div
+                          key={`apr-${apr.id}`}
+                          className="p-4 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="w-9 h-9 rounded-md bg-[#e8f5ee] text-[#197a42] flex items-center justify-center shrink-0">
+                              <Mail className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center whitespace-nowrap text-[10px] font-bold text-[#197a42] bg-[#e8f5ee] px-2 py-0.5 rounded">
+                                  {typeLabel}
+                                </span>
+                                <span className="text-xs font-bold text-slate-900">
+                                  {apr.title}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-500 mt-1 line-clamp-1">
+                                {apr.content || 'Bản nháp đang chờ bạn kiểm tra & phê duyệt'}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onNavigate?.(targetTab)}
+                              className="px-3.5 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md shadow-sm transition-all cursor-pointer"
+                            >
+                              {apr.approvalType === 'DEBT_REMINDER'
+                                ? 'Duyệt gửi email'
+                                : 'Xem & Duyệt'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </>
+                ) : (
+                  <div className="p-8 text-center">
+                    <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto mb-2" />
+                    <p className="text-xs font-semibold text-slate-700">
+                      Hiện không có hóa đơn bất thường hay yêu cầu phê duyệt nào đang chờ.
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Mọi hóa đơn mua vào và đề xuất công nợ đều đã được xử lý.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-500 text-[11px] flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#197a42]" />
+                  Đã đồng bộ {totalCustomersCount} khách hàng &amp; {totalContractsCount} hợp đồng
+                  hiện hành.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('copilot')}
+                  className="text-[#197a42] hover:text-[#145a32] font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                >
+                  Mở Trợ lý tra cứu <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Cột phải: Lịch nghĩa vụ pháp lý + Tuân thủ thuế OPC */}
+          <div className="dashboard-bottom-side space-y-6">
+            <div className="bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-slate-900">Lịch nghĩa vụ pháp lý sắp tới</h2>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.('tax-calendar')}
+                  className="text-xs font-semibold text-[#197a42] hover:text-[#145a32] cursor-pointer"
+                >
+                  Xem tất cả
+                </button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {isLoading && upcomingLegal.length === 0 ? (
+                  <SkeletonCardList count={3} />
+                ) : upcomingLegal.length > 0 ? (
+                  upcomingLegal.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => onNavigate?.('tax-calendar')}
+                      className="flex items-center justify-between gap-3 p-3 rounded-md bg-slate-50 border border-slate-100 cursor-pointer hover:bg-slate-100 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{item.obligation?.obligationName || item.periodName}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Hạn chót: {formatVnDate(item.dueDate)}
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center whitespace-nowrap text-[11px] font-bold px-2.5 py-1 rounded border shrink-0 ${
+                          item.computedStatus === 'OVERDUE'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-amber-50 text-amber-700 border-amber-200'
+                        }`}
+                      >
+                        {item.computedStatus === 'OVERDUE' ? 'Quá hạn' : 'Sắp tới'}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="p-5 rounded-md bg-slate-50 border border-dashed border-slate-200 text-center">
+                    <p className="text-xs font-medium text-slate-500">
+                      Chưa có kỳ nghĩa vụ pháp lý nào sắp đến hạn.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-lg border border-slate-200/80 p-4 shadow-sm flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-md bg-[#e8f5ee] text-[#197a42] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold text-slate-900">Tuân thủ thuế &amp; Pháp lý OPC</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Hóa đơn &amp; hợp đồng ký số chuẩn hóa theo quy định.
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                Đồng bộ CQT
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};

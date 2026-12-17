@@ -1,0 +1,60 @@
+/* src/components/common/Button/Button.css */
+
+.opc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.opc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.opc-btn--primary {
+  background-color: var(--brand-primary);
+  color: #ffffff;
+}
+
+.opc-btn--primary:hover:not(:disabled) {
+  background-color: var(--brand-primary-hover);
+}
+
+.opc-btn--secondary {
+  background-color: #ffffff;
+  color: #3f3f46;
+  border-color: #d4d4d8;
+}
+
+.opc-btn--secondary:hover:not(:disabled) {
+  background-color: #f4f4f5;
+  border-color: #a1a1aa;
+}
+
+.opc-btn--danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.opc-btn--danger:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.opc-btn--ghost {
+  background-color: transparent;
+  color: #52525b;
+}
+
+.opc-btn--ghost:hover:not(:disabled) {
+  background-color: #f4f4f5;
+  color: var(--text-primary);
+}
