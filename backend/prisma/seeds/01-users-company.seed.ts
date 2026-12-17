@@ -11,7 +11,7 @@ export async function seedUsersAndCompany(prisma: any) {
         username: 'admin',
         passwordHash,
         email: 'ketoan@minhsoftware.example',
-        fullName: 'Nguyễn Minh Tuấn',
+        fullName: 'Nguyễn Văn Minh',
         status: 'ACTIVE',
       },
     });
@@ -27,7 +27,7 @@ export async function seedUsersAndCompany(prisma: any) {
         address: 'Số 2 Võ Oanh, P. Thạnh Mỹ Tây, TP.HCM',
         email: 'ketoan@minhsoftware.example',
         phone: '02835122001',
-        representative: 'Nguyễn Minh Tuấn',
+        representative: 'Nguyễn Văn Minh',
       },
     });
     console.log(

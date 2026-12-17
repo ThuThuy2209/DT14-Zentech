@@ -15,7 +15,7 @@ export const DEFAULT_COMPANY_INFO: PrimaryCompanyInfo = {
   address: 'Số 2 Võ Oanh, P. Thạnh Mỹ Tây, TP.HCM',
   email: 'ketoan@minhsoftware.example',
   phone: '02835122001',
-  representative: 'Nguyễn Minh Tuấn',
+  representative: 'Nguyễn Văn Minh',
 };
 
 /**
