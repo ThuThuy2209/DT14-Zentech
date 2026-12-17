@@ -451,7 +451,9 @@ ${params.companyName}`;
     const endpoint = this.getAiAgentEndpoint(
       '/api/v1/ai/agent/draft-reminder-email',
     );
+    // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
     const controller = new AbortController();
+    //thời gian chờ ai trả lời
     const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
     try {
