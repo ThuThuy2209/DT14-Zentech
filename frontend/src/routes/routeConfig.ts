@@ -17,6 +17,7 @@ export const VALID_TABS = [
   'expenses',
   'tax-declarations',
   'documents',
+  'emails',
   // PHÁP LÝ
   'tax-calendar',
   'copilot',

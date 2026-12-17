@@ -7,6 +7,7 @@ import {
   getLegalObligationsReport,
   getOverviewReport,
   getReceivablesReport,
+  getWeeklySummaryReport,
 } from '../../services/reportService';
 import type { ReportsBundle, ReportsFilterState, ReportTabKey } from './reports.types';
 import { ReportsContent } from '../../components/web/reports/ReportsContent';
@@ -35,14 +36,43 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
   });
   const [data, setData] = useState<ReportsBundle>({
     overview: null,
+    weeklySummary: null,
     invoices: null,
     receivables: null,
     contracts: null,
     legal: null,
   });
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoadingWeeklySummary, setIsLoadingWeeklySummary] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadWeeklySummary = useCallback(
+    async (showFeedback = false) => {
+      setIsLoadingWeeklySummary(true);
+      try {
+        const res = await getWeeklySummaryReport({
+          fromDate: filters.fromDate || undefined,
+          toDate: filters.toDate || undefined,
+        });
+        if (res.success && res.data) {
+          setData((prev) => ({ ...prev, weeklySummary: res.data ?? null }));
+          if (showFeedback) {
+            void notifySuccess('Đã cập nhật bản tin tài chính AI.');
+          }
+        } else if (showFeedback) {
+          void notifyError(res.message || 'Không thể tải tóm tắt tài chính AI.');
+        }
+      } catch {
+        if (showFeedback) {
+          void notifyError('Lỗi kết nối máy chủ khi tải bản tin AI.');
+        }
+      } finally {
+        setIsLoadingWeeklySummary(false);
+      }
+    },
+    [filters.fromDate, filters.toDate]
+  );
 
   // Tải dữ liệu đúng nhóm báo cáo đang mở theo bộ lọc hiện tại
   const loadActiveReport = useCallback(
@@ -108,6 +138,12 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
   useEffect(() => {
     void loadActiveReport(false);
   }, [loadActiveReport]);
+
+  useEffect(() => {
+    if (activeTab === 'OVERVIEW') {
+      void loadWeeklySummary(false);
+    }
+  }, [activeTab, loadWeeklySummary]);
 
   const handleTabChange = (tab: ReportTabKey) => {
     setActiveTab(tab);
@@ -188,8 +224,10 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
       onChangeFilters={setFilters}
       onApplyPreset={handleApplyPreset}
       onRefresh={() => void loadActiveReport(true)}
+      onRefreshWeeklySummary={() => void loadWeeklySummary(true)}
       onExportExcel={() => void handleExportExcel()}
       isLoading={isLoading}
+      isLoadingWeeklySummary={isLoadingWeeklySummary}
       isExporting={isExporting}
       errorMessage={errorMessage}
       data={data}

@@ -249,6 +249,38 @@ export async function getLegalObligationsReport(
   );
 }
 
+export interface WeeklyFinancialSummaryResult {
+  source: 'AI_SERVICE' | 'LOCAL_FALLBACK';
+  period: string;
+  executiveSummary: string;
+  keyMetrics: {
+    totalRevenue: number;
+    totalExpense: number;
+    netCashflow: number;
+    profitMargin: string;
+    overdueCount: number;
+    overdueTotalAmount: number;
+    upcomingObligationsCount: number;
+  };
+  risksAndAlerts: string[];
+  actionRecommendations: string[];
+  disclaimer: string;
+  auditExplanation: string;
+  fallbackReason?: string;
+}
+
+export async function getWeeklySummaryReport(params?: {
+  fromDate?: string;
+  toDate?: string;
+}): Promise<ApiResponse<WeeklyFinancialSummaryResult>> {
+  return get<WeeklyFinancialSummaryResult>(
+    `/dashboard-reports/weekly-summary${buildReportQuery({
+      fromDate: params?.fromDate,
+      toDate: params?.toDate,
+    })}`
+  );
+}
+
 export async function exportReportExcel(
   reportType: ExportReportType,
   params?: ReportFilterParams
