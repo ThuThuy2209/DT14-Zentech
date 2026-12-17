@@ -11,6 +11,7 @@ import {
   addDaysToVnDate,
   getTodayVnDate,
 } from '../../common/utils/date-vn.util.js';
+import type { ReceivablesService } from '../receivables/receivables.service.js';
 import { AiAssistantService } from './ai-assistant.service.js';
 import { AiChatContextType } from './dto/chat-assistant.dto.js';
 
@@ -28,6 +29,7 @@ function createPrismaMock() {
     salesInvoice: {
       findMany: vi.fn().mockResolvedValue([
         {
+          id: 101,
           invoiceNumber: 'HD-202611-0001',
           invoiceDate: addDaysToVnDate(today, -40),
           dueDate: addDaysToVnDate(today, -30),
@@ -37,6 +39,9 @@ function createPrismaMock() {
           customer: { customerName: 'Công ty TNHH Thương mại Hoàng Gia' },
         },
       ]),
+    },
+    approvalRequest: {
+      findMany: vi.fn().mockResolvedValue([]),
     },
     purchaseInvoice: {
       aggregate: vi
@@ -80,6 +85,7 @@ describe('AiAssistantService (FR-102 -> FR-107, AC-42)', () => {
   let service: AiAssistantService;
   let prismaMock: ReturnType<typeof createPrismaMock>;
   let configMock: ConfigService<AppConfig>;
+  let receivablesMock: { createReminderDraft: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     prismaMock = createPrismaMock();
@@ -90,10 +96,14 @@ describe('AiAssistantService (FR-102 -> FR-107, AC-42)', () => {
           : undefined,
       ),
     } as unknown as ConfigService<AppConfig>;
+    receivablesMock = {
+      createReminderDraft: vi.fn().mockResolvedValue({ id: 777 }),
+    };
 
     service = new AiAssistantService(
       prismaMock as unknown as PrismaService,
       configMock,
+      receivablesMock as unknown as ReceivablesService,
     );
   });
 
@@ -200,5 +210,70 @@ describe('AiAssistantService (FR-102 -> FR-107, AC-42)', () => {
         ],
       },
     });
+  });
+
+  it('gửi debt_reminder_approvals vào business_context và tự gọi createReminderDraft khi AI đề xuất CREATE_DEBT_REMINDER_DRAFT mà chưa có PENDING', async () => {
+    prismaMock.approvalRequest.findMany.mockResolvedValueOnce([
+      { referenceId: 101, status: 'REJECTED' },
+    ]);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          reply:
+            'Em đã khởi tạo bản nháp email nhắc nợ cho hóa đơn HD-202611-0001 tại mục Công nợ & Nhắc nợ.',
+          interaction_type: 'DEBT_REMINDER_ADVISORY',
+          suggested_action: 'CREATE_DEBT_REMINDER_DRAFT',
+          target_invoice_no: '#HD-202611-0001',
+        },
+      }),
+    } as Response);
+
+    const result = await service.chat(
+      { message: 'Soạn giúp tôi email nhắc nợ hóa đơn HD-202611-0001' },
+      5,
+    );
+
+    const parsedBody = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
+    expect(parsedBody.business_context.debt_reminder_approvals).toEqual([
+      { invoice_no: 'HD-202611-0001', status: 'REJECTED' },
+    ]);
+    expect(receivablesMock.createReminderDraft).toHaveBeenCalledWith(
+      101,
+      { salesInvoiceId: 101 },
+      5,
+    );
+    expect(result.suggestedAction).toBe('CREATE_DEBT_REMINDER_DRAFT');
+    expect(result.targetInvoiceNo).toBe('#HD-202611-0001');
+    expect(result.createdDraftApprovalId).toBe(777);
+  });
+
+  it('không gọi lại createReminderDraft nếu hóa đơn đã có bản nháp DEBT_REMINDER đang ở trạng thái PENDING', async () => {
+    prismaMock.approvalRequest.findMany.mockResolvedValueOnce([
+      { referenceId: 101, status: 'PENDING' },
+    ]);
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          reply: 'Email nhắc nợ cho hóa đơn HD-202611-0001 đã được soạn sẵn.',
+          interaction_type: 'DEBT_REMINDER_ADVISORY',
+          suggested_action: 'CREATE_DEBT_REMINDER_DRAFT',
+          target_invoice_no: 'HD-202611-0001',
+        },
+      }),
+    } as Response);
+
+    const result = await service.chat(
+      { message: 'Tạo email nhắc nợ hóa đơn HD-202611-0001' },
+      5,
+    );
+
+    expect(receivablesMock.createReminderDraft).not.toHaveBeenCalled();
+    expect(result.createdDraftApprovalId).toBeUndefined();
   });
 });

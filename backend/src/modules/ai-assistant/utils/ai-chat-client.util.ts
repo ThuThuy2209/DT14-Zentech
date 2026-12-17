@@ -34,6 +34,10 @@ export interface AiBusinessContext {
     days_remaining: number;
     legal_basis: string | null;
   }[];
+  debt_reminder_approvals: {
+    invoice_no: string;
+    status: string;
+  }[];
 }
 
 export interface AiChatRequestPayload {
@@ -49,6 +53,8 @@ export interface AiChatClientResult {
   sourceReference: string;
   disclaimer: string;
   interactionType: string;
+  suggestedAction?: string | null;
+  targetInvoiceNo?: string | null;
   fallbackReason?: string;
 }
 
@@ -240,6 +246,16 @@ export async function fetchAiAssistantChat(
         data.interaction_type.trim()
           ? data.interaction_type.trim()
           : 'LEGAL_QA',
+      suggestedAction:
+        typeof data.suggested_action === 'string' &&
+        data.suggested_action.trim()
+          ? data.suggested_action.trim()
+          : null,
+      targetInvoiceNo:
+        typeof data.target_invoice_no === 'string' &&
+        data.target_invoice_no.trim()
+          ? data.target_invoice_no.trim()
+          : null,
     };
   } catch (error) {
     const reason =
