@@ -7,6 +7,7 @@ import type {
   LegalObligationsReportData,
   OverviewReportData,
   ReceivablesReportData,
+  WeeklyFinancialSummaryResult,
 } from '../../services/reportService';
 
 export type ReportTabKey = ExportReportType;
@@ -20,6 +21,7 @@ export interface ReportsFilterState {
 
 export interface ReportsBundle {
   overview: OverviewReportData | null;
+  weeklySummary: WeeklyFinancialSummaryResult | null;
   invoices: InvoicesReportData | null;
   receivables: ReceivablesReportData | null;
   contracts: ContractsReportData | null;

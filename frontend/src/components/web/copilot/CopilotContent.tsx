@@ -17,9 +17,12 @@ import {
   ThumbsUp,
   ThumbsDown,
   Check,
+  BookOpen,
+  Loader2,
 } from 'lucide-react';
 import { SkeletonCardList, UserAvatar } from '../../common';
 import type {
+  AiChatContextType,
   AiCopilotSettings,
   CopilotLiveSnapshot,
   CopilotMessage,
@@ -30,10 +33,21 @@ import { formatVND } from '../../../utils/format';
 import { CopilotModals } from './CopilotModals';
 import './CopilotContent.css';
 
+const CONTEXT_OPTIONS: { value: AiChatContextType; label: string }[] = [
+  { value: 'GENERAL', label: 'Tổng quát' },
+  { value: 'LEGAL_TAX', label: 'Pháp lý & Thuế' },
+  { value: 'ACCOUNTING', label: 'Kế toán TT133' },
+  { value: 'DEBT', label: 'Công nợ' },
+  { value: 'INVOICE', label: 'Hóa đơn' },
+];
+
 interface CopilotContentProps {
   onNavigate?: (tab: string) => void;
   snapshot: CopilotLiveSnapshot;
   isLoadingSnapshot: boolean;
+  isSendingMessage: boolean;
+  contextType: AiChatContextType;
+  onChangeContextType: (val: AiChatContextType) => void;
   sessionLabel: string;
   messages: CopilotMessage[];
   inputValue: string;
@@ -79,6 +93,9 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
   onNavigate,
   snapshot,
   isLoadingSnapshot,
+  isSendingMessage,
+  contextType,
+  onChangeContextType,
   sessionLabel,
   messages,
   inputValue,
@@ -364,7 +381,35 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 )}
 
                 {(!msg.type || msg.type === 'text') && (
-                  <div className="cp-text-bubble">{msg.text}</div>
+                  <div className="cp-text-bubble">
+                    <div className="cp-text-content">{msg.text}</div>
+                    {(msg.source || msg.sourceReference || msg.disclaimer) && (
+                      <div className="cp-ai-citations">
+                        <div className="cp-ai-citation-badges">
+                          {msg.source && (
+                            <span
+                              className={`cp-source-tag ${
+                                msg.source === 'AI_SERVICE'
+                                  ? 'cp-source-tag--ai'
+                                  : 'cp-source-tag--fallback'
+                              }`}
+                            >
+                              {msg.source === 'AI_SERVICE' ? 'AI Gemini' : 'Phân tích dự phòng'}
+                            </span>
+                          )}
+                          {msg.sourceReference && (
+                            <span className="cp-ref-tag">
+                              <BookOpen className="w-3 h-3" />
+                              <span>{msg.sourceReference}</span>
+                            </span>
+                          )}
+                        </div>
+                        {msg.disclaimer && (
+                          <div className="cp-ai-disclaimer">{msg.disclaimer}</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <div className="cp-ai-feedback-row">
@@ -388,10 +433,40 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
             </div>
           );
         })}
+        {isSendingMessage && (
+          <div className="cp-ai-row">
+            <div className="cp-ai-avatar">
+              <Sparkles className="w-4 h-4 animate-pulse" />
+            </div>
+            <div className="cp-ai-col">
+              <div className="cp-text-bubble cp-typing-bubble">
+                <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+                <span>Trợ lý OPC đang tra cứu sổ sách và tổng hợp câu trả lời...</span>
+              </div>
+            </div>
+          </div>
+        )}
         <div ref={chatBottomRef} />
       </div>
 
       <div className="cp-composer">
+        <div className="cp-context-bar">
+          <span className="cp-prompts-label">Chủ đề:</span>
+          {CONTEXT_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onChangeContextType(opt.value)}
+              disabled={isSendingMessage}
+              className={`cp-context-chip ${
+                contextType === opt.value ? 'cp-context-chip--active' : ''
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
         <div className="cp-prompts-bar">
           <span className="cp-prompts-label">Gợi ý nhanh:</span>
           {quickPrompts.map((p, idx) => (
@@ -399,6 +474,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
               key={idx}
               type="button"
               onClick={() => onSendMessage(p.label)}
+              disabled={isSendingMessage}
               className="cp-prompt-chip"
             >
               <span>{p.label}</span>
@@ -419,15 +495,21 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
             }}
             placeholder="Hỏi trợ lý về thuế, hóa đơn, dòng tiền, công nợ..."
             className="cp-text-input"
+            disabled={isSendingMessage}
           />
 
           <button
             type="button"
             onClick={() => onSendMessage()}
             className="cp-send-btn"
-            disabled={!inputValue.trim()}
+            disabled={!inputValue.trim() || isSendingMessage}
+            title={isSendingMessage ? 'Đang xử lý...' : 'Gửi câu hỏi'}
           >
-            <Sparkles className="w-4 h-4" />
+            {isSendingMessage ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4" />
+            )}
           </button>
         </div>
 

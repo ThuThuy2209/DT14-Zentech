@@ -1,5 +1,14 @@
 // src/pages/copilot/CopilotPage.tsx
 import React, { useState, useRef, useEffect } from 'react';
+import {
+  chatWithAiAssistant,
+  clearAiChatHistory,
+  deleteAiInteraction,
+  getAiInteractions,
+  type AiChatContextType,
+  type AiInteractionItem,
+  type ChatHistoryItem,
+} from '../../services/aiAssistantService';
 import { getCompany } from '../../services/authService';
 import { getContracts } from '../../services/contractService';
 import { getBankAccounts, getExpenseStatistics } from '../../services/financeService';
@@ -8,7 +17,7 @@ import { getReceivables, getReceivableSummary } from '../../services/receivableS
 import { previewTaxDeclaration } from '../../services/taxService';
 import { getQuarter } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
-import { confirmAction, notifySuccess } from '../../utils/notify';
+import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
   AiCopilotSettings,
   CopilotLiveSnapshot,
@@ -92,6 +101,82 @@ const QUICK_PROMPTS = [
   { label: 'Tổng hợp chi phí trong năm' },
 ];
 
+const INTERACTION_META_MAP: Record<string, { label: string; badgeColor: string }> = {
+  LEGAL_TAX: {
+    label: 'Pháp lý & Thuế',
+    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+  ACCOUNTING: {
+    label: 'Kế toán TT133',
+    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  DEBT: {
+    label: 'Công nợ',
+    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+  INVOICE: {
+    label: 'Hóa đơn',
+    badgeColor: 'bg-sky-50 text-sky-700 border-sky-200',
+  },
+  GENERAL: {
+    label: 'Tổng quát',
+    badgeColor: 'bg-slate-100 text-slate-700 border-slate-200',
+  },
+};
+
+function formatTimeShort(isoOrDate: string | Date): string {
+  const date = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(date.getTime())) {
+    return new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  }
+  return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function mapInteractionToHistorySession(item: AiInteractionItem): HistorySession {
+  const meta = INTERACTION_META_MAP[item.interactionType] ?? INTERACTION_META_MAP.GENERAL;
+  const timeStr = formatTimeShort(item.createdAt);
+  const dateObj = new Date(item.createdAt);
+  const dateLabel = Number.isNaN(dateObj.getTime())
+    ? 'Vừa xong'
+    : dateObj.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+  const compactOutput = item.outputContent.replace(/\s+/g, ' ').trim();
+
+  return {
+    id: String(item.id),
+    title:
+      item.inputContent.length > 72
+        ? `${item.inputContent.slice(0, 72)}...`
+        : item.inputContent,
+    date: dateLabel,
+    category: meta.label,
+    badgeColor: meta.badgeColor,
+    messageCount: 2,
+    preview:
+      compactOutput.length > 96 ? `${compactOutput.slice(0, 96)}...` : compactOutput,
+    messages: [
+      {
+        id: `hist-u-${item.id}`,
+        sender: 'user',
+        time: timeStr,
+        text: item.inputContent,
+      },
+      {
+        id: `hist-a-${item.id}`,
+        sender: 'ai',
+        time: timeStr,
+        text: item.outputContent,
+        sourceReference: item.sourceReference,
+        interactionType: item.interactionType,
+      },
+    ],
+  };
+}
+
 export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
   const [inputValue, setInputValue] = useState('');
   const [showEmailModal, setShowEmailModal] = useState(false);
@@ -104,12 +189,25 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
   const [activeSettingsTab, setActiveSettingsTab] = useState<CopilotSettingsTab>('sources');
 
   const [aiSettings, setAiSettings] = useState<AiCopilotSettings>(DEFAULT_AI_SETTINGS);
+  const [contextType, setContextType] = useState<AiChatContextType>('GENERAL');
+  const [isSendingMessage, setIsSendingMessage] = useState<boolean>(false);
   const [messages, setMessages] = useState<CopilotMessage[]>(DEFAULT_MESSAGES);
   const [chatHistory, setChatHistory] = useState<HistorySession[]>(INITIAL_HISTORY);
   const [snapshot, setSnapshot] = useState<CopilotLiveSnapshot>(EMPTY_SNAPSHOT);
   const [isLoadingSnapshot, setIsLoadingSnapshot] = useState<boolean>(true);
 
+  const loadInteractions = async () => {
+    const res = await getAiInteractions({ page: 1, limit: 50 });
+    if (res.success && res.data?.items) {
+      const dbSessions = res.data.items
+        .filter((item) => item.interactionType !== 'WEEKLY_SUMMARY')
+        .map(mapInteractionToHistorySession);
+      setChatHistory([...dbSessions, ...INITIAL_HISTORY]);
+    }
+  };
+
   useEffect(() => {
+    void loadInteractions();
     setIsLoadingSnapshot(true);
     void Promise.allSettled([
       getCompany(),
@@ -189,70 +287,88 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const handleSendMessage = (textToSend?: string) => {
-    const text = textToSend || inputValue.trim();
-    if (!text) return;
+  const handleSendMessage = async (textToSend?: string) => {
+    const text = (textToSend ?? inputValue).trim();
+    if (!text || isSendingMessage) return;
 
-    const currentTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    if (text.length < 2) {
+      void notifyError('Vui lòng nhập câu hỏi tối thiểu 2 ký tự.');
+      return;
+    }
+
+    const currentTime = formatTimeShort(new Date());
     const userMessage: CopilotMessage = {
-      id: Date.now().toString(),
+      id: `user-${Date.now()}`,
       sender: 'user',
       time: currentTime,
       text,
     };
 
+    const historyPayload: ChatHistoryItem[] = messages
+      .filter((m) => m.text && m.text.trim().length > 0 && (!m.type || m.type === 'text'))
+      .slice(-18)
+      .map((m) => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        content: m.text!.trim(),
+      }));
+
     setMessages((prev) => [...prev, userMessage]);
     if (!textToSend) setInputValue('');
+    setIsSendingMessage(true);
 
-    setTimeout(() => {
-      let aiResponse: CopilotMessage;
-      const lower = text.toLowerCase();
-      const replyTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    try {
+      const res = await chatWithAiAssistant({
+        message: text,
+        history: historyPayload,
+        contextType,
+      });
 
-      if (lower.includes('dòng tiền') || lower.includes('chi phí')) {
-        aiResponse = {
-          id: (Date.now() + 1).toString(),
+      if (res.success && res.data) {
+        const replyTime = formatTimeShort(res.data.createdAt);
+        const aiResponse: CopilotMessage = {
+          id: `ai-${res.data.interactionId || Date.now()}`,
           sender: 'ai',
           time: replyTime,
-          text: `Dạ ${snapshot.representativeName}, số dư ngân hàng khả dụng hiện tại của ${snapshot.companyName} là ${formatVND(snapshot.totalBankBalance)}. Tổng chi phí ghi nhận trong năm là ${formatVND(snapshot.totalExpenses)} và tổng doanh thu hợp đồng đạt ${formatVND(snapshot.totalRevenue)}.`,
+          text: res.data.reply,
+          source: res.data.source,
+          sourceReference: res.data.sourceReference,
+          disclaimer: res.data.disclaimer,
+          interactionType: res.data.interactionType,
         };
-      } else if (lower.includes('mã cqt') || lower.includes('hóa đơn')) {
-        aiResponse = {
-          id: (Date.now() + 1).toString(),
-          sender: 'ai',
-          time: replyTime,
-          text:
-            snapshot.needsReviewInvoicesCount > 0
-              ? `Hệ thống ghi nhận ${snapshot.needsReviewInvoicesCount} hóa đơn mua vào đang cần kiểm tra/duyệt (trùng số hoặc lệch MST). Anh có thể mở mục Hóa đơn & Chứng từ để xử lý ngay.`
-              : 'Tất cả hóa đơn đầu vào hiện đã hợp lệ và không có chứng từ chờ duyệt.',
-        };
-      } else if (lower.includes('công nợ') || lower.includes('đối tác')) {
-        aiResponse = {
-          id: (Date.now() + 1).toString(),
-          sender: 'ai',
-          time: replyTime,
-          text:
-            snapshot.overdueCount > 0
-              ? `Hiện có ${snapshot.overdueCount} khoản công nợ quá hạn với tổng giá trị ${formatVND(snapshot.totalOverdueDebt)}. Anh có thể duyệt gửi email nhắc nợ trong mục Công nợ & Nhắc nợ.`
-              : 'Hiện không có khoản công nợ quá hạn nào cần xử lý.',
-        };
-      } else if (lower.includes('thuế') || lower.includes('gtgt')) {
-        aiResponse = {
-          id: (Date.now() + 1).toString(),
-          sender: 'ai',
-          time: replyTime,
-          text: `Kỳ ${snapshot.taxPeriodName}: Doanh thu bán ra ${formatVND(snapshot.taxableRevenue)}, thuế GTGT đầu ra ${formatVND(snapshot.outputVat)}, thuế GTGT đầu vào khấu trừ ${formatVND(snapshot.inputVat)}. Số thuế GTGT phải nộp tạm tính: ${formatVND(snapshot.vatPayable)} (chuyển kỳ sau: ${formatVND(snapshot.vatCarriedForward)}).`,
-        };
+        setMessages((prev) => [...prev, aiResponse]);
+
+        if (res.data.interactionId) {
+          const newSession = mapInteractionToHistorySession({
+            id: res.data.interactionId,
+            userId: 0,
+            interactionType: res.data.interactionType || contextType,
+            inputContent: text,
+            outputContent: res.data.reply,
+            sourceReference: res.data.sourceReference,
+            status: 'COMPLETED',
+            createdAt: res.data.createdAt || new Date().toISOString(),
+          });
+          setChatHistory((prev) => [
+            newSession,
+            ...prev.filter((s) => s.id !== newSession.id),
+          ]);
+        }
       } else {
-        aiResponse = {
-          id: (Date.now() + 1).toString(),
-          sender: 'ai',
-          time: replyTime,
-          text: `Đã ghi nhận yêu cầu: "${text}". Dữ liệu thực tế của ${snapshot.companyName} (${snapshot.totalContractsCount} hợp đồng, số dư ${formatVND(snapshot.totalBankBalance)}) đã được tổng hợp theo Thông tư 133.`,
-        };
+        const errMsg = res.message || 'Không thể kết nối Trợ lý AI lúc này.';
+        void notifyError(errMsg);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `ai-err-${Date.now()}`,
+            sender: 'ai',
+            time: formatTimeShort(new Date()),
+            text: `Xin lỗi, hệ thống chưa xử lý được câu hỏi này (${errMsg}). Vui lòng thử lại sau.`,
+          },
+        ]);
       }
-      setMessages((prev) => [...prev, aiResponse]);
-    }, 450);
+    } finally {
+      setIsSendingMessage(false);
+    }
   };
 
   const handleCopyMessage = (text?: string) => {
@@ -300,11 +416,21 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     e.stopPropagation();
     const ok = await confirmAction({
       title: 'Xóa phiên hội thoại này?',
-      text: 'Phiên hội thoại sẽ bị xóa khỏi danh sách lịch sử hiện tại.',
+      text: 'Phiên hội thoại sẽ bị xóa khỏi danh sách lịch sử đã lưu.',
       confirmText: 'Xóa phiên',
       isDanger: true,
     });
     if (!ok) return;
+
+    const numericId = Number(id);
+    if (id !== 'h1' && Number.isFinite(numericId)) {
+      const res = await deleteAiInteraction(numericId);
+      if (!res.success) {
+        void notifyError(res.message || 'Không thể xóa phiên hội thoại này.');
+        return;
+      }
+    }
+
     setChatHistory((prev) => prev.filter((item) => item.id !== id));
     void notifySuccess('Đã xóa phiên hội thoại!');
   };
@@ -325,11 +451,14 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       onNavigate={onNavigate}
       snapshot={snapshot}
       isLoadingSnapshot={isLoadingSnapshot}
+      isSendingMessage={isSendingMessage}
+      contextType={contextType}
+      onChangeContextType={setContextType}
       sessionLabel={`Hôm nay • Phiên làm việc ${CURRENT_PERIOD_LABEL}`}
       messages={messages}
       inputValue={inputValue}
       onChangeInputValue={setInputValue}
-      onSendMessage={handleSendMessage}
+      onSendMessage={(text) => void handleSendMessage(text)}
       onCopyMessage={handleCopyMessage}
       onClearChat={() => void handleClearChat()}
       chatBottomRef={chatBottomRef}
@@ -359,14 +488,18 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         onClearAllHistory: async () => {
           const ok = await confirmAction({
             title: 'Xóa toàn bộ lịch sử?',
-            text: 'Bạn có chắc muốn xóa toàn bộ lịch sử câu hỏi đã lưu?',
+            text: 'Bạn có chắc muốn xóa toàn bộ lịch sử câu hỏi đã lưu trên hệ thống?',
             confirmText: 'Xóa tất cả',
             isDanger: true,
           });
-          if (ok) {
-            setChatHistory([]);
-            void notifySuccess('Đã xóa toàn bộ lịch sử câu hỏi!');
+          if (!ok) return;
+          const res = await clearAiChatHistory();
+          if (!res.success) {
+            void notifyError(res.message || 'Không thể xóa toàn bộ lịch sử.');
+            return;
           }
+          setChatHistory(INITIAL_HISTORY);
+          void notifySuccess('Đã xóa toàn bộ lịch sử câu hỏi!');
         },
         showSettingsModal,
         onCloseSettingsModal: () => setShowSettingsModal(false),

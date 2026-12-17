@@ -27,6 +27,7 @@ import {
   SkeletonTableRows,
 } from '../../common';
 import { ReportsCharts } from './ReportsCharts';
+import { WeeklyAiSummaryCard } from './WeeklyAiSummaryCard';
 import './ReportsContent.css';
 
 interface ReportsContentProps {
@@ -36,8 +37,10 @@ interface ReportsContentProps {
   onChangeFilters: (next: ReportsFilterState) => void;
   onApplyPreset: (preset: 'month' | 'quarter' | 'year' | 'all') => void;
   onRefresh: () => void;
+  onRefreshWeeklySummary: () => void;
   onExportExcel: () => void;
   isLoading: boolean;
+  isLoadingWeeklySummary: boolean;
   isExporting: boolean;
   errorMessage: string | null;
   data: ReportsBundle;
@@ -89,8 +92,10 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
   onChangeFilters,
   onApplyPreset,
   onRefresh,
+  onRefreshWeeklySummary,
   onExportExcel,
   isLoading,
+  isLoadingWeeklySummary,
   isExporting,
   errorMessage,
   data,
@@ -314,6 +319,12 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             </div>
           </div>
           )}
+
+          <WeeklyAiSummaryCard
+            summary={data.weeklySummary}
+            isLoading={isLoadingWeeklySummary}
+            onRefresh={onRefreshWeeklySummary}
+          />
 
           <ReportsCharts activeTab="OVERVIEW" data={data} isLoading={isLoading} />
 

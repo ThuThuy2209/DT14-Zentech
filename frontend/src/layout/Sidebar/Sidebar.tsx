@@ -18,6 +18,7 @@ import {
   Settings,
   History,
   FolderOpen,
+  Mail,
   CheckSquare,
   ChevronDown,
   ChevronRight,
@@ -89,6 +90,7 @@ const MENU_GROUPS: MenuGroupConfig[] = [
       { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
       { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
       { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
+      { id: 'emails', label: 'Hộp thư Email', icon: Mail },
     ],
   },
   {
