@@ -15,7 +15,6 @@ import { UpdateObligationPeriodDto } from './dto/update-obligation-period.dto.js
 import { Prisma } from '../../generated/prisma/client.js';
 import {
   assertValidDateRange,
-  diffVnDaysFromToday,
   getTodayVnDate,
   getVnYear,
   toVnDate,
@@ -25,6 +24,7 @@ import {
   LegalPeriodStatus,
   RecordStatus,
 } from '../../common/constants/status.constant.js';
+import { evaluateLegalPeriodStatus } from './utils/legal-period-status.util.js';
 
 // 1. Định nghĩa kiểu dữ liệu trả về của một kỳ kèm các quan hệ (để dễ đọc & tái sử dụng)
 export type LegalObligationPeriodItem = Prisma.LegalObligationPeriodGetPayload<{
@@ -61,32 +61,10 @@ export class LegalsService {
     period: T,
     applicability?: string | null,
   ): T & { daysRemaining: number; computedStatus: string } {
-    // So sánh ngày dueDate với ngày hiện tại theo múi giờ Việt Nam (GMT+7)
-    const daysRemaining = diffVnDaysFromToday(period.dueDate);
-
-    if (
-      period.status === LegalPeriodStatus.COMPLETED ||
-      period.status === LegalPeriodStatus.NOT_APPLICABLE
-    ) {
-      return { ...period, daysRemaining, computedStatus: period.status };
-    }
-
-    let computedStatus: string;
-    if (applicability === LegalApplicability.NOT_APPLICABLE) {
-      computedStatus = LegalPeriodStatus.NOT_APPLICABLE;
-    } else if (applicability === LegalApplicability.NEEDS_VERIFICATION) {
-      // Nghĩa vụ chưa xác minh: không coi hạn là hạn chính thức để tránh báo quá hạn/sắp hạn sai
-      computedStatus = LegalApplicability.NEEDS_VERIFICATION;
-    } else if (daysRemaining < 0) {
-      computedStatus = 'OVERDUE';
-    } else if (daysRemaining <= 7) {
-      computedStatus = 'UPCOMING';
-    } else if (period.status === LegalPeriodStatus.IN_PROGRESS) {
-      computedStatus = LegalPeriodStatus.IN_PROGRESS;
-    } else {
-      computedStatus = LegalPeriodStatus.PENDING;
-    }
-
+    const { daysRemaining, computedStatus } = evaluateLegalPeriodStatus(
+      period,
+      applicability,
+    );
     return {
       ...period,
       daysRemaining,

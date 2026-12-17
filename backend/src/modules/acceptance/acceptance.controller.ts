@@ -105,16 +105,32 @@ export class AcceptanceController {
   @ApiOperation({
     summary: 'Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu',
   })
-  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
-        file: { type: 'string', format: 'binary' },
-        documentId: { type: 'number' },
-        documentName: { type: 'string' },
-        filePath: { type: 'string' },
-        fileType: { type: 'string' },
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Tệp minh chứng tải lên trực tiếp (tùy chọn nếu truyền documentId)',
+        },
+        documentId: {
+          type: 'integer',
+          description: 'ID tài liệu đã có sẵn trong kho Documents (tùy chọn)',
+        },
+        documentName: {
+          type: 'string',
+          description: 'Tên hiển thị tài liệu (tùy chọn)',
+        },
+        filePath: {
+          type: 'string',
+          description: 'Đường dẫn tệp minh chứng ngoài (tùy chọn)',
+        },
+        fileType: {
+          type: 'string',
+          description: 'Loại tệp (VD: PDF, PNG, JPG - tùy chọn)',
+        },
       },
     },
   })

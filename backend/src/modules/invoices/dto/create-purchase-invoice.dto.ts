@@ -11,6 +11,11 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import {
+  REGEX_ASCII_CODE,
+  REGEX_ORG_NAME,
+  REGEX_TAX_CODE,
+} from '../../../common/constants/regex.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -27,7 +32,7 @@ export class CreatePurchaseInvoiceDto {
   @IsString({ message: 'Tên nhà cung cấp phải là chuỗi' })
   @MinLength(3, { message: 'Tên nhà cung cấp phải có ít nhất 3 ký tự' })
   @MaxLength(200, { message: 'Tên nhà cung cấp tối đa 200 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/]+$/u, {
+  @Matches(REGEX_ORG_NAME, {
     message:
       'Tên nhà cung cấp không hợp lệ (phải có chữ cái, không chứa dấu phẩy hoặc ký tự đặc biệt lạ)',
   })
@@ -38,7 +43,7 @@ export class CreatePurchaseInvoiceDto {
   @IsString({ message: 'Số hóa đơn phải là chuỗi' })
   @MinLength(2, { message: 'Số hóa đơn phải có ít nhất 2 ký tự' })
   @MaxLength(100, { message: 'Số hóa đơn tối đa 100 ký tự' })
-  @Matches(/^[A-Za-z0-9\-_/]+$/, {
+  @Matches(REGEX_ASCII_CODE, {
     message:
       'Số hóa đơn chỉ được chứa chữ cái không dấu, chữ số và các ký tự -, _, /',
   })
@@ -47,7 +52,7 @@ export class CreatePurchaseInvoiceDto {
   @Transform(trimOptionalString)
   @IsOptional()
   @IsString({ message: 'Mã số thuế người bán phải là chuỗi' })
-  @Matches(/^\d{10}(-\d{3})?$/, {
+  @Matches(REGEX_TAX_CODE, {
     message:
       'Mã số thuế người bán không hợp lệ (phải gồm 10 chữ số hoặc 13 chữ số dạng 0123456789-001)',
   })
@@ -56,7 +61,7 @@ export class CreatePurchaseInvoiceDto {
   @Transform(trimOptionalString)
   @IsOptional()
   @IsString({ message: 'Mã số thuế người mua phải là chuỗi' })
-  @Matches(/^\d{10}(-\d{3})?$/, {
+  @Matches(REGEX_TAX_CODE, {
     message:
       'Mã số thuế người mua không hợp lệ (phải gồm 10 chữ số hoặc 13 chữ số dạng 0123456789-001)',
   })

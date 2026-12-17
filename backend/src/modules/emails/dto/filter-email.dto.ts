@@ -15,6 +15,7 @@ import {
   EmailCategory,
   EmailSyncStatus,
 } from '../../../common/constants/status.constant.js';
+import { REGEX_ISO_DATE } from '../../../common/constants/regex.constant.js';
 
 export class SyncEmailDto {
   @ApiPropertyOptional({
@@ -45,7 +46,7 @@ export class SyncEmailDto {
     { strict: true },
     { message: 'sinceDate phải đúng định dạng YYYY-MM-DD' },
   )
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'sinceDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   sinceDate?: string;
@@ -107,7 +108,7 @@ export class FilterEmailMessageDto {
     { strict: true },
     { message: 'fromDate phải đúng định dạng YYYY-MM-DD' },
   )
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'fromDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   fromDate?: string;
@@ -121,7 +122,7 @@ export class FilterEmailMessageDto {
     { strict: true },
     { message: 'toDate phải đúng định dạng YYYY-MM-DD' },
   )
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'toDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   toDate?: string;

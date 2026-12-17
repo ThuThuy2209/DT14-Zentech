@@ -9,6 +9,7 @@ import { UpdateExpenseDto } from './dto/update-expense.dto.js';
 import { FilterExpenseDto } from './dto/filter-expense.dto.js';
 import {
   assertValidDateRange,
+  getVnDateOnlyRange,
   getVnYear,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
@@ -81,13 +82,7 @@ export class ExpensesService {
       query.limit && Number(query.limit) > 0 ? Number(query.limit) : 10;
     const skip = (page - 1) * limit;
 
-    assertValidDateRange(
-      query.fromDate,
-      query.toDate,
-      'Từ ngày (fromDate)',
-      'Đến ngày (toDate)',
-    );
-
+    const expenseDateRange = getVnDateOnlyRange(query.fromDate, query.toDate);
     const where: any = {};
 
     if (query.category) {
@@ -98,15 +93,9 @@ export class ExpensesService {
       where.status = query.status;
     }
 
-    // Lọc theo khoảng ngày phát sinh chi phí
-    if (query.fromDate || query.toDate) {
-      where.expenseDate = {};
-      if (query.fromDate) {
-        where.expenseDate.gte = toVnDate(query.fromDate);
-      }
-      if (query.toDate) {
-        where.expenseDate.lte = toVnDate(query.toDate);
-      }
+    // Lọc theo khoảng ngày phát sinh chi phí (@db.Date)
+    if (expenseDateRange) {
+      where.expenseDate = expenseDateRange;
     }
 
     // Tìm kiếm tự do theo mô tả hoặc danh mục

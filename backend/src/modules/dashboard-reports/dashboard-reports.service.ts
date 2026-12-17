@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -13,20 +14,30 @@ import {
   SalesInvoiceStatus,
 } from '../../common/constants/status.constant.js';
 import {
+  addDaysToVnDate,
   assertValidDateRange,
   diffVnDays,
-  diffVnDaysFromToday,
   formatVnDate,
   getTodayVnDate,
+  getVnDateOnlyRange,
   getVnDayRange,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
 import {
+  evaluateLegalPeriodStatus,
+  LEGAL_REPORT_STATUSES,
+} from '../legals/utils/legal-period-status.util.js';
+import {
   FilterReportDto,
   InvoiceReportScope,
 } from './dto/filter-report.dto.js';
 import { ExportReportDto, ExportReportType } from './dto/export-report.dto.js';
+import { WeeklySummaryDto } from './dto/weekly-summary.dto.js';
+import {
+  fetchWeeklyAiSummary,
+  type WeeklySummaryRequestPayload,
+} from './utils/weekly-ai-summary.util.js';
 import {
   buildWorkbookBuffer,
   type ReportSheetInput,
@@ -50,37 +61,19 @@ const RECEIVABLE_AGING_STATUSES = [
   'PAID',
 ] as const;
 
-const LEGAL_REPORT_STATUSES = [
-  'OVERDUE',
-  'UPCOMING',
-  LegalPeriodStatus.PENDING,
-  LegalPeriodStatus.IN_PROGRESS,
-  LegalPeriodStatus.COMPLETED,
-  LegalApplicability.NEEDS_VERIFICATION,
-  LegalPeriodStatus.NOT_APPLICABLE,
-] as const;
-
 @Injectable()
 export class DashboardReportsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
 
-  // chuyển giờ dạng utc theo mốc giờ vn
-  // trả trong khoảng ngày được lọc
+  // chuyển giờ dạng utc theo mốc giờ vn cho cột @db.Date
   private buildDateOnlyRange(
     fromDate?: string,
     toDate?: string,
   ): { gte?: Date; lte?: Date } | undefined {
-    if (!fromDate && !toDate) return undefined;
-    assertValidDateRange(
-      fromDate,
-      toDate,
-      'Từ ngày (fromDate)',
-      'Đến ngày (toDate)',
-    );
-    const range: { gte?: Date; lte?: Date } = {};
-    if (fromDate) range.gte = toVnDate(fromDate);
-    if (toDate) range.lte = toVnDate(toDate);
-    return range;
+    return getVnDateOnlyRange(fromDate, toDate);
   }
 
   // tính toán kỳ báo cáo đang xem theo giờ vn
@@ -126,47 +119,13 @@ export class DashboardReportsService {
     return { outstanding, overdueDays, agingStatus };
   }
 
-  // nhận kì nghĩa vụ pháp lý -> tính trạng thái pháp lý
-  // trả về -> ngày còn lại kỳ pháp lý, trạng thái danh mục pháp lý
+  // nhận kì nghĩa vụ pháp lý -> tính trạng thái pháp lý (dùng chung với LegalsService)
   private computeLegalPeriodStatus(period: {
     dueDate: Date;
     status: string;
     obligation?: { applicability: string | null } | null;
   }) {
-    const daysRemaining = diffVnDaysFromToday(period.dueDate);
-    const applicability = period.obligation?.applicability;
-
-    if (
-      period.status === LegalPeriodStatus.COMPLETED ||
-      period.status === LegalPeriodStatus.NOT_APPLICABLE
-    ) {
-      return { daysRemaining, computedStatus: period.status };
-    }
-
-    if (applicability === LegalApplicability.NOT_APPLICABLE) {
-      return {
-        daysRemaining,
-        computedStatus: LegalPeriodStatus.NOT_APPLICABLE,
-      };
-    }
-
-    if (applicability === LegalApplicability.NEEDS_VERIFICATION) {
-      return {
-        daysRemaining,
-        computedStatus: LegalApplicability.NEEDS_VERIFICATION,
-      };
-    }
-
-    if (daysRemaining < 0) {
-      return { daysRemaining, computedStatus: 'OVERDUE' };
-    }
-    if (daysRemaining <= 7) {
-      return { daysRemaining, computedStatus: 'UPCOMING' };
-    }
-    if (period.status === LegalPeriodStatus.IN_PROGRESS) {
-      return { daysRemaining, computedStatus: LegalPeriodStatus.IN_PROGRESS };
-    }
-    return { daysRemaining, computedStatus: LegalPeriodStatus.PENDING };
+    return evaluateLegalPeriodStatus(period, period.obligation?.applicability);
   }
 
   /**
@@ -873,5 +832,98 @@ export class DashboardReportsService {
     });
 
     return { buffer, filename };
+  }
+
+  private resolveWeeklyDateRange(fromDate?: string, toDate?: string) {
+    const todayStr = formatVnDate(getTodayVnDate(), 'iso');
+    if (fromDate && toDate) {
+      assertValidDateRange(
+        fromDate,
+        toDate,
+        'Từ ngày (fromDate)',
+        'Đến ngày (toDate)',
+      );
+      return { from: fromDate, to: toDate };
+    }
+    if (fromDate) {
+      return {
+        from: fromDate,
+        to: formatVnDate(addDaysToVnDate(fromDate, 6), 'iso'),
+      };
+    }
+    const to = toDate ?? todayStr;
+    return {
+      from: formatVnDate(addDaysToVnDate(to, -6), 'iso'),
+      to,
+    };
+  }
+
+  /**
+   * Tổng hợp tình hình tài chính tuần từ DB và gọi AI Service phân tích
+   * Tự động fallback sang bản tóm tắt nội bộ nếu ai_service chưa bật hoặc timeout.
+   */
+  async getWeeklySummary(query: WeeklySummaryDto = {}, userId?: number) {
+    const { from, to } = this.resolveWeeklyDateRange(
+      query.fromDate,
+      query.toDate,
+    );
+    const periodLabel = `Tuần (${formatVnDate(from, 'vn')} - ${formatVnDate(to, 'vn')})`;
+
+    // nhận kq tổng, công nợ quá hạn, nghĩa vụ pháp lý
+    const [overview, overdueReport, legalReport] = await Promise.all([
+      this.getOverview({ fromDate: from, toDate: to }, userId),
+      this.getReceivablesReport({ status: 'OVERDUE' }),
+      this.getLegalObligationsReport({}),
+    ]);
+
+    // lọc 20 nghĩa vụ pháp lý sắp đến hạn hoặc quá hạn
+    const upcomingObligations = legalReport.items
+      .filter(
+        (item) =>
+          item.computedStatus === 'OVERDUE' ||
+          item.computedStatus === 'UPCOMING',
+      )
+      .slice(0, 20)
+      .map((item) => ({
+        title: `${item.obligationName} (${item.periodName})`,
+        deadline: formatVnDate(item.dueDate, 'iso'),
+        estimated_amount: 0,
+      }));
+
+    // đóng gói toàn bộ dữ liệu tóm tắt tuần
+    const payload: WeeklySummaryRequestPayload = {
+      period: periodLabel,
+      total_revenue: overview.financial.totalRevenue, // tổng doanh thu
+      total_expense: overview.financial.totalExpense, // tổng chi phí
+      net_cashflow: overview.financial.estimatedProfit, // lợi nhuận
+      overdue_receivables: overdueReport.items.slice(0, 20).map((item) => ({
+        customer_name: item.customer.customerName,
+        invoice_no: item.invoiceNumber,
+        amount: item.outstandingAmount,
+        overdue_days: item.overdueDays,
+      })), // ds công nợ quá hạn
+      upcoming_obligations: upcomingObligations, // nghĩa vụ pháp lý
+    };
+
+    const aiServiceUrl = this.configService?.get<string>('ai.aiServiceUrl');
+
+    // kq ai phân tích
+    const result = await fetchWeeklyAiSummary(payload, aiServiceUrl);
+
+    await this.prisma.aiInteraction.create({
+      data: {
+        userId: userId ?? null,
+        interactionType: 'WEEKLY_SUMMARY',
+        inputContent: JSON.stringify(payload),
+        outputContent: JSON.stringify(result),
+        sourceReference:
+          result.source === 'AI_SERVICE'
+            ? '/api/v1/ai/agent/weekly-financial-summary'
+            : 'LOCAL_FALLBACK',
+        status: result.source === 'AI_SERVICE' ? 'SUCCESS' : 'FALLBACK',
+      },
+    });
+
+    return result;
   }
 }

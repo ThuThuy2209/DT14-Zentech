@@ -183,6 +183,9 @@ model PurchaseInvoice {
   document            Document?            @relation(fields: [documentId], references: [id])
   bankReconciliations BankReconciliation[]
 
+  @@index([sellerTaxCode, invoiceNumber])
+  @@index([invoiceDate])
+  @@index([duplicateStatus, buyerTaxStatus, paymentStatus])
   @@map("purchase_invoices")
 }
 
@@ -383,6 +386,9 @@ model SalesInvoice {
   payments            Payment[]
   bankReconciliations BankReconciliation[]
 
+  @@index([customerId])
+  @@index([invoiceStatus, dueDate])
+  @@index([invoiceDate])
   @@map("sales_invoices")
 }
 
@@ -400,6 +406,7 @@ model Payment {
   // Quan hệ
   salesInvoice SalesInvoice @relation(fields: [salesInvoiceId], references: [id], onDelete: Cascade)
 
+  @@index([salesInvoiceId, paymentDate])
   @@map("payments")
 }
 
@@ -455,6 +462,8 @@ model BankTransaction {
   statement       BankStatement        @relation(fields: [statementId], references: [id], onDelete: Cascade)
   reconciliations BankReconciliation[]
 
+  @@index([statementId, transactionDate])
+  @@index([reconciliationStatus])
   @@map("bank_transactions")
 }
 
@@ -477,6 +486,7 @@ model BankReconciliation {
   expense         Expense?         @relation(fields: [expenseId], references: [id])
   confirmer       User?            @relation("ConfirmedByUser", fields: [confirmedBy], references: [id])
 
+  @@index([transactionId, matchStatus])
   @@map("bank_reconciliations")
 }
 
@@ -494,6 +504,7 @@ model Expense {
   document            Document?            @relation(fields: [documentId], references: [id])
   bankReconciliations BankReconciliation[]
 
+  @@index([status, expenseDate])
   @@map("expenses")
 }
 
@@ -513,15 +524,15 @@ model LegalObligationType {
 }
 
 model LegalObligation {
-  id               Int                  @id @default(autoincrement()) @map("obligation_id")
-  obligationName   String               @map("obligation_name") @db.VarChar(255)
-  obligationTypeId BigInt?              @map("obligation_type_id")
-  frequencyType    String?              @map("frequency_type") @db.VarChar(30)
-  description      String?              @db.Text
-  legalBasis       String?              @map("legal_basis") @db.Text
-  sourceUrl        String?              @map("source_url") @db.VarChar(500)
-  applicability    String?              @default("APPLICABLE") @map("applicability") @db.VarChar(30)
-  status           String               @default("ACTIVE") @db.VarChar(30)
+  id               Int     @id @default(autoincrement()) @map("obligation_id")
+  obligationName   String  @map("obligation_name") @db.VarChar(255)
+  obligationTypeId BigInt? @map("obligation_type_id")
+  frequencyType    String? @map("frequency_type") @db.VarChar(30)
+  description      String? @db.Text
+  legalBasis       String? @map("legal_basis") @db.Text
+  sourceUrl        String? @map("source_url") @db.VarChar(500)
+  applicability    String? @default("APPLICABLE") @map("applicability") @db.VarChar(30)
+  status           String  @default("ACTIVE") @db.VarChar(30)
 
   // Quan hệ
   obligationType LegalObligationType?    @relation(fields: [obligationTypeId], references: [id])
@@ -545,6 +556,7 @@ model LegalObligationPeriod {
   obligation       LegalObligation @relation(fields: [obligationId], references: [id], onDelete: Cascade)
   evidenceDocument Document?       @relation(fields: [evidenceDocumentId], references: [id])
 
+  @@index([obligationId, dueDate])
   @@map("legal_obligation_periods")
 }
 
@@ -565,6 +577,8 @@ model ApprovalRequest {
   reviewer  User?      @relation("ReviewedByUser", fields: [reviewedBy], references: [id])
   emailLogs EmailLog[]
 
+  @@index([status, approvalType])
+  @@index([approvalType, referenceId])
   @@map("approval_requests")
 }
 
@@ -597,6 +611,7 @@ model Notification {
   // Quan hệ
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, isRead])
   @@map("notifications")
 }
 
@@ -612,6 +627,7 @@ model ActivityLog {
   // Quan hệ
   user User? @relation(fields: [userId], references: [id])
 
+  @@index([createdAt])
   @@map("activity_logs")
 }
 
