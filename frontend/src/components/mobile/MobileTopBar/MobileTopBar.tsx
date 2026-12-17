@@ -77,9 +77,9 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             type="button"
             onClick={onOpenProfile}
             className="mtb-avatar-btn"
-            title="Hồ sơ cá nhân Anh Minh"
+            title="Hồ sơ cá nhân Nguyễn Văn Minh"
           >
-            <UserAvatar size="sm" title="Anh Minh" />
+            <UserAvatar size="sm" title="Nguyễn Văn Minh" />
           </button>
         </div>
       </div>

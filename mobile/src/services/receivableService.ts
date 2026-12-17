@@ -18,6 +18,16 @@ export interface ReceivableSummary {
   };
 }
 
+export interface ReceivablePaymentItem {
+  id: number;
+  amount: number;
+  paymentDate: string;
+  paymentMethod?: string | null;
+  transactionReference?: string | null;
+  note?: string | null;
+  status?: string;
+}
+
 export interface ReceivableItem {
   id: number;
   invoiceNumber: string;
@@ -42,6 +52,7 @@ export interface ReceivableItem {
     contractCode: string;
     contractName?: string | null;
   } | null;
+  payments?: ReceivablePaymentItem[];
 }
 
 export interface ReceivableListResponse {
@@ -98,4 +109,16 @@ export async function approveReminder(
   payload?: { recipient?: string; subject?: string; content?: string }
 ): Promise<ApiResponse<{ message?: string }>> {
   return post<{ message?: string }>(`/receivables/remind-approve/${approvalId}`, payload || {});
+}
+
+export async function getReceivableDetail(
+  invoiceId: number
+): Promise<ApiResponse<ReceivableItem>> {
+  return get<ReceivableItem>(`/receivables/${invoiceId}`);
+}
+
+export async function getReminderHistory(
+  invoiceId: number
+): Promise<ApiResponse<ApprovalRequestItem[]>> {
+  return get<ApprovalRequestItem[]>(`/receivables/${invoiceId}/reminder-history`);
 }

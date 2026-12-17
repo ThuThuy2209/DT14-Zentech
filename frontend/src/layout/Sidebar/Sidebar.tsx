@@ -267,7 +267,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {showLogoutMenu && (
           <div className="absolute bottom-full left-3 right-3 mb-2 bg-[#104929] rounded-lg shadow-xl border border-white/15 p-2 z-50">
             <div className="p-2 border-b border-white/10 mb-1">
-              <p className="text-xs font-bold text-white">Anh Minh</p>
+              <p className="text-xs font-bold text-white">Nguyễn Văn Minh</p>
               <p className="text-[11px] text-emerald-100/70 truncate">Giám đốc • Minh Software (OPC)</p>
             </div>
 
@@ -312,12 +312,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div
             onClick={onOpenProfile}
             className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
-            title="Xem hồ sơ cá nhân Anh Minh"
+            title="Xem hồ sơ cá nhân Nguyễn Văn Minh"
           >
-            <UserAvatar size="md" showOnlineDot title="Anh Minh" />
+            <UserAvatar size="md" showOnlineDot title="Nguyễn Văn Minh" />
             <div className="text-left truncate">
               <p className="text-xs font-bold text-white group-hover:text-green-200 transition-colors truncate">
-                Anh Minh
+                Nguyễn Văn Minh
               </p>
               <p className="text-[11px] text-emerald-100/70 truncate max-w-[110px]">
                 Minh Software (OPC)

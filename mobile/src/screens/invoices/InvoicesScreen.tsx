@@ -32,10 +32,18 @@ import {
   getSalesInvoices,
   issueSalesInvoice,
   rejectPurchaseInvoice,
+  syncDemoPurchaseInvoices,
   updatePurchaseInvoice,
   type PurchaseInvoiceItem,
   type SalesInvoiceItem,
 } from '../../services/invoiceService';
+import {
+  getContracts,
+  getCustomers,
+  type ContractItem,
+  type CustomerItem,
+} from '../../services/businessService';
+import { SalesInvoiceFormModal } from './SalesInvoiceFormModal';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate } from '../../utils/dateVn';
@@ -114,6 +122,13 @@ export const InvoicesScreen: React.FC = () => {
   const [rejectTarget, setRejectTarget] = useState<PurchaseInvoiceItem | null>(null);
   const [rejectReason, setRejectReason] = useState<string>('');
   const [isRejecting, setIsRejecting] = useState<boolean>(false);
+  const [isSyncingDemo, setIsSyncingDemo] = useState<boolean>(false);
+
+  // Sales form modal & lookups
+  const [salesFormOpen, setSalesFormOpen] = useState<boolean>(false);
+  const [editingSales, setEditingSales] = useState<SalesInvoiceItem | null>(null);
+  const [customers, setCustomers] = useState<CustomerItem[]>([]);
+  const [contracts, setContracts] = useState<ContractItem[]>([]);
 
   const loadPurchase = useCallback(
     async (isPull = false) => {
@@ -159,6 +174,59 @@ export const InvoicesScreen: React.FC = () => {
     },
     [salesStatus, salesSearch]
   );
+
+  const ensureSalesLookups = useCallback(async () => {
+    if (customers.length > 0 && contracts.length > 0) return;
+    const [custRes, contRes] = await Promise.all([
+      getCustomers({ limit: 100 }),
+      getContracts({ limit: 100 }),
+    ]);
+    if (custRes.success && custRes.data?.items) {
+      setCustomers(custRes.data.items);
+    }
+    if (contRes.success && contRes.data?.items) {
+      setContracts(contRes.data.items);
+    }
+  }, [customers.length, contracts.length]);
+
+  const handleOpenCreateSales = async () => {
+    await ensureSalesLookups();
+    setEditingSales(null);
+    setSalesFormOpen(true);
+  };
+
+  const handleOpenEditSales = async (item: SalesInvoiceItem) => {
+    await ensureSalesLookups();
+    setEditingSales(item);
+    setSalesFormOpen(true);
+  };
+
+  const handleSyncDemoPurchase = () => {
+    Alert.alert(
+      'Đồng bộ hóa đơn mẫu?',
+      'Thao tác này nạp dữ liệu hóa đơn mua vào mẫu từ hệ thống để kiểm thử OCR & đối chiếu MST.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Đồng bộ ngay',
+          onPress: async () => {
+            setIsSyncingDemo(true);
+            try {
+              const res = await syncDemoPurchaseInvoices();
+              if (res.success) {
+                Alert.alert('Thành công', res.message || 'Đã đồng bộ hóa đơn mua vào mẫu!');
+                await loadPurchase(true);
+              } else {
+                Alert.alert('Lỗi', res.message || 'Không thể đồng bộ hóa đơn mẫu.');
+              }
+            } finally {
+              setIsSyncingDemo(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -366,20 +434,34 @@ export const InvoicesScreen: React.FC = () => {
       {mainMode === 'purchase' ? (
         <>
           <View style={styles.filterPanel}>
-            <View style={styles.searchWrap}>
-              <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
-              <TextInput
-                value={purchaseSearch}
-                onChangeText={setPurchaseSearch}
-                placeholder="Tìm số HĐ, nhà cung cấp, MST..."
-                placeholderTextColor={COLORS.textMuted}
-                style={styles.searchInput}
-              />
-              {Boolean(purchaseSearch) && (
-                <TouchableOpacity onPress={() => setPurchaseSearch('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
-                </TouchableOpacity>
-              )}
+            <View style={styles.searchRow}>
+              <View style={styles.searchWrap}>
+                <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
+                <TextInput
+                  value={purchaseSearch}
+                  onChangeText={setPurchaseSearch}
+                  placeholder="Tìm số HĐ, NCC, MST..."
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.searchInput}
+                />
+                {Boolean(purchaseSearch) && (
+                  <TouchableOpacity onPress={() => setPurchaseSearch('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={isSyncingDemo}
+                onPress={handleSyncDemoPurchase}
+                style={styles.actionPillSoft}
+              >
+                <Ionicons name="cloud-download-outline" size={15} color={COLORS.primary} />
+                <Text style={styles.actionPillSoftText} numberOfLines={1}>
+                  {isSyncingDemo ? 'Đang nạp...' : 'Nạp mẫu'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             <ScrollView
@@ -538,20 +620,33 @@ export const InvoicesScreen: React.FC = () => {
       ) : (
         <>
           <View style={styles.filterPanel}>
-            <View style={styles.searchWrap}>
-              <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
-              <TextInput
-                value={salesSearch}
-                onChangeText={setSalesSearch}
-                placeholder="Tìm số hóa đơn, tên khách hàng..."
-                placeholderTextColor={COLORS.textMuted}
-                style={styles.searchInput}
-              />
-              {Boolean(salesSearch) && (
-                <TouchableOpacity onPress={() => setSalesSearch('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
-                </TouchableOpacity>
-              )}
+            <View style={styles.searchRow}>
+              <View style={styles.searchWrap}>
+                <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
+                <TextInput
+                  value={salesSearch}
+                  onChangeText={setSalesSearch}
+                  placeholder="Tìm số hóa đơn, khách hàng..."
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.searchInput}
+                />
+                {Boolean(salesSearch) && (
+                  <TouchableOpacity onPress={() => setSalesSearch('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={16} color={COLORS.textMuted} />
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => void handleOpenCreateSales()}
+                style={styles.actionPillPrimary}
+              >
+                <Ionicons name="add-outline" size={16} color={COLORS.textInverse} />
+                <Text style={styles.actionPillPrimaryText} numberOfLines={1}>
+                  Tạo HĐ
+                </Text>
+              </TouchableOpacity>
             </View>
 
             <ScrollView
@@ -657,15 +752,26 @@ export const InvoicesScreen: React.FC = () => {
                       </TouchableOpacity>
 
                       {item.invoiceStatus === 'DRAFT' && (
-                        <TouchableOpacity
-                          activeOpacity={0.8}
-                          disabled={processingId === item.id}
-                          onPress={() => handleIssueSales(item)}
-                          style={[styles.miniBtn, styles.miniBtnPrimary]}
-                        >
-                          <Ionicons name="send-outline" size={13} color={COLORS.textInverse} />
-                          <Text style={styles.miniBtnTextLight}>Phát hành</Text>
-                        </TouchableOpacity>
+                        <>
+                          <TouchableOpacity
+                            activeOpacity={0.8}
+                            onPress={() => void handleOpenEditSales(item)}
+                            style={styles.miniBtn}
+                          >
+                            <Ionicons name="create-outline" size={14} color={COLORS.textSecondary} />
+                            <Text style={styles.miniBtnText}>Sửa</Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            activeOpacity={0.8}
+                            disabled={processingId === item.id}
+                            onPress={() => handleIssueSales(item)}
+                            style={[styles.miniBtn, styles.miniBtnPrimary]}
+                          >
+                            <Ionicons name="send-outline" size={13} color={COLORS.textInverse} />
+                            <Text style={styles.miniBtnTextLight}>Phát hành</Text>
+                          </TouchableOpacity>
+                        </>
                       )}
 
                       {item.invoiceStatus !== 'CANCELLED' && item.invoiceStatus !== 'PAID' && (
@@ -825,6 +931,15 @@ export const InvoicesScreen: React.FC = () => {
           style={[styles.modalInput, { minHeight: 86 }]}
         />
       </AppModal>
+
+      <SalesInvoiceFormModal
+        visible={salesFormOpen}
+        editing={editingSales}
+        customers={customers}
+        contracts={contracts}
+        onClose={() => setSalesFormOpen(false)}
+        onSaved={() => void loadSales(true)}
+      />
     </View>
   );
 };
@@ -900,7 +1015,13 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     gap: SPACING.sm,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   searchWrap: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -911,6 +1032,30 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: RADIUS.md,
   },
+  actionPillSoft: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    minHeight: 40,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+    backgroundColor: COLORS.primarySoft,
+  },
+  actionPillSoftText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.primary },
+  actionPillPrimary: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  actionPillPrimaryText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
   searchInput: { flex: 1, fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, paddingVertical: 6 },
   chipsRow: { flexDirection: 'row', gap: SPACING.sm },
   chip: {

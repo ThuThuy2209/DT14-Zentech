@@ -1,5 +1,13 @@
 // src/services/legalService.ts
-import { get, patch, type ApiResponse } from '../utils/request';
+import { get, patch, post, type ApiResponse } from '../utils/request';
+
+export interface LegalObligationTypeItem {
+  id: number | string;
+  typeName: string;
+  description?: string | null;
+  occurrenceType?: string | null;
+  isActive: boolean;
+}
 
 export interface LegalObligationPeriodData {
   id: number;
@@ -23,6 +31,34 @@ export interface LegalObligationPeriodData {
   };
 }
 
+export interface CreateLegalObligationPayload {
+  obligationName: string;
+  obligationTypeId?: number;
+  frequencyType?: string;
+  legalBasis?: string;
+  periodName?: string;
+  startDate?: string;
+  dueDate?: string;
+  note?: string;
+}
+
+export interface UpdateObligationPeriodPayload {
+  periodName?: string;
+  dueDate?: string;
+  status?: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'NOT_APPLICABLE';
+  note?: string;
+}
+
+export async function getLegalObligationTypes(): Promise<ApiResponse<LegalObligationTypeItem[]>> {
+  return get<LegalObligationTypeItem[]>('/legal-obligations/types');
+}
+
+export async function createLegalObligation(
+  payload: CreateLegalObligationPayload
+): Promise<ApiResponse<LegalObligationPeriodData>> {
+  return post<LegalObligationPeriodData>('/legal-obligations', payload);
+}
+
 export async function getLegalObligationPeriods(params?: {
   status?: string;
   year?: number;
@@ -36,6 +72,13 @@ export async function getLegalObligationPeriods(params?: {
   return get<LegalObligationPeriodData[]>(
     qs ? `/legal-obligations/periods?${qs}` : '/legal-obligations/periods'
   );
+}
+
+export async function updateLegalObligationPeriod(
+  periodId: number,
+  payload: UpdateObligationPeriodPayload
+): Promise<ApiResponse<LegalObligationPeriodData>> {
+  return patch<LegalObligationPeriodData>(`/legal-obligations/periods/${periodId}`, payload);
 }
 
 export async function completeLegalObligationPeriod(

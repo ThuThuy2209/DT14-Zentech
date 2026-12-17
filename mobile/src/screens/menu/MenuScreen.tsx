@@ -16,6 +16,7 @@ import { AppButton, AppCard, ScreenHeader, StatusBadge, UserAvatar } from '../..
 import { useAuth } from '../../context/AuthContext';
 import { useBadges } from '../../context/BadgeContext';
 import type { MainStackParamList } from '../../navigation/RootNavigator';
+import { getSystemConfig, type SystemConfigData } from '../../services/authService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { getApiBaseUrl, setApiBaseUrlOverride } from '../../utils/storage';
@@ -94,11 +95,17 @@ export const MenuScreen: React.FC = () => {
   const [editingServer, setEditingServer] = useState<boolean>(false);
   const [draftApiUrl, setDraftApiUrl] = useState<string>('');
   const [isLoggingOut, setIsLoggingOut] = useState<boolean>(false);
+  const [sysConfig, setSysConfig] = useState<SystemConfigData | null>(null);
 
   useEffect(() => {
     void getApiBaseUrl().then((url) => {
       setApiUrl(url);
       setDraftApiUrl(url);
+    });
+    void getSystemConfig().then((res) => {
+      if (res.success && res.data) {
+        setSysConfig(res.data);
+      }
     });
   }, []);
 
@@ -130,7 +137,7 @@ export const MenuScreen: React.FC = () => {
             <UserAvatar size="lg" showOnlineDot />
             <View style={styles.profileInfo}>
               <Text style={styles.name} numberOfLines={1}>
-                {company?.representative || user?.fullName || user?.username || 'Anh Minh'}
+                {company?.representative || user?.fullName || user?.username || 'Nguyễn Văn Minh'}
               </Text>
               <Text style={styles.role} numberOfLines={1}>
                 {company?.companyName || 'Công ty TNHH MTV Minh Software'}
@@ -173,6 +180,39 @@ export const MenuScreen: React.FC = () => {
               </View>
             </TouchableOpacity>
           ))}
+        </AppCard>
+
+        <AppCard style={styles.serverCard}>
+          <View style={styles.serverRow}>
+            <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.primary} />
+            <Text style={styles.serverTitle}>Thông tin hệ thống &amp; Phê duyệt</Text>
+          </View>
+          <View style={styles.sysGrid}>
+            <View style={styles.sysRow}>
+              <Text style={styles.sysKey}>Phiên bản</Text>
+              <Text style={styles.sysVal}>
+                {sysConfig?.systemName || 'OPC SmartOffice'} ({sysConfig?.version || 'v1.0'})
+              </Text>
+            </View>
+            <View style={styles.sysRow}>
+              <Text style={styles.sysKey}>Năm tài chính</Text>
+              <Text style={styles.sysVal}>
+                {sysConfig?.fiscalYear || new Date().getFullYear()} • {sysConfig?.currency || 'VND'}
+              </Text>
+            </View>
+            <View style={styles.sysRow}>
+              <Text style={styles.sysKey}>Người duyệt HITL</Text>
+              <Text style={styles.sysVal}>
+                {company?.representative || 'Nguyễn Văn Minh'} (Giám đốc)
+              </Text>
+            </View>
+            {sysConfig?.modules && Object.keys(sysConfig.modules).length > 0 && (
+              <View style={styles.sysRow}>
+                <Text style={styles.sysKey}>Phân hệ kích hoạt</Text>
+                <Text style={styles.sysVal}>{Object.keys(sysConfig.modules).length} module</Text>
+              </View>
+            )}
+          </View>
         </AppCard>
 
         <AppCard style={styles.serverCard}>
@@ -324,4 +364,27 @@ const styles = StyleSheet.create({
   },
   serverBtns: { flexDirection: 'row', gap: 8 },
   flexBtn: { flex: 1 },
+  sysGrid: {
+    marginTop: 2,
+    backgroundColor: COLORS.surfaceMuted,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: SPACING.sm,
+    gap: 6,
+  },
+  sysRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sysKey: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  sysVal: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
 });

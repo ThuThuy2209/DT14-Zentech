@@ -17,10 +17,10 @@ const SIZE_MAP = {
 } as const;
 
 /**
- * Avatar tròn thống nhất ký tự AM cho chủ doanh nghiệp OPC.
+ * Avatar tròn thống nhất ký tự VM cho chủ doanh nghiệp OPC.
  */
 export const UserAvatar: React.FC<UserAvatarProps> = ({
-  initials = 'AM',
+  initials = 'VM',
   size = 'md',
   showOnlineDot = false,
 }) => {

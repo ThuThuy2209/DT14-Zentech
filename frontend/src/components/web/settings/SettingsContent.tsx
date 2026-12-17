@@ -406,7 +406,7 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   </span>
                 </div>
                 <p className="st-hitl-desc">
-                  Bắt buộc chủ doanh nghiệp ({representative || 'Anh Minh'}) phê duyệt thủ công trước
+                  Bắt buộc chủ doanh nghiệp ({representative || 'Nguyễn Văn Minh'}) phê duyệt thủ công trước
                   khi gửi email nhắc nợ hoặc chốt tờ khai thuế. Hệ thống không tự ý phát hành chứng từ
                   ra bên ngoài.
                 </p>
