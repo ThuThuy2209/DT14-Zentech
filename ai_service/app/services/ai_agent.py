@@ -134,8 +134,12 @@ def _call_gemini_structured(
     models_to_try = list(
         dict.fromkeys([settings.DEFAULT_LLM_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"])
     )
+    start_ts = time.monotonic()
+    max_total_seconds = 10.0  # Đảm bảo luôn kịp trả phản hồi trước ngưỡng timeout 15s của Backend
 
     for key_idx, key in enumerate(api_keys, start=1):
+        if time.monotonic() - start_ts >= max_total_seconds:
+            break
         try:
             client = get_genai_client(api_key=key)
         except Exception as init_err:
@@ -144,34 +148,31 @@ def _call_gemini_structured(
 
         quota_exceeded = False
         for model_name in models_to_try:
-            for attempt in range(2):
-                try:
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                        config=types.GenerateContentConfig(
-                            response_mime_type="application/json",
-                            response_schema=response_schema,
-                            temperature=temperature,
-                        ),
-                    )
-                    if response and response.text:
-                        cleaned = clean_json_response(response.text)
-                        _set_cached_response(cache_key, cleaned)
-                        return cleaned
-                    break
-                except Exception as api_err:
-                    err_str = str(api_err)
-                    print(f"[AI Agent] Key #{key_idx} | Model '{model_name}' (lần {attempt + 1}) báo lỗi: {api_err}")
-                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                        quota_exceeded = True
-                        break
-                    if ("503" in err_str or "UNAVAILABLE" in err_str) and attempt == 0:
-                        time.sleep(0.8)
-                        continue
-                    break
-            if quota_exceeded:
+            if time.monotonic() - start_ts >= max_total_seconds:
                 break
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=response_schema,
+                        temperature=temperature,
+                    ),
+                )
+                if response and response.text:
+                    cleaned = clean_json_response(response.text)
+                    _set_cached_response(cache_key, cleaned)
+                    return cleaned
+            except Exception as api_err:
+                err_str = str(api_err)
+                print(f"[AI Agent] Key #{key_idx} | Model '{model_name}' báo lỗi: {api_err}")
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    quota_exceeded = True
+                    break
+                continue
+        if quota_exceeded:
+            continue
 
     return None
 
@@ -492,6 +493,79 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
     TÌNH HÌNH DOANH NGHIỆP THỰC TẾ (Công nợ quá hạn, Hạn thuế, BHXH) theo chuẩn FR-102 -> FR-107.
     """
     q = query.lower()
+    ctx = business_context or {}
+
+    # 0. Xử lý hỏi trạng thái hoặc yêu cầu tạo email nhắc nợ (hoạt động cả khi Gemini 503)
+    is_email_intent = ("email" in q or "thư nhắc" in q or "nhắc nợ" in q) and any(
+        k in q for k in ["soạn", "tạo", "viết", "gửi", "nháp", "chưa"]
+    )
+    if is_email_intent:
+        debt_info = ctx.get("overdue_invoices") or []
+        approvals = ctx.get("debt_reminder_approvals") or []
+        if debt_info and isinstance(debt_info, list):
+            item = debt_info[0]
+            c_name = item.get("customer_name", "Công ty CP Công nghệ Đại Việt")
+            inv_no = item.get("invoice_no", "0000001")
+        else:
+            c_name = "Công ty CP Công nghệ Đại Việt"
+            inv_no = "0000001"
+
+        existing_approval = next(
+            (a for a in approvals if str(a.get("invoice_no", "")).strip() == str(inv_no).strip()),
+            None,
+        )
+        is_status_question = any(k in q for k in ["chưa", "có chưa", "trạng thái", "đã gửi", "đã soạn"])
+
+        if is_status_question:
+            if existing_approval:
+                st = existing_approval.get("status", "PENDING")
+                status_label = "đang chờ duyệt" if st == "PENDING" else st
+                reply = (
+                    f"Email nhắc nợ cho hóa đơn **{inv_no}** ({c_name}) **đã được soạn** trong mục "
+                    f"**Công nợ & Nhắc nợ** (trạng thái: {status_label}). Anh có thể vào mục **Phê duyệt** để xem và duyệt gửi."
+                )
+            else:
+                reply = (
+                    f"Hiện **chưa có** bản nháp email nhắc nợ nào được soạn cho hóa đơn **{inv_no}** ({c_name}). "
+                    f"Anh có muốn em tạo ngay bản nháp bên mục **Công nợ & Nhắc nợ** không ạ?"
+                )
+            return ChatResponseData(
+                reply=reply,
+                source_reference="Dữ liệu sổ công nợ & danh sách phê duyệt email nhắc nợ (approval_requests).",
+                disclaimer="Lưu ý: Thông tin mang tính chất hỗ trợ vận hành, tuân thủ nguyên tắc Human-in-the-Loop (FR-107).",
+                interaction_type="DEBT_REMINDER_ADVISORY",
+                suggested_action=None,
+                target_invoice_no=None,
+            )
+
+        # Yêu cầu tạo / soạn bản nháp email nhắc nợ
+        if existing_approval:
+            reply = (
+                f"Email nhắc nợ cho hóa đơn **{inv_no}** ({c_name}) **đã được soạn sẵn** trong mục "
+                f"**Công nợ & Nhắc nợ**, anh có thể vào kiểm tra và duyệt gửi ngay."
+            )
+            return ChatResponseData(
+                reply=reply,
+                source_reference="Dữ liệu sổ công nợ & danh sách phê duyệt email nhắc nợ (approval_requests).",
+                disclaimer="Lưu ý: Đề xuất tuân thủ nguyên tắc Human-in-the-Loop (FR-107).",
+                interaction_type="DEBT_REMINDER_ADVISORY",
+                suggested_action=None,
+                target_invoice_no=None,
+            )
+
+        reply = (
+            f"Em đã khởi tạo bản nháp email nhắc nợ cho hóa đơn **{inv_no}** (khách hàng **{c_name}**) "
+            f"tại mục **Công nợ & Nhắc nợ**. Anh vui lòng mở mục **Công nợ & Nhắc nợ** hoặc **Phê duyệt** "
+            f"để xem chi tiết và bấm duyệt gửi đi."
+        )
+        return ChatResponseData(
+            reply=reply,
+            source_reference="Dữ liệu sổ theo dõi công nợ phải thu & quy trình Human-in-the-Loop (BR-AI-06).",
+            disclaimer="Lưu ý: Bản nháp chỉ được gửi sau khi chủ doanh nghiệp kiểm tra và bấm duyệt (FR-107).",
+            interaction_type="DEBT_REMINDER_ADVISORY",
+            suggested_action="CREATE_DEBT_REMINDER_DRAFT",
+            target_invoice_no=str(inv_no),
+        )
 
     # 1. Câu hỏi về Khách hàng nợ quá hạn / Tình hình công nợ
     if any(k in q for k in ["quá hạn", "khách hàng nợ", "ai nợ", "công nợ", "nhắc nợ", "chậm thanh toán"]):
