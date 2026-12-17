@@ -99,7 +99,7 @@
         signers: {
           create: [
             {
-              signerName: 'Nguyễn Minh Tuấn',
+              signerName: 'Nguyễn Văn Minh',
               signerEmail: 'ketoan@minhsoftware.example',
               signerRole: 'Đại diện Bên A (Giám đốc)',
               signingOrder: 1,
