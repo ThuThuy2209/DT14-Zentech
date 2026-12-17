@@ -123,7 +123,7 @@ export const CopilotScreen: React.FC = () => {
           id: 'welcome',
           sender: 'ai',
           time: formatTimeLabel(),
-          text: `Xin chào ${bossName}. Em là Trợ lý OPC SmartOffice sẵn sàng giải đáp số liệu tài chính, hóa đơn, công nợ và pháp lý thuế TT133.`,
+          text: `Xin chào ${bossName}. Em là Trợ lý Gemini sẵn sàng giải đáp số liệu tài chính, hóa đơn, công nợ và pháp lý thuế TT133.`,
         };
       }
       return {
@@ -256,7 +256,7 @@ export const CopilotScreen: React.FC = () => {
         setMessages((prev) => [...prev, aiMsg]);
         void loadInteractions();
       } else {
-        const errMsg = res.message || 'Không thể kết nối Trợ lý AI lúc này.';
+        const errMsg = res.message || 'Không thể kết nối Trợ lý Gemini lúc này.';
         setMessages((prev) => [
           ...prev,
           {
@@ -319,7 +319,7 @@ export const CopilotScreen: React.FC = () => {
   const handleClearAllHistory = () => {
     Alert.alert(
       'Xóa toàn bộ lịch sử AI?',
-      'Toàn bộ lịch sử hỏi đáp Trợ lý OPC đã lưu sẽ bị xóa.',
+      'Toàn bộ lịch sử hỏi đáp Gemini đã lưu sẽ bị xóa.',
       [
         { text: 'Hủy', style: 'cancel' },
         {
@@ -348,8 +348,8 @@ export const CopilotScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Trợ lý OPC"
-        subtitle={isLoading ? 'Đang đồng bộ...' : 'AI Sổ sách & Pháp lý'}
+        title="Trợ lý Gemini"
+        subtitle={isLoading ? 'Đang đồng bộ...' : 'Gemini Sổ sách & Pháp lý'}
         showAssistant={false}
         onPressBack={() => navigation.goBack()}
         rightSlot={
@@ -443,7 +443,7 @@ export const CopilotScreen: React.FC = () => {
               <View style={[styles.aiBubble, styles.typingBubble]}>
                 <ActivityIndicator size="small" color={COLORS.primary} />
                 <Text style={styles.typingText}>
-                  Trợ lý OPC đang tra cứu sổ sách và tổng hợp...
+                  Gemini đang tra cứu sổ sách và tổng hợp...
                 </Text>
               </View>
             </View>
@@ -553,7 +553,7 @@ export const CopilotScreen: React.FC = () => {
           <EmptyState
             icon="chatbubbles-outline"
             title="Chưa có lịch sử hội thoại"
-            description="Các câu hỏi bạn gửi cho Trợ lý OPC sẽ được lưu tại đây."
+            description="Các câu hỏi bạn gửi cho Gemini sẽ được lưu tại đây."
           />
         ) : (
           <View style={styles.historyList}>

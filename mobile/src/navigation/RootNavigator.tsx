@@ -48,7 +48,7 @@ export type MainStackParamList = {
   DebtReminders: undefined;
   Finance: undefined;
   TaxCalendar: undefined;
-  Copilot: undefined;
+  Gemini: undefined;
   BusinessHub: undefined;
   Documents: undefined;
   Emails: undefined;
@@ -185,7 +185,7 @@ export const RootNavigator: React.FC = () => {
           <MainStack.Screen name="DebtReminders" component={DebtRemindersScreen} />
           <MainStack.Screen name="Finance" component={FinanceScreen} />
           <MainStack.Screen name="TaxCalendar" component={TaxCalendarScreen} />
-          <MainStack.Screen name="Copilot" component={CopilotScreen} />
+          <MainStack.Screen name="Gemini" component={CopilotScreen} />
           <MainStack.Screen name="BusinessHub" component={BusinessHubScreen} />
           <MainStack.Screen name="Documents" component={DocumentsScreen} />
           <MainStack.Screen name="Emails" component={EmailsScreen} />

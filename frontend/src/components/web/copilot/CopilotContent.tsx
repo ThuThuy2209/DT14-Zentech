@@ -122,7 +122,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
           </div>
           <div>
             <div className="cp-title-row">
-              <h2 className="cp-title">Trợ lý OPC SmartOffice</h2>
+              <h2 className="cp-title">Trợ lý AI Gemini</h2>
               <span className="cp-version-badge">Sổ sách thời gian thực</span>
             </div>
             <div className="cp-status-row">
@@ -145,7 +145,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
 
           <button type="button" onClick={onOpenSettingsModal} className="cp-header-btn">
             <Settings className="w-4 h-4 text-slate-500" />
-            <span>Cài đặt trợ lý</span>
+            <span>Cài đặt Gemini</span>
           </button>
 
           <button
@@ -441,7 +441,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
             <div className="cp-ai-col">
               <div className="cp-text-bubble cp-typing-bubble">
                 <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                <span>Trợ lý OPC đang tra cứu sổ sách và tổng hợp câu trả lời...</span>
+                <span>Gemini đang tra cứu sổ sách và tổng hợp câu trả lời...</span>
               </div>
             </div>
           </div>
@@ -493,7 +493,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 onSendMessage();
               }
             }}
-            placeholder="Hỏi trợ lý về thuế, hóa đơn, dòng tiền, công nợ..."
+            placeholder="Hỏi Gemini về thuế, hóa đơn, dòng tiền, công nợ..."
             className="cp-text-input"
             disabled={isSendingMessage}
           />

@@ -354,7 +354,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
           ]);
         }
       } else {
-        const errMsg = res.message || 'Không thể kết nối Trợ lý AI lúc này.';
+        const errMsg = res.message || 'Không thể kết nối Trợ lý Gemini lúc này.';
         void notifyError(errMsg);
         setMessages((prev) => [
           ...prev,
@@ -406,7 +406,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         id: 'new-welcome',
         sender: 'ai',
         time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-        text: `Chào ${snapshot.representativeName}! Em là Trợ lý OPC SmartOffice. Phiên làm việc mới đã sẵn sàng, anh muốn em hỗ trợ đối soát sổ sách, dòng tiền hay rà soát thuế?`,
+        text: `Chào ${snapshot.representativeName}! Em là Trợ lý Gemini của OPC SmartOffice. Phiên làm việc mới đã sẵn sàng, anh muốn em hỗ trợ đối soát sổ sách, dòng tiền hay rà soát thuế?`,
       },
     ]);
     setShowHistoryModal(false);
@@ -436,7 +436,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
   };
 
   const handleSaveSettings = () => {
-    void notifySuccess('Đã lưu cấu hình trợ lý thành công!');
+    void notifySuccess('Đã lưu cấu hình Gemini thành công!');
     setShowSettingsModal(false);
   };
 

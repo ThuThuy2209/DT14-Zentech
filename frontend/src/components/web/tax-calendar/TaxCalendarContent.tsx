@@ -1094,9 +1094,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
             </div>
 
             <div className="tax-footer-actions">
-              <button type="button" onClick={() => onNavigate?.('copilot')} className="tax-btn-copilot">
+              <button type="button" onClick={() => onNavigate?.('gemini')} className="tax-btn-gemini">
                 <Sparkles className="w-3.5 h-3.5 text-[#197a42]" />
-                <span>Phân tích số liệu cùng Trợ lý OPC</span>
+                <span>Phân tích số liệu cùng Gemini</span>
               </button>
 
               <Button

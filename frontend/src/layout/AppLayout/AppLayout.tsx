@@ -33,9 +33,11 @@ const NOTIFICATION_TAB_MAP: Record<string, string> = {
   CONTRACT_SIGN: 'contracts',
 };
 
+const normalizeRouteTab = (tab: string): string => (tab === 'copilot' ? 'gemini' : tab);
+
 const getInitialTab = (): string => {
   if (typeof window === 'undefined') return 'dashboard';
-  const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  const path = normalizeRouteTab(window.location.pathname.replace(/^\/+|\/+$/g, ''));
   if ((VALID_TABS as readonly string[]).includes(path)) {
     return path;
   }
@@ -149,13 +151,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
 
   const setActiveTab = useCallback(
     (tab: string) => {
-      if (tab === activeTab) {
+      const nextTab = normalizeRouteTab(tab);
+      if (nextTab === activeTab) {
         handleReloadPage();
         return;
       }
-      setActiveTabState(tab);
-      if (typeof window !== 'undefined' && window.location.pathname !== `/${tab}`) {
-        window.history.pushState({ tab }, '', `/${tab}`);
+      setActiveTabState(nextTab);
+      if (typeof window !== 'undefined' && window.location.pathname !== `/${nextTab}`) {
+        window.history.pushState({ tab: nextTab }, '', `/${nextTab}`);
       }
       scrollToTop('smooth');
     },
