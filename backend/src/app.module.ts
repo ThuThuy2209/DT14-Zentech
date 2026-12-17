@@ -20,6 +20,7 @@ import { DocumentsModule } from './modules/documents/documents.module.js';
 import { ApprovalsModule } from './modules/approvals/approvals.module.js';
 import { DashboardReportsModule } from './modules/dashboard-reports/dashboard-reports.module.js';
 import { EmailsModule } from './modules/emails/emails.module.js';
+import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { type AppConfig, configuration } from './config/configuration.js';
@@ -71,6 +72,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ApprovalsModule,
     DashboardReportsModule,
     EmailsModule,
+    AiAssistantModule,
     PrismaModule,
   ],
   controllers: [AppController],

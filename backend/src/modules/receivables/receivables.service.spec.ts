@@ -20,7 +20,7 @@ function createMockPrisma() {
         address: 'Số 2 Võ Oanh, TP.HCM',
         email: 'ketoan@minhsoftware.example',
         phone: '02835122001',
-        representative: 'Nguyễn Minh Tuấn',
+        representative: 'Nguyễn Văn Minh',
       }),
     },
     bankAccount: {
