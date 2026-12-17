@@ -51,7 +51,7 @@ services:
   # --- BACKEND (NestJS) ---
   backend:
     <<: *common
-    image: ${DOCKER_REGISTRY:-opc-smartoffice}/backend:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKER_REGISTRY:-opcsmartoffice}/opcsmartoffice:backend-${IMAGE_TAG:-1.0.0}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -88,7 +88,7 @@ services:
   # --- FRONTEND (React / Vite) ---
   frontend:
     <<: *common
-    image: ${DOCKER_REGISTRY:-opc-smartoffice}/frontend:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKER_REGISTRY:-opcsmartoffice}/opcsmartoffice:frontend-${IMAGE_TAG:-1.0.0}
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -110,7 +110,7 @@ services:
   # --- AI SERVICE (FastAPI / OCR) ---
   ai_service:
     <<: *common
-    image: ${DOCKER_REGISTRY:-opc-smartoffice}/ai-service:${IMAGE_TAG:-1.0.0}
+    image: ${DOCKER_REGISTRY:-opcsmartoffice}/opcsmartoffice:ai-service-${IMAGE_TAG:-1.0.0}
     build:
       context: ./ai_service
       dockerfile: Dockerfile

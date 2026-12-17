@@ -1,0 +1,147 @@
+# docker-compose.prod.yml
+# Dùng để deploy Production trên VPS / Server (hoặc test pull từ Registry ở một thư mục khác):
+# KHÔNG cần source code, KHÔNG build lại trên server — chỉ kéo (pull) image đã build sẵn từ Registry.
+#
+# --- Chuẩn bị thư mục trên Server (chỉ cần copy đúng 4 file, KHÔNG cần frontend/.env) ---
+#   thu-muc-deploy/
+#   ├── docker-compose.prod.yml
+#   ├── .env                 (DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD, DOCKER_REGISTRY, IMAGE_TAG)
+#   ├── backend/.env         (JWT_SECRET, CORS_ORIGINS, SMTP_*, ...)
+#   └── ai_service/.env      (GEMINI_API_KEY, USE_MOCK_AI, ...)
+#
+# --- Lần đầu triển khai trên Server mới ---
+# 1. Đăng nhập Registry (nếu repo private) : docker login
+# 2. Kéo image từ Registry về              : docker compose -f docker-compose.prod.yml pull
+# 3. Khởi chạy toàn bộ 4 container         : docker compose -f docker-compose.prod.yml up -d
+# 4. Tạo bảng DB (Prisma migration)        : docker compose -f docker-compose.prod.yml exec backend npx prisma migrate deploy
+# 5. Sinh dữ liệu mẫu (chỉ chạy nếu cần)   : docker compose -f docker-compose.prod.yml exec backend npm run db:seed
+#
+# --- Cập nhật phiên bản mới (sau khi build & push tag mới lên Registry và sửa IMAGE_TAG trong .env) ---
+# 1. Kéo image mới & khởi động lại         : docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
+# 2. Cập nhật DB (nếu có migration mới)    : docker compose -f docker-compose.prod.yml exec backend npx prisma migrate deploy
+#
+# --- Vận hành hằng ngày ---
+# Kiểm tra trạng thái & healthcheck        : docker compose -f docker-compose.prod.yml ps
+# Xem log                                  : docker compose -f docker-compose.prod.yml logs -f backend frontend
+# Dừng hệ thống (giữ nguyên DB & uploads)  : docker compose -f docker-compose.prod.yml down
+
+name: opc-smartoffice
+
+# Khuôn mẫu dùng chung cho tất cả service
+x-common: &common
+  restart: unless-stopped
+  networks:
+    - opc_network
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  # --- POSTGRESQL ---
+  postgres:
+    <<: *common
+    image: postgres:16.10-alpine
+    container_name: opc_postgres
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:?Set DATABASE_NAME}
+      POSTGRES_USER: ${DATABASE_USER:?Set DATABASE_USER}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${DATABASE_USER:-postgres} -d ${DATABASE_NAME:-opc_smartoffice}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # --- BACKEND ---
+  backend:
+    <<: *common
+    image: ${DOCKER_REGISTRY:?Set DOCKER_REGISTRY}/opcsmartoffice:backend-${IMAGE_TAG:-1.0.0}
+    container_name: opc_backend
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      TZ: UTC
+      # Giao tiếp nội bộ trong Docker network
+      AI_SERVICE_URL: http://ai_service:5000
+      DATABASE_URL: "postgresql://${DATABASE_USER:?Set DATABASE_USER}:${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}@postgres:5432/${DATABASE_NAME:?Set DATABASE_NAME}?schema=public"
+    volumes:
+      - backend_uploads:/app/uploads
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'node -e "fetch(''http://127.0.0.1:8080/api/v1'').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai_service:
+        condition: service_healthy
+    env_file:
+      - path: ./backend/.env
+        required: false
+
+  # --- FRONTEND ---
+  frontend:
+    <<: *common
+    image: ${DOCKER_REGISTRY:?Set DOCKER_REGISTRY}/opcsmartoffice:frontend-${IMAGE_TAG:-1.0.0}
+    container_name: opc_frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # --- AI SERVICE ---
+  ai_service:
+    <<: *common
+    image: ${DOCKER_REGISTRY:?Set DOCKER_REGISTRY}/opcsmartoffice:ai-service-${IMAGE_TAG:-1.0.0}
+    container_name: opc_ai_service
+    environment:
+      PORT: 5000
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'python -c "import urllib.request; urllib.request.urlopen(''http://127.0.0.1:5000/health'', timeout=3)"',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    env_file:
+      - path: ./ai_service/.env
+        required: false
+
+networks:
+  opc_network:
+    driver: bridge
+    name: opc_smartoffice_network
+
+volumes:
+  pgdata:
+    driver: local
+    name: opc_postgres_data
+  backend_uploads:
+    driver: local
+    name: opc_backend_uploads

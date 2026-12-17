@@ -26,6 +26,15 @@ export interface CompanyData {
   representative?: string;
 }
 
+export interface SystemConfigData {
+  systemName: string;
+  version: string;
+  description: string;
+  currency: string;
+  fiscalYear: number;
+  modules: Record<string, string>;
+}
+
 export interface LoginPayload {
   usernameOrEmail: string;
   password: string;
@@ -88,4 +97,8 @@ export async function changePassword(payload: {
   newPassword: string;
 }): Promise<ApiResponse<null>> {
   return post<null>('/auth/change-password', payload);
+}
+
+export async function getSystemConfig(): Promise<ApiResponse<SystemConfigData>> {
+  return get<SystemConfigData>('/auth/system-config');
 }

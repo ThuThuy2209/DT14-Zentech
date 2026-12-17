@@ -37,19 +37,28 @@ app = FastAPI(
     openapi_tags=tags_metadata,
 )
 
-# Cấu hình CORS toàn diện cho phép Frontend (3000), Swagger UI (5000) và Backend (8080)
+# Cấu hình CORS cho phép Frontend (3000), Swagger UI (5000), Backend (8080) và các nguồn hợp lệ từ biến môi trường
+_configured_origins = [
+    origin.strip()
+    for origin in (settings.CORS_ORIGINS or [])
+    if origin and origin.strip() != "*"
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5000",
-        "http://127.0.0.1:5000",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8080",
-        "http://127.0.0.1:8080",
-        "*",
-    ],
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:[0-9]+)?",
+    allow_origins=list(
+        dict.fromkeys(
+            [
+                "http://localhost:5000",
+                "http://127.0.0.1:5000",
+                "http://localhost:3000",
+                "http://127.0.0.1:3000",
+                "http://localhost:8080",
+                "http://127.0.0.1:8080",
+                *_configured_origins,
+            ]
+        )
+    ),
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:[0-9]+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

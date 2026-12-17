@@ -12,6 +12,7 @@ import { CreateTemplateDto } from './dto/create-template.dto.js';
 import { AddSignerDto } from './dto/add-signer.dto.js';
 import {
   buildNextMonthlyCode,
+  diffVnDays,
   formatVnDate,
   getTodayVnDate,
   getVnYearMonth,
@@ -118,6 +119,24 @@ export class ContractsService {
   }
   // PHẦN 2: HỢP ĐỒNG (CONTRACTS)
 
+  private resolveAndValidateContractDates(
+    startDateInput?: Date | string,
+    endDateInput?: Date | string | null,
+  ) {
+    const startDate = startDateInput
+      ? toVnDate(startDateInput)
+      : getTodayVnDate();
+    const endDate = endDateInput ? toVnDate(endDateInput) : null;
+
+    if (endDate && diffVnDays(startDate, endDate) < 0) {
+      throw new BadRequestException(
+        'Ngày kết thúc hợp đồng không được nhỏ hơn ngày bắt đầu!',
+      );
+    }
+
+    return { startDate, endDate };
+  }
+
   /**
    *  TẠO HỢP ĐỒNG (TỰ SINH MÃ HOẶC TỪ BÁO GIÁ / MẪU)
    */
@@ -129,6 +148,11 @@ export class ContractsService {
     if (!customer) {
       throw new NotFoundException(
         `Không tìm thấy khách hàng với ID #${createContractDto.customerId}`,
+      );
+    }
+    if (customer.status === RecordStatus.INACTIVE) {
+      throw new BadRequestException(
+        `Khách hàng "${customer.customerName}" đang ngưng hoạt động (INACTIVE), không thể tạo hợp đồng mới!`,
       );
     }
 
@@ -181,18 +205,10 @@ export class ContractsService {
     if (!contractContent) {
       contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa ${company.companyName} và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.`;
     }
-    const startDate = createContractDto.startDate
-      ? toVnDate(createContractDto.startDate)
-      : getTodayVnDate();
-    const endDate = createContractDto.endDate
-      ? toVnDate(createContractDto.endDate)
-      : null;
-
-    if (endDate && endDate < startDate) {
-      throw new BadRequestException(
-        'Ngày kết thúc hợp đồng không được nhỏ hơn ngày bắt đầu!',
-      );
-    }
+    const { startDate, endDate } = this.resolveAndValidateContractDates(
+      createContractDto.startDate,
+      createContractDto.endDate,
+    );
 
     // 4. Lưu hợp đồng trong Transaction & tự động tạo người ký mặc định
     return this.prisma.$transaction(async (tx) => {
@@ -375,6 +391,18 @@ export class ContractsService {
       );
     }
 
+    const hasDateChange =
+      updateContractDto.startDate !== undefined ||
+      updateContractDto.endDate !== undefined;
+    const validatedDates = hasDateChange
+      ? this.resolveAndValidateContractDates(
+          updateContractDto.startDate ?? contract.startDate ?? undefined,
+          updateContractDto.endDate !== undefined
+            ? updateContractDto.endDate || null
+            : contract.endDate,
+        )
+      : null;
+
     const updated = await this.prisma.contract.update({
       where: { id },
       data: {
@@ -384,13 +412,11 @@ export class ContractsService {
         ...(updateContractDto.contractValue && {
           contractValue: updateContractDto.contractValue,
         }),
-        ...(updateContractDto.startDate && {
-          startDate: toVnDate(updateContractDto.startDate),
+        ...(updateContractDto.startDate !== undefined && {
+          startDate: validatedDates?.startDate,
         }),
         ...(updateContractDto.endDate !== undefined && {
-          endDate: updateContractDto.endDate
-            ? toVnDate(updateContractDto.endDate)
-            : null,
+          endDate: validatedDates?.endDate ?? null,
         }),
         ...(updateContractDto.contractContent && {
           contractContent: updateContractDto.contractContent,

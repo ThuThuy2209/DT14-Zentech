@@ -12,6 +12,11 @@ import { Request, Response } from 'express';
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
+  constructor(
+    private readonly isProduction: boolean = process.env.NODE_ENV ===
+      'production',
+  ) {}
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const request = ctx.getRequest<Request>();
@@ -43,7 +48,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         exception.stack,
       );
       // Chỉ trả chi tiết lỗi hệ thống khi đang dev
-      if (process.env.NODE_ENV !== 'production') {
+      if (!this.isProduction) {
         message = exception.message;
       }
     }

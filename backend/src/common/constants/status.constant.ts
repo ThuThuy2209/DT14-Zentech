@@ -140,6 +140,34 @@ export const EmailSendStatus = {
 } as const;
 
 /**
+ * Trạng thái kết nối tài khoản hộp thư doanh nghiệp (email_accounts)
+ */
+export const EmailConnectionStatus = {
+  CONNECTED: 'CONNECTED',
+  DISCONNECTED: 'DISCONNECTED',
+  ERROR: 'ERROR',
+} as const;
+
+/**
+ * Trạng thái đồng bộ email đến (email_messages)
+ */
+export const EmailSyncStatus = {
+  SYNCED: 'SYNCED',
+  PROCESSED: 'PROCESSED',
+  FAILED: 'FAILED',
+} as const;
+
+/**
+ * Phân loại email theo nghiệp vụ
+ */
+export const EmailCategory = {
+  INVOICE: 'INVOICE',
+  CUSTOMER: 'CUSTOMER',
+  CONTRACT: 'CONTRACT',
+  OTHER: 'OTHER',
+} as const;
+
+/**
  * Trạng thái kỳ nghĩa vụ pháp lý
  */
 export const LegalPeriodStatus = {

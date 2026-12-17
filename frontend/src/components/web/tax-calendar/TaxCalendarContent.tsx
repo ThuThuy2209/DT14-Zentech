@@ -634,7 +634,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <div className="tax-info-tile">
                     <span className="tax-tile-label">Đại diện pháp luật</span>
                     <span className="tax-tile-value">
-                      {taxCalculation?.company?.representative || 'Anh Minh (Giám đốc)'}
+                      {taxCalculation?.company?.representative || 'Nguyễn Văn Minh (Giám đốc)'}
                     </span>
                   </div>
                   <div className="tax-info-tile">

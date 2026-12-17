@@ -9,6 +9,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { REGEX_ISO_DATE } from '../../../common/constants/regex.constant.js';
 
 export const InvoiceReportScope = {
   ALL: 'ALL',
@@ -26,7 +27,7 @@ export class FilterReportDto {
     { strict: true },
     { message: 'fromDate phải đúng định dạng YYYY-MM-DD' },
   )
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'fromDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   fromDate?: string;
@@ -40,7 +41,7 @@ export class FilterReportDto {
     { strict: true },
     { message: 'toDate phải đúng định dạng YYYY-MM-DD' },
   )
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+  @Matches(REGEX_ISO_DATE, {
     message: 'toDate phải đúng định dạng YYYY-MM-DD (không kèm giờ)',
   })
   toDate?: string;

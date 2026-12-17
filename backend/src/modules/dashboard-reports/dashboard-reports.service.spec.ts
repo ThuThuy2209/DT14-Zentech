@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import * as XLSX from 'xlsx';
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { DashboardReportsService } from './dashboard-reports.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -32,18 +33,32 @@ function createPrismaMock() {
       }),
     },
     activityLog: { create: vi.fn() },
+    aiInteraction: { create: vi.fn().mockResolvedValue({ id: 1 }) },
   };
 }
 
 describe('DashboardReportsService', () => {
   let service: DashboardReportsService;
   let prismaMock: ReturnType<typeof createPrismaMock>;
+  let configMock: ConfigService;
 
   beforeEach(() => {
     prismaMock = createPrismaMock();
+    configMock = {
+      get: vi.fn((key: string) =>
+        key === 'ai.aiServiceUrl' || key === 'AI_SERVICE_URL'
+          ? 'http://localhost:5000'
+          : undefined,
+      ),
+    } as unknown as ConfigService;
     service = new DashboardReportsService(
       prismaMock as unknown as PrismaService,
+      configMock,
     );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   describe('getOverview (FR-114, AC-43)', () => {
@@ -232,6 +247,129 @@ describe('DashboardReportsService', () => {
           userId: 7,
           action: 'EXPORT_REPORT',
           entityType: 'REPORT',
+        }),
+      });
+    });
+  });
+
+  describe('getWeeklySummary (BR-AI-07)', () => {
+    function setupWeeklyMockData() {
+      const today = getTodayVnDate();
+      const overdueDate = addDaysToVnDate(today, -15);
+      const upcomingDate = addDaysToVnDate(today, 3);
+
+      prismaMock.salesInvoice.findMany.mockResolvedValue([
+        {
+          id: 1,
+          invoiceNumber: 'HD-BAN-001',
+          customer: { id: 1, customerName: 'Hoàng Gia', email: 'a@b.c', phone: '01' },
+          invoiceDate: today,
+          dueDate: overdueDate,
+          totalAmount: 30_000_000,
+          paidAmount: 12_000_000,
+          outstandingAmount: 18_000_000,
+          paymentStatus: 'OVERDUE',
+        },
+      ]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValue([
+        {
+          id: 10,
+          totalAmount: 5_000_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          paymentStatus: PurchasePaymentStatus.PAID,
+        },
+      ]);
+      prismaMock.expense.findMany.mockResolvedValue([
+        { id: 1, amount: 2_000_000, status: 'PAID' },
+      ]);
+      prismaMock.contract.findMany.mockResolvedValue([]);
+      prismaMock.legalObligationPeriod.findMany.mockResolvedValue([
+        {
+          id: 5,
+          obligationId: 1,
+          periodName: 'Quý 4/2026',
+          startDate: today,
+          dueDate: upcomingDate,
+          completedDate: null,
+          status: LegalPeriodStatus.PENDING,
+          evidenceDocument: null,
+          note: null,
+          obligation: {
+            obligationName: 'Kê khai thuế GTGT',
+            obligationType: { typeName: 'Thuế' },
+            frequencyType: 'QUARTERLY',
+            applicability: LegalApplicability.APPLICABLE,
+            legalBasis: 'TT80',
+          },
+        },
+      ]);
+      prismaMock.approvalRequest.count.mockResolvedValue(1);
+      prismaMock.notification.count.mockResolvedValue(1);
+    }
+
+    it('gửi số liệu sang ai_service và lưu bản ghi ai_interactions khi AI hoạt động', async () => {
+      setupWeeklyMockData();
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            period: 'Tuần (09/12/2026 - 15/12/2026)',
+            executive_summary: 'Dòng tiền dương 23 triệu đồng trong tuần.',
+            key_metrics: {
+              total_revenue: 30_000_000,
+              total_expense: 7_000_000,
+              net_cashflow: 23_000_000,
+              profit_margin: '76.7%',
+            },
+            risks_and_alerts: ['Cảnh báo nợ quá hạn Hoàng Gia'],
+            action_recommendations: ['Duyệt gửi email nhắc nợ HD-BAN-001'],
+            disclaimer: 'Lưu ý FR-107',
+            audit_explanation: 'BR-AI-07',
+          },
+        }),
+      } as Response);
+
+      const result = await service.getWeeklySummary(
+        { fromDate: '2026-12-09', toDate: '2026-12-15' },
+        7,
+      );
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'http://localhost:5000/api/v1/ai/agent/weekly-financial-summary',
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(result.source).toBe('AI_SERVICE');
+      expect(result.executiveSummary).toContain('Dòng tiền dương');
+      expect(result.keyMetrics.overdueCount).toBe(1);
+      expect(result.keyMetrics.upcomingObligationsCount).toBe(1);
+      expect(prismaMock.aiInteraction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          userId: 7,
+          interactionType: 'WEEKLY_SUMMARY',
+          status: 'SUCCESS',
+        }),
+      });
+    });
+
+    it('tự fallback sang bản tóm tắt nội bộ và lưu status FALLBACK khi ai_service lỗi', async () => {
+      setupWeeklyMockData();
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(
+        new Error('connect ECONNREFUSED'),
+      );
+
+      const result = await service.getWeeklySummary({}, 7);
+
+      expect(result.source).toBe('LOCAL_FALLBACK');
+      expect(result.fallbackReason).toContain('ECONNREFUSED');
+      expect(result.keyMetrics.totalRevenue).toBe(30_000_000);
+      expect(result.keyMetrics.totalExpense).toBe(7_000_000);
+      expect(result.risksAndAlerts.length).toBeGreaterThan(0);
+      expect(prismaMock.aiInteraction.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          interactionType: 'WEEKLY_SUMMARY',
+          status: 'FALLBACK',
         }),
       });
     });

@@ -45,7 +45,7 @@ interface MobileDashboardViewProps {
 
 export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
   onNavigate,
-  representativeName = 'Anh Minh',
+  representativeName = 'Nguyễn Văn Minh',
   isLoading = false,
   onRefresh,
   onUploadInvoiceFile,

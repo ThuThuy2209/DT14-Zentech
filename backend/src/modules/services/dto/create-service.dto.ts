@@ -10,6 +10,10 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import {
+  REGEX_TITLE_TEXT,
+  REGEX_UNIT,
+} from '../../../common/constants/regex.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -20,7 +24,7 @@ export class CreateServiceDto {
   @IsString({ message: 'Tên dịch vụ phải là chuỗi ký tự' })
   @MinLength(3, { message: 'Tên dịch vụ phải có ít nhất 3 ký tự' })
   @MaxLength(255, { message: 'Tên dịch vụ tối đa 255 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/,:_]+$/u, {
+  @Matches(REGEX_TITLE_TEXT, {
     message:
       'Tên dịch vụ không hợp lệ (phải có chữ cái và không chứa ký tự đặc biệt lạ)',
   })
@@ -36,7 +40,7 @@ export class CreateServiceDto {
   @IsString({ message: 'Đơn vị tính phải là chuỗi ký tự' })
   @MinLength(1, { message: 'Đơn vị tính không được để trống' })
   @MaxLength(50, { message: 'Đơn vị tính tối đa 50 ký tự' })
-  @Matches(/^[\p{L}\p{N}\s/]+$/u, {
+  @Matches(REGEX_UNIT, {
     message: 'Đơn vị tính không được chứa ký tự đặc biệt',
   })
   unit?: string = 'Gói';

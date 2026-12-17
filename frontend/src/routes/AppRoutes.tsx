@@ -12,6 +12,7 @@ import { CopilotPage } from '../pages/copilot/CopilotPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { ProfilePage } from '../pages/profile/ProfilePage';
 import { DocumentsPage } from '../pages/documents/DocumentsPage';
+import { EmailsPage } from '../pages/emails/EmailsPage';
 import { ApprovalsPage } from '../pages/approvals/ApprovalsPage';
 
 interface AppRoutesProps {
@@ -59,6 +60,8 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
       return <TaxCalendarPage initialMode="declarations" onNavigate={onNavigate} />;
     case 'documents':
       return <DocumentsPage onNavigate={onNavigate} />;
+    case 'emails':
+      return <EmailsPage onNavigate={onNavigate} />;
 
     // PHÁP LÝ
     case 'tax-calendar':

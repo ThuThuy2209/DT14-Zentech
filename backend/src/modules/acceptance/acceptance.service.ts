@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import {
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import { getDocRelPath } from '../documents/multer.config.js';
+import { ContractStatus } from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class AcceptanceService {
@@ -30,6 +32,12 @@ export class AcceptanceService {
     if (!contract) {
       throw new NotFoundException(
         `Không tìm thấy hợp đồng với ID #${dto.contractId}`,
+      );
+    }
+
+    if (contract.status !== ContractStatus.SIGNED) {
+      throw new BadRequestException(
+        `Chỉ có thể lập hồ sơ nghiệm thu cho hợp đồng đã ký kết (SIGNED). Trạng thái hiện tại: "${contract.status}"`,
       );
     }
 
@@ -56,6 +64,15 @@ export class AcceptanceService {
         'NT',
         existingCodes.map((r) => r.acceptanceCode),
       );
+    } else {
+      const existingCode = await this.prisma.acceptanceRecord.findUnique({
+        where: { acceptanceCode },
+      });
+      if (existingCode) {
+        throw new ConflictException(
+          `Mã nghiệm thu "${acceptanceCode}" đã tồn tại trên hệ thống!`,
+        );
+      }
     }
 
     const acceptance = await this.prisma.acceptanceRecord.create({

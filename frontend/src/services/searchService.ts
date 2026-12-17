@@ -69,6 +69,14 @@ export const QUICK_SEARCH_SUGGESTIONS: GlobalSearchItem[] = [
     targetTab: 'documents',
   },
   {
+    id: 'act-emails',
+    category: 'document',
+    categoryLabel: 'Hộp thư chứng từ',
+    title: 'Hộp thư Email doanh nghiệp (IMAP)',
+    subtitle: 'Kết nối Gmail/Outlook, đồng bộ thư đến và đẩy hóa đơn sang OCR',
+    targetTab: 'emails',
+  },
+  {
     id: 'act-approvals',
     category: 'approval',
     categoryLabel: 'Phê duyệt tập trung',

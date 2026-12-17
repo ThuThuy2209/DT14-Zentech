@@ -1,4 +1,4 @@
-﻿import { Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
@@ -19,28 +19,36 @@ import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module
 import { DocumentsModule } from './modules/documents/documents.module.js';
 import { ApprovalsModule } from './modules/approvals/approvals.module.js';
 import { DashboardReportsModule } from './modules/dashboard-reports/dashboard-reports.module.js';
+import { EmailsModule } from './modules/emails/emails.module.js';
+import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { type AppConfig, configuration } from './config/configuration.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
-    // ConfigModule for environment variables
+    // ConfigModule for environment variables (kiểm tra biến bắt buộc ngay khi khởi động)
     ConfigModule.forRoot({
       isGlobal: true,
+      load: [configuration],
     }),
 
     ObserveModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const appKey = configService.get<string>('OBSERVE_APP_KEY');
-        const appSecret = configService.get<string>('OBSERVE_APP_SECRET');
+      useFactory: (configService: ConfigService<AppConfig>) => {
+        const observeAppKey = configService.get('observe.observeAppKey', {
+          infer: true,
+        });
+        const observeAppSecret = configService.get('observe.observeAppSecret', {
+          infer: true,
+        });
 
         return {
-          enabled: Boolean(appKey && appSecret),
-          appKey,
-          appSecret,
+          enabled: Boolean(observeAppKey && observeAppSecret),
+          appKey: observeAppKey,
+          appSecret: observeAppSecret,
           serviceId: 'backend',
         };
       },
@@ -63,6 +71,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     DocumentsModule,
     ApprovalsModule,
     DashboardReportsModule,
+    EmailsModule,
+    AiAssistantModule,
     PrismaModule,
   ],
   controllers: [AppController],

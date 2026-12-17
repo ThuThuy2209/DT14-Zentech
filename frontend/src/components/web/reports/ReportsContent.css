@@ -446,3 +446,189 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* Virtual CFO Weekly AI Summary */
+.rep-cfo-card {
+  border-color: #bce3cc;
+  background: linear-gradient(180deg, #f4fbf7 0%, #ffffff 90px);
+}
+
+.rep-cfo-head {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rep-cfo-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rep-cfo-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background-color: #145a32;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.rep-cfo-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rep-cfo-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rep-cfo-empty {
+  padding: 20px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.rep-cfo-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rep-cfo-exec {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #1e293b;
+  white-space: pre-line;
+}
+
+.rep-cfo-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 992px) {
+  .rep-cfo-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 576px) {
+  .rep-cfo-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rep-cfo-metric {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rep-cfo-metric-label {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.rep-cfo-metric-val {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rep-cfo-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+  .rep-cfo-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rep-cfo-box {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.rep-cfo-box--risk {
+  background-color: #fffafb;
+  border-color: #fecdd3;
+}
+
+.rep-cfo-box--action {
+  background-color: #f4fbf7;
+  border-color: #bce3cc;
+}
+
+.rep-cfo-box-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.rep-cfo-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rep-cfo-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.rep-cfo-none {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.rep-cfo-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.rep-cfo-disclaimer {
+  font-style: italic;
+}

@@ -136,6 +136,12 @@ export async function uploadPurchaseInvoiceFile(
   return uploadFormData<UploadPurchaseInvoiceResult>('/purchase-invoices/upload', formData);
 }
 
+export async function syncDemoPurchaseInvoices(): Promise<
+  ApiResponse<{ message?: string }>
+> {
+  return post<{ message?: string }>('/purchase-invoices/sync-demo');
+}
+
 export async function updatePurchaseInvoice(
   id: number,
   payload: UpdatePurchaseInvoicePayload
@@ -169,6 +175,40 @@ export async function getSalesInvoices(params?: {
   if (params?.invoiceStatus) query.append('invoiceStatus', params.invoiceStatus);
   const qs = query.toString();
   return get<SalesInvoiceListResponse>(qs ? `/sales-invoices?${qs}` : '/sales-invoices');
+}
+
+export interface SaveSalesInvoicePayload {
+  customerId: number;
+  contractId?: number;
+  invoiceNumber?: string;
+  invoiceDate?: string;
+  dueDate?: string;
+  subtotal: number;
+  taxAmount?: number;
+  totalAmount?: number;
+}
+
+export async function createSalesInvoice(
+  payload: SaveSalesInvoicePayload
+): Promise<ApiResponse<SalesInvoiceItem>> {
+  return post<SalesInvoiceItem>('/sales-invoices', payload);
+}
+
+export async function updateSalesInvoice(
+  id: number,
+  payload: Partial<SaveSalesInvoicePayload>
+): Promise<ApiResponse<SalesInvoiceItem>> {
+  return patch<SalesInvoiceItem>(`/sales-invoices/${id}`, payload);
+}
+
+export async function createSalesInvoiceFromAcceptance(
+  acceptanceId: number,
+  payload?: { dueDate?: string; taxRate?: number }
+): Promise<ApiResponse<SalesInvoiceItem>> {
+  return post<SalesInvoiceItem>(
+    `/sales-invoices/from-acceptance/${acceptanceId}`,
+    payload || {}
+  );
 }
 
 export async function issueSalesInvoice(id: number): Promise<ApiResponse<SalesInvoiceItem>> {

@@ -1,4 +1,8 @@
 // src/pages/copilot/copilot.types.ts
+import type { AiChatContextType } from '../../services/aiAssistantService';
+
+export type { AiChatContextType };
+
 export interface CopilotMessage {
   id: string;
   sender: 'user' | 'ai';
@@ -6,6 +10,10 @@ export interface CopilotMessage {
   text?: string;
   type?: 'text' | 'finance_summary' | 'tax_estimate';
   data?: unknown;
+  source?: 'AI_SERVICE' | 'LOCAL_FALLBACK';
+  sourceReference?: string | null;
+  disclaimer?: string | null;
+  interactionType?: string;
 }
 
 export interface HistorySession {

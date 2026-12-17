@@ -11,6 +11,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { REGEX_ASCII_CODE } from '../../../common/constants/regex.constant.js';
 
 const trimOptionalString = ({ value }: { value: unknown }) => {
   if (typeof value !== 'string') return value;
@@ -39,7 +40,7 @@ export class CreateSalesInvoiceDto {
   @IsString({ message: 'Mã số hóa đơn phải là chuỗi' })
   @MinLength(2, { message: 'Mã số hóa đơn phải có ít nhất 2 ký tự' })
   @MaxLength(100, { message: 'Mã số hóa đơn tối đa 100 ký tự' })
-  @Matches(/^[A-Za-z0-9\-_/]+$/, {
+  @Matches(REGEX_ASCII_CODE, {
     message:
       'Mã số hóa đơn chỉ được chứa chữ cái không dấu, chữ số và các ký tự -, _, /',
   })

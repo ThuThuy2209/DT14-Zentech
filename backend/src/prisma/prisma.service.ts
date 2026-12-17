@@ -3,10 +3,13 @@
   OnModuleInit,
   OnModuleDestroy,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '../generated/prisma/client.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
+import type { AppConfig } from '../config/configuration.js';
 
 @Injectable()
 export class PrismaService
@@ -16,11 +19,17 @@ export class PrismaService
   private readonly logger = new Logger(PrismaService.name);
   private readonly pool: Pool;
 
-  constructor() {
-    const connectionString = process.env.DATABASE_URL;
+  constructor(@Optional() configService?: ConfigService<AppConfig>) {
+    const databaseUrl =
+      configService?.get('database.databaseUrl', { infer: true }) ||
+      process.env.DATABASE_URL;
+    const isDevelopment =
+      configService?.get('app.isDevelopment', { infer: true }) ??
+      process.env.NODE_ENV === 'development';
+
     // Ép posgresql tính toán, lưu trữ thời gian theo UTC+0
     const pool = new Pool({
-      connectionString,
+      connectionString: databaseUrl,
       options: '-c timezone=UTC',
     });
     const adapter = new PrismaPg(pool);
@@ -28,10 +37,7 @@ export class PrismaService
     // khởi tạo prisma
     super({
       adapter,
-      log:
-        process.env.NODE_ENV === 'development'
-          ? ['query', 'error', 'warn']
-          : ['error'],
+      log: isDevelopment ? ['query', 'error', 'warn'] : ['error'],
     });
 
     this.pool = pool;

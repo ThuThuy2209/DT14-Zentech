@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -24,15 +25,20 @@ import { ApprovalStatus, LegalPeriodComputedStatus } from '../../constants/statu
 import {
   completeLegalObligationPeriod,
   getLegalObligationPeriods,
+  getLegalObligationTypes,
   type LegalObligationPeriodData,
+  type LegalObligationTypeItem,
 } from '../../services/legalService';
 import {
+  generateTaxDeclaration,
   getTaxDeclarationById,
   getTaxDeclarations,
   previewTaxDeclaration,
   type TaxDeclarationCalculationResult,
+  type TaxDeclarationDetail,
   type TaxDeclarationSummary,
 } from '../../services/taxService';
+import { LegalCreateModal, PeriodUpdateModal, VatDraftDetailModal } from './TaxModals';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate, getCurrentQuarter } from '../../utils/dateVn';
@@ -64,14 +70,23 @@ export const TaxCalendarScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TaxTab>('legal');
   const [legalFilter, setLegalFilter] = useState<LegalFilter>('');
   const [periods, setPeriods] = useState<LegalObligationPeriodData[]>([]);
+  const [obligationTypes, setObligationTypes] = useState<LegalObligationTypeItem[]>([]);
   const [isLoadingLegal, setIsLoadingLegal] = useState<boolean>(true);
   const [completingId, setCompletingId] = useState<number | null>(null);
+  const [createLegalOpen, setCreateLegalOpen] = useState<boolean>(false);
+  const [updatePeriodTarget, setUpdatePeriodTarget] = useState<LegalObligationPeriodData | null>(
+    null
+  );
 
   const [selectedQuarter, setSelectedQuarter] = useState<number>(getCurrentQuarter(now));
+  const [item22Input, setItem22Input] = useState<string>('0');
   const [taxCalc, setTaxCalc] = useState<TaxDeclarationCalculationResult | null>(null);
   const [taxDrafts, setTaxDrafts] = useState<TaxDeclarationSummary[]>([]);
   const [approvedDraftId, setApprovedDraftId] = useState<number | null>(null);
   const [isLoadingVat, setIsLoadingVat] = useState<boolean>(false);
+  const [isGeneratingDraft, setIsGeneratingDraft] = useState<boolean>(false);
+  const [selectedDraftDetail, setSelectedDraftDetail] = useState<TaxDeclarationDetail | null>(null);
+  const [loadingDraftId, setLoadingDraftId] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
   const loadLegal = useCallback(
@@ -94,7 +109,7 @@ export const TaxCalendarScreen: React.FC = () => {
   );
 
   const loadVat = useCallback(
-    async (isPull = false) => {
+    async (isPull = false, overrideItem22?: number) => {
       if (!isPull) setIsLoadingVat(true);
       try {
         const targetPeriod = `Quý ${selectedQuarter}/${currentYear}`;
@@ -106,7 +121,7 @@ export const TaxCalendarScreen: React.FC = () => {
         const approved = drafts.find(
           (d) => d.status === ApprovalStatus.APPROVED && d.periodName === targetPeriod
         );
-        if (approved) {
+        if (approved && overrideItem22 === undefined) {
           const detailRes = await getTaxDeclarationById(approved.id);
           if (detailRes.success && detailRes.data) {
             setTaxCalc(detailRes.data.calculation);
@@ -116,10 +131,15 @@ export const TaxCalendarScreen: React.FC = () => {
         }
 
         setApprovedDraftId(null);
+        const dedVal =
+          overrideItem22 !== undefined
+            ? overrideItem22
+            : Number(item22Input.replace(/[^\d]/g, '')) || 0;
         const previewRes = await previewTaxDeclaration({
           periodType: 'QUARTER',
           periodValue: selectedQuarter,
           year: currentYear,
+          item22PreviousDeduction: dedVal,
         });
         if (previewRes.success && previewRes.data) {
           setTaxCalc(previewRes.data);
@@ -129,7 +149,7 @@ export const TaxCalendarScreen: React.FC = () => {
         setRefreshing(false);
       }
     },
-    [selectedQuarter, currentYear]
+    [selectedQuarter, currentYear, item22Input]
   );
 
   useEffect(() => {
@@ -138,7 +158,55 @@ export const TaxCalendarScreen: React.FC = () => {
     } else {
       void loadVat();
     }
-  }, [activeTab, loadLegal, loadVat]);
+    // Chỉ tự tải lại khi chuyển tab hoặc đổi quý; item22Input dùng nút "Tính lại"
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, selectedQuarter, legalFilter]);
+
+  const handleOpenCreateLegal = async () => {
+    if (obligationTypes.length === 0) {
+      const typesRes = await getLegalObligationTypes();
+      if (typesRes.success && Array.isArray(typesRes.data)) {
+        setObligationTypes(typesRes.data);
+      }
+    }
+    setCreateLegalOpen(true);
+  };
+
+  const handleGenerateVatDraft = async () => {
+    const dedVal = Number(item22Input.replace(/[^\d]/g, '')) || 0;
+    setIsGeneratingDraft(true);
+    try {
+      const res = await generateTaxDeclaration({
+        periodType: 'QUARTER',
+        periodValue: selectedQuarter,
+        year: currentYear,
+        item22PreviousDeduction: dedVal,
+      });
+      if (res.success && res.data) {
+        Alert.alert('Đã lập bản nháp', `Tạo ${res.data.title} thành công!`);
+        setSelectedDraftDetail(res.data);
+        await loadVat(true);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể lập bản nháp tờ khai thuế.');
+      }
+    } finally {
+      setIsGeneratingDraft(false);
+    }
+  };
+
+  const handleOpenDraftDetail = async (id: number) => {
+    setLoadingDraftId(id);
+    try {
+      const res = await getTaxDeclarationById(id);
+      if (res.success && res.data) {
+        setSelectedDraftDetail(res.data);
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể tải chi tiết tờ khai.');
+      }
+    } finally {
+      setLoadingDraftId(null);
+    }
+  };
 
   const handleCompletePeriod = (item: LegalObligationPeriodData) => {
     Alert.alert(
@@ -172,8 +240,8 @@ export const TaxCalendarScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Pháp lý & Tờ khai thuế"
-        subtitle={`Năm ${currentYear} • Thông tư 80/2021/TT-BTC`}
+        title="Pháp lý & Thuế"
+        subtitle={`Năm ${currentYear} • Mẫu 01/GTGT`}
         onPressBack={() => navigation.goBack()}
       />
 
@@ -226,33 +294,45 @@ export const TaxCalendarScreen: React.FC = () => {
       >
         {activeTab === 'legal' ? (
           <>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipsRow}
-            >
-              {(
-                [
-                  { key: '', label: 'Tất cả' },
-                  { key: 'OVERDUE', label: 'Quá hạn' },
-                  { key: 'UPCOMING', label: 'Sắp đến hạn' },
-                  { key: 'COMPLETED', label: 'Hoàn thành' },
-                ] as { key: LegalFilter; label: string }[]
-              ).map((c) => {
-                const active = legalFilter === c.key;
-                return (
-                  <TouchableOpacity
-                    key={c.key || 'all'}
-                    onPress={() => setLegalFilter(c.key)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {c.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <View style={styles.legalToolbar}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipsRow}
+                style={styles.flex}
+              >
+                {(
+                  [
+                    { key: '', label: 'Tất cả' },
+                    { key: 'OVERDUE', label: 'Quá hạn' },
+                    { key: 'UPCOMING', label: 'Sắp đến hạn' },
+                    { key: 'COMPLETED', label: 'Hoàn thành' },
+                  ] as { key: LegalFilter; label: string }[]
+                ).map((c) => {
+                  const active = legalFilter === c.key;
+                  return (
+                    <TouchableOpacity
+                      key={c.key || 'all'}
+                      onPress={() => setLegalFilter(c.key)}
+                      style={[styles.chip, active && styles.chipActive]}
+                    >
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {c.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => void handleOpenCreateLegal()}
+                style={styles.addBtn}
+              >
+                <Ionicons name="add-outline" size={16} color={COLORS.textInverse} />
+                <Text style={styles.addBtnText}>Thêm mới</Text>
+              </TouchableOpacity>
+            </View>
 
             {isLoadingLegal ? (
               Array.from({ length: 3 }).map((_, idx) => (
@@ -303,20 +383,37 @@ export const TaxCalendarScreen: React.FC = () => {
                     </Text>
                     <View style={styles.rowBetween}>
                       <Text style={styles.dueText}>Hạn chót: {formatVnDate(item.dueDate)}</Text>
-                      <Text style={styles.mutedSub}>{remainingLabel}</Text>
+                      <Text style={styles.remainingText}>{remainingLabel}</Text>
                     </View>
-                    {!isDone && (
-                      <AppButton
-                        title={completingId === item.id ? 'Đang cập nhật...' : 'Đánh dấu hoàn thành'}
-                        variant="secondary"
-                        isLoading={completingId === item.id}
-                        onPress={() => handleCompletePeriod(item)}
-                        style={styles.doneBtn}
-                        leftIcon={
-                          <Ionicons name="checkmark-circle-outline" size={16} color={COLORS.primary} />
-                        }
-                      />
-                    )}
+                    {Boolean(item.note) && <Text style={styles.mutedSub}>Ghi chú: {item.note}</Text>}
+                    <View style={styles.periodActionsRow}>
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => setUpdatePeriodTarget(item)}
+                        style={styles.miniActionBtn}
+                      >
+                        <Ionicons name="create-outline" size={14} color={COLORS.textSecondary} />
+                        <Text style={styles.miniActionText}>Cập nhật</Text>
+                      </TouchableOpacity>
+
+                      {!isDone && (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          disabled={completingId === item.id}
+                          onPress={() => handleCompletePeriod(item)}
+                          style={[styles.miniActionBtn, styles.miniActionSoft]}
+                        >
+                          <Ionicons
+                            name="checkmark-circle-outline"
+                            size={15}
+                            color={COLORS.primary}
+                          />
+                          <Text style={[styles.miniActionText, { color: COLORS.primary }]}>
+                            {completingId === item.id ? 'Đang lưu...' : 'Hoàn thành'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   </AppCard>
                 );
               })
@@ -347,6 +444,30 @@ export const TaxCalendarScreen: React.FC = () => {
                 );
               })}
             </View>
+
+            {/* Nhập chỉ tiêu [22] */}
+            <AppCard style={styles.item22Card}>
+              <Text style={styles.item22Label}>Thuế GTGT còn được khấu trừ kỳ trước [22] (đ)</Text>
+              <View style={styles.item22Row}>
+                <TextInput
+                  value={item22Input}
+                  onChangeText={(v) => setItem22Input(v.replace(/[^\d]/g, ''))}
+                  keyboardType="numeric"
+                  placeholder="0"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.item22Input}
+                />
+                <AppButton
+                  title="Tính lại"
+                  variant="secondary"
+                  onPress={() => {
+                    const num = Number(item22Input.replace(/[^\d]/g, '')) || 0;
+                    void loadVat(false, num);
+                  }}
+                  style={styles.recalcBtn}
+                />
+              </View>
+            </AppCard>
 
             <AppCard style={styles.vatCard}>
               <View style={styles.rowBetween}>
@@ -383,6 +504,16 @@ export const TaxCalendarScreen: React.FC = () => {
                     {taxCalc.inputInvoicesSummary.invalidInvoicesCount} HĐ loại trừ •{' '}
                     {taxCalc.outputInvoicesSummary.totalInvoicesCount} HĐ bán ra.
                   </Text>
+
+                  <AppButton
+                    title="Lập bản nháp 01/GTGT"
+                    isLoading={isGeneratingDraft}
+                    onPress={() => void handleGenerateVatDraft()}
+                    style={{ marginTop: 8 }}
+                    leftIcon={
+                      <Ionicons name="document-text-outline" size={16} color={COLORS.textInverse} />
+                    }
+                  />
                 </View>
               ) : (
                 <EmptyState icon="document-outline" title="Chưa có dữ liệu tờ khai thuế" />
@@ -402,8 +533,11 @@ export const TaxCalendarScreen: React.FC = () => {
               taxDrafts.map((d) => (
                 <AppCard key={d.id} style={styles.itemCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle} numberOfLines={2}>
-                      #{d.id} • {d.title}
+                    <Text style={styles.itemTitle} numberOfLines={1}>
+                      #{d.id} •{' '}
+                      {(d.title || '')
+                        .replace(/^Bản\s+nháp\s+Tờ\s+khai\s+thuế\s+GTGT\s+/i, 'Tờ khai GTGT ')
+                        .replace(/\s*\(Mẫu\s*01\/GTGT\)/gi, '')}
                     </Text>
                     <StatusBadge
                       label={
@@ -426,12 +560,46 @@ export const TaxCalendarScreen: React.FC = () => {
                     Phải nộp [40]: {formatVND(d.item40_taxPayable)} • Khấu trừ [43]:{' '}
                     {formatVND(d.item43_taxCarriedForward)}
                   </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    disabled={loadingDraftId === d.id}
+                    onPress={() => void handleOpenDraftDetail(d.id)}
+                    style={[styles.miniActionBtn, styles.miniActionSoft, { marginTop: 4 }]}
+                  >
+                    <Ionicons name="eye-outline" size={14} color={COLORS.primary} />
+                    <Text style={[styles.miniActionText, { color: COLORS.primary }]}>
+                      {loadingDraftId === d.id
+                        ? 'Đang tải...'
+                        : d.status === ApprovalStatus.PENDING
+                          ? 'Xem chi tiết & Phê duyệt'
+                          : 'Xem chi tiết & Chia sẻ'}
+                    </Text>
+                  </TouchableOpacity>
                 </AppCard>
               ))
             )}
           </>
         )}
       </ScrollView>
+
+      <LegalCreateModal
+        visible={createLegalOpen}
+        types={obligationTypes}
+        onClose={() => setCreateLegalOpen(false)}
+        onCreated={() => void loadLegal(true)}
+      />
+
+      <PeriodUpdateModal
+        target={updatePeriodTarget}
+        onClose={() => setUpdatePeriodTarget(null)}
+        onUpdated={() => void loadLegal(true)}
+      />
+
+      <VatDraftDetailModal
+        draft={selectedDraftDetail}
+        onClose={() => setSelectedDraftDetail(null)}
+        onApproved={() => void loadVat(true)}
+      />
     </View>
   );
 };
@@ -509,7 +677,14 @@ const styles = StyleSheet.create({
   },
   itemTitle: { flex: 1, fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   mutedSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  dueText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  remainingText: { flexShrink: 0, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  dueText: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
   doneBtn: { marginTop: 4, minHeight: 38, paddingVertical: 6 },
   vatCard: { gap: SPACING.sm },
   vatTitle: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.textPrimary, flex: 1 },
@@ -528,4 +703,57 @@ const styles = StyleSheet.create({
   vatLabel: { flex: 1, fontSize: FONT_SIZE.xs, color: COLORS.textSecondary },
   vatVal: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
   vatFootNote: { fontSize: 11, color: COLORS.textMuted, marginTop: 10 },
+  legalToolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  addBtn: {
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  addBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
+  periodActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  miniActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+  },
+  miniActionSoft: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primaryBorder,
+  },
+  miniActionText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  item22Card: { padding: SPACING.md, gap: 6 },
+  item22Label: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  item22Row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  item22Input: {
+    flex: 1,
+    minHeight: 40,
+    paddingHorizontal: SPACING.md,
+    backgroundColor: COLORS.surfaceMuted,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.md,
+    fontSize: FONT_SIZE.sm,
+    color: COLORS.textPrimary,
+    fontWeight: '700',
+  },
+  recalcBtn: { minHeight: 40, paddingHorizontal: 12 },
 });

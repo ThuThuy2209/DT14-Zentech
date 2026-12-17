@@ -49,6 +49,10 @@ export class DocumentsController {
           description:
             'Loại tài liệu (VD: LEGAL_EVIDENCE, ACCEPTANCE_EVIDENCE, CONTRACT, OTHER)',
         },
+        emailMessageId: {
+          type: 'integer',
+          description: 'ID email nguồn liên kết (tùy chọn)',
+        },
       },
       required: ['file'],
     },

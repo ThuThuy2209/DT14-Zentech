@@ -31,11 +31,12 @@ export class AiExtractionService {
     filePath: string,
     originalName: string,
   ): Promise<ExtractedInvoiceResult> {
-    const baseUrl = process.env.AI_SERVICE_URL || 'http://localhost:5000';
+    const rawUrl = (
+      process.env.AI_SERVICE_URL || 'http://localhost:5000'
+    ).trim();
     // Endpoint chuẩn theo mã nguồn AI Service của SV05 (Vy): /api/v1/ai/invoices/extract-ocr
-    const aiServiceUrl = baseUrl.includes('/api/v1')
-      ? baseUrl
-      : `${baseUrl.replace(/\/$/, '')}/api/v1/ai/invoices/extract-ocr`;
+    const rootUrl = rawUrl.replace(/\/api\/v1.*$/i, '').replace(/\/+$/, '');
+    const aiServiceUrl = `${rootUrl}/api/v1/ai/invoices/extract-ocr`;
 
     try {
       // 1. Thử gọi sang AI Service (Python FastAPI của SV05) nếu service đang chạy
@@ -45,68 +46,75 @@ export class AiExtractionService {
 
       // Kiểm tra file có tồn tại không
       if (fs.existsSync(filePath)) {
+        // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000); // timeout 5s
+        //thời gian chờ ai trả lời
+        const timeoutId = setTimeout(() => controller.abort(), 25_000); // timeout 25s cho OCR ảnh + Gemini
 
-        const formData = new FormData();
-        const fileBuffer = fs.readFileSync(filePath);
-        const blob = new Blob([fileBuffer]);
-        formData.append('file', blob, originalName);
+        try {
+          const formData = new FormData();
+          const fileBuffer = fs.readFileSync(filePath);
+          const blob = new Blob([fileBuffer]);
+          formData.append('file', blob, originalName);
 
-        const response = await fetch(aiServiceUrl, {
-          method: 'POST',
-          body: formData,
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
+          const response = await fetch(aiServiceUrl, {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal,
+          });
 
-        if (response.ok) {
-          const result = await response.json();
-          const d = result?.data || result;
-          this.logger.log(
-            `AI Service bóc tách thành công file ${originalName}`,
-          );
+          if (response.ok) {
+            const result = await response.json();
+            const d = result?.data || result;
+            this.logger.log(
+              `AI Service bóc tách thành công file ${originalName}`,
+            );
 
-          // 1. Trường hợp AI Service đã trả về đầy đủ các trường cấu trúc (Bản mới của SV05)
-          if (d.supplier_name || d.supplierName) {
-            return {
-              supplierName: d.supplier_name || d.supplierName,
-              invoiceNumber:
-                d.invoice_number || d.invoiceNumber || 'HD-TEMP-001',
-              sellerTaxCode:
-                d.supplier_tax_id || d.sellerTaxCode || '9900000001',
-              buyerTaxCode: d.buyer_tax_id || d.buyerTaxCode || '0319002001',
-              invoiceDate: this.normalizeExtractedDate(
-                d.invoice_date || d.invoiceDate,
-              ),
-              subtotal: d.subtotal != null ? Number(d.subtotal) : undefined,
-              taxAmount:
-                d.vat_amount != null
-                  ? Number(d.vat_amount)
-                  : d.tax_amount != null
-                    ? Number(d.tax_amount)
-                    : d.taxAmount != null
-                      ? Number(d.taxAmount)
-                      : undefined,
-              totalAmount: Number(d.total_amount || d.totalAmount || 0),
-              ocrStatus: 'COMPLETED',
-              confidenceScore: 0.95,
-              extractedTextPreview:
-                d.accounting_reason || 'Bóc tách thành công bởi Gemini AI',
-              suggestedAccount: d.suggested_account || undefined,
-              flags: Array.isArray(d.flags) ? d.flags : undefined,
-            };
-          }
-
-          // 2. Trường hợp AI Service trả về raw_text (Bản OCR thô)
-          if (d.raw_text) {
-            const parsedFromText = this.parseRawInvoiceText(d.raw_text);
-            if (parsedFromText) {
-              return parsedFromText;
+            // 1. Trường hợp AI Service đã trả về đầy đủ các trường cấu trúc (Bản mới của SV05)
+            if (d.supplier_name || d.supplierName) {
+              return {
+                supplierName: d.supplier_name || d.supplierName,
+                invoiceNumber:
+                  d.invoice_number || d.invoiceNumber || 'HD-TEMP-001',
+                sellerTaxCode:
+                  d.supplier_tax_id || d.sellerTaxCode || '9900000001',
+                buyerTaxCode: d.buyer_tax_id || d.buyerTaxCode || '0319002001',
+                invoiceDate: this.normalizeExtractedDate(
+                  d.invoice_date || d.invoiceDate,
+                ),
+                subtotal: d.subtotal != null ? Number(d.subtotal) : undefined,
+                taxAmount:
+                  d.vat_amount != null
+                    ? Number(d.vat_amount)
+                    : d.tax_amount != null
+                      ? Number(d.tax_amount)
+                      : d.taxAmount != null
+                        ? Number(d.taxAmount)
+                        : undefined,
+                totalAmount: Number(d.total_amount || d.totalAmount || 0),
+                ocrStatus: 'COMPLETED',
+                confidenceScore: 0.95,
+                extractedTextPreview:
+                  d.accounting_reason || 'Bóc tách thành công bởi Gemini AI',
+                suggestedAccount: d.suggested_account || undefined,
+                flags: Array.isArray(d.flags) ? d.flags : undefined,
+              };
             }
+
+            // 2. Trường hợp AI Service trả về raw_text (Bản OCR thô)
+            if (d.raw_text) {
+              const parsedFromText = this.parseRawInvoiceText(d.raw_text);
+              if (parsedFromText) {
+                return parsedFromText;
+              }
+            }
+          } else {
+            this.logger.warn(
+              `AI Service phản hồi lỗi: HTTP ${response.status}`,
+            );
           }
-        } else {
-          this.logger.warn(`AI Service phản hồi lỗi: HTTP ${response.status}`);
+        } finally {
+          clearTimeout(timeoutId);
         }
       }
     } catch (err: any) {

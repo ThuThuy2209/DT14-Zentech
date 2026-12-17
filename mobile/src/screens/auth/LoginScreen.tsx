@@ -91,7 +91,7 @@ export const LoginScreen: React.FC = () => {
       <View style={[styles.topBand, { paddingTop: Math.max(insets.top, 14) + 10 }]}>
         <BrandLogo
           variant="dark"
-          subtitle="Văn phòng số thông minh cho OPC"
+          subtitle="Văn phòng số doanh nghiệp"
         />
       </View>
 
@@ -111,9 +111,9 @@ export const LoginScreen: React.FC = () => {
               <View style={styles.lockBadge}>
                 <Ionicons name="lock-closed-outline" size={22} color={COLORS.primary} />
               </View>
-              <Text style={styles.heading}>Đăng nhập hệ thống</Text>
+              <Text style={styles.heading}>Đăng nhập</Text>
               <Text style={styles.subheading}>
-                Kết nối sổ sách kế toán, hóa đơn OCR và phê duyệt di động
+                Kế toán, hóa đơn OCR &amp; phê duyệt di động
               </Text>
             </View>
 
@@ -185,7 +185,7 @@ export const LoginScreen: React.FC = () => {
             </TouchableOpacity>
 
             <AppButton
-              title={isSubmitting ? 'Đang xác thực...' : 'Đăng nhập vào hệ thống'}
+              title={isSubmitting ? 'Đang xác thực...' : 'Đăng nhập'}
               onPress={() => void handleSubmit()}
               isLoading={isSubmitting}
               fullWidth

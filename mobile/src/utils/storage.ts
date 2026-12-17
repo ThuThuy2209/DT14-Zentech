@@ -1,6 +1,11 @@
 // src/utils/storage.ts
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_API_BASE_URL, normalizeApiBaseUrl } from '../constants/api';
+import {
+  detectExpoHostIp,
+  getDefaultApiBaseUrl,
+  isPrivateLanUrl,
+  normalizeApiBaseUrl,
+} from '../constants/api';
 
 const KEYS = {
   ACCESS_TOKEN: '@opc_access_token',
@@ -52,15 +57,30 @@ export const clearAuthStorage = async (): Promise<void> => {
 
 export const getApiBaseUrl = async (): Promise<string> => {
   const saved = await AsyncStorage.getItem(KEYS.API_BASE_URL);
-  if (saved && saved.trim()) return normalizeApiBaseUrl(saved);
-  return DEFAULT_API_BASE_URL;
+  const liveHost = detectExpoHostIp();
+
+  if (saved && saved.trim()) {
+    const normalized = normalizeApiBaseUrl(saved);
+    // Nếu máy tính đổi sang mạng Wi-Fi mới (IP LAN mới từ Metro khác IP LAN cũ đã lưu),
+    // tự động đồng bộ sang IP LAN mới để không bị kẹt IP Wi-Fi hôm trước.
+    if (liveHost && isPrivateLanUrl(normalized)) {
+      const liveUrl = `http://${liveHost}:8080/api/v1`;
+      if (normalized !== liveUrl) {
+        await AsyncStorage.setItem(KEYS.API_BASE_URL, liveUrl);
+        return liveUrl;
+      }
+    }
+    return normalized;
+  }
+
+  return getDefaultApiBaseUrl();
 };
 
 export const setApiBaseUrlOverride = async (rawUrl: string): Promise<string> => {
   const trimmed = rawUrl.trim();
   if (!trimmed) {
     await AsyncStorage.removeItem(KEYS.API_BASE_URL);
-    return DEFAULT_API_BASE_URL;
+    return getDefaultApiBaseUrl();
   }
   const normalized = normalizeApiBaseUrl(trimmed);
   await AsyncStorage.setItem(KEYS.API_BASE_URL, normalized);

@@ -104,7 +104,7 @@ export const ProfileScreen: React.FC = () => {
     <View style={styles.root}>
       <ScreenHeader
         title="Hồ sơ & Bảo mật"
-        subtitle="Thông tin pháp nhân doanh nghiệp OPC"
+        subtitle="Pháp nhân & tài khoản"
         onPressBack={() => navigation.goBack()}
       />
 
@@ -116,7 +116,7 @@ export const ProfileScreen: React.FC = () => {
           <AppCard style={styles.bannerCard}>
             <UserAvatar size="lg" showOnlineDot />
             <View style={styles.flex}>
-              <Text style={styles.name}>{representative || user?.username || 'Anh Minh'}</Text>
+              <Text style={styles.name}>{representative || user?.username || 'Nguyễn Văn Minh'}</Text>
               <Text style={styles.role}>Chủ sở hữu &amp; Giám đốc (OPC)</Text>
               <View style={{ marginTop: 6 }}>
                 <StatusBadge label={`MST: ${company?.taxCode || '0319002001'}`} tone="primary" />
@@ -171,7 +171,7 @@ export const ProfileScreen: React.FC = () => {
             />
 
             <AppButton
-              title={isSavingInfo ? 'Đang lưu...' : 'Lưu thông tin doanh nghiệp'}
+              title={isSavingInfo ? 'Đang lưu...' : 'Lưu thông tin'}
               isLoading={isSavingInfo}
               onPress={() => void handleSaveCompany()}
               fullWidth

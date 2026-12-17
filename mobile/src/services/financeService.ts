@@ -1,18 +1,98 @@
 // src/services/financeService.ts
-import { del, get, post, type ApiResponse } from '../utils/request';
+import { del, get, patch, post, uploadFormData, type ApiResponse } from '../utils/request';
 import type { BankAccountItem } from './dashboardService';
 
 export type { BankAccountItem };
 
+export interface SaveBankAccountPayload {
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  currency?: string;
+  status?: 'ACTIVE' | 'INACTIVE';
+}
+
+export interface BankStatementItem {
+  id: number;
+  bankAccountId?: number;
+  accountId?: number;
+  fileName: string;
+  uploadedAt: string;
+  totalTransactions?: number;
+  status: string;
+  bankAccount?: { id: number; bankName: string; accountNumber: string } | null;
+}
+
 export interface BankTransactionItem {
   id: number;
-  bankAccountId: number;
+  bankAccountId?: number;
   transactionDate: string;
-  amount: number;
-  type: 'CREDIT' | 'DEBIT' | string;
+  amount?: number;
+  creditAmount?: number | string;
+  debitAmount?: number | string;
+  type?: 'CREDIT' | 'DEBIT' | string;
   description: string;
   referenceNumber?: string | null;
+  referenceCode?: string | null;
   reconciliationStatus: string;
+  statement?: {
+    bankAccount?: { id: number; bankName: string; accountNumber: string } | null;
+  } | null;
+}
+
+export interface AutoMatchItem {
+  transaction: BankTransactionItem;
+  bestMatch: {
+    type: 'SALES_INVOICE' | 'PURCHASE_INVOICE' | 'EXPENSE';
+    document: {
+      id: number;
+      invoiceNumber?: string;
+      customer?: { customerName?: string } | null;
+      supplierName?: string;
+      category?: string;
+      description?: string;
+      totalAmount?: number | string;
+      outstandingAmount?: number | string;
+      amount?: number | string;
+    };
+    suggestedAmount: number;
+    confidence: 'HIGH' | 'MEDIUM' | 'LOW' | string;
+    reasons: string[];
+  };
+  otherMatchesCount: number;
+}
+
+export interface ReconciliationItem {
+  id: number;
+  transactionId: number;
+  salesInvoiceId?: number | null;
+  purchaseInvoiceId?: number | null;
+  expenseId?: number | null;
+  matchedAmount: number | string;
+  matchStatus: string;
+  confirmedAt?: string | null;
+  notes?: string | null;
+  transaction?: BankTransactionItem | null;
+  salesInvoice?: { id: number; invoiceNumber: string } | null;
+  purchaseInvoice?: { id: number; invoiceNumber: string; supplierName?: string } | null;
+  expense?: { id: number; category: string; description?: string | null } | null;
+}
+
+export interface ConfirmReconciliationPayload {
+  transactionId: number;
+  salesInvoiceId?: number;
+  purchaseInvoiceId?: number;
+  expenseId?: number;
+  matchedAmount: number;
+  notes?: string;
+}
+
+export interface RejectReconciliationPayload {
+  transactionId: number;
+  salesInvoiceId?: number;
+  purchaseInvoiceId?: number;
+  expenseId?: number;
+  notes?: string;
 }
 
 export interface ExpenseItem {
@@ -37,6 +117,7 @@ export interface ExpenseStatistics {
   totalAmount: number;
   paidAmount: number;
   unpaidAmount: number;
+  categoryBreakdown?: { category: string; amount: number; count?: number }[];
 }
 
 export interface CreateExpensePayload {
@@ -51,6 +132,89 @@ export async function getBankAccounts(): Promise<
   ApiResponse<{ items: BankAccountItem[]; total: number }>
 > {
   return get<{ items: BankAccountItem[]; total: number }>('/bank-accounts');
+}
+
+export async function createBankAccount(
+  payload: SaveBankAccountPayload
+): Promise<ApiResponse<BankAccountItem>> {
+  return post<BankAccountItem>('/bank-accounts', payload);
+}
+
+export async function updateBankAccount(
+  id: number,
+  payload: Partial<SaveBankAccountPayload>
+): Promise<ApiResponse<BankAccountItem>> {
+  return patch<BankAccountItem>(`/bank-accounts/${id}`, payload);
+}
+
+export async function updateBankAccountStatus(
+  id: number,
+  status: 'ACTIVE' | 'INACTIVE'
+): Promise<ApiResponse<BankAccountItem>> {
+  return patch<BankAccountItem>(`/bank-accounts/${id}/status`, { status });
+}
+
+export async function deleteBankAccount(id: number): Promise<ApiResponse<null>> {
+  return del<null>(`/bank-accounts/${id}`);
+}
+
+export async function getBankStatements(): Promise<
+  ApiResponse<{ items: BankStatementItem[]; total: number }>
+> {
+  return get<{ items: BankStatementItem[]; total: number }>('/bank-statements?limit=30');
+}
+
+export async function uploadBankStatement(
+  file: { uri: string; name: string; mimeType: string },
+  accountId: number
+): Promise<ApiResponse<{ statementId?: number; totalTransactions?: number; message?: string }>> {
+  const formData = new FormData();
+  formData.append('file', {
+    uri: file.uri,
+    name: file.name,
+    type: file.mimeType || 'text/csv',
+  } as unknown as Blob);
+  formData.append('accountId', String(accountId));
+  return uploadFormData('/bank-statements/upload', formData);
+}
+
+export async function deleteBankStatement(id: number): Promise<ApiResponse<{ message?: string }>> {
+  return del<{ message?: string }>(`/bank-statements/${id}`);
+}
+
+export async function getAutoMatch(): Promise<ApiResponse<AutoMatchItem[]>> {
+  return get<AutoMatchItem[]>('/bank-reconciliations/auto-match');
+}
+
+export async function confirmReconciliation(
+  payload: ConfirmReconciliationPayload
+): Promise<ApiResponse<ReconciliationItem>> {
+  return post<ReconciliationItem>('/bank-reconciliations/confirm', payload);
+}
+
+export async function rejectReconciliation(
+  payload: RejectReconciliationPayload
+): Promise<ApiResponse<ReconciliationItem>> {
+  return post<ReconciliationItem>('/bank-reconciliations/reject', payload);
+}
+
+export async function getReconciliationHistory(params?: {
+  page?: number;
+  limit?: number;
+}): Promise<ApiResponse<{ items: ReconciliationItem[]; total: number }>> {
+  const query = new URLSearchParams();
+  if (params?.page) query.append('page', String(params.page));
+  if (params?.limit) query.append('limit', String(params.limit));
+  const qs = query.toString();
+  return get<{ items: ReconciliationItem[]; total: number }>(
+    qs ? `/bank-reconciliations?${qs}` : '/bank-reconciliations'
+  );
+}
+
+export async function deleteReconciliation(
+  id: number
+): Promise<ApiResponse<{ message?: string }>> {
+  return del<{ message?: string }>(`/bank-reconciliations/${id}`);
 }
 
 export async function getBankTransactions(params?: {
@@ -90,6 +254,13 @@ export async function createExpense(
   payload: CreateExpensePayload
 ): Promise<ApiResponse<ExpenseItem>> {
   return post<ExpenseItem>('/expenses', payload);
+}
+
+export async function updateExpense(
+  id: number,
+  payload: Partial<CreateExpensePayload>
+): Promise<ApiResponse<ExpenseItem>> {
+  return patch<ExpenseItem>(`/expenses/${id}`, payload);
 }
 
 export async function deleteExpense(id: number): Promise<ApiResponse<{ message?: string }>> {

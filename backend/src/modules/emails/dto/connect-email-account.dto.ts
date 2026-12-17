@@ -1,0 +1,106 @@
+import {
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+
+export const EmailProvider = {
+  GMAIL: 'GMAIL',
+  OUTLOOK: 'OUTLOOK',
+  CUSTOM: 'CUSTOM',
+} as const;
+
+export const PROVIDER_IMAP_DEFAULTS: Record<
+  string,
+  { host: string; port: number; secure: boolean }
+> = {
+  [EmailProvider.GMAIL]: {
+    host: 'imap.gmail.com',
+    port: 993,
+    secure: true,
+  },
+  [EmailProvider.OUTLOOK]: {
+    host: 'outlook.office365.com',
+    port: 993,
+    secure: true,
+  },
+};
+
+function trimToUndefined(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+export class ConnectEmailAccountDto {
+  @ApiPropertyOptional({
+    description:
+      'Địa chỉ email hộp thư doanh nghiệp (bỏ trống sẽ lấy mặc định từ IMAP_USER / SMTP_USER trong .env)',
+    example: 'ketoan@gmail.com',
+  })
+  @Transform(({ value }) => trimToUndefined(value))
+  @IsOptional()
+  @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
+  @MaxLength(150, { message: 'Địa chỉ email tối đa 150 ký tự' })
+  emailAddress?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Nhà cung cấp email (tự giữ theo cấu hình cũ hoặc mặc định GMAIL nếu bỏ trống)',
+    enum: Object.values(EmailProvider),
+  })
+  @Transform(({ value }) => trimToUndefined(value))
+  @IsOptional()
+  @IsIn(Object.values(EmailProvider), {
+    message: `Nhà cung cấp phải là một trong các giá trị: ${Object.values(EmailProvider).join(', ')}`,
+  })
+  provider?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Mật khẩu ứng dụng (App Password). Bỏ trống khi cập nhật để giữ mật khẩu cũ, hoặc để hệ thống tự lấy từ .env',
+  })
+  @Transform(({ value }) => trimToUndefined(value))
+  @IsOptional()
+  @IsString({ message: 'Mật khẩu phải là chuỗi' })
+  @MaxLength(120, { message: 'Mật khẩu tối đa 120 ký tự' })
+  password?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Máy chủ IMAP (bắt buộc nếu chọn CUSTOM; mặc định tự điền cho GMAIL/OUTLOOK)',
+    example: 'imap.gmail.com',
+  })
+  @Transform(({ value }) => trimToUndefined(value))
+  @IsOptional()
+  @IsString({ message: 'imapHost phải là chuỗi' })
+  @MaxLength(120, { message: 'imapHost tối đa 120 ký tự' })
+  imapHost?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cổng IMAP (mặc định 993)',
+    example: 993,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'imapPort phải là số nguyên' })
+  @Min(1)
+  @Max(65535)
+  imapPort?: number;
+
+  @ApiPropertyOptional({
+    description: 'Sử dụng SSL/TLS trực tiếp (mặc định true)',
+    default: true,
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'imapSecure phải là true hoặc false' })
+  imapSecure?: boolean;
+}
