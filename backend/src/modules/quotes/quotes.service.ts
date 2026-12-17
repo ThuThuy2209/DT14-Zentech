@@ -152,6 +152,11 @@ export class QuotesService {
         `Không tìm thấy khách hàng với ID #${createQuoteDto.customerId}`,
       );
     }
+    if (customer.status === RecordStatus.INACTIVE) {
+      throw new BadRequestException(
+        `Khách hàng "${customer.customerName}" đang ngưng hoạt động (INACTIVE), không thể lập báo giá mới!`,
+      );
+    }
 
     // b. Tự động sinh mã báo giá nếu chưa nhập (dạng: BG-YYYYMM-XXXX)
     let quotationCode = createQuoteDto.quotationCode?.trim();
@@ -347,6 +352,11 @@ export class QuotesService {
           `Không tìm thấy khách hàng với ID #${updateQuoteDto.customerId}`,
         );
       }
+      if (customer.status === RecordStatus.INACTIVE) {
+        throw new BadRequestException(
+          `Khách hàng "${customer.customerName}" đang ngưng hoạt động (INACTIVE), không thể chuyển báo giá cho khách hàng này!`,
+        );
+      }
     }
 
     // Kiểm tra ngày tạo & ngày hết hạn hợp lệ khi cập nhật
@@ -458,6 +468,12 @@ export class QuotesService {
    */
   async updateStatus(id: number, dto: UpdateQuoteStatusDto, userId?: number) {
     const quote = await this.findOne(id);
+
+    if (quote.status === QuoteStatus.ACCEPTED && quote.contract) {
+      throw new BadRequestException(
+        `Báo giá đã được phê duyệt và tạo Hợp đồng (${quote.contract.contractCode}), không thể thay đổi trạng thái!`,
+      );
+    }
 
     const updated = await this.prisma.quotation.update({
       where: { id },

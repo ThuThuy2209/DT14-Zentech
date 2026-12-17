@@ -12,12 +12,15 @@ import { CreateFromAcceptanceDto } from './dto/create-from-acceptance.dto.js';
 import {
   addDaysToVnDate,
   buildNextMonthlyCode,
+  diffVnDays,
+  formatVnDate,
   getTodayVnDate,
   getVnYearMonth,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import {
   AcceptanceResult,
+  RecordStatus,
   SalesInvoiceStatus,
   SalesPaymentStatus,
 } from '../../common/constants/status.constant.js';
@@ -39,6 +42,26 @@ export class SalesInvoicesService {
       'HD',
       existingCodes.map((inv) => inv.invoiceNumber),
     );
+  }
+
+  private resolveAndValidateInvoiceDates(
+    invoiceDateInput?: Date | string,
+    dueDateInput?: Date | string,
+  ) {
+    const invoiceDate = invoiceDateInput
+      ? toVnDate(invoiceDateInput)
+      : getTodayVnDate();
+    const dueDate = dueDateInput
+      ? toVnDate(dueDateInput)
+      : addDaysToVnDate(invoiceDate, 30);
+
+    if (diffVnDays(invoiceDate, dueDate) < 0) {
+      throw new BadRequestException(
+        `Hạn thanh toán (${formatVnDate(dueDate, 'vn')}) phải bằng hoặc sau ngày lập hóa đơn (${formatVnDate(invoiceDate, 'vn')})!`,
+      );
+    }
+
+    return { invoiceDate, dueDate };
   }
 
   /**
@@ -109,6 +132,11 @@ export class SalesInvoicesService {
     if (!customer) {
       throw new NotFoundException(`Không tìm thấy khách hàng với ID #${dto.customerId}`);
     }
+    if (customer.status === RecordStatus.INACTIVE) {
+      throw new BadRequestException(
+        `Khách hàng "${customer.customerName}" đang ngưng hoạt động (INACTIVE), không thể lập hóa đơn mới!`,
+      );
+    }
 
     // 2. Kiểm tra hợp đồng nếu có
     if (dto.contractId) {
@@ -118,18 +146,50 @@ export class SalesInvoicesService {
       if (!contract) {
         throw new NotFoundException(`Không tìm thấy hợp đồng với ID #${dto.contractId}`);
       }
+      if (contract.customerId !== undefined && contract.customerId !== dto.customerId) {
+        throw new BadRequestException(
+          `Hợp đồng #${dto.contractId} không thuộc về khách hàng #${dto.customerId}!`,
+        );
+      }
     }
 
     // 3. Kiểm tra nghiệm thu nếu có
     if (dto.acceptanceId) {
-      const acceptance = await this.prisma.acceptanceRecord.findUnique({
+      const acceptance = (await this.prisma.acceptanceRecord.findUnique({
         where: { id: dto.acceptanceId },
-      });
+        include: {
+          contract: {
+            select: { customerId: true },
+          },
+        },
+      })) as {
+        id: number;
+        result: string;
+        contractId?: number;
+        contract?: { customerId?: number } | null;
+      } | null;
       if (!acceptance) {
         throw new NotFoundException(`Không tìm thấy hồ sơ nghiệm thu với ID #${dto.acceptanceId}`);
       }
       if (acceptance.result !== AcceptanceResult.PASSED) {
         throw new BadRequestException('Chỉ hồ sơ nghiệm thu đạt (PASSED) mới có thể xuất hóa đơn bán ra');
+      }
+      if (
+        dto.contractId &&
+        acceptance.contractId !== undefined &&
+        acceptance.contractId !== dto.contractId
+      ) {
+        throw new BadRequestException(
+          `Hồ sơ nghiệm thu #${dto.acceptanceId} không thuộc về hợp đồng #${dto.contractId}!`,
+        );
+      }
+      if (
+        acceptance.contract?.customerId !== undefined &&
+        acceptance.contract.customerId !== dto.customerId
+      ) {
+        throw new BadRequestException(
+          `Hồ sơ nghiệm thu #${dto.acceptanceId} không thuộc về khách hàng #${dto.customerId}!`,
+        );
       }
     }
 
@@ -143,13 +203,11 @@ export class SalesInvoicesService {
       throw new ConflictException(`Số hóa đơn ${invoiceNumber} đã tồn tại trong hệ thống`);
     }
 
-    // 5. Chuẩn bị ngày lập & hạn thanh toán
-    const invoiceDate = dto.invoiceDate
-      ? toVnDate(dto.invoiceDate)
-      : getTodayVnDate();
-    const dueDate = dto.dueDate
-      ? toVnDate(dto.dueDate)
-      : addDaysToVnDate(invoiceDate, 30); // mặc định 30 ngày
+    // 5. Chuẩn bị & kiểm tra ngày lập + hạn thanh toán
+    const { invoiceDate, dueDate } = this.resolveAndValidateInvoiceDates(
+      dto.invoiceDate,
+      dto.dueDate,
+    );
 
     // 6. Lưu vào DB
     const invoice = await this.prisma.salesInvoice.create({
@@ -232,17 +290,17 @@ export class SalesInvoicesService {
     }
 
     // Giá trị hợp đồng làm tiền trước thuế
-    const subtotal = Number(acceptance.contract.contractValue || 0);
+    const subtotal = Math.round(Number(acceptance.contract.contractValue || 0) * 100) / 100;
     const taxRate = dto.taxRate ?? 10;
-    const taxAmount = Math.round(subtotal * (taxRate / 100));
-    const totalAmount = subtotal + taxAmount;
+    const taxAmount = Math.round(subtotal * (taxRate / 100) * 100) / 100;
+    const totalAmount = Math.round((subtotal + taxAmount) * 100) / 100;
     const outstandingAmount = totalAmount;
 
     const invoiceNumber = await this.generateInvoiceNumber();
-    const invoiceDate = getTodayVnDate();
-    const dueDate = dto.dueDate
-      ? toVnDate(dto.dueDate)
-      : addDaysToVnDate(invoiceDate, 30);
+    const { invoiceDate, dueDate } = this.resolveAndValidateInvoiceDates(
+      getTodayVnDate(),
+      dto.dueDate,
+    );
 
     const invoice = await this.prisma.salesInvoice.create({
       data: {
@@ -443,11 +501,20 @@ export class SalesInvoicesService {
       );
     }
 
+    const hasDateChange =
+      dto.invoiceDate !== undefined || dto.dueDate !== undefined;
+    const resolvedDates = hasDateChange
+      ? this.resolveAndValidateInvoiceDates(
+          dto.invoiceDate ?? invoice.invoiceDate ?? getTodayVnDate(),
+          dto.dueDate ?? invoice.dueDate ?? undefined,
+        )
+      : null;
+
     const updated = await this.prisma.salesInvoice.update({
       where: { id },
       data: {
-        invoiceDate: dto.invoiceDate ? toVnDate(dto.invoiceDate) : undefined,
-        dueDate: dto.dueDate ? toVnDate(dto.dueDate) : undefined,
+        invoiceDate: dto.invoiceDate ? resolvedDates?.invoiceDate : undefined,
+        dueDate: dto.dueDate ? resolvedDates?.dueDate : undefined,
         subtotal: numSubtotal,
         taxAmount: numTaxAmount,
         totalAmount: numTotal,

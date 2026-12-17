@@ -15,6 +15,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { CreateQuoteItemDto } from './create-quote-item.dto.js';
+import { REGEX_UNICODE_CODE } from '../../../common/constants/regex.constant.js';
 
 const trimOptionalString = ({ value }: { value: unknown }) => {
   if (typeof value !== 'string') return value;
@@ -33,7 +34,7 @@ export class CreateQuoteDto {
   @IsString({ message: 'Mã báo giá phải là chuỗi ký tự' })
   @MinLength(3, { message: 'Mã báo giá phải có ít nhất 3 ký tự' })
   @MaxLength(50, { message: 'Mã báo giá tối đa 50 ký tự' })
-  @Matches(/^[\p{L}\p{N}\-_/]+$/u, {
+  @Matches(REGEX_UNICODE_CODE, {
     message:
       'Mã báo giá chỉ được chứa chữ cái, chữ số và các ký tự -, _, / (không chứa khoảng trắng)',
   })

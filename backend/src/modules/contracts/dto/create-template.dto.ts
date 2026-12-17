@@ -7,6 +7,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { REGEX_TITLE_TEXT } from '../../../common/constants/regex.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -17,7 +18,7 @@ export class CreateTemplateDto {
   @IsString({ message: 'Tên mẫu hợp đồng phải là chuỗi' })
   @MinLength(5, { message: 'Tên mẫu hợp đồng phải có ít nhất 5 ký tự' })
   @MaxLength(255, { message: 'Tên mẫu tối đa 255 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/,:_]+$/u, {
+  @Matches(REGEX_TITLE_TEXT, {
     message: 'Tên mẫu hợp đồng phải chứa chữ cái và không có ký tự đặc biệt lạ',
   })
   templateName: string;

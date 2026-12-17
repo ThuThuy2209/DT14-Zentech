@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import type { AppConfig } from '../../../config/configuration.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { RecordStatus } from '../../../common/constants/status.constant.js';
 
@@ -15,16 +16,16 @@ export interface JwtPayload {
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private readonly prisma: PrismaService,
-    configService: ConfigService,
+    configService: ConfigService<AppConfig>,
   ) {
-    const secret = configService.get<string>('JWT_SECRET');
-    if (!secret) {
+    const jwtSecret = configService.get('jwt.jwtSecret', { infer: true });
+    if (!jwtSecret) {
       throw new Error('JWT_SECRET is not defined in environment variables');
     }
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: secret,
+      secretOrKey: jwtSecret,
     });
   }
 

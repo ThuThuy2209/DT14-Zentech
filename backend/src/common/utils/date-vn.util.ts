@@ -204,6 +204,30 @@ export function assertValidDateRange(
   }
 }
 
+/**\
+ * @param
+ * fromDate
+ * toDate
+ * @returns
+ * Trả về khoảng ngày lịch đã lọc theo mốc giờ vn
+ */
+export function getVnDateOnlyRange(
+  fromDate?: string,
+  toDate?: string,
+): { gte?: Date; lte?: Date } | undefined {
+  if (!fromDate && !toDate) return undefined;
+  assertValidDateRange(
+    fromDate,
+    toDate,
+    'Từ ngày (fromDate)',
+    'Đến ngày (toDate)',
+  );
+  const range: { gte?: Date; lte?: Date } = {};
+  if (fromDate) range.gte = toVnDate(fromDate);
+  if (toDate) range.lte = toVnDate(toDate);
+  return range;
+}
+
 /**
  *  Lấy khoảng cách ngày từ ngày bắt đầu đến ngày kết thúc
  *  @param fromDate YYYY-MM-DD | DD/MM/YYYY | ISO

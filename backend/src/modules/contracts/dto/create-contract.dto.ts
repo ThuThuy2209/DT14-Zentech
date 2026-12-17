@@ -12,6 +12,10 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import {
+  REGEX_TITLE_TEXT,
+  REGEX_UNICODE_CODE,
+} from '../../../common/constants/regex.constant.js';
 
 const trimString = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -33,7 +37,7 @@ export class CreateContractDto {
   @IsString({ message: 'Tên hợp đồng phải là chuỗi' })
   @MinLength(5, { message: 'Tên hợp đồng phải có ít nhất 5 ký tự' })
   @MaxLength(255, { message: 'Tên hợp đồng tối đa 255 ký tự' })
-  @Matches(/^(?=.*[\p{L}])[\p{L}\p{N}\s&().\-/,:_]+$/u, {
+  @Matches(REGEX_TITLE_TEXT, {
     message:
       'Tên hợp đồng không hợp lệ (phải có chữ cái và không chứa ký tự đặc biệt lạ)',
   })
@@ -44,7 +48,7 @@ export class CreateContractDto {
   @IsString({ message: 'Mã hợp đồng phải là chuỗi' })
   @MinLength(3, { message: 'Mã hợp đồng phải có ít nhất 3 ký tự' })
   @MaxLength(50, { message: 'Mã hợp đồng tối đa 50 ký tự' })
-  @Matches(/^[\p{L}\p{N}\-_/]+$/u, {
+  @Matches(REGEX_UNICODE_CODE, {
     message:
       'Mã hợp đồng chỉ được chứa chữ cái, chữ số và các ký tự -, _, / (không chứa khoảng trắng)',
   })

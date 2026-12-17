@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -27,6 +28,8 @@ import {
 
 @Injectable()
 export class ReceivablesService {
+  private readonly logger = new Logger(ReceivablesService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   private computeAging(
@@ -350,6 +353,181 @@ export class ReceivablesService {
     };
   }
 
+  private getAiAgentEndpoint(pathSuffix: string): string {
+    const rawUrl = (
+      process.env.AI_SERVICE_URL || 'http://localhost:5000'
+    ).trim();
+    // Cho phép AI_SERVICE_URL cấu hình theo base host (http://localhost:5000) hoặc lỡ kèm /api/v1/...
+    const rootUrl = rawUrl.replace(/\/api\/v1.*$/i, '').replace(/\/+$/, '');
+    return `${rootUrl}${pathSuffix}`;
+  }
+
+  private buildPaymentInfoSection(params: {
+    accountHolder: string;
+    accountNumber: string;
+    bankName: string;
+    invoiceNumber: string;
+    phone: string;
+    email: string;
+  }): string {
+    return [
+      'Thông tin chuyển khoản thanh toán chính thức:',
+      `- Tên chủ tài khoản: ${params.accountHolder}`,
+      `- Số tài khoản: ${params.accountNumber}`,
+      `- Ngân hàng: ${params.bankName}`,
+      `- Nội dung chuyển khoản: TT ${params.invoiceNumber}`,
+      '',
+      'Mọi thắc mắc xin vui lòng liên hệ:',
+      `- Hotline: ${params.phone}`,
+      `- Email: ${params.email}`,
+    ].join('\n');
+  }
+
+  private buildFallbackReminderDraft(params: {
+    customerName: string;
+    companyName: string;
+    representative: string;
+    invoiceNumber: string;
+    invoiceDate: Date;
+    formattedDueDate: string;
+    statusText: string;
+    formattedAmount: string;
+    accountHolder: string;
+    accountNumber: string;
+    bankName: string;
+    phone: string;
+    email: string;
+  }) {
+    const subject = `[Nhắc thanh toán] Hóa đơn ${params.invoiceNumber} - ${params.companyName}`;
+    const paymentSection = this.buildPaymentInfoSection({
+      accountHolder: params.accountHolder,
+      accountNumber: params.accountNumber,
+      bankName: params.bankName,
+      invoiceNumber: params.invoiceNumber,
+      phone: params.phone,
+      email: params.email,
+    });
+
+    const content = `Kính gửi: Quý khách hàng ${params.customerName},
+
+${params.companyName} xin gửi lời chào trân trọng và lời cảm ơn chân thành đến Quý khách đã luôn tin tưởng sử dụng dịch vụ của chúng tôi.
+
+Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn ${params.invoiceNumber} như sau:
+--------------------------------------------------
+• Số hóa đơn: ${params.invoiceNumber}
+• Ngày phát hành: ${formatVnDate(params.invoiceDate, 'iso')}
+• Ngày đến hạn: ${params.formattedDueDate}
+• Tình trạng: ${params.statusText}
+• Số tiền còn phải thanh toán: ${params.formattedAmount} VND
+--------------------------------------------------
+
+Quý khách vui lòng thu xếp thanh toán khoản công nợ trên theo thông tin dưới đây:
+${paymentSection}
+
+Nếu Quý khách đã thực hiện chuyển khoản trong 24 giờ qua, xin vui lòng bỏ qua thông báo này hoặc gửi lại giấy báo có để chúng tôi đối soát.
+
+Kính chúc Quý khách nhiều sức khỏe và kinh doanh thành đạt!
+
+Trân trọng,
+${params.representative} - Giám đốc điều hành
+${params.companyName}`;
+
+    return { subject, content };
+  }
+
+  private async requestAiReminderDraft(payload: {
+    customerName: string;
+    invoiceNumber: string;
+    overdueDays: number;
+    amount: number;
+    recipientEmail: string;
+    dueDate: string;
+    customPrompt?: string;
+  }): Promise<{
+    subject: string;
+    body: string;
+    auditExplanation?: string;
+  } | null> {
+    const endpoint = this.getAiAgentEndpoint(
+      '/api/v1/ai/agent/draft-reminder-email',
+    );
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
+
+    try {
+      this.logger.log(
+        `Đang gọi AI Service soạn email nhắc nợ hóa đơn ${payload.invoiceNumber} tại ${endpoint}`,
+      );
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          customer_name: payload.customerName,
+          invoice_no: payload.invoiceNumber,
+          overdue_days: payload.overdueDays,
+          amount: payload.amount,
+          recipient_email: payload.recipientEmail,
+          due_date: payload.dueDate,
+          ...(payload.customPrompt
+            ? { custom_prompt: payload.customPrompt }
+            : {}),
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        this.logger.warn(
+          `AI Service soạn email phản hồi lỗi: HTTP ${response.status}`,
+        );
+        return null;
+      }
+
+      const result = (await response.json()) as {
+        success?: boolean;
+        data?: {
+          email_subject?: string;
+          email_body?: string;
+          audit_explanation?: string;
+        };
+        email_subject?: string;
+        email_body?: string;
+        audit_explanation?: string;
+      };
+
+      if (result?.success === false) {
+        return null;
+      }
+
+      const data = result?.data ?? result;
+      const subject = data?.email_subject?.trim();
+      const body = data?.email_body?.trim();
+
+      if (!subject || !body) {
+        this.logger.warn(
+          'AI Service trả về thiếu email_subject hoặc email_body, chuyển sang mẫu dự phòng',
+        );
+        return null;
+      }
+
+      return {
+        subject,
+        body,
+        auditExplanation: data?.audit_explanation?.trim(),
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Không thể kết nối AI Service (${message}). Sử dụng mẫu email nhắc nợ dự phòng.`,
+      );
+      return null;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
   /**
    * AI SOẠN EMAIL NHẮC NỢ (BẢN NHÁP CHO CHỦ DOANH NGHIỆP DUYỆT) (FR-77, FR-78)
    */
@@ -368,6 +546,15 @@ export class ReceivablesService {
     if (!invoice) {
       throw new NotFoundException(
         `Không tìm thấy hóa đơn với ID #${invoiceId}`,
+      );
+    }
+
+    if (
+      invoice.invoiceStatus === SalesInvoiceStatus.DRAFT ||
+      invoice.invoiceStatus === SalesInvoiceStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        'Chỉ có thể tạo email nhắc nợ cho hóa đơn đã phát hành (không ở trạng thái nháp hoặc đã hủy)',
       );
     }
 
@@ -410,38 +597,58 @@ export class ReceivablesService {
       bankAccount?.bankName ||
       'Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)';
 
-    const subject = `[Nhắc thanh toán] Hóa đơn ${invoice.invoiceNumber} - ${company.companyName}`;
+    const fallbackDraft = this.buildFallbackReminderDraft({
+      customerName,
+      companyName: company.companyName,
+      representative: company.representative,
+      invoiceNumber: invoice.invoiceNumber,
+      invoiceDate: invoice.invoiceDate,
+      formattedDueDate,
+      statusText,
+      formattedAmount,
+      accountHolder,
+      accountNumber,
+      bankName,
+      phone: company.phone,
+      email: company.email,
+    });
 
-    const content = `Kính gửi: Quý khách hàng ${customerName},
+    let subject = fallbackDraft.subject;
+    let content = fallbackDraft.content;
+    let usedAi = false;
+    let aiAuditNote = '';
 
-${company.companyName} xin gửi lời chào trân trọng và lời cảm ơn chân thành đến Quý khách đã luôn tin tưởng sử dụng dịch vụ của chúng tôi.
+    // Endpoint AI draft-reminder-email chỉ dành cho nợ đã quá hạn; hóa đơn chưa quá hạn dùng mẫu nhắc đến hạn chuẩn
+    if (overdueDays > 0) {
+      const aiDraft = await this.requestAiReminderDraft({
+        customerName,
+        invoiceNumber: invoice.invoiceNumber,
+        overdueDays,
+        amount: outstanding,
+        recipientEmail: recipient,
+        dueDate: formattedDueDate,
+        customPrompt: dto.customPrompt?.trim(),
+      });
 
-Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn ${invoice.invoiceNumber} như sau:
---------------------------------------------------
-• Số hóa đơn: ${invoice.invoiceNumber}
-• Ngày phát hành: ${formatVnDate(invoice.invoiceDate, 'iso')}
-• Ngày đến hạn: ${formattedDueDate}
-• Tình trạng: ${statusText}
-• Số tiền còn phải thanh toán: ${formattedAmount} VND
---------------------------------------------------
-
-Quý khách vui lòng thu xếp thanh toán khoản công nợ trên vào tài khoản ngân hàng chính thức của chúng tôi:
-- Tên chủ tài khoản: ${accountHolder}
-- Số tài khoản: ${accountNumber}
-- Ngân hàng: ${bankName}
-- Nội dung chuyển khoản: TT ${invoice.invoiceNumber}
-
-Nếu Quý khách đã thực hiện chuyển khoản trong 24 giờ qua, xin vui lòng bỏ qua thông báo này hoặc gửi lại giấy báo có để chúng tôi đối soát.
-
-Mọi thắc mắc xin vui lòng liên hệ:
-- Hotline: ${company.phone}
-- Email: ${company.email}
-
-Kính chúc Quý khách nhiều sức khỏe và kinh doanh thành đạt!
-
-Trân trọng,
-${company.representative} - Giám đốc điều hành
-${company.companyName}`;
+      if (aiDraft) {
+        subject = aiDraft.subject;
+        // Bổ sung thông tin chuyển khoản từ DB nếu AI chưa đưa số tài khoản vào nội dung thư
+        content = aiDraft.body.includes(accountNumber)
+          ? aiDraft.body
+          : `${aiDraft.body}\n\n${this.buildPaymentInfoSection({
+              accountHolder,
+              accountNumber,
+              bankName,
+              invoiceNumber: invoice.invoiceNumber,
+              phone: company.phone,
+              email: company.email,
+            })}`;
+        usedAi = true;
+        if (aiDraft.auditExplanation) {
+          aiAuditNote = ` - ${aiDraft.auditExplanation}`;
+        }
+      }
+    }
 
     // Tạo bản ghi phê duyệt (ApprovalRequest) và EmailLog ở trạng thái PENDING (chờ chủ doanh nghiệp duyệt)
     const approval = await this.prisma.approvalRequest.create({
@@ -471,7 +678,9 @@ ${company.companyName}`;
         action: 'AI_DRAFT_DEBT_REMINDER',
         entityType: 'APPROVAL_REQUEST',
         entityId: approval.id,
-        description: `AI soạn nháp email nhắc nợ cho hóa đơn ${invoice.invoiceNumber} (${formattedAmount} VND)`,
+        description: usedAi
+          ? `AI Service soạn nháp email nhắc nợ cho hóa đơn ${invoice.invoiceNumber} (${formattedAmount} VND)${aiAuditNote}`
+          : `Soạn nháp email nhắc nợ (mẫu chuẩn) cho hóa đơn ${invoice.invoiceNumber} (${formattedAmount} VND)`,
       },
     });
 
@@ -512,10 +721,20 @@ ${company.companyName}`;
     }
 
     const emailLog = approval.emailLogs[0];
-    const finalSubject = dto.subject || emailLog?.subject || approval.title;
+    const finalSubject =
+      dto.subject?.trim() || emailLog?.subject || approval.title;
     const finalContent =
-      dto.content || emailLog?.content || approval.content || '';
-    const finalRecipient = dto.recipient || emailLog?.recipient || '';
+      dto.content?.trim() || emailLog?.content || approval.content || '';
+    const finalRecipient =
+      dto.recipient?.trim() || emailLog?.recipient?.trim() || '';
+
+    if (!finalRecipient) {
+      throw new BadRequestException('Thiếu địa chỉ email người nhận');
+    }
+
+    if (!finalContent) {
+      throw new BadRequestException('Nội dung email không được để trống');
+    }
 
     // Cập nhật trạng thái duyệt và gửi email
     const [updatedApproval] = await this.prisma.$transaction([

@@ -7,6 +7,7 @@ import { AppModule, ObserveInstrument } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from './config/configuration.js';
 
 // Fix serialization lỗi: "Do not know how to serialize a BigInt" cho toàn ứng dụng
 (BigInt.prototype as any).toJSON = function () {
@@ -19,19 +20,25 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
 
-  const configService = app.get(ConfigService);
-  const rawOrigins = configService.get<string>('CORS_ORIGINS');
-  const port = configService.get<number>('PORT', 8080);
+  const configService = app.get(ConfigService<AppConfig, true>);
+  const corsOrigins = configService.get('app.corsOrigins', { infer: true });
+  const isProduction = configService.get('app.isProduction', { infer: true });
+  const port = configService.get('app.port', { infer: true });
 
-  // 1. Enable CORS for web and mobile client
+  // 1. Enable CORS for web and mobile client (chặn phản chiếu domain lạ khi chạy production mà chưa set CORS_ORIGINS)
   app.enableCors({
-    origin: rawOrigins ? rawOrigins.split(',').map((o) => o.trim()) : true,
+    origin:
+      corsOrigins.length > 0
+        ? corsOrigins
+        : [/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/],
     credentials: true,
   });
 
   // 2. configure static assets for uploaded files (documents, images, etc.)
   app.useStaticAssets(join(process.cwd(), 'uploads'), {
     prefix: '/uploads/',
+    index: false, // tắt tự động tìm index.html
+    dotfiles: 'deny', // chặn truy cập file .
   });
 
   // 3. Set global prefix api/v1
@@ -46,7 +53,7 @@ async function bootstrap() {
   );
 
   // 5. Standard Exception Filter
-  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalFilters(new AllExceptionsFilter(isProduction));
 
   // 6.config authentication globally
   const reflector = app.get(Reflector);

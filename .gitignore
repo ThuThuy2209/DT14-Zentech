@@ -69,6 +69,8 @@ skills-lock.json
 # Uploads
 backend/uploads/documents/*
 !backend/uploads/documents/.gitkeep
+backend/uploads/emails/*
+!backend/uploads/emails/.gitkeep
 
 dist
 *.tsbuildinfo
