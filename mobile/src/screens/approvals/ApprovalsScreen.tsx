@@ -3,9 +3,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,6 +16,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   AppButton,
   AppCard,
+  AppModal,
   EmptyState,
   ScreenHeader,
   SkeletonBox,
@@ -39,7 +37,7 @@ import {
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate, formatVnDateTime } from '../../utils/dateVn';
-import { formatVND } from '../../utils/format';
+import { formatCompactVND, formatVND } from '../../utils/format';
 
 type MainTab = 'requests' | 'email-logs';
 type StatusFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -48,13 +46,13 @@ type EmailFilter = 'ALL' | 'SENT' | 'PENDING' | 'FAILED';
 const getTypeLabel = (type: string): string => {
   switch (type) {
     case 'DEBT_REMINDER':
-      return 'Nhắc công nợ';
+      return 'Nhắc nợ';
     case 'PURCHASE_INVOICE':
-      return 'Hóa đơn mua vào';
+      return 'HĐ mua';
     case 'CONTRACT':
       return 'Hợp đồng';
     case 'TAX_DECLARATION':
-      return 'Tờ khai thuế';
+      return 'Thuế GTGT';
     default:
       return type;
   }
@@ -63,11 +61,11 @@ const getTypeLabel = (type: string): string => {
 const getStatusBadge = (status: string): { label: string; tone: BadgeTone } => {
   switch (status) {
     case 'APPROVED':
-      return { label: 'Đã phê duyệt', tone: 'success' };
+      return { label: 'Đã duyệt', tone: 'success' };
     case 'REJECTED':
-      return { label: 'Đã từ chối', tone: 'danger' };
+      return { label: 'Từ chối', tone: 'danger' };
     default:
-      return { label: 'Chờ phê duyệt', tone: 'warning' };
+      return { label: 'Chờ duyệt', tone: 'warning' };
   }
 };
 
@@ -76,16 +74,111 @@ const getEmailBadge = (status?: string): { label: string; tone: BadgeTone } => {
     case 'SENT':
       return { label: 'Đã gửi', tone: 'success' };
     case 'FAILED':
-      return { label: 'Thất bại', tone: 'danger' };
+      return { label: 'Lỗi gửi', tone: 'danger' };
     default:
-      return { label: 'Đang chờ', tone: 'warning' };
+      return { label: 'Chờ gửi', tone: 'warning' };
   }
 };
 
-/** Định dạng nội dung phê duyệt dễ đọc (xử lý đẹp nếu là JSON Tờ khai thuế) */
-const formatApprovalDetail = (item: ApprovalRequestItem | null): string => {
-  if (!item?.content) return 'Không có nội dung chi tiết đính kèm.';
-  const trimmed = item.content.trim();
+/** Rút gọn tên pháp nhân dài cho vừa màn hình di động */
+const shortenCompanyName = (raw: string): string => {
+  return raw
+    .replace(/Công ty TNHH Một thành viên/gi, 'Cty TNHH MTV')
+    .replace(/Công ty TNHH Thương mại Dịch vụ/gi, 'Cty TNHH TM DV')
+    .replace(/Công ty TNHH Thương mại/gi, 'Cty TNHH TM')
+    .replace(/Công ty TNHH/gi, 'Cty TNHH')
+    .replace(/Công ty Cổ phần/gi, 'Cty CP')
+    .trim();
+};
+
+/**
+ * Tách và rút gọn tiêu đề dài từ Backend (ví dụ:
+ * "AI soạn email nhắc nợ hóa đơn HD-BAN-2026-001 (Công ty TNHH Thương mại Hoàng Gia)"
+ * -> headline: "Nhắc nợ HD-BAN-2026-001", subline: "Cty TNHH TM Hoàng Gia")
+ */
+const parseCompactApprovalTitle = (
+  rawTitle?: string | null,
+  approvalType?: string
+): { headline: string; subline: string } => {
+  if (!rawTitle) return { headline: 'Yêu cầu phê duyệt', subline: '' };
+
+  let text = rawTitle.trim();
+  let subline = '';
+
+  // Bỏ hậu tố "(Mẫu 01/GTGT)" dư thừa trên tờ khai
+  text = text.replace(/\s*\(Mẫu\s*01\/GTGT\)/gi, '');
+
+  // Tách tên khách hàng / đối tác trong ngoặc đơn cuối chuỗi thành dòng phụ gọn gàng
+  const trailingParen = text.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+  if (trailingParen && trailingParen[1] && trailingParen[2]) {
+    text = trailingParen[1].trim();
+    subline = shortenCompanyName(trailingParen[2]);
+  }
+
+  // Rút gọn các cụm từ mở đầu dài dòng
+  text = text
+    .replace(/^AI\s+soạn\s+(?:email|thư)\s+nhắc\s+nợ\s+hóa\s+đơn\s+/i, 'Nhắc nợ ')
+    .replace(/^AI\s+soạn\s+(?:email|thư)\s+nhắc\s+nợ\s+/i, 'Nhắc nợ ')
+    .replace(/^(?:Email|Thư)\s+nhắc\s+nợ\s+hóa\s+đơn\s+/i, 'Nhắc nợ ')
+    .replace(/^Bản\s+nháp\s+Tờ\s+khai\s+thuế\s+GTGT\s+/i, 'Tờ khai GTGT ')
+    .replace(/^Tờ\s+khai\s+thuế\s+GTGT\s+/i, 'Tờ khai GTGT ')
+    .replace(/^Yêu\s+cầu\s+phê\s+duyệt\s+/i, '')
+    .replace(/^Phê\s+duyệt\s+/i, '');
+
+  text = shortenCompanyName(text);
+
+  // Nếu badge loại đã là "Nhắc nợ" và có mã hóa đơn rõ ràng thì vẫn giữ ngắn gọn 1 dòng
+  if (!text && approvalType === 'DEBT_REMINDER') {
+    text = 'Nhắc thanh toán công nợ';
+  }
+
+  return { headline: text, subline };
+};
+
+/** Rút gọn tiêu đề Email trong Nhật ký Email */
+const compactEmailSubject = (raw?: string | null): string => {
+  if (!raw) return '(Không tiêu đề)';
+  return shortenCompanyName(
+    raw
+      .replace(/^\[Nhắc thanh toán\]\s*/i, '')
+      .replace(/^AI\s+soạn\s+(?:email|thư)\s+nhắc\s+nợ\s+hóa\s+đơn\s+/i, 'Nhắc nợ ')
+      .replace(/Hóa đơn quá hạn\s+/i, 'Quá hạn ')
+      .trim()
+  );
+};
+
+/** Tóm tắt 1 dòng nhanh trên thẻ (nếu là Tờ khai thuế thì hiện số tiền thuế rút gọn) */
+const getCardQuickMeta = (item: ApprovalRequestItem): string => {
+  if (item.approvalType === 'TAX_DECLARATION' && item.content?.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(item.content) as {
+        indicators?: {
+          item40_taxPayable?: number;
+          item43_taxCarriedForward?: number;
+        };
+      };
+      const pay = Number(parsed.indicators?.item40_taxPayable || 0);
+      const carry = Number(parsed.indicators?.item43_taxCarriedForward || 0);
+      return pay > 0
+        ? `Phải nộp [40]: ${formatCompactVND(pay)}`
+        : `Khấu trừ [43]: ${formatCompactVND(carry)}`;
+    } catch {
+      return '';
+    }
+  }
+  const recipient = item.emailLogs?.[0]?.recipient;
+  if (recipient) return `Gửi tới: ${recipient}`;
+  return '';
+};
+
+/** Định dạng nội dung phê duyệt gọn gàng, hỗ trợ thu gọn phần chân chữ ký dài của Email */
+const formatApprovalDetail = (
+  item: ApprovalRequestItem | null,
+  expanded = true
+): { text: string; canToggle: boolean } => {
+  if (!item?.content) return { text: 'Không có nội dung đính kèm.', canToggle: false };
+  const trimmed = item.content.trim().replace(/\n{3,}/g, '\n\n');
+
   if (trimmed.startsWith('{') && item.approvalType === 'TAX_DECLARATION') {
     try {
       const parsed = JSON.parse(trimmed) as {
@@ -98,19 +191,51 @@ const formatApprovalDetail = (item: ApprovalRequestItem | null): string => {
           item43_taxCarriedForward?: number;
         };
       };
-      return [
-        `Kỳ tính thuế: ${parsed.periodName || '—'}`,
-        `Doanh nghiệp: ${parsed.company?.name || '—'} (MST: ${parsed.company?.taxCode || '—'})`,
-        `Thuế đầu vào khấu trừ [25]: ${formatVND(parsed.indicators?.item25_deductibleInputTax)}`,
-        `Thuế đầu ra [35]: ${formatVND(parsed.indicators?.item35_totalOutputTax)}`,
-        `Thuế còn phải nộp [40]: ${formatVND(parsed.indicators?.item40_taxPayable)}`,
-        `Khấu trừ chuyển kỳ sau [43]: ${formatVND(parsed.indicators?.item43_taxCarriedForward)}`,
-      ].join('\n');
+      return {
+        canToggle: false,
+        text: [
+          `Kỳ thuế: ${parsed.periodName || '—'}`,
+          `Đơn vị: ${shortenCompanyName(parsed.company?.name || '—')} (${parsed.company?.taxCode || '—'})`,
+          `• Khấu trừ kỳ này [25]: ${formatVND(parsed.indicators?.item25_deductibleInputTax)}`,
+          `• Thuế đầu ra [35]: ${formatVND(parsed.indicators?.item35_totalOutputTax)}`,
+          `• Còn phải nộp [40]: ${formatVND(parsed.indicators?.item40_taxPayable)}`,
+          `• Chuyển kỳ sau [43]: ${formatVND(parsed.indicators?.item43_taxCarriedForward)}`,
+        ].join('\n'),
+      };
     } catch {
-      return item.content;
+      return { text: trimmed, canToggle: false };
     }
   }
-  return item.content;
+
+  // Rút gọn phần lời chúc & chữ ký dài cuối email khi xem nhanh trên điện thoại
+  const footerMarkers = [
+    '\nMọi thắc mắc xin vui lòng liên hệ',
+    '\nKính chúc Quý khách',
+    '\nTrân trọng,',
+  ];
+  let cutIndex = -1;
+  for (const marker of footerMarkers) {
+    const idx = trimmed.indexOf(marker);
+    if (idx > 80 && (cutIndex === -1 || idx < cutIndex)) {
+      cutIndex = idx;
+    }
+  }
+
+  if (cutIndex !== -1) {
+    return {
+      canToggle: true,
+      text: expanded ? trimmed : `${trimmed.slice(0, cutIndex).trim()}...`,
+    };
+  }
+
+  if (trimmed.length > 360) {
+    return {
+      canToggle: true,
+      text: expanded ? trimmed : `${trimmed.slice(0, 340).trim()}...`,
+    };
+  }
+
+  return { text: trimmed, canToggle: false };
 };
 
 export const ApprovalsScreen: React.FC = () => {
@@ -134,6 +259,8 @@ export const ApprovalsScreen: React.FC = () => {
 
   // Modals
   const [detailTarget, setDetailTarget] = useState<ApprovalRequestItem | null>(null);
+  const [detailExpanded, setDetailExpanded] = useState<boolean>(false);
+
   const [editTarget, setEditTarget] = useState<ApprovalRequestItem | null>(null);
   const [editTitle, setEditTitle] = useState<string>('');
   const [editContent, setEditContent] = useState<string>('');
@@ -219,26 +346,31 @@ export const ApprovalsScreen: React.FC = () => {
   }, [mainTab, emailFilter, loadEmailLogs]);
 
   const handleApprove = (item: ApprovalRequestItem) => {
-    Alert.alert('Phê duyệt yêu cầu?', `#${item.id} • ${item.title}`, [
-      { text: 'Hủy', style: 'cancel' },
-      {
-        text: 'Phê duyệt',
-        onPress: async () => {
-          setProcessingId(item.id);
-          try {
-            const res = await approveRequest(item.id);
-            if (res.success) {
-              Alert.alert('Thành công', `Đã phê duyệt yêu cầu #${item.id}!`);
-              await loadApprovals(true);
-            } else {
-              Alert.alert('Lỗi', res.message || 'Không thể phê duyệt yêu cầu.');
+    const parsed = parseCompactApprovalTitle(item.title, item.approvalType);
+    Alert.alert(
+      'Duyệt yêu cầu?',
+      `#${item.id} • ${parsed.headline}${parsed.subline ? `\n${parsed.subline}` : ''}`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Duyệt',
+          onPress: async () => {
+            setProcessingId(item.id);
+            try {
+              const res = await approveRequest(item.id);
+              if (res.success) {
+                Alert.alert('Thành công', `Đã duyệt yêu cầu #${item.id}!`);
+                await loadApprovals(true);
+              } else {
+                Alert.alert('Lỗi', res.message || 'Không thể phê duyệt.');
+              }
+            } finally {
+              setProcessingId(null);
             }
-          } finally {
-            setProcessingId(null);
-          }
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   const handleOpenEdit = (item: ApprovalRequestItem) => {
@@ -250,7 +382,7 @@ export const ApprovalsScreen: React.FC = () => {
   const handleSubmitEdit = async () => {
     if (!editTarget) return;
     if (!editTitle.trim()) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng nhập tiêu đề yêu cầu.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập tiêu đề.');
       return;
     }
     setIsSavingEdit(true);
@@ -261,10 +393,10 @@ export const ApprovalsScreen: React.FC = () => {
       });
       if (res.success) {
         setEditTarget(null);
-        Alert.alert('Thành công', `Đã cập nhật bản nháp #${editTarget.id}!`);
+        Alert.alert('Thành công', `Đã lưu bản nháp #${editTarget.id}!`);
         await loadApprovals(true);
       } else {
-        Alert.alert('Lỗi', res.message || 'Không thể cập nhật bản nháp.');
+        Alert.alert('Lỗi', res.message || 'Không thể cập nhật.');
       }
     } finally {
       setIsSavingEdit(false);
@@ -286,7 +418,7 @@ export const ApprovalsScreen: React.FC = () => {
         Alert.alert('Đã từ chối', `Đã từ chối yêu cầu #${rejectTarget.id}.`);
         await loadApprovals(true);
       } else {
-        Alert.alert('Lỗi', res.message || 'Không thể từ chối yêu cầu.');
+        Alert.alert('Lỗi', res.message || 'Không thể từ chối.');
       }
     } finally {
       setIsRejecting(false);
@@ -294,16 +426,17 @@ export const ApprovalsScreen: React.FC = () => {
   };
 
   const handleOpenSendEmail = (item: ApprovalRequestItem) => {
+    const parsed = parseCompactApprovalTitle(item.title, item.approvalType);
     setEmailTarget(item);
-    setEmailRecipient('');
-    setEmailSubject(item.title || '');
-    setEmailBody(formatApprovalDetail(item));
+    setEmailRecipient(item.emailLogs?.[0]?.recipient || '');
+    setEmailSubject(parsed.headline);
+    setEmailBody(formatApprovalDetail(item, true).text);
   };
 
   const handleSubmitSendEmail = async () => {
     if (!emailTarget) return;
     if (!emailRecipient.trim()) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng nhập địa chỉ email người nhận.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập email người nhận.');
       return;
     }
     setIsSendingEmail(true);
@@ -315,7 +448,7 @@ export const ApprovalsScreen: React.FC = () => {
       });
       if (res.success) {
         setEmailTarget(null);
-        Alert.alert('Thành công', res.message || 'Đã gửi email thông báo thành công!');
+        Alert.alert('Thành công', res.message || 'Đã gửi email thành công!');
         await loadEmailLogs(true);
       } else {
         Alert.alert('Lỗi', res.message || 'Gửi email thất bại.');
@@ -325,11 +458,19 @@ export const ApprovalsScreen: React.FC = () => {
     }
   };
 
+  const detailParsed = detailTarget
+    ? parseCompactApprovalTitle(detailTarget.title, detailTarget.approvalType)
+    : null;
+  const detailContent = formatApprovalDetail(detailTarget, detailExpanded);
+  const rejectParsed = rejectTarget
+    ? parseCompactApprovalTitle(rejectTarget.title, rejectTarget.approvalType)
+    : null;
+
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Trung tâm Phê duyệt"
-        subtitle={`${pendingCount} hồ sơ đang chờ xử lý`}
+        title="Phê duyệt"
+        subtitle={pendingCount > 0 ? `${pendingCount} chờ duyệt` : 'Đã xử lý hết'}
       />
 
       {/* Tab chuyển Yêu cầu / Nhật ký Email */}
@@ -341,11 +482,14 @@ export const ApprovalsScreen: React.FC = () => {
         >
           <Ionicons
             name="checkmark-done-outline"
-            size={16}
+            size={15}
             color={mainTab === 'requests' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.tabBtnText, mainTab === 'requests' && styles.tabBtnTextActive]}>
-            Yêu cầu duyệt ({pendingCount})
+          <Text
+            numberOfLines={1}
+            style={[styles.tabBtnText, mainTab === 'requests' && styles.tabBtnTextActive]}
+          >
+            Yêu cầu ({pendingCount})
           </Text>
         </TouchableOpacity>
 
@@ -356,10 +500,13 @@ export const ApprovalsScreen: React.FC = () => {
         >
           <Ionicons
             name="mail-outline"
-            size={16}
+            size={15}
             color={mainTab === 'email-logs' ? COLORS.primary : COLORS.textMuted}
           />
-          <Text style={[styles.tabBtnText, mainTab === 'email-logs' && styles.tabBtnTextActive]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.tabBtnText, mainTab === 'email-logs' && styles.tabBtnTextActive]}
+          >
             Nhật ký Email
           </Text>
         </TouchableOpacity>
@@ -373,7 +520,7 @@ export const ApprovalsScreen: React.FC = () => {
               <TextInput
                 value={search}
                 onChangeText={setSearch}
-                placeholder="Tìm theo tiêu đề yêu cầu..."
+                placeholder="Tìm mã HĐ, khách hàng..."
                 placeholderTextColor={COLORS.textMuted}
                 style={styles.searchInput}
               />
@@ -417,10 +564,10 @@ export const ApprovalsScreen: React.FC = () => {
           {isLoadingApprovals ? (
             <View style={styles.listContent}>
               {Array.from({ length: 4 }).map((_, idx) => (
-                <AppCard key={`sk-${idx}`} style={{ gap: 10 }}>
+                <AppCard key={`sk-${idx}`} style={{ gap: 8 }}>
                   <SkeletonBox width="45%" height={14} />
-                  <SkeletonBox width="90%" height={16} />
-                  <SkeletonBox width="70%" height={34} />
+                  <SkeletonBox width="75%" height={16} />
+                  <SkeletonBox width="60%" height={30} />
                 </AppCard>
               ))}
             </View>
@@ -443,14 +590,17 @@ export const ApprovalsScreen: React.FC = () => {
               ListEmptyComponent={
                 <EmptyState
                   icon="checkmark-done-circle-outline"
-                  title="Không có yêu cầu phê duyệt nào"
-                  description="Thử chuyển bộ lọc trạng thái hoặc kéo xuống để làm mới dữ liệu."
+                  title="Không có yêu cầu phê duyệt"
+                  description="Kéo xuống để làm mới dữ liệu."
                 />
               }
               renderItem={({ item }) => {
                 const st = getStatusBadge(item.status);
                 const isPending = item.status === 'PENDING';
                 const isApproved = item.status === 'APPROVED';
+                const parsed = parseCompactApprovalTitle(item.title, item.approvalType);
+                const quickMeta = getCardQuickMeta(item);
+                const dateStamp = item.reviewedAt || item.createdAt;
 
                 return (
                   <AppCard style={styles.itemCard}>
@@ -458,17 +608,27 @@ export const ApprovalsScreen: React.FC = () => {
                       <View style={styles.itemTopLeft}>
                         <Text style={styles.itemId}>#{item.id}</Text>
                         <StatusBadge label={getTypeLabel(item.approvalType)} tone="info" />
+                        {Boolean(dateStamp) && (
+                          <Text style={styles.inlineDate}>{formatVnDate(dateStamp)}</Text>
+                        )}
                       </View>
                       <StatusBadge label={st.label} tone={st.tone} />
                     </View>
 
-                    <Text style={styles.itemTitle}>{item.title}</Text>
-                    <Text style={styles.itemDate}>Tạo ngày: {formatVnDate(item.createdAt)}</Text>
+                    <Text style={styles.itemTitle} numberOfLines={1}>
+                      {parsed.headline}
+                    </Text>
+
+                    {Boolean(parsed.subline || quickMeta) && (
+                      <Text style={styles.itemSub} numberOfLines={1}>
+                        {[parsed.subline, quickMeta].filter(Boolean).join(' • ')}
+                      </Text>
+                    )}
 
                     {Boolean(item.rejectionReason) && (
                       <View style={styles.rejectNoteBox}>
-                        <Text style={styles.rejectNoteText}>
-                          Lý do từ chối: {item.rejectionReason}
+                        <Text style={styles.rejectNoteText} numberOfLines={2}>
+                          Từ chối: {item.rejectionReason}
                         </Text>
                       </View>
                     )}
@@ -476,7 +636,10 @@ export const ApprovalsScreen: React.FC = () => {
                     <View style={styles.cardActions}>
                       <TouchableOpacity
                         activeOpacity={0.8}
-                        onPress={() => setDetailTarget(item)}
+                        onPress={() => {
+                          setDetailExpanded(false);
+                          setDetailTarget(item);
+                        }}
                         style={styles.miniBtn}
                       >
                         <Ionicons name="eye-outline" size={14} color={COLORS.textSecondary} />
@@ -502,9 +665,13 @@ export const ApprovalsScreen: React.FC = () => {
                             onPress={() => handleApprove(item)}
                             style={[styles.miniBtn, styles.miniBtnApprove]}
                           >
-                            <Ionicons name="checkmark-circle-outline" size={14} color={COLORS.textInverse} />
+                            <Ionicons
+                              name="checkmark-circle-outline"
+                              size={14}
+                              color={COLORS.textInverse}
+                            />
                             <Text style={styles.miniBtnTextLight}>
-                              {processingId === item.id ? 'Đang duyệt...' : 'Duyệt'}
+                              {processingId === item.id ? '...' : 'Duyệt'}
                             </Text>
                           </TouchableOpacity>
 
@@ -517,7 +684,9 @@ export const ApprovalsScreen: React.FC = () => {
                             style={[styles.miniBtn, styles.miniBtnReject]}
                           >
                             <Ionicons name="close-circle-outline" size={14} color={COLORS.danger} />
-                            <Text style={[styles.miniBtnText, { color: COLORS.danger }]}>Từ chối</Text>
+                            <Text style={[styles.miniBtnText, { color: COLORS.danger }]}>
+                              Từ chối
+                            </Text>
                           </TouchableOpacity>
                         </>
                       )}
@@ -529,7 +698,9 @@ export const ApprovalsScreen: React.FC = () => {
                           style={[styles.miniBtn, styles.miniBtnEmail]}
                         >
                           <Ionicons name="send-outline" size={13} color={COLORS.primary} />
-                          <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>Gửi Email</Text>
+                          <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
+                            Gửi mail
+                          </Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -551,8 +722,8 @@ export const ApprovalsScreen: React.FC = () => {
                 [
                   { key: 'ALL', label: 'Tất cả' },
                   { key: 'SENT', label: 'Đã gửi' },
-                  { key: 'PENDING', label: 'Đang chờ' },
-                  { key: 'FAILED', label: 'Thất bại' },
+                  { key: 'PENDING', label: 'Chờ gửi' },
+                  { key: 'FAILED', label: 'Lỗi gửi' },
                 ] as { key: EmailFilter; label: string }[]
               ).map((chip) => {
                 const active = emailFilter === chip.key;
@@ -601,25 +772,28 @@ export const ApprovalsScreen: React.FC = () => {
               ListEmptyComponent={
                 <EmptyState
                   icon="mail-open-outline"
-                  title="Chưa có nhật ký gửi Email"
-                  description="Các email nhắc nợ hoặc thông báo gửi từ hồ sơ đã duyệt sẽ hiển thị tại đây."
+                  title="Chưa có nhật ký Email"
+                  description="Email gửi từ hồ sơ đã duyệt sẽ lưu tại đây."
                 />
               }
               renderItem={({ item }) => {
                 const st = getEmailBadge(item.sendStatus);
+                const timeStamp = item.sentAt || item.createdAt;
                 return (
                   <TouchableOpacity activeOpacity={0.82} onPress={() => setSelectedLog(item)}>
                     <AppCard style={styles.itemCard}>
                       <View style={styles.itemTop}>
-                        <Text style={styles.itemId}>#{item.id} • {item.recipient || '—'}</Text>
+                        <Text style={styles.itemRecipient} numberOfLines={1}>
+                          #{item.id} • {item.recipient || 'Chưa có email'}
+                        </Text>
                         <StatusBadge label={st.label} tone={st.tone} />
                       </View>
-                      <Text style={styles.itemTitle} numberOfLines={2}>
-                        {item.subject || '(Không có tiêu đề)'}
+                      <Text style={styles.itemTitle} numberOfLines={1}>
+                        {compactEmailSubject(item.subject)}
                       </Text>
-                      <Text style={styles.itemDate}>
-                        {formatVnDateTime(item.sentAt || item.createdAt)}
-                      </Text>
+                      {Boolean(timeStamp) && (
+                        <Text style={styles.itemSub}>{formatVnDateTime(timeStamp)}</Text>
+                      )}
                     </AppCard>
                   </TouchableOpacity>
                 );
@@ -629,204 +803,192 @@ export const ApprovalsScreen: React.FC = () => {
         </>
       )}
 
-      {/* Modal Xem chi tiết yêu cầu */}
-      <Modal
+      {/* Modal Xem chi tiết yêu cầu (tiêu đề gọn + tự thu gọn phần chữ ký dài) */}
+      <AppModal
         visible={Boolean(detailTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDetailTarget(null)}
+        title={
+          detailTarget && detailParsed
+            ? `#${detailTarget.id} • ${detailParsed.headline}`
+            : 'Chi tiết'
+        }
+        subtitle={detailParsed?.subline || undefined}
+        boxed
+        onClose={() => setDetailTarget(null)}
+        footer={
+          <AppButton
+            title="Đóng"
+            variant="secondary"
+            fullWidth
+            onPress={() => setDetailTarget(null)}
+          />
+        }
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {detailTarget ? `#${detailTarget.id} • ${detailTarget.title}` : ''}
+        <Text style={styles.modalContentText}>{detailContent.text}</Text>
+        {detailContent.canToggle && (
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => setDetailExpanded((prev) => !prev)}
+            style={styles.expandToggle}
+          >
+            <Text style={styles.expandToggleText}>
+              {detailExpanded ? 'Thu gọn nội dung' : 'Xem toàn bộ nội dung'}
             </Text>
-            <ScrollView style={styles.modalBodyScroll}>
-              <Text style={styles.modalContentText}>{formatApprovalDetail(detailTarget)}</Text>
-            </ScrollView>
-            <AppButton
-              title="Đóng"
-              variant="secondary"
-              fullWidth
-              onPress={() => setDetailTarget(null)}
+            <Ionicons
+              name={detailExpanded ? 'chevron-up' : 'chevron-down'}
+              size={14}
+              color={COLORS.primary}
             />
-          </View>
-        </View>
-      </Modal>
+          </TouchableOpacity>
+        )}
+      </AppModal>
 
       {/* Modal Sửa bản nháp */}
-      <Modal
+      <AppModal
         visible={Boolean(editTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Chỉnh sửa yêu cầu #{editTarget?.id}</Text>
-            <Text style={styles.modalLabel}>Tiêu đề yêu cầu *</Text>
-            <TextInput
-              value={editTitle}
-              onChangeText={setEditTitle}
-              style={styles.modalInput}
-              placeholder="Nhập tiêu đề..."
+        title={`Sửa yêu cầu #${editTarget?.id ?? ''}`}
+        onClose={() => setEditTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setEditTarget(null)}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Nội dung chi tiết</Text>
-            <TextInput
-              value={editContent}
-              onChangeText={setEditContent}
-              multiline
-              numberOfLines={5}
-              textAlignVertical="top"
-              style={[styles.modalInput, styles.modalTextarea]}
-              placeholder="Nhập nội dung..."
+            <AppButton
+              title="Lưu"
+              isLoading={isSavingEdit}
+              onPress={() => void handleSubmitEdit()}
+              style={styles.flex}
             />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setEditTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Lưu thay đổi"
-                isLoading={isSavingEdit}
-                onPress={() => void handleSubmitEdit()}
-                style={styles.flex}
-              />
-            </View>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Tiêu đề *</Text>
+        <TextInput
+          value={editTitle}
+          onChangeText={setEditTitle}
+          style={styles.modalInput}
+          placeholder="Nhập tiêu đề..."
+        />
+        <Text style={styles.modalLabel}>Nội dung</Text>
+        <TextInput
+          value={editContent}
+          onChangeText={setEditContent}
+          multiline
+          numberOfLines={6}
+          textAlignVertical="top"
+          style={[styles.modalInput, styles.modalTextarea]}
+          placeholder="Nhập nội dung..."
+        />
+      </AppModal>
 
       {/* Modal Nhập lý do từ chối */}
-      <Modal
+      <AppModal
         visible={Boolean(rejectTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRejectTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Từ chối yêu cầu #{rejectTarget?.id}</Text>
-            <Text style={styles.modalSub}>{rejectTarget?.title}</Text>
-            <Text style={styles.modalLabel}>Lý do từ chối *</Text>
-            <TextInput
-              value={rejectReason}
-              onChangeText={setRejectReason}
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              placeholder="Nhập lý do cần điều chỉnh..."
-              placeholderTextColor={COLORS.textMuted}
-              style={[styles.modalInput, styles.modalTextarea]}
+        title={`Từ chối #${rejectTarget?.id ?? ''}`}
+        subtitle={rejectParsed ? `${rejectParsed.headline} ${rejectParsed.subline}`.trim() : undefined}
+        onClose={() => setRejectTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setRejectTarget(null)}
+              style={styles.flex}
             />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setRejectTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Xác nhận từ chối"
-                variant="danger"
-                isLoading={isRejecting}
-                onPress={() => void handleSubmitReject()}
-                style={styles.flex}
-              />
-            </View>
+            <AppButton
+              title="Từ chối"
+              variant="danger"
+              isLoading={isRejecting}
+              onPress={() => void handleSubmitReject()}
+              style={styles.flex}
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Lý do từ chối *</Text>
+        <TextInput
+          value={rejectReason}
+          onChangeText={setRejectReason}
+          multiline
+          numberOfLines={4}
+          textAlignVertical="top"
+          placeholder="Nhập lý do cần điều chỉnh..."
+          placeholderTextColor={COLORS.textMuted}
+          style={[styles.modalInput, styles.modalTextarea]}
+        />
+      </AppModal>
 
       {/* Modal Gửi Email */}
-      <Modal
+      <AppModal
         visible={Boolean(emailTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEmailTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Gửi Email từ hồ sơ #{emailTarget?.id}</Text>
-            <Text style={styles.modalLabel}>Email người nhận *</Text>
-            <TextInput
-              value={emailRecipient}
-              onChangeText={setEmailRecipient}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="khachhang@doanhnghiep.vn"
-              placeholderTextColor={COLORS.textMuted}
-              style={styles.modalInput}
+        title={`Gửi mail #${emailTarget?.id ?? ''}`}
+        onClose={() => setEmailTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setEmailTarget(null)}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Tiêu đề Email</Text>
-            <TextInput
-              value={emailSubject}
-              onChangeText={setEmailSubject}
-              style={styles.modalInput}
+            <AppButton
+              title="Gửi ngay"
+              isLoading={isSendingEmail}
+              onPress={() => void handleSubmitSendEmail()}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Nội dung Email</Text>
-            <TextInput
-              value={emailBody}
-              onChangeText={setEmailBody}
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              style={[styles.modalInput, styles.modalTextarea]}
-            />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setEmailTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Gửi Email"
-                isLoading={isSendingEmail}
-                onPress={() => void handleSubmitSendEmail()}
-                style={styles.flex}
-              />
-            </View>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Người nhận *</Text>
+        <TextInput
+          value={emailRecipient}
+          onChangeText={setEmailRecipient}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          placeholder="khachhang@doanhnghiep.vn"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Tiêu đề</Text>
+        <TextInput
+          value={emailSubject}
+          onChangeText={setEmailSubject}
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Nội dung</Text>
+        <TextInput
+          value={emailBody}
+          onChangeText={setEmailBody}
+          multiline
+          numberOfLines={5}
+          textAlignVertical="top"
+          style={[styles.modalInput, styles.modalTextarea]}
+        />
+      </AppModal>
 
       {/* Modal Xem nội dung Email Log */}
-      <Modal
+      <AppModal
         visible={Boolean(selectedLog)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedLog(null)}
+        title={compactEmailSubject(selectedLog?.subject)}
+        subtitle={` Tới: ${selectedLog?.recipient || '—'}`.trim()}
+        boxed
+        onClose={() => setSelectedLog(null)}
+        footer={
+          <AppButton
+            title="Đóng"
+            variant="secondary"
+            fullWidth
+            onPress={() => setSelectedLog(null)}
+          />
+        }
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{selectedLog?.subject || 'Nội dung Email'}</Text>
-            <Text style={styles.modalSub}>Người nhận: {selectedLog?.recipient || '—'}</Text>
-            <ScrollView style={styles.modalBodyScroll}>
-              <Text style={styles.modalContentText}>
-                {selectedLog?.content || 'Không có nội dung văn bản.'}
-              </Text>
-            </ScrollView>
-            <AppButton
-              title="Đóng"
-              variant="secondary"
-              fullWidth
-              onPress={() => setSelectedLog(null)}
-            />
-          </View>
-        </View>
-      </Modal>
+        <Text style={styles.modalContentText}>
+          {(selectedLog?.content || 'Không có nội dung.').trim().replace(/\n{3,}/g, '\n\n')}
+        </Text>
+      </AppModal>
     </View>
   );
 };
@@ -849,7 +1011,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -859,7 +1022,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoft,
     borderColor: COLORS.primaryAccent,
   },
-  tabBtnText: { fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
+  tabBtnText: { flexShrink: 1, fontSize: FONT_SIZE.sm, fontWeight: '700', color: COLORS.textMuted },
   tabBtnTextActive: { color: COLORS.primary },
   filterPanel: {
     backgroundColor: COLORS.surface,
@@ -873,18 +1036,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    minHeight: 40,
+    minHeight: 38,
     paddingHorizontal: SPACING.md,
     backgroundColor: COLORS.surfaceMuted,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: RADIUS.md,
   },
-  searchInput: { flex: 1, fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, paddingVertical: 6 },
+  searchInput: { flex: 1, fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, paddingVertical: 5 },
   chipsRow: { flexDirection: 'row', gap: SPACING.sm },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
@@ -896,21 +1059,30 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
   chipTextActive: { color: COLORS.primary },
-  listContent: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
-  itemCard: { padding: SPACING.md, gap: 8 },
+  listContent: { padding: SPACING.lg, gap: SPACING.sm, paddingBottom: 32 },
+  itemCard: { padding: SPACING.md, gap: 6 },
   itemTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  itemTopLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  itemTopLeft: { flex: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   itemId: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.textSecondary },
+  inlineDate: { fontSize: 11, color: COLORS.textMuted },
+  itemRecipient: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
   itemTitle: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
-  itemDate: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  itemSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
   rejectNoteBox: {
-    padding: SPACING.sm,
-    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.dangerBg,
     borderWidth: 1,
     borderColor: COLORS.dangerBorder,
@@ -919,7 +1091,7 @@ const styles = StyleSheet.create({
   cardActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
     paddingTop: 6,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
@@ -927,9 +1099,9 @@ const styles = StyleSheet.create({
   miniBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
     borderRadius: RADIUS.md,
     borderWidth: 1,
     borderColor: COLORS.borderStrong,
@@ -949,36 +1121,29 @@ const styles = StyleSheet.create({
   },
   miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
   miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
+  modalContentText: { fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, lineHeight: 20 },
+  expandToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: SPACING.sm,
-    maxHeight: '85%',
+  expandToggleText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.primary,
   },
-  modalTitle: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
-  modalSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  modalBodyScroll: {
-    maxHeight: 280,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    marginVertical: 4,
+  modalLabel: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
-  modalContentText: { fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, lineHeight: 21 },
-  modalLabel: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary, marginTop: 4 },
   modalInput: {
-    minHeight: 42,
+    minHeight: 40,
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,
     backgroundColor: COLORS.surfaceMuted,
@@ -989,5 +1154,5 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   modalTextarea: { minHeight: 96 },
-  modalFooter: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  modalFooter: { flexDirection: 'row', gap: SPACING.sm },
 });

@@ -3,9 +3,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,6 +16,7 @@ import { useNavigation } from '@react-navigation/native';
 import {
   AppButton,
   AppCard,
+  AppModal,
   EmptyState,
   ScreenHeader,
   SkeletonBox,
@@ -43,9 +41,7 @@ import { formatCompactVND, formatVND } from '../../utils/format';
 
 type DebtFilter = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'PAID';
 
-const getAgingBadge = (
-  item: ReceivableItem
-): { label: string; tone: BadgeTone } => {
+const getAgingBadge = (item: ReceivableItem): { label: string; tone: BadgeTone } => {
   if (item.agingStatus === 'PAID' || Number(item.outstandingAmount) <= 0) {
     return { label: 'Đã thu đủ', tone: 'success' };
   }
@@ -138,7 +134,10 @@ export const DebtRemindersScreen: React.FC = () => {
       });
       if (res.success) {
         setPayTarget(null);
-        Alert.alert('Thành công', `Đã ghi nhận thu ${formatVND(amount)} cho ${payTarget.invoiceNumber}!`);
+        Alert.alert(
+          'Thành công',
+          `Đã ghi nhận thu ${formatVND(amount)} cho ${payTarget.invoiceNumber}!`
+        );
         await loadData(true);
       } else {
         Alert.alert('Lỗi', res.message || 'Không thể ghi nhận thanh toán.');
@@ -202,7 +201,9 @@ export const DebtRemindersScreen: React.FC = () => {
       {/* 3 KPI tóm tắt công nợ */}
       <View style={styles.kpiRow}>
         <View style={[styles.kpiBox, { borderTopColor: COLORS.primary }]}>
-          <Text style={styles.kpiLabel}>Còn phải thu</Text>
+          <Text style={styles.kpiLabel} numberOfLines={1}>
+            Còn phải thu
+          </Text>
           {isLoading && !summary ? (
             <SkeletonBox height={18} style={{ marginTop: 4 }} />
           ) : (
@@ -212,7 +213,9 @@ export const DebtRemindersScreen: React.FC = () => {
           )}
         </View>
         <View style={[styles.kpiBox, { borderTopColor: COLORS.danger }]}>
-          <Text style={styles.kpiLabel}>Quá hạn</Text>
+          <Text style={styles.kpiLabel} numberOfLines={1}>
+            Quá hạn
+          </Text>
           {isLoading && !summary ? (
             <SkeletonBox height={18} style={{ marginTop: 4 }} />
           ) : (
@@ -222,7 +225,9 @@ export const DebtRemindersScreen: React.FC = () => {
           )}
         </View>
         <View style={[styles.kpiBox, { borderTopColor: COLORS.success }]}>
-          <Text style={styles.kpiLabel}>Đã thu</Text>
+          <Text style={styles.kpiLabel} numberOfLines={1}>
+            Đã thu
+          </Text>
           {isLoading && !summary ? (
             <SkeletonBox height={18} style={{ marginTop: 4 }} />
           ) : (
@@ -250,7 +255,11 @@ export const DebtRemindersScreen: React.FC = () => {
           )}
         </View>
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}
+        >
           {(
             [
               { key: 'ALL', label: 'Tất cả' },
@@ -318,7 +327,9 @@ export const DebtRemindersScreen: React.FC = () => {
                 ]}
               >
                 <View style={styles.itemTop}>
-                  <Text style={styles.codeText}>{item.invoiceNumber}</Text>
+                  <Text style={styles.codeText} numberOfLines={1}>
+                    {item.invoiceNumber}
+                  </Text>
                   <StatusBadge label={badge.label} tone={badge.tone} />
                 </View>
 
@@ -331,19 +342,22 @@ export const DebtRemindersScreen: React.FC = () => {
                 </Text>
 
                 <View style={styles.moneyGrid}>
-                  <View>
+                  <View style={styles.moneyCol}>
                     <Text style={styles.moneyLabel}>Tổng HĐ</Text>
-                    <Text style={styles.moneyVal}>{formatVND(item.totalAmount)}</Text>
+                    <Text style={styles.moneyVal} numberOfLines={1}>
+                      {formatVND(item.totalAmount)}
+                    </Text>
                   </View>
-                  <View>
+                  <View style={styles.moneyCol}>
                     <Text style={styles.moneyLabel}>Đã thu</Text>
-                    <Text style={[styles.moneyVal, { color: COLORS.success }]}>
+                    <Text style={[styles.moneyVal, { color: COLORS.success }]} numberOfLines={1}>
                       {formatVND(item.paidAmount)}
                     </Text>
                   </View>
-                  <View style={{ alignItems: 'flex-end' }}>
+                  <View style={[styles.moneyCol, { alignItems: 'flex-end' }]}>
                     <Text style={styles.moneyLabel}>Còn nợ</Text>
                     <Text
+                      numberOfLines={1}
                       style={[
                         styles.moneyVal,
                         { color: hasDebt ? COLORS.danger : COLORS.textMuted, fontWeight: '800' },
@@ -362,7 +376,7 @@ export const DebtRemindersScreen: React.FC = () => {
                       style={[styles.miniBtn, styles.miniBtnPrimary]}
                     >
                       <Ionicons name="cash-outline" size={14} color={COLORS.textInverse} />
-                      <Text style={styles.miniBtnTextLight}>Ghi nhận thu</Text>
+                      <Text style={styles.miniBtnTextLight}>Thu tiền</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -373,7 +387,7 @@ export const DebtRemindersScreen: React.FC = () => {
                     >
                       <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
                       <Text style={[styles.miniBtnText, { color: COLORS.primary }]}>
-                        {draftingId === item.id ? 'Đang soạn...' : 'Soạn nhắc nợ'}
+                        {draftingId === item.id ? 'Đang soạn...' : 'Nhắc nợ'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -385,131 +399,117 @@ export const DebtRemindersScreen: React.FC = () => {
       )}
 
       {/* Modal Ghi nhận thu tiền */}
-      <Modal
+      <AppModal
         visible={Boolean(payTarget)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPayTarget(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Ghi nhận thu tiền</Text>
-            <Text style={styles.modalSub}>
-              {payTarget?.invoiceNumber} • {payTarget?.customer?.customerName}
-            </Text>
-
-            <Text style={styles.modalLabel}>Số tiền thu (VNĐ) *</Text>
-            <TextInput
-              value={payAmount}
-              onChangeText={setPayAmount}
-              keyboardType="numeric"
-              style={styles.modalInput}
+        title="Ghi nhận thu tiền"
+        subtitle={
+          payTarget
+            ? `${payTarget.invoiceNumber} • ${payTarget.customer?.customerName || ''}`
+            : undefined
+        }
+        onClose={() => setPayTarget(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Hủy"
+              variant="secondary"
+              onPress={() => setPayTarget(null)}
+              style={styles.flex}
             />
-
-            <Text style={styles.modalLabel}>Phương thức</Text>
-            <View style={styles.methodRow}>
-              {(
-                [
-                  { key: 'BANK_TRANSFER', label: 'Chuyển khoản' },
-                  { key: 'CASH', label: 'Tiền mặt' },
-                ] as { key: PaymentMethodType; label: string }[]
-              ).map((m) => (
-                <TouchableOpacity
-                  key={m.key}
-                  onPress={() => setPayMethod(m.key)}
-                  style={[styles.chip, payMethod === m.key && styles.chipActive]}
-                >
-                  <Text style={[styles.chipText, payMethod === m.key && styles.chipTextActive]}>
-                    {m.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <Text style={styles.modalLabel}>Ghi chú</Text>
-            <TextInput value={payNote} onChangeText={setPayNote} style={styles.modalInput} />
-
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Hủy"
-                variant="secondary"
-                onPress={() => setPayTarget(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Xác nhận thu"
-                isLoading={isRecordingPay}
-                onPress={() => void handleSubmitPayment()}
-                style={styles.flex}
-              />
-            </View>
+            <AppButton
+              title="Xác nhận thu"
+              isLoading={isRecordingPay}
+              onPress={() => void handleSubmitPayment()}
+              style={styles.flex}
+            />
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Số tiền thu (VNĐ) *</Text>
+        <TextInput
+          value={payAmount}
+          onChangeText={setPayAmount}
+          keyboardType="numeric"
+          style={styles.modalInput}
+        />
+
+        <Text style={styles.modalLabel}>Phương thức</Text>
+        <View style={styles.methodRow}>
+          {(
+            [
+              { key: 'BANK_TRANSFER', label: 'Chuyển khoản' },
+              { key: 'CASH', label: 'Tiền mặt' },
+            ] as { key: PaymentMethodType; label: string }[]
+          ).map((m) => (
+            <TouchableOpacity
+              key={m.key}
+              onPress={() => setPayMethod(m.key)}
+              style={[styles.chip, payMethod === m.key && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, payMethod === m.key && styles.chipTextActive]}>
+                {m.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={styles.modalLabel}>Ghi chú</Text>
+        <TextInput value={payNote} onChangeText={setPayNote} style={styles.modalInput} />
+      </AppModal>
 
       {/* Modal Duyệt & Gửi nhắc nợ */}
-      <Modal
+      <AppModal
         visible={Boolean(draftReminder)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDraftReminder(null)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Phê duyệt &amp; Gửi nhắc nợ</Text>
-            <Text style={styles.modalLabel}>Email khách hàng *</Text>
-            <TextInput
-              value={draftReminder?.recipient || ''}
-              onChangeText={(val) =>
-                setDraftReminder((prev) => (prev ? { ...prev, recipient: val } : null))
-              }
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholder="ketoan@khachhang.vn"
-              style={styles.modalInput}
+        title="Phê duyệt & Gửi nhắc nợ"
+        onClose={() => setDraftReminder(null)}
+        footer={
+          <View style={styles.modalFooter}>
+            <AppButton
+              title="Để sau"
+              variant="secondary"
+              onPress={() => setDraftReminder(null)}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Tiêu đề Email</Text>
-            <TextInput
-              value={draftReminder?.subject || ''}
-              onChangeText={(val) =>
-                setDraftReminder((prev) => (prev ? { ...prev, subject: val } : null))
-              }
-              style={styles.modalInput}
+            <AppButton
+              title="Duyệt & Gửi ngay"
+              isLoading={isSendingReminder}
+              onPress={() => void handleSendReminder()}
+              style={styles.flex}
             />
-            <Text style={styles.modalLabel}>Nội dung nhắc nợ</Text>
-            <TextInput
-              value={draftReminder?.content || ''}
-              onChangeText={(val) =>
-                setDraftReminder((prev) => (prev ? { ...prev, content: val } : null))
-              }
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              style={[styles.modalInput, { minHeight: 96 }]}
-            />
-            <View style={styles.modalFooter}>
-              <AppButton
-                title="Để sau"
-                variant="secondary"
-                onPress={() => setDraftReminder(null)}
-                style={styles.flex}
-              />
-              <AppButton
-                title="Duyệt & Gửi ngay"
-                isLoading={isSendingReminder}
-                onPress={() => void handleSendReminder()}
-                style={styles.flex}
-              />
-            </View>
           </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        }
+      >
+        <Text style={styles.modalLabel}>Email khách hàng *</Text>
+        <TextInput
+          value={draftReminder?.recipient || ''}
+          onChangeText={(val) =>
+            setDraftReminder((prev) => (prev ? { ...prev, recipient: val } : null))
+          }
+          keyboardType="email-address"
+          autoCapitalize="none"
+          placeholder="ketoan@khachhang.vn"
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Tiêu đề Email</Text>
+        <TextInput
+          value={draftReminder?.subject || ''}
+          onChangeText={(val) =>
+            setDraftReminder((prev) => (prev ? { ...prev, subject: val } : null))
+          }
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Nội dung nhắc nợ</Text>
+        <TextInput
+          value={draftReminder?.content || ''}
+          onChangeText={(val) =>
+            setDraftReminder((prev) => (prev ? { ...prev, content: val } : null))
+          }
+          multiline
+          numberOfLines={5}
+          textAlignVertical="top"
+          style={[styles.modalInput, { minHeight: 108 }]}
+        />
+      </AppModal>
     </View>
   );
 };
@@ -575,16 +575,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  codeText: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.primary },
+  codeText: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
   customerName: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   dateMeta: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
   moneyGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 8,
     paddingTop: 8,
     marginTop: 4,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
+  },
+  moneyCol: {
+    flex: 1,
+    flexShrink: 1,
   },
   moneyLabel: { fontSize: 10.5, color: COLORS.textMuted },
   moneyVal: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary, marginTop: 2 },
@@ -610,23 +621,12 @@ const styles = StyleSheet.create({
   miniBtnSoft: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
   miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700' },
   miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
+  modalLabel: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: 2,
   },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.lg,
-    gap: 8,
-  },
-  modalTitle: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
-  modalSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  modalLabel: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary, marginTop: 2 },
   modalInput: {
     minHeight: 42,
     paddingHorizontal: SPACING.md,
@@ -639,5 +639,5 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   methodRow: { flexDirection: 'row', gap: 8 },
-  modalFooter: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
+  modalFooter: { flexDirection: 'row', gap: SPACING.sm },
 });

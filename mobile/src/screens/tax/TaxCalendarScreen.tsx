@@ -172,8 +172,8 @@ export const TaxCalendarScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Pháp lý & Tờ khai thuế"
-        subtitle={`Năm ${currentYear} • Thông tư 80/2021/TT-BTC`}
+        title="Pháp lý & Thuế"
+        subtitle={`Năm ${currentYear} • Mẫu 01/GTGT`}
         onPressBack={() => navigation.goBack()}
       />
 
@@ -303,11 +303,11 @@ export const TaxCalendarScreen: React.FC = () => {
                     </Text>
                     <View style={styles.rowBetween}>
                       <Text style={styles.dueText}>Hạn chót: {formatVnDate(item.dueDate)}</Text>
-                      <Text style={styles.mutedSub}>{remainingLabel}</Text>
+                      <Text style={styles.remainingText}>{remainingLabel}</Text>
                     </View>
                     {!isDone && (
                       <AppButton
-                        title={completingId === item.id ? 'Đang cập nhật...' : 'Đánh dấu hoàn thành'}
+                        title={completingId === item.id ? 'Đang lưu...' : 'Hoàn thành'}
                         variant="secondary"
                         isLoading={completingId === item.id}
                         onPress={() => handleCompletePeriod(item)}
@@ -402,8 +402,11 @@ export const TaxCalendarScreen: React.FC = () => {
               taxDrafts.map((d) => (
                 <AppCard key={d.id} style={styles.itemCard}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.itemTitle} numberOfLines={2}>
-                      #{d.id} • {d.title}
+                    <Text style={styles.itemTitle} numberOfLines={1}>
+                      #{d.id} •{' '}
+                      {(d.title || '')
+                        .replace(/^Bản\s+nháp\s+Tờ\s+khai\s+thuế\s+GTGT\s+/i, 'Tờ khai GTGT ')
+                        .replace(/\s*\(Mẫu\s*01\/GTGT\)/gi, '')}
                     </Text>
                     <StatusBadge
                       label={
@@ -509,7 +512,14 @@ const styles = StyleSheet.create({
   },
   itemTitle: { flex: 1, fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   mutedSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  dueText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  remainingText: { flexShrink: 0, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
+  dueText: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
   doneBtn: { marginTop: 4, minHeight: 38, paddingVertical: 6 },
   vatCard: { gap: SPACING.sm },
   vatTitle: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.textPrimary, flex: 1 },

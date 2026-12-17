@@ -37,6 +37,7 @@ export interface ExpenseStatistics {
   totalAmount: number;
   paidAmount: number;
   unpaidAmount: number;
+  categoryBreakdown?: { category: string; amount: number; count?: number }[];
 }
 
 export interface CreateExpensePayload {

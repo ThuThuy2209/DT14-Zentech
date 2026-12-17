@@ -16,6 +16,7 @@ export const setUnauthorizedListener = (listener: UnauthorizedListener | null): 
 };
 
 const REQUEST_TIMEOUT_MS = 15000;
+export const AI_REQUEST_TIMEOUT_MS = 60000;
 const UPLOAD_TIMEOUT_MS = 60000;
 
 /**
@@ -103,19 +104,36 @@ export async function request<T = unknown>(
   }
 }
 
-export const get = <T = unknown>(endpoint: string) => request<T>(endpoint, { method: 'GET' });
+export const get = <T = unknown>(endpoint: string, timeoutMs = REQUEST_TIMEOUT_MS) =>
+  request<T>(endpoint, { method: 'GET' }, timeoutMs);
 
-export const post = <T = unknown>(endpoint: string, body?: unknown) =>
-  request<T>(endpoint, {
-    method: 'POST',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+export const post = <T = unknown>(
+  endpoint: string,
+  body?: unknown,
+  timeoutMs = REQUEST_TIMEOUT_MS
+) =>
+  request<T>(
+    endpoint,
+    {
+      method: 'POST',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    },
+    timeoutMs
+  );
 
-export const patch = <T = unknown>(endpoint: string, body?: unknown) =>
-  request<T>(endpoint, {
-    method: 'PATCH',
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+export const patch = <T = unknown>(
+  endpoint: string,
+  body?: unknown,
+  timeoutMs = REQUEST_TIMEOUT_MS
+) =>
+  request<T>(
+    endpoint,
+    {
+      method: 'PATCH',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    },
+    timeoutMs
+  );
 
 export const put = <T = unknown>(endpoint: string, body?: unknown) =>
   request<T>(endpoint, {

@@ -39,6 +39,8 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ label, tone = 'neutral
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
+    flexShrink: 0,
+    maxWidth: '100%',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: RADIUS.md,
