@@ -35,7 +35,7 @@ const ACTIVE_MODULES: {
   },
   {
     label: 'Kinh doanh',
-    subtitle: 'Khách hàng, báo giá và ký số',
+    subtitle: 'Khách hàng, dịch vụ, báo giá & HĐ',
     route: 'BusinessHub',
     icon: 'briefcase-outline',
   },
@@ -56,6 +56,18 @@ const ACTIVE_MODULES: {
     subtitle: 'Lịch nghĩa vụ và tờ khai GTGT',
     route: 'TaxCalendar',
     icon: 'calendar-outline',
+  },
+  {
+    label: 'Kho tài liệu',
+    subtitle: 'Lưu trữ chứng từ và hợp đồng',
+    route: 'Documents',
+    icon: 'folder-open-outline',
+  },
+  {
+    label: 'Nhật ký hoạt động',
+    subtitle: 'Lịch sử thao tác hệ thống',
+    route: 'ActivityLogs',
+    icon: 'list-outline',
   },
   {
     label: 'Thông báo',
