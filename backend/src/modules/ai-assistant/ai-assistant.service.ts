@@ -1,9 +1,10 @@
-import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AppConfig } from '../../config/configuration.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
+  ApprovalStatus,
   BuyerTaxStatus,
   ExpenseStatus,
   LegalPeriodStatus,
@@ -20,6 +21,7 @@ import {
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import { evaluateLegalPeriodStatus } from '../legals/utils/legal-period-status.util.js';
+import { ReceivablesService } from '../receivables/receivables.service.js';
 import {
   AiChatContextType,
   ChatAssistantDto,
@@ -32,16 +34,23 @@ import {
 
 @Injectable()
 export class AiAssistantService {
+  private readonly logger = new Logger(AiAssistantService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly configService?: ConfigService<AppConfig>,
+    @Optional() private readonly receivablesService?: ReceivablesService,
   ) {}
 
   /**
    * Gom ngữ cảnh số liệu thực tế từ sổ sách DB (công nợ quá hạn, tổng thu/chi, hóa đơn lỗi, lịch pháp lý)
    * để truyền sang `ai_service` theo đúng schema `business_context` (FR-103).
    */
-  private async buildBusinessContext(): Promise<AiBusinessContext> {
+  private async buildBusinessContext(): Promise<{
+    businessContext: AiBusinessContext;
+    invoiceByNormalizedNo: Map<string, { id: number; invoiceNumber: string; outstanding: number }>;
+    pendingDebtInvoiceIds: Set<number>;
+  }> {
     const [
       company,
       salesInvoices,
@@ -49,6 +58,7 @@ export class AiAssistantService {
       needsReviewCount,
       expenseAgg,
       legalPeriods,
+      debtReminderApprovalsRaw,
     ] = await Promise.all([
       getPrimaryCompanyInfo(this.prisma),
       this.prisma.salesInvoice.findMany({
@@ -59,6 +69,7 @@ export class AiAssistantService {
         },
         orderBy: [{ dueDate: 'asc' }, { id: 'desc' }],
         select: {
+          id: true,
           invoiceNumber: true,
           invoiceDate: true,
           dueDate: true,
@@ -117,6 +128,16 @@ export class AiAssistantService {
           },
         },
       }),
+      this.prisma.approvalRequest?.findMany
+        ? this.prisma.approvalRequest.findMany({
+            where: { approvalType: 'DEBT_REMINDER' },
+            orderBy: { id: 'desc' },
+            select: {
+              referenceId: true,
+              status: true,
+            },
+          })
+        : Promise.resolve([]),
     ]);
 
     const todayVn = getTodayVnDate();
@@ -126,6 +147,12 @@ export class AiAssistantService {
     let totalOverdue = 0; // Tổng công nợ đã quá hạn thanh toán
     const overdueInvoices: AiBusinessContext['overdue_invoices'] = []; // Danh sách chi tiết các hóa đơn đang bị quá hạn
 
+    const invoiceIdToNo = new Map<number, string>();
+    const invoiceByNormalizedNo = new Map<
+      string,
+      { id: number; invoiceNumber: string; outstanding: number }
+    >();
+
     // lặp qua từng hóa đơn bán ra
     for (const inv of salesInvoices) {
       const total = Number(inv.totalAmount); // tổng tiền thu đc
@@ -134,6 +161,15 @@ export class AiAssistantService {
       totalRevenue += total;
       totalCollected += paid;
       totalOutstanding += outstanding;
+
+      if (inv.id != null) {
+        invoiceIdToNo.set(inv.id, inv.invoiceNumber);
+        invoiceByNormalizedNo.set(inv.invoiceNumber.trim().toUpperCase(), {
+          id: inv.id,
+          invoiceNumber: inv.invoiceNumber,
+          outstanding,
+        });
+      }
 
       // nếu khách còn nợ
       if (outstanding > 0) {
@@ -157,6 +193,22 @@ export class AiAssistantService {
 
     // sắp xếp giảm dần
     overdueInvoices.sort((a, b) => b.overdue_days - a.overdue_days);
+
+    const pendingDebtInvoiceIds = new Set<number>();
+    const debtReminderApprovals: AiBusinessContext['debt_reminder_approvals'] = [];
+    for (const approval of debtReminderApprovalsRaw) {
+      if (approval.referenceId == null) continue;
+      if (approval.status === ApprovalStatus.PENDING) {
+        pendingDebtInvoiceIds.add(approval.referenceId);
+      }
+      const invoiceNo = invoiceIdToNo.get(approval.referenceId);
+      if (invoiceNo) {
+        debtReminderApprovals.push({
+          invoice_no: invoiceNo,
+          status: approval.status,
+        });
+      }
+    }
 
     // lấy ra tối đa 10 nghĩa vụ pháp lý/thuế đang bị quá hạn hoặc sắp đến hạn nộp
     const upcomingObligations = legalPeriods
@@ -183,24 +235,69 @@ export class AiAssistantService {
 
     // trả thông tin cho ai phân tích
     return {
-      company: {
-        company_name: company.companyName,
-        tax_code: company.taxCode,
-        representative: company.representative,
+      businessContext: {
+        company: {
+          company_name: company.companyName,
+          tax_code: company.taxCode,
+          representative: company.representative,
+        },
+        financial_summary: {
+          total_revenue: totalRevenue,
+          total_collected: totalCollected,
+          total_purchase_cost: Number(validPurchaseAgg._sum.totalAmount ?? 0),
+          total_operating_expense: Number(expenseAgg._sum.amount ?? 0),
+          total_outstanding_receivables: totalOutstanding,
+          total_overdue_receivables: totalOverdue,
+          overdue_invoices_count: overdueInvoices.length,
+          needs_review_purchase_invoices_count: needsReviewCount,
+        },
+        overdue_invoices: overdueInvoices.slice(0, 10),
+        upcoming_obligations: upcomingObligations,
+        debt_reminder_approvals: debtReminderApprovals,
       },
-      financial_summary: {
-        total_revenue: totalRevenue,
-        total_collected: totalCollected,
-        total_purchase_cost: Number(validPurchaseAgg._sum.totalAmount ?? 0),
-        total_operating_expense: Number(expenseAgg._sum.amount ?? 0),
-        total_outstanding_receivables: totalOutstanding,
-        total_overdue_receivables: totalOverdue,
-        overdue_invoices_count: overdueInvoices.length,
-        needs_review_purchase_invoices_count: needsReviewCount,
-      },
-      overdue_invoices: overdueInvoices.slice(0, 10),
-      upcoming_obligations: upcomingObligations,
+      invoiceByNormalizedNo,
+      pendingDebtInvoiceIds,
     };
+  }
+
+  /**
+   * Tự động tạo bản nháp email nhắc nợ nếu AI đề xuất `CREATE_DEBT_REMINDER_DRAFT` và hóa đơn chưa có bản nháp PENDING.
+   */
+  private async handleSuggestedDebtReminder(
+    targetInvoiceNo: string | null | undefined,
+    invoiceByNormalizedNo: Map<
+      string,
+      { id: number; invoiceNumber: string; outstanding: number }
+    >,
+    pendingDebtInvoiceIds: Set<number>,
+    userId?: number,
+  ): Promise<number | null> {
+    if (!targetInvoiceNo || !this.receivablesService) return null;
+
+    const normalized = targetInvoiceNo.trim().replace(/^#/, '').toUpperCase();
+    const matched = invoiceByNormalizedNo.get(normalized);
+    if (!matched || matched.outstanding <= 0) {
+      return null;
+    }
+
+    if (pendingDebtInvoiceIds.has(matched.id)) {
+      return null;
+    }
+
+    try {
+      const approval = await this.receivablesService.createReminderDraft(
+        matched.id,
+        { salesInvoiceId: matched.id },
+        userId,
+      );
+      return approval?.id ?? null;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Không thể tự động tạo bản nháp nhắc nợ cho hóa đơn ${matched.invoiceNumber}: ${msg}`,
+      );
+      return null;
+    }
   }
 
   /**
@@ -208,7 +305,8 @@ export class AiAssistantService {
    */
   async chat(dto: ChatAssistantDto, userId?: number) {
     // Thu thập số liệu tổng hợp của doanh nghiệp từ DB (doanh thu, công nợ, nghĩa vụ thuế...)
-    const businessContext = await this.buildBusinessContext();
+    const { businessContext, invoiceByNormalizedNo, pendingDebtInvoiceIds } =
+      await this.buildBusinessContext();
 
     // lấy link url ai
     const aiServiceUrl = this.configService?.get('ai.aiServiceUrl', {
@@ -230,6 +328,16 @@ export class AiAssistantService {
       aiServiceUrl,
     );
 
+    let createdDraftApprovalId: number | null = null;
+    if (result.suggestedAction === 'CREATE_DEBT_REMINDER_DRAFT') {
+      createdDraftApprovalId = await this.handleSuggestedDebtReminder(
+        result.targetInvoiceNo,
+        invoiceByNormalizedNo,
+        pendingDebtInvoiceIds,
+        userId,
+      );
+    }
+
     // lưu lịch sử chat
     const saved = await this.prisma.aiInteraction.create({
       data: {
@@ -250,6 +358,11 @@ export class AiAssistantService {
       sourceReference: result.sourceReference,
       disclaimer: result.disclaimer,
       interactionType: result.interactionType,
+      suggestedAction: result.suggestedAction ?? null,
+      targetInvoiceNo: result.targetInvoiceNo ?? null,
+      ...(createdDraftApprovalId !== null
+        ? { createdDraftApprovalId }
+        : {}),
       createdAt: saved.createdAt,
       ...(result.fallbackReason
         ? { fallbackReason: result.fallbackReason }
