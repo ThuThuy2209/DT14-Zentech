@@ -4,8 +4,7 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { ReportsPage } from '../pages/reports/ReportsPage';
 import { InvoicesPage } from '../pages/invoices/InvoicesPage';
 import { CustomersPage } from '../pages/customers/CustomersPage';
-import { ServicesPage } from '../pages/services/ServicesPage';
-import { QuotesPage } from '../pages/quotes/QuotesPage';
+import { QuotesServicesPage } from '../pages/quotes/QuotesServicesPage';
 import { FinancePage } from '../pages/finance/FinancePage';
 import { TaxCalendarPage } from '../pages/tax-calendar/TaxCalendarPage';
 import { CopilotPage } from '../pages/copilot/CopilotPage';
@@ -36,9 +35,9 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
     case 'customers':
       return <CustomersPage initialMode="customers" onNavigate={onNavigate} />;
     case 'services':
-      return <ServicesPage onNavigate={onNavigate} />;
+      return <QuotesServicesPage initialMode="services" onNavigate={onNavigate} />;
     case 'quotes':
-      return <QuotesPage onNavigate={onNavigate} />;
+      return <QuotesServicesPage initialMode="quotes" onNavigate={onNavigate} />;
     case 'contracts':
       return <CustomersPage initialMode="contracts" onNavigate={onNavigate} />;
 

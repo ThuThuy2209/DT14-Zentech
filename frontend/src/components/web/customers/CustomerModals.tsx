@@ -25,7 +25,7 @@ import './CustomerModals.css';
 
 interface CustomerFormModalProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   submitLabel: string;
   icon: React.ReactNode;
   form: CreateCustomerPayload;
@@ -53,7 +53,7 @@ const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           <div className="cm-icon-box cm-icon-box--blue-soft">{icon}</div>
           <div>
             <h3 className="cm-title">{title}</h3>
-            <p className="cm-subtitle">{subtitle}</p>
+            {subtitle && <p className="cm-subtitle">{subtitle}</p>}
           </div>
         </div>
         <button type="button" onClick={onClose} className="cm-close-btn">
@@ -257,7 +257,6 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
       {isCreateOpen && (
         <CustomerFormModal
           title="Thêm mới khách hàng doanh nghiệp"
-          subtitle="Thêm thông tin đối tác mới vào danh bạ doanh nghiệp"
           submitLabel="Thêm khách hàng"
           icon={<Plus className="w-4 h-4" />}
           form={createForm}
@@ -271,7 +270,6 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
       {editingCustomer && (
         <CustomerFormModal
           title={`Chỉnh sửa khách hàng #${editingCustomer.id}`}
-          subtitle="Cập nhật thông tin khách hàng doanh nghiệp"
           submitLabel="Lưu thay đổi"
           icon={<Edit className="w-4 h-4" />}
           form={editCustomerForm}
@@ -561,7 +559,6 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
                 </div>
                 <div>
                   <h3 className="cm-title">Tạo hợp đồng kinh tế mới</h3>
-                  <p className="cm-subtitle">Khởi tạo hợp đồng từ mẫu chuẩn hoặc nhập điều khoản tùy chỉnh</p>
                 </div>
               </div>
               <button type="button" onClick={onCloseCreateContract} className="cm-close-btn">

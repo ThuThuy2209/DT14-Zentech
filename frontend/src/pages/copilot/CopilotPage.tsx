@@ -339,19 +339,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     }
   };
 
-  const handleClearChat = async () => {
-    const ok = await confirmAction({
-      title: 'Xóa lịch sử đoạn chat?',
-      text: 'Bạn có chắc muốn xóa lịch sử đoạn chat phiên làm việc hiện tại?',
-      confirmText: 'Xóa lịch sử',
-      isDanger: true,
-    });
-    if (ok) {
-      setMessages([]);
-      void notifySuccess('Đã xóa lịch sử đoạn chat hiện tại!');
-    }
-  };
-
   const handleLoadSession = (session: HistorySession) => {
     setActiveSessionId(session.id === 'h1' ? `sess-${Date.now()}` : session.id);
     setMessages(session.messages);
@@ -430,7 +417,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       onChangeInputValue={setInputValue}
       onSendMessage={(text) => void handleSendMessage(text)}
       onCopyMessage={handleCopyMessage}
-      onClearChat={() => void handleClearChat()}
+      onStartNewChat={handleStartNewChat}
       chatBottomRef={chatBottomRef}
       quickPrompts={QUICK_PROMPTS}
       emailStatus={emailStatus}
@@ -452,7 +439,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         onChangeHistorySearch: setHistorySearch,
         filteredHistory,
         totalHistoryCount: chatHistory.length,
-        onStartNewChat: handleStartNewChat,
         onLoadSession: handleLoadSession,
         onDeleteHistorySession: (id, e) => void handleDeleteHistorySession(id, e),
         onClearAllHistory: async () => {

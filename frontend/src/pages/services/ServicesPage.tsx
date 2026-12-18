@@ -14,9 +14,14 @@ import {
   ServicesContent,
   type ServiceFormValues,
 } from '../../components/web/services/ServicesContent';
+import type { PageFilterOption } from '../../components/common';
 
 interface ServicesPageProps {
   onNavigate?: (tab: string) => void;
+  pageTitle?: string;
+  headerTabs?: PageFilterOption[];
+  activeHeaderTab?: string;
+  onHeaderTabChange?: (key: string) => void;
 }
 
 const INITIAL_SERVICE_FORM: ServiceFormValues = {
@@ -26,7 +31,13 @@ const INITIAL_SERVICE_FORM: ServiceFormValues = {
   description: '',
 };
 
-export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
+export const ServicesPage: React.FC<ServicesPageProps> = ({
+  onNavigate,
+  pageTitle,
+  headerTabs,
+  activeHeaderTab,
+  onHeaderTabChange,
+}) => {
   const [services, setServices] = useState<CatalogServiceItem[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -195,6 +206,10 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({ onNavigate }) => {
       onQuickPrice={handleQuickPrice}
       onToggleStatus={handleToggleStatus}
       onDelete={handleDelete}
+      pageTitle={pageTitle}
+      headerTabs={headerTabs}
+      activeHeaderTab={activeHeaderTab}
+      onHeaderTabChange={onHeaderTabChange}
       onBackToDashboard={() => onNavigate?.('dashboard')}
     />
   );

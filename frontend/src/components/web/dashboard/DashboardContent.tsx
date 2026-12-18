@@ -119,7 +119,27 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   const nearestLegal = upcomingLegal[0];
 
   return (
-    <>
+    <div className="space-y-5 md:space-y-6">
+      <div
+        onClick={() => onNavigate?.('gemini')}
+        className="dashboard-hero-banner"
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onNavigate?.('gemini');
+          }
+        }}
+        title="Mở Trợ lý AI Gemini"
+      >
+        <img
+          src="/opc-hero-banner.jpg"
+          alt="OPC - Giải pháp cho doanh nghiệp 1 người"
+          className="dashboard-hero-img"
+        />
+      </div>
+
       <div className="block md:hidden">
         <MobileDashboardView
           onNavigate={onNavigate}
@@ -153,11 +173,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             <h1 className="text-2xl font-bold text-slate-900">
               Xin chào, {representativeName}!
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Tình hình vận hành{' '}
-              <span className="font-semibold text-slate-700">{companyName}</span> • Dữ liệu
-              đồng bộ hôm nay
-            </p>
+            {companyName && <p className="text-xs text-slate-500 mt-0.5">{companyName}</p>}
           </div>
 
           <div className="dashboard-header-actions">
@@ -386,10 +402,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   Có {pendingAiCount} việc cần phê duyệt &amp; {upcomingLegal.length} hạn pháp lý
                   đang mở
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Hóa đơn đầu vào có bất thường và các khoản công nợ/nghĩa vụ pháp lý đang chờ bạn phê
-                  duyệt.
-                </p>
               </div>
             </div>
 
@@ -526,9 +538,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   <h2 className="text-sm font-bold text-slate-900">
                     Đề xuất chờ phê duyệt
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Chứng từ bất thường và bản nháp tự động chỉ được thực thi sau khi bạn xác nhận.
-                  </p>
                 </div>
                 <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded text-[11px] font-bold bg-[#e8f5ee] text-[#145a32] border border-[#d1ecdc] shrink-0">
                   {pendingAiCount} chờ duyệt
@@ -660,10 +669,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   <div className="p-8 text-center">
                     <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto mb-2" />
                     <p className="text-xs font-semibold text-slate-700">
-                      Hiện không có hóa đơn bất thường hay yêu cầu phê duyệt nào đang chờ.
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Mọi hóa đơn mua vào và đề xuất công nợ đều đã được xử lý.
+                      Không có yêu cầu phê duyệt nào đang chờ.
                     </p>
                   </div>
                 )}
@@ -757,6 +763,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 };

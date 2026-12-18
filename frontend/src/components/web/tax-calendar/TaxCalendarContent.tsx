@@ -260,11 +260,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
           <h1 className="tax-title">
             {mode === 'declarations' ? 'Tờ khai thuế' : 'Lịch nghĩa vụ pháp lý'}
           </h1>
-          <p className="tax-subtitle">
-            {mode === 'declarations'
-              ? 'Bản nháp tờ khai thuế GTGT, TNCN, TNDN chờ duyệt'
-              : 'Hạn nộp thuế, đóng BHXH & báo cáo định kỳ'}
-          </p>
         </div>
 
         <div className="tax-header-actions">

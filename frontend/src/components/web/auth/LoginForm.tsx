@@ -43,7 +43,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           </div>
           <h1 className="login-masthead-title">OPC SMARTOFFICE</h1>
           <p className="login-masthead-subtitle">
-            Văn phòng số thông minh cho doanh nghiệp một người — Công ty TNHH MTV Minh Software
+            Nền tảng quản trị doanh nghiệp một người (OPC)
           </p>
         </header>
 
@@ -131,16 +131,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
               </button>
             </div>
           </form>
-
-          {/* System Notice Box */}
-          <div className="login-system-notice">
-            <p className="login-system-notice-title">THÔNG BÁO TỪ HỆ THỐNG:</p>
-            <p className="login-system-notice-text">
-              Khi đăng nhập, toàn bộ dữ liệu hóa đơn, hợp đồng, công nợ và tờ khai thuế của Công ty
-              TNHH Một thành viên Minh Software được bảo mật và đồng bộ tự động theo Nghị định
-              123/2020/NĐ-CP &amp; Thông tư 133/2016/TT-BTC.
-            </p>
-          </div>
         </section>
       </main>
 

@@ -269,11 +269,6 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
             ? `Cập nhật hóa đơn nháp ${editingInvoice.invoiceNumber}`
             : 'Lập hóa đơn bán ra mới'
         }
-        subtitle={
-          editingInvoice
-            ? 'Chỉ được điều chỉnh thông tin khi hóa đơn đang ở trạng thái Bản nháp'
-            : 'Xuất hóa đơn GTGT đầu ra và tự động cập nhật theo dõi công nợ khi phát hành'
-        }
       >
         {isLoadingDetail ? (
           <LoadingState message="Đang tải chi tiết hóa đơn..." />

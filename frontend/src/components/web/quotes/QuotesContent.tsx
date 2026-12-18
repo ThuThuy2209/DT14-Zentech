@@ -1,7 +1,7 @@
 // src/components/web/quotes/QuotesContent.tsx
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { Button, LoadingState, Modal, PageShell, SkeletonTableRows } from '../../common';
+import { Button, LoadingState, Modal, PageShell, SkeletonTableRows, type PageFilterOption } from '../../common';
 import type { QuotationItem, QuoteHistoryEntry } from '../../../services/quoteService';
 import type { CustomerItem } from '../../../services/customerService';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
@@ -43,6 +43,10 @@ interface QuotesContentProps {
   isLoadingDetail: boolean;
   onOpenDetail: (q: QuotationItem) => void;
   onCloseDetail: () => void;
+  pageTitle?: string;
+  headerTabs?: PageFilterOption[];
+  activeHeaderTab?: string;
+  onHeaderTabChange?: (key: string) => void;
   onBackToDashboard?: () => void;
 }
 
@@ -84,6 +88,10 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
   isLoadingDetail,
   onOpenDetail,
   onCloseDetail,
+  pageTitle = 'Báo giá',
+  headerTabs,
+  activeHeaderTab,
+  onHeaderTabChange,
   onBackToDashboard,
 }) => {
   const sentCount = quotes.filter((q) => q.status === 'SENT').length;
@@ -95,8 +103,10 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
     <>
       <PageShell
         groupLabel="KINH DOANH"
-        title="Báo giá"
-        subtitle="Lập báo giá, gửi email, theo dõi phản hồi & chuyển thành hợp đồng"
+        title={pageTitle}
+        headerTabs={headerTabs}
+        activeHeaderTab={activeHeaderTab}
+        onHeaderTabChange={onHeaderTabChange}
         onBackToDashboard={onBackToDashboard}
         primaryAction={
           <Button variant="primary" onClick={onOpenCreate}>

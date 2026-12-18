@@ -130,13 +130,10 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
         <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
             <div>
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex items-center gap-2">
                 <FileCheck2 className="w-5 h-5 text-emerald-600" />
                 <h2 className="text-base font-bold text-slate-900">Đối chiếu Công nợ Cuối tháng</h2>
               </div>
-              <p className="text-xs text-slate-500">
-                Theo dõi các khoản thanh toán, gạch nợ hóa đơn/hợp đồng và xác nhận đã đối chiếu
-              </p>
             </div>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-md font-medium">

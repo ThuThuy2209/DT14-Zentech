@@ -254,14 +254,11 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 <span>Hiện tại: 4.5 giờ / tháng</span>
               </div>
             </div>
-            <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+            <div className="pt-3 border-t border-slate-100 text-xs">
               <div className="flex items-center space-x-1.5 text-emerald-700 font-bold text-[11px]">
                 <Check className="w-3.5 h-3.5" />
                 <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
               </div>
-              <p className="profile-hitl-desc">
-                Hệ thống tự động bóc tách hóa đơn GTGT, tính nháp bảng kê thuế tạm tính và soạn thảo email nhắc nợ định kỳ.
-              </p>
             </div>
           </div>
 
@@ -270,9 +267,6 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#197a42]" />
               <span>Quy trình kiểm soát &amp; phê duyệt bắt buộc</span>
             </div>
-            <p className="profile-hitl-desc">
-              100% quyết định pháp lý và giao dịch tài chính đều qua bước duyệt của chủ doanh nghiệp ({fullName}), bảo đảm an toàn pháp lý cao nhất cho doanh nghiệp một thành viên.
-            </p>
           </div>
         </div>
       </div>

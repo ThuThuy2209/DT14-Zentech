@@ -206,9 +206,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             HỆ THỐNG / <span className="apr-breadcrumb-curr">Phê duyệt &amp; Nhật ký Email</span>
           </div>
           <h1 className="apr-title">Trung tâm Phê duyệt &amp; Nhật ký Email</h1>
-          <p className="apr-subtitle">
-            Kiểm soát quy trình phê duyệt nghiệp vụ tập trung và theo dõi lịch sử gửi email khách hàng
-          </p>
         </div>
 
         <div className="apr-actions">

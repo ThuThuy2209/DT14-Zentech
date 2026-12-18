@@ -6,7 +6,6 @@ import {
   Sparkles,
   Receipt,
   Users,
-  Tag,
   FileSpreadsheet,
   FileSignature,
   Landmark,
@@ -16,7 +15,6 @@ import {
   FileCheck2,
   CalendarDays,
   Settings,
-  History,
   FolderOpen,
   Mail,
   CheckSquare,
@@ -60,7 +58,7 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     title: 'TỔNG QUAN',
     items: [
       { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-      { id: 'reports', label: 'Báo cáo & Xuất Excel', icon: BarChart3 },
+      { id: 'reports', label: 'Báo cáo', icon: BarChart3 },
     ],
   },
   {
@@ -68,9 +66,8 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     title: 'KINH DOANH',
     items: [
       { id: 'customers', label: 'Khách hàng', icon: Users },
-      { id: 'services', label: 'Dịch vụ & Đơn giá', icon: Tag },
-      { id: 'quotes', label: 'Báo giá', icon: FileSpreadsheet, badgeVariant: 'blue' },
-      { id: 'contracts', label: 'Hợp đồng & Nghiệm thu', icon: FileSignature, badgeVariant: 'amber' },
+      { id: 'quotes', label: 'Báo giá & Dịch vụ', icon: FileSpreadsheet, badgeVariant: 'blue' },
+      { id: 'contracts', label: 'Hợp đồng', icon: FileSignature, badgeVariant: 'amber' },
     ],
   },
   {
@@ -79,15 +76,15 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     items: [
       { id: 'bank-accounts', label: 'Tài khoản ngân hàng', icon: Landmark },
       { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
-      { id: 'debt-reminders', label: 'Công nợ & Nhắc nợ', icon: Clock, badgeVariant: 'red' },
+      { id: 'debt-reminders', label: 'Công nợ', icon: Clock, badgeVariant: 'red' },
     ],
   },
   {
     key: 'accounting',
     title: 'KẾ TOÁN',
     items: [
-      { id: 'invoices', label: 'Hóa đơn & Chứng từ', icon: Receipt, badgeVariant: 'red' },
-      { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
+      { id: 'invoices', label: 'Hóa đơn', icon: Receipt, badgeVariant: 'red' },
+      { id: 'expenses', label: 'Chi phí', icon: Wallet },
       { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
       { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
       { id: 'emails', label: 'Hộp thư Email', icon: Mail },
@@ -97,7 +94,7 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'legal',
     title: 'PHÁP LÝ',
     items: [
-      { id: 'tax-calendar', label: 'Lịch nghĩa vụ pháp lý', icon: CalendarDays, badgeVariant: 'amber' },
+      { id: 'tax-calendar', label: 'Lịch pháp lý', icon: CalendarDays, badgeVariant: 'amber' },
       { id: 'gemini', label: 'Trợ lý Gemini', icon: Sparkles },
     ],
   },
@@ -105,9 +102,8 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'system',
     title: 'HỆ THỐNG',
     items: [
-      { id: 'approvals', label: 'Phê duyệt & Nhật ký Email', icon: CheckSquare, badgeVariant: 'amber' },
-      { id: 'settings', label: 'Cài đặt doanh nghiệp', icon: Settings },
-      { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
+      { id: 'approvals', label: 'Phê duyệt', icon: CheckSquare, badgeVariant: 'amber' },
+      { id: 'settings', label: 'Cài đặt', icon: Settings },
     ],
   },
 ];
@@ -220,7 +216,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="space-y-0.5">
                     {group.items.map((item) => {
                       const Icon = item.icon;
-                      const isActive = activeTab === item.id;
+                      const isActive =
+                        activeTab === item.id ||
+                        (item.id === 'quotes' && activeTab === 'services');
                       const badgeValue = badgeCounts?.[item.id] ?? 0;
 
                       return (

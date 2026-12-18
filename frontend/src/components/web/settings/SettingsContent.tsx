@@ -123,10 +123,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
             </div>
             <h1 className="st-title">Cài đặt &amp; Cấu hình Doanh nghiệp</h1>
           </div>
-          <p className="st-subtitle">
-            Quản lý thông tin pháp lý doanh nghiệp một thành viên, quy tắc phê duyệt và tích hợp
-            cổng dịch vụ số.
-          </p>
         </div>
 
         <div className="st-header-actions">
@@ -203,9 +199,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
               </div>
               <div>
                 <h3 className="st-panel-title">Thông tin Pháp lý &amp; Tổ chức</h3>
-                <p className="st-panel-subtitle">
-                  Thông tin dùng để in lên biên bản bàn giao, hóa đơn và khai thuế định kỳ
-                </p>
               </div>
             </div>
             <span className="st-panel-chip">Doanh nghiệp một thành viên (OPC)</span>
@@ -380,9 +373,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   </h3>
                   <span className="st-shield-badge">Bảo vệ tài chính</span>
                 </div>
-                <p className="st-panel-subtitle">
-                  Thiết lập ranh giới vận hành để đảm bảo mọi chứng từ &amp; giao dịch đều được kiểm soát chặt chẽ
-                </p>
               </div>
             </div>
           </div>
@@ -405,11 +395,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                     {hitlEnabled ? 'Đang Bật' : 'Đang Tắt'}
                   </span>
                 </div>
-                <p className="st-hitl-desc">
-                  Bắt buộc chủ doanh nghiệp ({representative || 'Nguyễn Văn Minh'}) phê duyệt thủ công trước
-                  khi gửi email nhắc nợ hoặc chốt tờ khai thuế. Hệ thống không tự ý phát hành chứng từ
-                  ra bên ngoài.
-                </p>
               </div>
             </div>
 
@@ -443,9 +428,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   <span className="st-rule-unit">ngày quá hạn</span>
                 </div>
               </div>
-              <p className="st-rule-desc">
-                Tự động soạn thảo bản nháp email nhắc nợ đối tác khi hóa đơn trễ hạn theo ngưỡng cài đặt.
-              </p>
             </div>
 
             <div className="st-rule-card">
@@ -465,9 +447,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   <option>Không chịu thuế</option>
                 </select>
               </div>
-              <p className="st-rule-desc">
-                Áp dụng tính trước cho các báo giá và hợp đồng dịch vụ mới tạo.
-              </p>
             </div>
 
             <div className="st-rule-card">
@@ -487,9 +466,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   <option>Chỉ đối soát thủ công</option>
                 </select>
               </div>
-              <p className="st-rule-desc">
-                Tự động kiểm tra tính hợp lệ hóa đơn mua vào và đối chiếu biến động số dư.
-              </p>
             </div>
           </div>
 
@@ -531,10 +507,6 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                     </span>
                   )}
                 </div>
-                <p className="st-panel-subtitle">
-                  {systemConfig?.description ||
-                    'Không gian kiểm thử và theo dõi trạng thái các phân hệ vận hành doanh nghiệp'}
-                </p>
               </div>
             </div>
             <button

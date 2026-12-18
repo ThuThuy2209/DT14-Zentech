@@ -99,7 +99,6 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
       <PageShell
         groupLabel="KẾ TOÁN"
         title="Kho tài liệu"
-        subtitle="Lưu trữ tập trung hợp đồng, hóa đơn, biên bản nghiệm thu và hồ sơ thuế"
         onBackToDashboard={() => onNavigate?.('dashboard')}
         primaryAction={
           <div className="flex items-center gap-2">
@@ -232,7 +231,6 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
         isOpen={isUploadOpen}
         onClose={onCloseUpload}
         title="Tải lên tài liệu mới"
-        subtitle="Lưu trữ hợp đồng, hóa đơn, biên bản nghiệm thu hoặc chứng từ thuế"
       >
         <form onSubmit={onSubmitUpload} className="doc-form">
           <div>

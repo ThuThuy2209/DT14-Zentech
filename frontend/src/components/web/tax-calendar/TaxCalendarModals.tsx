@@ -51,7 +51,6 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 </span>
                 <div>
                   <h3 className="tcm-title">Quản lý &amp; Cài đặt Nhắc đóng Bảo hiểm (BHXH)</h3>
-                  <p className="tcm-subtitle">Thiết lập tự động cảnh báo trước hạn từ 3 ngày cho Minh Software</p>
                 </div>
               </div>
               <button type="button" onClick={onCloseInsuranceModal} className="tcm-close-btn">
@@ -205,7 +204,6 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 </span>
                 <div>
                   <h3 className="tcm-title">Lệnh chuyển khoản đóng tiền BHXH</h3>
-                  <p className="tcm-subtitle">Ủy nhiệm chi ngân hàng về Kho bạc Nhà nước / BHXH TP.HCM</p>
                 </div>
               </div>
               <button type="button" onClick={onClosePaymentModal} className="tcm-close-btn">
@@ -216,7 +214,9 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
             <div className="tcm-kv-list">
               <div className="tcm-kv-row">
                 <span className="tcm-kv-label">Đơn vị nộp:</span>
-                <span className="tcm-kv-value tcm-kv-value--bold">Công ty TNHH MTV Minh Software</span>
+                <span className="tcm-kv-value tcm-kv-value--bold">
+                  {companyName || 'Công ty TNHH MTV Minh Software'}
+                </span>
               </div>
               <div className="tcm-kv-row">
                 <span className="tcm-kv-label">Mã số thuế &amp; Mã đơn vị BHXH:</span>
@@ -274,9 +274,6 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 </span>
                 <div>
                   <h3 className="tcm-title">Lịch sử tờ khai thuế GTGT</h3>
-                  <p className="tcm-subtitle">
-                    Tra cứu các kỳ khai thuế đã lập và phê duyệt của {companyName || 'doanh nghiệp'}
-                  </p>
                 </div>
               </div>
               <button type="button" onClick={onCloseHistoryModal} className="tcm-close-btn">

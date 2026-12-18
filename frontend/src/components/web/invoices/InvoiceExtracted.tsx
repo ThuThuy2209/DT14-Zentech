@@ -185,9 +185,6 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
             <option>Chi phí hạ tầng máy chủ &amp; Internet (TK 6427)</option>
             <option>Chi phí bản quyền phần mềm (TK 6428)</option>
           </select>
-          <p className="inv-ext-footnote">
-            * Tự động hạch toán vào Sổ Nhật ký Chung và Tờ khai thuế GTGT Quý 4/2026.
-          </p>
         </div>
       </div>
 

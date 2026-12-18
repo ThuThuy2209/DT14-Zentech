@@ -20,9 +20,14 @@ import {
   QuotesContent,
   type QuoteFormValues,
 } from '../../components/web/quotes/QuotesContent';
+import type { PageFilterOption } from '../../components/common';
 
 interface QuotesPageProps {
   onNavigate?: (tab: string) => void;
+  pageTitle?: string;
+  headerTabs?: PageFilterOption[];
+  activeHeaderTab?: string;
+  onHeaderTabChange?: (key: string) => void;
 }
 
 const INITIAL_QUOTE_FORM: QuoteFormValues = {
@@ -33,7 +38,13 @@ const INITIAL_QUOTE_FORM: QuoteFormValues = {
   notes: '',
 };
 
-export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
+export const QuotesPage: React.FC<QuotesPageProps> = ({
+  onNavigate,
+  pageTitle,
+  headerTabs,
+  activeHeaderTab,
+  onHeaderTabChange,
+}) => {
   const [quotes, setQuotes] = useState<QuotationItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -273,6 +284,10 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({ onNavigate }) => {
       isLoadingDetail={isLoadingDetail}
       onOpenDetail={(q) => void handleOpenDetail(q)}
       onCloseDetail={() => setDetailQuote(null)}
+      pageTitle={pageTitle}
+      headerTabs={headerTabs}
+      activeHeaderTab={activeHeaderTab}
+      onHeaderTabChange={onHeaderTabChange}
       onBackToDashboard={() => onNavigate?.('dashboard')}
     />
   );

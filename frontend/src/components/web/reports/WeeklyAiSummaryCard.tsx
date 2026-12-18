@@ -41,11 +41,9 @@ export const WeeklyAiSummaryCard: React.FC<WeeklyAiSummaryCardProps> = ({
                 </span>
               )}
             </div>
-            <p className="rep-cfo-sub">
-              {summary?.period
-                ? `Kỳ phân tích: ${summary.period}`
-                : 'Tổng hợp dòng tiền, công nợ quá hạn & nghĩa vụ pháp lý 7 ngày gần nhất'}
-            </p>
+            {summary?.period && (
+              <p className="rep-cfo-sub">Kỳ phân tích: {summary.period}</p>
+            )}
           </div>
         </div>
 
