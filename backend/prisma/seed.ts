@@ -31,6 +31,39 @@ async function main() {
   await seedExpenses(prisma);
   await seedLegalObligations(prisma);
 
+  // Gan companyId cho toan bo du lieu mau goc cua Minh Software neu con ban ghi chua gan tenant
+  const defaultCompany = await prisma.company.findUnique({
+    where: { taxCode: '0319002001' },
+  });
+  if (defaultCompany) {
+    const tenantModels = [
+      prisma.user,
+      prisma.customer,
+      prisma.service,
+      prisma.emailAccount,
+      prisma.document,
+      prisma.purchaseInvoice,
+      prisma.quotation,
+      prisma.contractTemplate,
+      prisma.contract,
+      prisma.acceptanceRecord,
+      prisma.salesInvoice,
+      prisma.bankAccount,
+      prisma.expense,
+      prisma.legalObligation,
+      prisma.approvalRequest,
+      prisma.notification,
+      prisma.activityLog,
+      prisma.aiInteraction,
+    ];
+    for (const modelDelegate of tenantModels) {
+      await modelDelegate.updateMany({
+        where: { companyId: null },
+        data: { companyId: defaultCompany.id },
+      });
+    }
+  }
+
   console.log('Hoan thanh nap du lieu mau cho toan bo cac chuc nang!');
 }
 
