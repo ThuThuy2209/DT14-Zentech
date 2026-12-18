@@ -16,6 +16,7 @@ model User {
   passwordHash String   @map("password_hash") @db.VarChar(255)
   email        String   @unique @db.VarChar(150)
   fullName     String   @map("full_name") @db.VarChar(150)
+  role         String   @default("COMPANY_ADMIN") @db.VarChar(30)
   status       String   @default("ACTIVE") @db.VarChar(30)
   createdAt    DateTime @default(now()) @map("created_at")
 
@@ -41,6 +42,7 @@ model Company {
   email          String?  @db.VarChar(150)
   phone          String?  @db.VarChar(30)
   representative String?  @db.VarChar(150)
+  status         String   @default("ACTIVE") @db.VarChar(30)
   createdAt      DateTime @default(now()) @map("created_at")
 
   // Quan hệ Multi-tenant
@@ -232,7 +234,7 @@ model PurchaseInvoice {
 model Quotation {
   id             Int       @id @default(autoincrement()) @map("quotation_id")
   companyId      Int?      @map("company_id")
-  quotationCode  String    @unique @map("quotation_code") @db.VarChar(50)
+  quotationCode  String    @map("quotation_code") @db.VarChar(50)
   customerId     Int       @map("customer_id")
   createdDate    DateTime  @map("created_date") @db.Date
   validUntil     DateTime? @map("valid_until") @db.Date
@@ -308,7 +310,7 @@ model ContractTemplateVersion {
 model Contract {
   id                Int       @id @default(autoincrement()) @map("contract_id")
   companyId         Int?      @map("company_id")
-  contractCode      String    @unique @map("contract_code") @db.VarChar(50)
+  contractCode      String    @map("contract_code") @db.VarChar(50)
   quotationId       Int?      @unique @map("quotation_id")
   customerId        Int       @map("customer_id")
   templateVersionId Int?      @map("template_version_id")
@@ -390,7 +392,7 @@ model AcceptanceRecord {
   id                 Int      @id @default(autoincrement()) @map("acceptance_id")
   companyId          Int?     @map("company_id")
   contractId         Int      @map("contract_id")
-  acceptanceCode     String   @unique @map("acceptance_code") @db.VarChar(50)
+  acceptanceCode     String   @map("acceptance_code") @db.VarChar(50)
   acceptanceDate     DateTime @map("acceptance_date") @db.Date
   content            String?  @db.Text
   result             String   @db.VarChar(30)
@@ -414,7 +416,7 @@ model AcceptanceRecord {
 model SalesInvoice {
   id                Int       @id @default(autoincrement()) @map("sales_invoice_id")
   companyId         Int?      @map("company_id")
-  invoiceNumber     String    @unique @map("invoice_number") @db.VarChar(100)
+  invoiceNumber     String    @map("invoice_number") @db.VarChar(100)
   customerId        Int       @map("customer_id")
   contractId        Int?      @map("contract_id")
   acceptanceId      Int?      @map("acceptance_id")

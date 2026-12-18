@@ -20,8 +20,8 @@ export const DEMO_TENANTS: TenantSeedDefinition[] = [
     email: 'ketoan@minhsoftware.example',
     phone: '02835122001',
     representative: 'Nguyễn Văn Minh',
-    username: 'admin',
-    password: 'Admin@123',
+    username: 'minh.sw',
+    password: 'Minh@2026',
     industryNote: 'Phát triển phần mềm, dịch vụ CNTT',
   },
   {
@@ -260,6 +260,29 @@ export async function seedUsersAndCompany(prisma: any) {
       createdCompanies += 1;
     }
 
+    // Nếu DB cũ từng dùng username 'admin' cho Minh Software thì chuyển sang 'minh.sw'
+    if (tenant.taxCode === '0319002001') {
+      const legacyMinhAdmin = await prisma.user.findFirst({
+        where: {
+          username: 'admin',
+          OR: [{ companyId: company.id }, { email: tenant.email }],
+        },
+      });
+      if (legacyMinhAdmin) {
+        const minhHash = await bcrypt.hash(tenant.password, 10);
+        await prisma.user.update({
+          where: { id: legacyMinhAdmin.id },
+          data: {
+            username: tenant.username,
+            passwordHash: minhHash,
+            companyId: company.id,
+            role: 'COMPANY_ADMIN',
+            status: 'ACTIVE',
+          },
+        });
+      }
+    }
+
     const existingUser = await prisma.user.findUnique({
       where: { username: tenant.username },
     });
@@ -273,19 +296,41 @@ export async function seedUsersAndCompany(prisma: any) {
           passwordHash,
           email: tenant.email,
           fullName: tenant.representative,
+          role: 'COMPANY_ADMIN',
           status: 'ACTIVE',
         },
       });
       createdUsers += 1;
-    } else if (!existingUser.companyId) {
+    } else if (!existingUser.companyId || existingUser.role !== 'COMPANY_ADMIN') {
       await prisma.user.update({
         where: { id: existingUser.id },
-        data: { companyId: company.id },
+        data: { companyId: company.id, role: 'COMPANY_ADMIN' },
       });
     }
   }
 
+  // Nạp tài khoản Super Admin hệ thống (admin / Admin@123)
+  const superAdminHash = await bcrypt.hash('Admin@123', 10);
+  await prisma.user.upsert({
+    where: { username: 'admin' },
+    update: {
+      passwordHash: superAdminHash,
+      role: 'SUPER_ADMIN',
+      companyId: null,
+      status: 'ACTIVE',
+    },
+    create: {
+      username: 'admin',
+      passwordHash: superAdminHash,
+      email: 'superadmin@opc-smartoffice.local',
+      fullName: 'Quản trị viên Hệ thống',
+      role: 'SUPER_ADMIN',
+      companyId: null,
+      status: 'ACTIVE',
+    },
+  });
+
   console.log(
-    `   Hoan tat nap multi-tenant: +${createdCompanies} cong ty moi, +${createdUsers} tai khoan moi (tong ${DEMO_TENANTS.length} doanh nghiep).`,
+    `   Hoan tat nap multi-tenant: +${createdCompanies} cong ty moi, +${createdUsers} tai khoan moi (tong ${DEMO_TENANTS.length} doanh nghiep + 1 Super Admin).`,
   );
 }

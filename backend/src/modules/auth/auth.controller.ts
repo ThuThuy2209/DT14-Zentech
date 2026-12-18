@@ -87,8 +87,8 @@ export class AuthController {
    */
   @ApiOperation({ summary: 'Xem thông tin doanh nghiệp' })
   @Get('company')
-  async getCompany() {
-    const data = await this.authService.getCompany();
+  async getCompany(@CurrentUser() user: { companyId?: number | null }) {
+    const data = await this.authService.getCompany(user?.companyId);
     return {
       success: true,
       message: 'Lấy thông tin doanh nghiệp thành công',
@@ -101,8 +101,14 @@ export class AuthController {
    */
   @ApiOperation({ summary: 'Cập nhật thông tin doanh nghiệp' })
   @Patch('company')
-  async updateCompany(@Body() updateCompanyDto: UpdateCompanyDto) {
-    const data = await this.authService.updateCompany(updateCompanyDto);
+  async updateCompany(
+    @CurrentUser() user: { companyId?: number | null },
+    @Body() updateCompanyDto: UpdateCompanyDto,
+  ) {
+    const data = await this.authService.updateCompany(
+      user?.companyId,
+      updateCompanyDto,
+    );
     return {
       success: true,
       message: 'Cập nhật thông tin doanh nghiệp thành công',

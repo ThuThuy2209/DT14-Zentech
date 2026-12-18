@@ -18,6 +18,10 @@ import { UpdateQuoteDto } from './dto/update-quote.dto.js';
 import { FilterQuoteDto } from './dto/filter-quote.dto.js';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Quotes')
 @Controller('quotes')
@@ -29,8 +33,8 @@ export class QuotesController {
    */
   @ApiOperation({ summary: 'Lấy danh mục dịch vụ mẫu cho báo giá' })
   @Get('services')
-  async getServices() {
-    const data = await this.quotesService.getServices();
+  async getServices(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.quotesService.getServices(requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh mục dịch vụ mẫu thành công',
@@ -46,9 +50,13 @@ export class QuotesController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createQuoteDto: CreateQuoteDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.quotesService.create(createQuoteDto, user?.id);
+    const data = await this.quotesService.create(
+      createQuoteDto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Tạo báo giá mới thành công',
@@ -61,8 +69,11 @@ export class QuotesController {
    */
   @ApiOperation({ summary: 'Lấy danh sách báo giá' })
   @Get()
-  async findAll(@Query() query: FilterQuoteDto) {
-    const data = await this.quotesService.findAll(query);
+  async findAll(
+    @Query() query: FilterQuoteDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.quotesService.findAll(query, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh sách báo giá thành công',
@@ -75,8 +86,11 @@ export class QuotesController {
    */
   @ApiOperation({ summary: 'Xem chi tiết 1 báo giá' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.quotesService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.quotesService.findOne(id, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy thông tin chi tiết báo giá thành công',
@@ -89,8 +103,11 @@ export class QuotesController {
    */
   @ApiOperation({ summary: 'Xem lịch sử báo giá' })
   @Get(':id/history')
-  async getHistory(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.quotesService.getHistory(id);
+  async getHistory(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.quotesService.getHistory(id, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy lịch sử báo giá thành công',
@@ -106,9 +123,13 @@ export class QuotesController {
   @HttpCode(HttpStatus.OK)
   async sendQuote(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.quotesService.sendQuote(id, user?.id);
+    const data = await this.quotesService.sendQuote(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: `Đã gửi email báo giá thành công tới ${data.recipient}`,
@@ -124,9 +145,13 @@ export class QuotesController {
   @HttpCode(HttpStatus.CREATED)
   async convertToContract(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.quotesService.convertToContract(id, user?.id);
+    const data = await this.quotesService.convertToContract(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: `Chuyển báo giá thành Hợp đồng ${data.contractCode} thành công!`,
@@ -142,9 +167,14 @@ export class QuotesController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateQuoteDto: UpdateQuoteDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.quotesService.update(id, updateQuoteDto, user?.id);
+    const data = await this.quotesService.update(
+      id,
+      updateQuoteDto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Cập nhật báo giá thành công',
@@ -160,12 +190,13 @@ export class QuotesController {
   async updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateQuoteStatusDto: UpdateQuoteStatusDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.quotesService.updateStatus(
       id,
       updateQuoteStatusDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -181,9 +212,13 @@ export class QuotesController {
   @Delete(':id')
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const result = await this.quotesService.remove(id, user?.id);
+    const result = await this.quotesService.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: result.message,

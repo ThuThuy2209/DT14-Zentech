@@ -21,6 +21,10 @@ import { FilterAcceptanceDto } from './dto/filter-acceptance.dto.js';
 import { AttachEvidenceDto } from './dto/attach-evidence.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { docMulterOptions } from '../documents/multer.config.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Acceptance')
 @Controller('acceptances')
@@ -32,8 +36,14 @@ export class AcceptanceController {
    */
   @ApiOperation({ summary: 'Xem danh sách hồ sơ nghiệm thu' })
   @Get()
-  async findAll(@Query() query: FilterAcceptanceDto) {
-    const data = await this.acceptanceService.findAll(query);
+  async findAll(
+    @Query() query: FilterAcceptanceDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.acceptanceService.findAll(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách hồ sơ nghiệm thu thành công',
@@ -46,8 +56,14 @@ export class AcceptanceController {
    */
   @ApiOperation({ summary: 'Xem chi tiết 1 hồ sơ nghiệm thu' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.acceptanceService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.acceptanceService.findOne(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thông tin chi tiết hồ sơ nghiệm thu thành công',
@@ -63,11 +79,12 @@ export class AcceptanceController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createAcceptanceDto: CreateAcceptanceDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.acceptanceService.create(
       createAcceptanceDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -84,12 +101,13 @@ export class AcceptanceController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateAcceptanceDto: UpdateAcceptanceDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.acceptanceService.update(
       id,
       updateAcceptanceDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -139,7 +157,7 @@ export class AcceptanceController {
   async attachEvidence(
     @Param('id', ParseIntPipe) id: number,
     @Body() attachEvidenceDto: AttachEvidenceDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
     @UploadedFile() file?: Express.Multer.File,
   ) {
     const data = await this.acceptanceService.attachEvidence(
@@ -147,6 +165,7 @@ export class AcceptanceController {
       attachEvidenceDto,
       user?.id,
       file,
+      requireCompanyId(user),
     );
     return {
       success: true,

@@ -12,6 +12,10 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 import { ApprovalsService } from './approvals.service.js';
 import { FilterApprovalDto } from './dto/filter-approval.dto.js';
 import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
@@ -28,8 +32,11 @@ export class ApprovalsController {
     summary: 'Lấy danh sách yêu cầu phê duyệt kèm số lượng đang chờ duyệt',
   })
   @Get()
-  async findAll(@Query() query: FilterApprovalDto) {
-    const data = await this.service.findAll(query);
+  async findAll(
+    @Query() query: FilterApprovalDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findAll(query, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh sách yêu cầu phê duyệt thành công',
@@ -41,8 +48,14 @@ export class ApprovalsController {
     summary: 'Tra cứu nhật ký gửi email ',
   })
   @Get('email-logs')
-  async findEmailLogs(@Query() query: FilterEmailLogDto) {
-    const data = await this.service.findEmailLogs(query);
+  async findEmailLogs(
+    @Query() query: FilterEmailLogDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findEmailLogs(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy nhật ký gửi email thành công',
@@ -52,8 +65,11 @@ export class ApprovalsController {
 
   @ApiOperation({ summary: 'Xem chi tiết một yêu cầu phê duyệt' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.service.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findOne(id, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy chi tiết yêu cầu phê duyệt thành công',
@@ -69,9 +85,14 @@ export class ApprovalsController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateApprovalDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.update(id, dto, user?.id);
+    const data = await this.service.update(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.approvalRevoked
@@ -86,9 +107,13 @@ export class ApprovalsController {
   @HttpCode(HttpStatus.OK)
   async approve(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.approve(id, user?.id);
+    const data = await this.service.approve(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Phê duyệt yêu cầu thành công',
@@ -104,9 +129,14 @@ export class ApprovalsController {
   async reject(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RejectApprovalDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.reject(id, dto, user?.id);
+    const data = await this.service.reject(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Từ chối yêu cầu phê duyệt thành công',
@@ -123,9 +153,14 @@ export class ApprovalsController {
   async sendEmail(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: SendApprovalEmailDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.sendApprovedEmail(id, dto, user?.id);
+    const data = await this.service.sendApprovedEmail(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Gửi email thành công',

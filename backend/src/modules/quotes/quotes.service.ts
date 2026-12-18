@@ -17,13 +17,15 @@ import {
   getVnYearMonth,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
-import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import {
+  buildDefaultContractSigners,
+  getPrimaryCompanyInfo,
+} from '../../common/utils/company-info.util.js';
 import {
   ContractStatus,
   EmailSendStatus,
   QuoteStatus,
   RecordStatus,
-  SigningStatus,
 } from '../../common/constants/status.constant.js';
 
 @Injectable()
@@ -33,11 +35,38 @@ export class QuotesService {
   /**
    * FR-29: LẤY DANH MỤC DỊCH VỤ MẪU ĐỂ CHỌN KHI LẬP BÁO GIÁ
    */
-  async getServices() {
+  async getServices(companyId?: number) {
     return this.prisma.service.findMany({
-      where: { status: RecordStatus.ACTIVE },
+      where: {
+        status: RecordStatus.ACTIVE,
+        ...(companyId ? { companyId } : {}),
+      },
       orderBy: { id: 'asc' },
     });
+  }
+
+  private async ensureServicesBelongToCompany(
+    items: CreateQuoteDto['items'],
+    companyId?: number,
+  ) {
+    if (!companyId) return;
+    const serviceIds = [
+      ...new Set(items.map((item) => item.serviceId).filter(Boolean) as number[]),
+    ];
+    if (serviceIds.length === 0) return;
+
+    const services = await this.prisma.service.findMany({
+      where: {
+        id: { in: serviceIds },
+        companyId,
+      },
+      select: { id: true },
+    });
+    if (services.length !== serviceIds.length) {
+      throw new NotFoundException(
+        'Một hoặc nhiều dịch vụ không tồn tại hoặc không thuộc doanh nghiệp hiện tại!',
+      );
+    }
   }
 
   /**
@@ -133,7 +162,7 @@ export class QuotesService {
   /**
    * FR-28, FR-30, FR-31 & BR-06, BR-07: TẠO MỚI BÁO GIÁ KÈM CHI TIẾT VÀ TÍNH TỔNG TIỀN
    */
-  async create(createQuoteDto: CreateQuoteDto, userId?: number) {
+  async create(createQuoteDto: CreateQuoteDto, userId?: number, companyId?: number) {
     // 0. Kiểm tra tính hợp lệ ngày tạo & ngày hết hạn, và chiết khấu
     const { createdDate, validUntil } = this.resolveAndValidateQuoteDates(
       createQuoteDto.createdDate,
@@ -142,10 +171,14 @@ export class QuotesService {
     const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
       this.calculateQuoteFinancials(createQuoteDto.items);
 
-    // a. Kiểm tra khách hàng tồn tại
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: createQuoteDto.customerId },
-    });
+    // a. Kiểm tra khách hàng & dịch vụ thuộc đúng doanh nghiệp đang đăng nhập
+    const customer = companyId
+      ? await this.prisma.customer.findFirst({
+          where: { id: createQuoteDto.customerId, companyId },
+        })
+      : await this.prisma.customer.findUnique({
+          where: { id: createQuoteDto.customerId },
+        });
 
     if (!customer) {
       throw new NotFoundException(
@@ -158,12 +191,17 @@ export class QuotesService {
       );
     }
 
-    // b. Tự động sinh mã báo giá nếu chưa nhập (dạng: BG-YYYYMM-XXXX)
+    await this.ensureServicesBelongToCompany(createQuoteDto.items, companyId);
+
+    // b. Tự động sinh mã báo giá nếu chưa nhập (dạng: BG-YYYYMM-XXXX) theo từng doanh nghiệp
     let quotationCode = createQuoteDto.quotationCode?.trim();
     if (!quotationCode) {
       const prefix = `BG-${getVnYearMonth()}-`;
       const existingCodes = await this.prisma.quotation.findMany({
-        where: { quotationCode: { startsWith: prefix } },
+        where: {
+          quotationCode: { startsWith: prefix },
+          ...(companyId ? { companyId } : {}),
+        },
         select: { quotationCode: true },
       });
       quotationCode = buildNextMonthlyCode(
@@ -171,8 +209,11 @@ export class QuotesService {
         existingCodes.map((q) => q.quotationCode),
       );
     } else {
-      const existing = await this.prisma.quotation.findUnique({
-        where: { quotationCode },
+      const existing = await this.prisma.quotation.findFirst({
+        where: {
+          quotationCode,
+          ...(companyId ? { companyId } : {}),
+        },
       });
       if (existing) {
         throw new ConflictException(
@@ -185,6 +226,7 @@ export class QuotesService {
     return this.prisma.$transaction(async (tx) => {
       const quote = await tx.quotation.create({
         data: {
+          companyId: companyId ?? null,
           quotationCode,
           customerId: createQuoteDto.customerId,
           createdDate,
@@ -220,6 +262,7 @@ export class QuotesService {
       // FR-37: Ghi nhật ký tạo báo giá
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'CREATE_QUOTATION',
           entityType: 'QUOTATION',
@@ -235,12 +278,12 @@ export class QuotesService {
   /**
    * LẤY DANH SÁCH BÁO GIÁ CÓ PHÂN TRANG & TÌM KIẾM
    */
-  async findAll(query: FilterQuoteDto) {
+  async findAll(query: FilterQuoteDto, companyId?: number) {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Number(query.limit) : 10;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = companyId ? { companyId } : {};
 
     if (query.customerId) {
       where.customerId = Number(query.customerId);
@@ -301,27 +344,48 @@ export class QuotesService {
   /**
    * FR-33: XEM CHI TIẾT 1 BÁO GIÁ KÈM TOÀN BỘ HẠNG MỤC
    */
-  async findOne(id: number) {
-    const quote = await this.prisma.quotation.findUnique({
-      where: { id },
-      include: {
-        customer: true,
-        items: {
+  async findOne(id: number, companyId?: number) {
+    const quote = companyId
+      ? await this.prisma.quotation.findFirst({
+          where: { id, companyId },
           include: {
-            service: true,
+            customer: true,
+            items: {
+              include: {
+                service: true,
+              },
+              orderBy: { id: 'asc' },
+            },
+            contract: {
+              select: {
+                id: true,
+                contractCode: true,
+                contractName: true,
+                status: true,
+              },
+            },
           },
-          orderBy: { id: 'asc' },
-        },
-        contract: {
-          select: {
-            id: true,
-            contractCode: true,
-            contractName: true,
-            status: true,
+        })
+      : await this.prisma.quotation.findUnique({
+          where: { id },
+          include: {
+            customer: true,
+            items: {
+              include: {
+                service: true,
+              },
+              orderBy: { id: 'asc' },
+            },
+            contract: {
+              select: {
+                id: true,
+                contractCode: true,
+                contractName: true,
+                status: true,
+              },
+            },
           },
-        },
-      },
-    });
+        });
 
     if (!quote) {
       throw new NotFoundException(`Không tìm thấy báo giá với ID #${id}`);
@@ -333,8 +397,14 @@ export class QuotesService {
   /**
    * FR-32: CẬP NHẬT THÔNG TIN BÁO GIÁ (KHI CHƯA Ở TRẠNG THÁI KHÓA)
    */
-  async update(id: number, updateQuoteDto: UpdateQuoteDto, userId?: number) {
-    const quote = await this.findOne(id);
+  async update(
+    id: number,
+    updateQuoteDto: UpdateQuoteDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const quote = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
     // Không cho chỉnh sửa khi báo giá đã duyệt và đã tạo Hợp đồng
     if (quote.status === QuoteStatus.ACCEPTED && quote.contract) {
@@ -344,9 +414,13 @@ export class QuotesService {
     }
 
     if (updateQuoteDto.customerId && updateQuoteDto.customerId !== quote.customerId) {
-      const customer = await this.prisma.customer.findUnique({
-        where: { id: updateQuoteDto.customerId },
-      });
+      const customer = resolvedCompanyId
+        ? await this.prisma.customer.findFirst({
+            where: { id: updateQuoteDto.customerId, companyId: resolvedCompanyId },
+          })
+        : await this.prisma.customer.findUnique({
+            where: { id: updateQuoteDto.customerId },
+          });
       if (!customer) {
         throw new NotFoundException(
           `Không tìm thấy khách hàng với ID #${updateQuoteDto.customerId}`,
@@ -357,6 +431,13 @@ export class QuotesService {
           `Khách hàng "${customer.customerName}" đang ngưng hoạt động (INACTIVE), không thể chuyển báo giá cho khách hàng này!`,
         );
       }
+    }
+
+    if (updateQuoteDto.items && updateQuoteDto.items.length > 0) {
+      await this.ensureServicesBelongToCompany(
+        updateQuoteDto.items,
+        resolvedCompanyId,
+      );
     }
 
     // Kiểm tra ngày tạo & ngày hết hạn hợp lệ khi cập nhật
@@ -415,6 +496,7 @@ export class QuotesService {
         // FR-37: Lưu nhật ký chỉnh sửa
         await tx.activityLog.create({
           data: {
+            companyId: resolvedCompanyId ?? null,
             userId: userId || null,
             action: 'UPDATE_QUOTATION',
             entityType: 'QUOTATION',
@@ -452,6 +534,7 @@ export class QuotesService {
     // FR-37: Lưu nhật ký chỉnh sửa
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'UPDATE_QUOTATION',
         entityType: 'QUOTATION',
@@ -466,8 +549,14 @@ export class QuotesService {
   /**
    * FR-35: THEO DÕI & CẬP NHẬT TRẠNG THÁI BÁO GIÁ
    */
-  async updateStatus(id: number, dto: UpdateQuoteStatusDto, userId?: number) {
-    const quote = await this.findOne(id);
+  async updateStatus(
+    id: number,
+    dto: UpdateQuoteStatusDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const quote = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
     if (quote.status === QuoteStatus.ACCEPTED && quote.contract) {
       throw new BadRequestException(
@@ -487,6 +576,7 @@ export class QuotesService {
     // FR-37: Lưu lịch sử thay đổi trạng thái
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'CHANGE_QUOTATION_STATUS',
         entityType: 'QUOTATION',
@@ -501,8 +591,9 @@ export class QuotesService {
   /**
    * FR-34: GỬI BÁO GIÁ CHO KHÁCH HÀNG QUA EMAIL
    */
-  async sendQuote(id: number, userId?: number) {
-    const quote = await this.findOne(id);
+  async sendQuote(id: number, userId?: number, companyId?: number) {
+    const quote = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
     if (!quote.customer.email) {
       throw new BadRequestException(
@@ -522,7 +613,10 @@ export class QuotesService {
       }
 
       // Ghi nhận vào email_logs
-      const company = await getPrimaryCompanyInfo(this.prisma);
+      const company = await getPrimaryCompanyInfo(
+        this.prisma,
+        resolvedCompanyId,
+      );
       const emailContent = `Kính gửi ${quote.customer.contactPerson || quote.customer.customerName},\n\n${company.companyName} trân trọng gửi đến Quý khách bảng báo giá dịch vụ số ${quote.quotationCode}.\nTổng giá trị thanh toán: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.\nThời hạn hiệu lực: ${quote.validUntil ? formatVnDate(quote.validUntil, 'vn') : 'Không giới hạn'}.\n\nTrân trọng!`;
 
       await tx.emailLog.create({
@@ -538,6 +632,7 @@ export class QuotesService {
       // FR-37: Lưu nhật ký gửi email
       await tx.activityLog.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           userId: userId || null,
           action: 'SEND_QUOTATION_EMAIL',
           entityType: 'QUOTATION',
@@ -558,8 +653,9 @@ export class QuotesService {
   /**
    * FR-36 & BR-08, BR-09: CHUYỂN BÁO GIÁ THÀNH HỢP ĐỒNG
    */
-  async convertToContract(id: number, userId?: number) {
-    const quote = await this.findOne(id);
+  async convertToContract(id: number, userId?: number, companyId?: number) {
+    const quote = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
     // BR-08: Báo giá chỉ được chuyển thành hợp đồng khi có trạng thái ACCEPTED
     if (quote.status !== QuoteStatus.ACCEPTED) {
@@ -575,10 +671,13 @@ export class QuotesService {
       );
     }
 
-    // Tự sinh mã hợp đồng chuẩn: HD-YYYYMM-XXXX
+    // Tự sinh mã hợp đồng chuẩn: HD-YYYYMM-XXXX theo từng doanh nghiệp
     const contractPrefix = `HD-${getVnYearMonth()}-`;
     const existingContracts = await this.prisma.contract.findMany({
-      where: { contractCode: { startsWith: contractPrefix } },
+      where: {
+        contractCode: { startsWith: contractPrefix },
+        ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+      },
       select: { contractCode: true },
     });
     const contractCode = buildNextMonthlyCode(
@@ -586,10 +685,16 @@ export class QuotesService {
       existingContracts.map((c) => c.contractCode),
     );
 
+    const company = await getPrimaryCompanyInfo(
+      this.prisma,
+      resolvedCompanyId,
+    );
+
     return this.prisma.$transaction(async (tx) => {
       // Tạo bản ghi hợp đồng
       const contract = await tx.contract.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           contractCode,
           quotationId: quote.id,
           customerId: quote.customerId,
@@ -597,27 +702,19 @@ export class QuotesService {
           contractValue: quote.totalAmount,
           startDate: getTodayVnDate(),
           status: ContractStatus.DRAFT,
-          contractContent: `Hợp đồng cung cấp dịch vụ phần mềm được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${formatVnDate(quote.createdDate, 'vn')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.`,
+          contractContent: `Hợp đồng cung cấp dịch vụ được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${formatVnDate(quote.createdDate, 'vn')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.`,
         },
       });
 
-      // Tự động thêm người ký mặc định từ người liên hệ khách hàng
-      if (quote.customer.email) {
-        await tx.contractSigner.create({
-          data: {
-            contractId: contract.id,
-            signerName: quote.customer.contactPerson || quote.customer.customerName,
-            signerEmail: quote.customer.email,
-            signerRole: 'Đại diện Khách hàng',
-            signingOrder: 1,
-            signingStatus: SigningStatus.PENDING,
-          },
-        });
-      }
+      // Tự động thêm đủ 2 bên ký mặc định (Bên A doanh nghiệp đang đăng nhập & Bên B khách hàng)
+      await tx.contractSigner.createMany({
+        data: buildDefaultContractSigners(contract.id, company, quote.customer),
+      });
 
       // FR-37: Lưu nhật ký chuyển đổi
       await tx.activityLog.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           userId: userId || null,
           action: 'CONVERT_TO_CONTRACT',
           entityType: 'QUOTATION',
@@ -633,13 +730,15 @@ export class QuotesService {
   /**
    * FR-37: XEM LỊCH SỬ CHỈNH SỬA & GỬI BÁO GIÁ
    */
-  async getHistory(id: number) {
-    await this.findOne(id);
+  async getHistory(id: number, companyId?: number) {
+    const quote = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
     return this.prisma.activityLog.findMany({
       where: {
         entityType: 'QUOTATION',
         entityId: id,
+        ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
       },
       orderBy: { createdAt: 'desc' },
       include: {
@@ -657,8 +756,9 @@ export class QuotesService {
   /**
    * XÓA BÁO GIÁ
    */
-  async remove(id: number, userId?: number) {
-    const quote = await this.findOne(id);
+  async remove(id: number, userId?: number, companyId?: number) {
+    const quote = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
     if (quote.contract) {
       throw new BadRequestException(
@@ -668,6 +768,7 @@ export class QuotesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'DELETE_QUOTATION',
         entityType: 'QUOTATION',

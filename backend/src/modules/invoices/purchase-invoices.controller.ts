@@ -37,8 +37,13 @@ export class PurchaseInvoicesController {
   @ApiOperation({ summary: 'Đồng bộ hóa đơn mẫu từ email' })
   @Post('sync-demo')
   @HttpCode(HttpStatus.OK)
-  async syncDemoInvoices(@CurrentUser() user: { id: number }) {
-    const data = await this.purchaseInvoicesService.syncDemoInvoices(user?.id);
+  async syncDemoInvoices(
+    @CurrentUser() user: { id: number; companyId?: number | null },
+  ) {
+    const data = await this.purchaseInvoicesService.syncDemoInvoices(
+      user?.id,
+      user?.companyId ?? undefined,
+    );
     return {
       success: true,
       message: data.message,
@@ -75,11 +80,12 @@ export class PurchaseInvoicesController {
   )
   async uploadInvoice(
     @UploadedFile() file: Express.Multer.File,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: { id: number; companyId?: number | null },
   ) {
     const data = await this.purchaseInvoicesService.uploadInvoice(
       file,
       user?.id,
+      user?.companyId ?? undefined,
     );
     return {
       success: true,
@@ -93,8 +99,14 @@ export class PurchaseInvoicesController {
    */
   @ApiOperation({ summary: 'Lấy danh sách hóa đơn đầu vào' })
   @Get()
-  async findAll(@Query() query: FilterPurchaseInvoiceDto) {
-    const data = await this.purchaseInvoicesService.findAll(query);
+  async findAll(
+    @Query() query: FilterPurchaseInvoiceDto,
+    @CurrentUser() user: { id: number; companyId?: number | null },
+  ) {
+    const data = await this.purchaseInvoicesService.findAll(
+      query,
+      user?.companyId ?? undefined,
+    );
     return {
       success: true,
       message: 'Lấy danh sách hóa đơn đầu vào thành công',
@@ -107,8 +119,14 @@ export class PurchaseInvoicesController {
    */
   @ApiOperation({ summary: 'Xem chi tiết 1 hóa đơn đầu vào' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.purchaseInvoicesService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: { id: number; companyId?: number | null },
+  ) {
+    const data = await this.purchaseInvoicesService.findOne(
+      id,
+      user?.companyId ?? undefined,
+    );
     return {
       success: true,
       message: 'Lấy chi tiết hóa đơn đầu vào thành công',
@@ -124,12 +142,13 @@ export class PurchaseInvoicesController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updatePurchaseInvoiceDto: UpdatePurchaseInvoiceDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: { id: number; companyId?: number | null },
   ) {
     const data = await this.purchaseInvoicesService.update(
       id,
       updatePurchaseInvoiceDto,
       user?.id,
+      user?.companyId ?? undefined,
     );
     return {
       success: true,
@@ -145,9 +164,13 @@ export class PurchaseInvoicesController {
   @Post(':id/confirm')
   async confirm(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: { id: number; companyId?: number | null },
   ) {
-    const data = await this.purchaseInvoicesService.confirm(id, user?.id);
+    const data = await this.purchaseInvoicesService.confirm(
+      id,
+      user?.id,
+      user?.companyId ?? undefined,
+    );
     return {
       success: true,
       message: 'Xác nhận hóa đơn hợp lệ thành công',
@@ -176,12 +199,13 @@ export class PurchaseInvoicesController {
   async reject(
     @Param('id', ParseIntPipe) id: number,
     @Body('reason') reason: string,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: { id: number; companyId?: number | null },
   ) {
     const data = await this.purchaseInvoicesService.reject(
       id,
       reason,
       user?.id,
+      user?.companyId ?? undefined,
     );
     return {
       success: true,

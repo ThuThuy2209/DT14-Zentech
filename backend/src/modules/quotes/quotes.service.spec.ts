@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { QuotesService } from './quotes.service.js';
 
@@ -286,5 +286,123 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
     await expect(
       service.updateStatus(10, { status: 'REJECTED' }, 1),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('cô lập dữ liệu multi-tenant: chặn công ty B xem báo giá hoặc lập báo giá bằng khách hàng của công ty A', async () => {
+    const mockPrisma = {
+      ...createMockPrisma(),
+      customer: {
+        findUnique: vi.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+      quotation: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn(),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+    };
+    const service = new QuotesService(mockPrisma as any);
+
+    await expect(service.findOne(10, 2)).rejects.toThrow(NotFoundException);
+    expect(mockPrisma.quotation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 10, companyId: 2 },
+      }),
+    );
+
+    await expect(
+      service.create(
+        {
+          customerId: 1,
+          items: [{ description: 'Dịch vụ test', quantity: 1, unitPrice: 1_000_000 }],
+        },
+        20,
+        2,
+      ),
+    ).rejects.toThrow(NotFoundException);
+    expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith({
+      where: { id: 1, companyId: 2 },
+    });
+  });
+
+  it('convertToContract tự động tạo đủ người ký Bên A (theo công ty) và Bên B (khách hàng)', async () => {
+    const createManySigners = vi.fn().mockResolvedValue({ count: 2 });
+    const createContract = vi.fn().mockImplementation(({ data }) =>
+      Promise.resolve({
+        id: 88,
+        ...data,
+      }),
+    );
+
+    const mockPrisma = {
+      company: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 2,
+          companyName: 'Lan Creative Studio',
+          taxCode: '0319002002',
+          representative: 'Nguyễn Thị Lan',
+          email: 'contact@lanstudio.example',
+          phone: '02835122002',
+          address: 'TP.HCM',
+        }),
+      },
+      quotation: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 10,
+          companyId: 2,
+          quotationCode: 'BG-202612-0001',
+          customerId: 5,
+          createdDate: new Date('2026-12-11T00:00:00.000Z'),
+          totalAmount: 15_000_000,
+          status: 'ACCEPTED',
+          contract: null,
+          customer: {
+            id: 5,
+            customerName: 'Công ty Đối tác ABC',
+            contactPerson: 'Trần Văn Bình',
+            email: 'binh@abc.example',
+          },
+          items: [],
+        }),
+      },
+      contract: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
+      $transaction: vi.fn().mockImplementation(async (callback) => {
+        return callback({
+          contract: { create: createContract },
+          contractSigner: { createMany: createManySigners },
+          activityLog: { create: vi.fn().mockResolvedValue({ id: 1 }) },
+        });
+      }),
+    };
+
+    const service = new QuotesService(mockPrisma as any);
+    const result = await service.convertToContract(10, 7, 2);
+
+    expect(result.id).toBe(88);
+    expect(mockPrisma.company.findFirst).toHaveBeenCalledWith({
+      where: { id: 2 },
+    });
+    expect(createManySigners).toHaveBeenCalledWith({
+      data: [
+        {
+          contractId: 88,
+          signerName: 'Nguyễn Thị Lan',
+          signerEmail: 'contact@lanstudio.example',
+          signerRole: 'Đại diện Bên A (Giám đốc)',
+          signingOrder: 1,
+          signingStatus: 'PENDING',
+        },
+        {
+          contractId: 88,
+          signerName: 'Trần Văn Bình',
+          signerEmail: 'binh@abc.example',
+          signerRole: 'Đại diện Bên B (Khách hàng)',
+          signingOrder: 2,
+          signingStatus: 'PENDING',
+        },
+      ],
+    });
   });
 });

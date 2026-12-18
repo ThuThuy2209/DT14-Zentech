@@ -48,8 +48,8 @@ export class AiExtractionService {
       if (fs.existsSync(filePath)) {
         // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
         const controller = new AbortController();
-        //thời gian chờ ai trả lời
-        const timeoutId = setTimeout(() => controller.abort(), 25_000); // timeout 25s cho OCR ảnh + Gemini
+        // thời gian chờ AI trả lời (tối đa 30s)
+        const timeoutId = setTimeout(() => controller.abort(), 30_000);
 
         try {
           const formData = new FormData();
@@ -73,12 +73,18 @@ export class AiExtractionService {
             // 1. Trường hợp AI Service đã trả về đầy đủ các trường cấu trúc (Bản mới của SV05)
             if (d.supplier_name || d.supplierName) {
               return {
-                supplierName: d.supplier_name || d.supplierName,
-                invoiceNumber:
-                  d.invoice_number || d.invoiceNumber || 'HD-TEMP-001',
-                sellerTaxCode:
-                  d.supplier_tax_id || d.sellerTaxCode || '9900000001',
-                buyerTaxCode: d.buyer_tax_id || d.buyerTaxCode || '0319002001',
+                supplierName:
+                  String(d.supplier_name || d.supplierName || '').trim() ||
+                  'Chưa nhận diện được (cần kiểm tra)',
+                invoiceNumber: String(
+                  d.invoice_number || d.invoiceNumber || '',
+                ).trim(),
+                sellerTaxCode: String(
+                  d.supplier_tax_id || d.sellerTaxCode || '',
+                ).trim(),
+                buyerTaxCode: String(
+                  d.buyer_tax_id || d.buyerTaxCode || '',
+                ).trim(),
                 invoiceDate: this.normalizeExtractedDate(
                   d.invoice_date || d.invoiceDate,
                 ),
@@ -183,10 +189,10 @@ export class AiExtractionService {
       return {
         supplierName: sellerMatch
           ? sellerMatch[1].trim()
-          : 'Công ty CP Công nghệ Đại Việt',
-        invoiceNumber: invNumMatch ? invNumMatch[1].trim() : '000002',
-        sellerTaxCode: sellerTaxMatch ? sellerTaxMatch[1].trim() : '9900000002',
-        buyerTaxCode: buyerTaxMatch ? buyerTaxMatch[1].trim() : '0319002001',
+          : 'Chưa nhận diện được (cần kiểm tra)',
+        invoiceNumber: invNumMatch ? invNumMatch[1].trim() : '',
+        sellerTaxCode: sellerTaxMatch ? sellerTaxMatch[1].trim() : '',
+        buyerTaxCode: buyerTaxMatch ? buyerTaxMatch[1].trim() : '',
         invoiceDate: this.normalizeExtractedDate(dateMatch?.[1]),
         subtotal,
         taxAmount,
@@ -200,66 +206,65 @@ export class AiExtractionService {
   }
 
   /**
-   * Phân tích dự phòng thông minh dựa trên tên file / dữ liệu mẫu 25 hóa đơn
+   * Khi AI Service không phản hồi hoặc lỗi: trả trạng thái FAILED trung thực (không bịa số tiền/MST giả),
+   * chỉ tra 25 mẫu gốc khi bật rõ biến môi trường ENABLE_OCR_MOCK_FALLBACK=true.
    */
   private fallbackExtraction(
-    filePath: string,
+    _filePath: string,
     originalName: string,
   ): ExtractedInvoiceResult {
-    try {
-      // Đọc bộ dữ liệu 25 hóa đơn đã chuẩn hóa
-      const jsonPath = path.resolve(
-        process.cwd(),
-        'src/modules/invoices/data/mock-invoices-25.json',
-      );
-      if (fs.existsSync(jsonPath)) {
-        const raw = fs.readFileSync(jsonPath, 'utf-8');
-        const invoices = JSON.parse(raw);
+    if (process.env.ENABLE_OCR_MOCK_FALLBACK === 'true') {
+      try {
+        const jsonPath = path.resolve(
+          process.cwd(),
+          'src/modules/invoices/data/mock-invoices-25.json',
+        );
+        if (fs.existsSync(jsonPath)) {
+          const raw = fs.readFileSync(jsonPath, 'utf-8');
+          const invoices = JSON.parse(raw);
 
-        // Tìm kiếm xem tên file có chứa mã số nào từ 000001 - 000025 không
-        const match = originalName.match(/(\d{6})/);
-        if (match) {
-          const invNum = match[1];
-          const found = invoices.find(
-            (inv: any) => inv.invoiceNumber === invNum,
-          );
-          if (found) {
-            return {
-              supplierName: found.sellerName,
-              invoiceNumber: found.invoiceNumber,
-              sellerTaxCode: found.sellerTaxCode,
-              buyerTaxCode: found.buyerTaxCode,
-              invoiceDate: found.invoiceDate,
-              subtotal:
-                found.subtotal != null ? Number(found.subtotal) : undefined,
-              taxAmount:
-                found.taxAmount != null ? Number(found.taxAmount) : undefined,
-              totalAmount: found.totalAmount,
-              ocrStatus: 'COMPLETED',
-              confidenceScore: 0.98,
-              extractedTextPreview: `[AI Heuristic] Bóc tách: ${found.itemName} - ${found.sellerName}`,
-            };
+          const match = originalName.match(/(\d{6})/);
+          if (match) {
+            const invNum = match[1];
+            const found = invoices.find(
+              (inv: any) => inv.invoiceNumber === invNum,
+            );
+            if (found) {
+              return {
+                supplierName: found.sellerName,
+                invoiceNumber: found.invoiceNumber,
+                sellerTaxCode: found.sellerTaxCode,
+                buyerTaxCode: found.buyerTaxCode,
+                invoiceDate: found.invoiceDate,
+                subtotal:
+                  found.subtotal != null ? Number(found.subtotal) : undefined,
+                taxAmount:
+                  found.taxAmount != null ? Number(found.taxAmount) : undefined,
+                totalAmount: found.totalAmount,
+                ocrStatus: 'COMPLETED',
+                confidenceScore: 0.98,
+                extractedTextPreview: `[AI Heuristic] Bóc tách: ${found.itemName} - ${found.sellerName}`,
+              };
+            }
           }
         }
+      } catch (e: any) {
+        this.logger.error('Lỗi khi đọc file mock data:', e?.message);
       }
-    } catch (e: any) {
-      this.logger.error('Lỗi khi đọc file mock data:', e?.message);
     }
 
-    // Mặc định an toàn nếu file hoàn toàn mới và không kết nối được AI
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     return {
-      supplierName: 'Công ty TNHH Dịch vụ & Giải pháp Công nghệ Mới',
-      invoiceNumber: `HD-UPLOAD-${randomSuffix}`,
-      sellerTaxCode: '9900009999',
-      buyerTaxCode: '0319002001',
+      supplierName: 'Chưa nhận diện được (OCR lỗi - vui lòng nhập tay)',
+      invoiceNumber: '',
+      sellerTaxCode: '',
+      buyerTaxCode: '',
       invoiceDate: formatVnDate(new Date(), 'iso'),
-      subtotal: 5000000,
-      taxAmount: 500000,
-      totalAmount: 5500000,
-      ocrStatus: 'COMPLETED',
-      confidenceScore: 0.85,
-      extractedTextPreview: `File ${originalName} được bóc tách tự động (Chế độ Fallback)`,
+      subtotal: 0,
+      taxAmount: 0,
+      totalAmount: 0,
+      ocrStatus: 'FAILED',
+      confidenceScore: 0,
+      extractedTextPreview: `Không thể kết nối hoặc bóc tách tệp ${originalName} qua AI Service. Vui lòng kiểm tra và nhập thủ công trên giao diện đối chiếu.`,
     };
   }
 }
