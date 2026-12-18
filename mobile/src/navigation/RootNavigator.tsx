@@ -25,6 +25,7 @@ import { MenuScreen } from '../screens/menu/MenuScreen';
 import { NotificationsScreen } from '../screens/notifications/NotificationsScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { ReportsScreen } from '../screens/reports/ReportsScreen';
+import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { TaxCalendarScreen } from '../screens/tax/TaxCalendarScreen';
 import { COLORS } from '../theme/colors';
 import { FONT_SIZE, RADIUS, SHADOW } from '../theme/tokens';
@@ -53,6 +54,7 @@ export type MainStackParamList = {
   Documents: undefined;
   Emails: undefined;
   ActivityLogs: undefined;
+  Settings: undefined;
   Profile: undefined;
 };
 
@@ -190,6 +192,7 @@ export const RootNavigator: React.FC = () => {
           <MainStack.Screen name="Documents" component={DocumentsScreen} />
           <MainStack.Screen name="Emails" component={EmailsScreen} />
           <MainStack.Screen name="ActivityLogs" component={ActivityLogsScreen} />
+          <MainStack.Screen name="Settings" component={SettingsScreen} />
           <MainStack.Screen name="Profile" component={ProfileScreen} />
         </MainStack.Navigator>
       ) : (

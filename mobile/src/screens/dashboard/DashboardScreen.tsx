@@ -37,6 +37,7 @@ import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { getCurrentQuarter } from '../../utils/dateVn';
 import { formatCompactVND, formatVND } from '../../utils/format';
 import { setApiBaseUrlOverride } from '../../utils/storage';
+import { DashboardCalendarModal } from './DashboardCalendarModal';
 
 type DashboardNav = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'Dashboard'>,
@@ -61,6 +62,8 @@ export const DashboardScreen: React.FC = () => {
   const now = new Date();
   const currentYear = now.getFullYear();
   const periodLabel = `Quý ${getCurrentQuarter(now)}/${currentYear}`;
+  const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(periodLabel);
   const displayName =
     company?.representative || user?.fullName || user?.username || 'Nguyễn Văn Minh';
 
@@ -233,7 +236,15 @@ export const DashboardScreen: React.FC = () => {
                 {company?.companyName || 'Công ty TNHH Một thành viên Minh Software'}
               </Text>
             </View>
-            <StatusBadge label={periodLabel} tone="primary" />
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setCalendarOpen(true)}
+              style={styles.calendarPillBtn}
+            >
+              <Ionicons name="calendar-outline" size={14} color={COLORS.primary} />
+              <Text style={styles.calendarPillText}>{selectedPeriod}</Text>
+              <Ionicons name="chevron-down" size={13} color={COLORS.primary} />
+            </TouchableOpacity>
           </View>
           <View style={styles.metaRow}>
             <Ionicons name="business-outline" size={14} color={COLORS.primary} />
@@ -463,6 +474,14 @@ export const DashboardScreen: React.FC = () => {
           ))}
         </View>
       </ScrollView>
+
+      <DashboardCalendarModal
+        visible={calendarOpen}
+        selectedPeriod={selectedPeriod}
+        onSelectPeriod={setSelectedPeriod}
+        onClose={() => setCalendarOpen(false)}
+        onOpenTaxCalendar={() => navigation.navigate('TaxCalendar')}
+      />
     </View>
   );
 };
@@ -667,5 +686,22 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.xs,
     fontWeight: '700',
     color: COLORS.textPrimary,
+  },
+  calendarPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+    flexShrink: 0,
+  },
+  calendarPillText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.primary,
   },
 });

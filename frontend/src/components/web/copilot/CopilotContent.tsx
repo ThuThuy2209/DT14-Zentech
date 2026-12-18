@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { SkeletonCardList, UserAvatar } from '../../common';
 import type {
-  AiChatContextType,
   AiCopilotSettings,
   CopilotLiveSnapshot,
   CopilotMessage,
@@ -33,21 +32,11 @@ import { formatVND } from '../../../utils/format';
 import { CopilotModals } from './CopilotModals';
 import './CopilotContent.css';
 
-const CONTEXT_OPTIONS: { value: AiChatContextType; label: string }[] = [
-  { value: 'GENERAL', label: 'Tổng quát' },
-  { value: 'LEGAL_TAX', label: 'Pháp lý & Thuế' },
-  { value: 'ACCOUNTING', label: 'Kế toán TT133' },
-  { value: 'DEBT', label: 'Công nợ' },
-  { value: 'INVOICE', label: 'Hóa đơn' },
-];
-
 interface CopilotContentProps {
   onNavigate?: (tab: string) => void;
   snapshot: CopilotLiveSnapshot;
   isLoadingSnapshot: boolean;
   isSendingMessage: boolean;
-  contextType: AiChatContextType;
-  onChangeContextType: (val: AiChatContextType) => void;
   sessionLabel: string;
   messages: CopilotMessage[];
   inputValue: string;
@@ -94,8 +83,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
   snapshot,
   isLoadingSnapshot,
   isSendingMessage,
-  contextType,
-  onChangeContextType,
   sessionLabel,
   messages,
   inputValue,
@@ -450,23 +437,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
       </div>
 
       <div className="cp-composer">
-        <div className="cp-context-bar">
-          <span className="cp-prompts-label">Chủ đề:</span>
-          {CONTEXT_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onChangeContextType(opt.value)}
-              disabled={isSendingMessage}
-              className={`cp-context-chip ${
-                contextType === opt.value ? 'cp-context-chip--active' : ''
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
         <div className="cp-prompts-bar">
           <span className="cp-prompts-label">Gợi ý nhanh:</span>
           {quickPrompts.map((p, idx) => (

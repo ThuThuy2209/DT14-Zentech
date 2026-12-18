@@ -12,7 +12,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { AppButton, AppCard, ScreenHeader, StatusBadge, UserAvatar } from '../../components/common';
+import {
+  AppButton,
+  AppCard,
+  AppModal,
+  ScreenHeader,
+  StatusBadge,
+  UserAvatar,
+} from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { changePassword, updateCompany } from '../../services/authService';
 import { COLORS } from '../../theme/colors';
@@ -35,6 +42,7 @@ export const ProfileScreen: React.FC = () => {
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
   const [isChangingPass, setIsChangingPass] = useState<boolean>(false);
+  const [licenseOpen, setLicenseOpen] = useState<boolean>(false);
 
   useEffect(() => {
     if (company) {
@@ -113,15 +121,24 @@ export const ProfileScreen: React.FC = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <AppCard style={styles.bannerCard}>
-            <UserAvatar size="lg" showOnlineDot />
-            <View style={styles.flex}>
-              <Text style={styles.name}>{representative || user?.username || 'Nguyễn Văn Minh'}</Text>
-              <Text style={styles.role}>Chủ sở hữu &amp; Giám đốc (OPC)</Text>
-              <View style={{ marginTop: 6 }}>
-                <StatusBadge label={`MST: ${company?.taxCode || '0319002001'}`} tone="primary" />
+          <AppCard style={styles.bannerWrapCard}>
+            <View style={styles.bannerCard}>
+              <UserAvatar size="lg" showOnlineDot />
+              <View style={styles.flex}>
+                <Text style={styles.name}>{representative || user?.username || 'Nguyễn Văn Minh'}</Text>
+                <Text style={styles.role}>Chủ sở hữu &amp; Giám đốc (OPC)</Text>
+                <View style={{ marginTop: 6 }}>
+                  <StatusBadge label={`MST: ${company?.taxCode || '0319002001'}`} tone="primary" />
+                </View>
               </View>
             </View>
+            <AppButton
+              title="Xem giấy phép ĐKKD điện tử"
+              variant="secondary"
+              onPress={() => setLicenseOpen(true)}
+              fullWidth
+              leftIcon={<Ionicons name="document-text-outline" size={16} color={COLORS.primary} />}
+            />
           </AppCard>
 
           <AppCard style={styles.formCard}>
@@ -221,8 +238,68 @@ export const ProfileScreen: React.FC = () => {
               style={{ marginTop: 6 }}
             />
           </AppCard>
+
+          <AppCard style={styles.hitlCard}>
+            <View style={styles.sectionHead}>
+              <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.sectionTitle}>Quy trình kiểm soát &amp; phê duyệt</Text>
+            </View>
+            <Text style={styles.hitlDesc}>
+              100% quyết định pháp lý và giao dịch tài chính đều qua bước duyệt của chủ doanh
+              nghiệp ({representative || 'Nguyễn Văn Minh'}), bảo đảm an toàn pháp lý cao nhất cho
+              doanh nghiệp một thành viên.
+            </Text>
+          </AppCard>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AppModal
+        visible={licenseOpen}
+        title="Giấy chứng nhận ĐKKD"
+        subtitle="Bản sao điện tử từ Cổng Dịch vụ công Quốc gia"
+        onClose={() => setLicenseOpen(false)}
+        footer={<AppButton title="Đóng" onPress={() => setLicenseOpen(false)} fullWidth />}
+      >
+        <View style={styles.licHead}>
+          <Text style={styles.licNational}>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</Text>
+          <Text style={styles.licMotto}>Độc lập - Tự do - Hạnh phúc</Text>
+          <Text style={styles.licTitle}>GIẤY CHỨNG NHẬN ĐĂNG KÝ DOANH NGHIỆP</Text>
+          <Text style={styles.licMotto}>CÔNG TY TRÁCH NHIỆM HỮU HẠN MỘT THÀNH VIÊN</Text>
+        </View>
+
+        <View style={styles.licBody}>
+          <View style={styles.licRow}>
+            <Text style={styles.licKey}>Mã số doanh nghiệp</Text>
+            <Text style={styles.licVal}>
+              {company?.taxCode || '0319002001'} (Sở KH&amp;ĐT TP.HCM cấp)
+            </Text>
+          </View>
+          <View style={styles.licRow}>
+            <Text style={styles.licKey}>Tên công ty</Text>
+            <Text style={styles.licVal}>
+              {companyName || 'Công ty TNHH Một thành viên Minh Software'}
+            </Text>
+          </View>
+          <View style={styles.licRow}>
+            <Text style={styles.licKey}>Địa chỉ trụ sở</Text>
+            <Text style={styles.licVal}>
+              {address || 'Số 2 Võ Oanh, Phường Thạnh Mỹ Tây, Thành phố Hồ Chí Minh'}
+            </Text>
+          </View>
+          <View style={styles.licRow}>
+            <Text style={styles.licKey}>Người đại diện pháp luật</Text>
+            <Text style={styles.licVal}>
+              {representative || 'Nguyễn Văn Minh'} (Giám đốc)
+            </Text>
+          </View>
+          <View style={styles.licRow}>
+            <Text style={styles.licKey}>Ngành nghề chính</Text>
+            <Text style={styles.licVal}>
+              Lập trình máy vi tính, dịch vụ tư vấn CNTT (Mã ngành: 6201)
+            </Text>
+          </View>
+        </View>
+      </AppModal>
     </View>
   );
 };
@@ -231,8 +308,44 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   content: { padding: SPACING.lg, gap: SPACING.lg, paddingBottom: 36 },
+  bannerWrapCard: { gap: SPACING.md },
   bannerCard: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   name: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
+  hitlCard: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primaryBorder,
+    gap: 6,
+  },
+  hitlDesc: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary, lineHeight: 18 },
+  licHead: {
+    alignItems: 'center',
+    backgroundColor: COLORS.primarySoft,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+    padding: SPACING.md,
+    gap: 3,
+  },
+  licNational: { fontSize: 10.5, fontWeight: '800', color: COLORS.primary, textAlign: 'center' },
+  licMotto: { fontSize: 10.5, color: COLORS.textSecondary, textAlign: 'center' },
+  licTitle: {
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  licBody: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    gap: 8,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  licRow: { gap: 2 },
+  licKey: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted, fontWeight: '700' },
+  licVal: { fontSize: FONT_SIZE.xs, color: COLORS.textPrimary, fontWeight: '600', lineHeight: 18 },
   role: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary, marginTop: 2 },
   formCard: { gap: 8 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },

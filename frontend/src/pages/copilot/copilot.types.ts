@@ -20,10 +20,12 @@ export interface HistorySession {
   id: string;
   title: string;
   date: string;
+  updatedAt?: string;
   category: string;
   badgeColor: string;
   messageCount: number;
   preview: string;
+  interactionIds?: number[];
   messages: CopilotMessage[];
 }
 

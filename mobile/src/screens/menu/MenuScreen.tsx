@@ -77,6 +77,12 @@ const ACTIVE_MODULES: {
     icon: 'list-outline',
   },
   {
+    label: 'Cài đặt & Cấu hình',
+    subtitle: 'Quy tắc HITL, Sandbox & Webhook',
+    route: 'Settings',
+    icon: 'settings-outline',
+  },
+  {
     label: 'Thông báo',
     subtitle: 'Cảnh báo hạn thuế, công nợ',
     route: 'Notifications',
