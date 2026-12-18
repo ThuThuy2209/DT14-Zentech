@@ -96,7 +96,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 <div>
                   <h3 className="cpm-title">Lịch sử câu hỏi &amp; Phiên làm việc</h3>
                   <p className="cpm-subtitle">
-                    Tra cứu các câu hỏi tài chính &amp; thuế đã trao đổi với Trợ lý OPC
+                    Tra cứu các câu hỏi tài chính &amp; thuế đã trao đổi với Gemini
                   </p>
                 </div>
               </div>
@@ -202,7 +202,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                   <Settings className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="cpm-title">Cài đặt dữ liệu &amp; Cấu hình Trợ lý</h3>
+                  <h3 className="cpm-title">Cài đặt dữ liệu &amp; Cấu hình Gemini</h3>
                   <p className="cpm-subtitle">
                     Kiểm soát nguồn dữ liệu sổ sách, chuẩn kế toán và cơ chế phê duyệt cho doanh nghiệp
                   </p>
@@ -252,7 +252,7 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
               {activeSettingsTab === 'sources' && (
                 <div className="cpm-stack">
                   <div className="cpm-zero-leak-note">
-                    <strong>Nguyên tắc bảo mật nội bộ:</strong> Trợ lý chỉ truy cập dữ liệu sổ sách của{' '}
+                    <strong>Nguyên tắc bảo mật nội bộ:</strong> Gemini chỉ truy cập dữ liệu sổ sách của{' '}
                     <strong>{snapshot.companyName}</strong> được cấp phép dưới đây để trả lời câu hỏi,
                     không dùng dữ liệu doanh nghiệp cho mục đích công cộng.
                   </div>

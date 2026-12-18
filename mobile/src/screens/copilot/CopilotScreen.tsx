@@ -29,8 +29,6 @@ import {
   clearAiChatHistory,
   deleteAiInteraction,
   getAiInteractions,
-  type AiChatContextType,
-  type AiInteractionItem,
   type ChatHistoryItem,
 } from '../../services/aiAssistantService';
 import { getBankAccounts, getOverviewReport } from '../../services/dashboardService';
@@ -41,32 +39,16 @@ import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDateTime, getCurrentQuarter } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
-
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'ai';
-  text: string;
-  time: string;
-  source?: 'AI_SERVICE' | 'LOCAL_FALLBACK';
-  sourceReference?: string | null;
-  disclaimer?: string | null;
-}
-
-const CONTEXT_OPTIONS: { value: AiChatContextType; label: string }[] = [
-  { value: 'GENERAL', label: 'Tổng quát' },
-  { value: 'LEGAL_TAX', label: 'Pháp lý & Thuế' },
-  { value: 'ACCOUNTING', label: 'Kế toán TT133' },
-  { value: 'DEBT', label: 'Công nợ' },
-  { value: 'INVOICE', label: 'Hóa đơn' },
-];
-
-const CONTEXT_LABELS: Record<string, string> = {
-  GENERAL: 'Tổng quát',
-  LEGAL_TAX: 'Pháp lý & Thuế',
-  ACCOUNTING: 'Kế toán TT133',
-  DEBT: 'Công nợ',
-  INVOICE: 'Hóa đơn',
-};
+import {
+  clearStoredMobileSessions,
+  CONTEXT_LABELS,
+  formatTimeLabel,
+  loadStoredMobileSessions,
+  mergeMobileSessions,
+  saveStoredMobileSessions,
+  type MobileChatMessage,
+  type MobileChatSession,
+} from './chatSessionUtils';
 
 const QUICK_PROMPTS = [
   'Báo cáo dòng tiền & chi phí',
@@ -74,15 +56,6 @@ const QUICK_PROMPTS = [
   'Ước tính thuế GTGT quý này',
   'Hóa đơn đầu vào cần rà soát',
 ];
-
-const formatTimeLabel = (iso?: string): string => {
-  const d = iso ? new Date(iso) : new Date();
-  if (Number.isNaN(d.getTime())) {
-    const now = new Date();
-    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  }
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
 
 export const CopilotScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -96,15 +69,15 @@ export const CopilotScreen: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSending, setIsSending] = useState<boolean>(false);
-  const [contextType, setContextType] = useState<AiChatContextType>('GENERAL');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => `sess-${Date.now()}`);
+  const [messages, setMessages] = useState<MobileChatMessage[]>([]);
   const [input, setInput] = useState<string>('');
 
-  // History Modal State
+  // History Modal State (lưu theo từng phiên cuộc trò chuyện đầy đủ)
   const [historyOpen, setHistoryOpen] = useState<boolean>(false);
-  const [historyItems, setHistoryItems] = useState<AiInteractionItem[]>([]);
+  const [historySessions, setHistorySessions] = useState<MobileChatSession[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(false);
-  const [deletingHistoryId, setDeletingHistoryId] = useState<number | null>(null);
+  const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [isClearingAll, setIsClearingAll] = useState<boolean>(false);
 
   const buildWelcomeMessage = useCallback(
@@ -116,14 +89,14 @@ export const CopilotScreen: React.FC = () => {
       vatPayable: number;
       vatCarriedForward: number;
       periodName: string;
-    }): ChatMessage => {
+    }): MobileChatMessage => {
       const bossName = company?.representative || user?.fullName || 'Nguyễn Văn Minh';
       if (!summary) {
         return {
           id: 'welcome',
           sender: 'ai',
           time: formatTimeLabel(),
-          text: `Xin chào ${bossName}. Em là Trợ lý OPC SmartOffice sẵn sàng giải đáp số liệu tài chính, hóa đơn, công nợ và pháp lý thuế TT133.`,
+          text: `Xin chào ${bossName}. Em là Trợ lý Gemini sẵn sàng giải đáp số liệu tài chính, hóa đơn, công nợ và pháp lý thuế TT133.`,
         };
       }
       return {
@@ -191,12 +164,12 @@ export const CopilotScreen: React.FC = () => {
   const loadInteractions = useCallback(async () => {
     setIsLoadingHistory(true);
     try {
-      const res = await getAiInteractions({ page: 1, limit: 30 });
-      if (res.success && res.data?.items) {
-        setHistoryItems(
-          res.data.items.filter((it) => it.interactionType !== 'WEEKLY_SUMMARY')
-        );
-      }
+      const [localStored, res] = await Promise.all([
+        loadStoredMobileSessions(),
+        getAiInteractions({ page: 1, limit: 60 }),
+      ]);
+      const remoteItems = res.success && res.data?.items ? res.data.items : [];
+      setHistorySessions(mergeMobileSessions(localStored, remoteItems));
     } finally {
       setIsLoadingHistory(false);
     }
@@ -207,6 +180,11 @@ export const CopilotScreen: React.FC = () => {
     void loadInteractions();
   }, [loadSnapshot, loadInteractions]);
 
+  const handleStartNewSession = () => {
+    setActiveSessionId(`sess-${Date.now()}`);
+    setMessages([buildWelcomeMessage()]);
+  };
+
   const handleSend = async (preset?: string) => {
     const text = (preset ?? input).trim();
     if (!text || isSending) return;
@@ -216,7 +194,7 @@ export const CopilotScreen: React.FC = () => {
       return;
     }
 
-    const userMsg: ChatMessage = {
+    const userMsg: MobileChatMessage = {
       id: `u-${Date.now()}`,
       sender: 'user',
       text,
@@ -240,23 +218,47 @@ export const CopilotScreen: React.FC = () => {
       const res = await chatWithAiAssistant({
         message: text,
         history: historyPayload,
-        contextType,
+        contextType: 'GENERAL',
       });
 
       if (res.success && res.data) {
-        const aiMsg: ChatMessage = {
+        const replyIso = res.data.createdAt || new Date().toISOString();
+        const aiMsg: MobileChatMessage = {
           id: `a-${res.data.interactionId || Date.now()}`,
           sender: 'ai',
           text: res.data.reply,
-          time: formatTimeLabel(res.data.createdAt),
+          time: formatTimeLabel(replyIso),
           source: res.data.source,
           sourceReference: res.data.sourceReference,
           disclaimer: res.data.disclaimer,
         };
         setMessages((prev) => [...prev, aiMsg]);
-        void loadInteractions();
+
+        const compactOut = res.data.reply.replace(/\s+/g, ' ').trim();
+        setHistorySessions((prev) => {
+          const existing = prev.find((s) => s.id === activeSessionId);
+          const nextMsgs = existing
+            ? [...existing.messages, userMsg, aiMsg]
+            : [userMsg, aiMsg];
+          const nextIds = existing ? [...existing.interactionIds] : [];
+          if (res.data?.interactionId && !nextIds.includes(res.data.interactionId)) {
+            nextIds.push(res.data.interactionId);
+          }
+          const updatedSession: MobileChatSession = {
+            id: activeSessionId,
+            title: existing?.title || (text.length > 70 ? `${text.slice(0, 70)}...` : text),
+            category: CONTEXT_LABELS[res.data?.interactionType || 'GENERAL'] || 'Hội thoại Gemini',
+            updatedAt: replyIso,
+            preview: compactOut.length > 90 ? `${compactOut.slice(0, 90)}...` : compactOut,
+            interactionIds: nextIds,
+            messages: nextMsgs,
+          };
+          const nextList = [updatedSession, ...prev.filter((s) => s.id !== activeSessionId)];
+          void saveStoredMobileSessions(nextList);
+          return nextList;
+        });
       } else {
-        const errMsg = res.message || 'Không thể kết nối Trợ lý AI lúc này.';
+        const errMsg = res.message || 'Không thể kết nối Trợ lý Gemini lúc này.';
         setMessages((prev) => [
           ...prev,
           {
@@ -273,43 +275,36 @@ export const CopilotScreen: React.FC = () => {
     }
   };
 
-  const handleLoadHistoryItem = (item: AiInteractionItem) => {
-    const t = formatTimeLabel(item.createdAt);
-    setMessages([
-      {
-        id: `hist-u-${item.id}`,
-        sender: 'user',
-        text: item.inputContent,
-        time: t,
-      },
-      {
-        id: `hist-a-${item.id}`,
-        sender: 'ai',
-        text: item.outputContent,
-        time: t,
-        sourceReference: item.sourceReference,
-      },
-    ]);
+  const handleLoadSession = (session: MobileChatSession) => {
+    setActiveSessionId(session.id);
+    setMessages(session.messages);
     setHistoryOpen(false);
   };
 
-  const handleDeleteHistoryItem = (item: AiInteractionItem) => {
-    Alert.alert('Xóa câu hỏi đã lưu?', 'Xóa phiên hỏi đáp này khỏi lịch sử hệ thống?', [
+  const handleDeleteSession = (session: MobileChatSession) => {
+    Alert.alert('Xóa cuộc trò chuyện?', 'Toàn bộ tin nhắn trong cuộc trò chuyện này sẽ bị xóa?', [
       { text: 'Hủy', style: 'cancel' },
       {
         text: 'Xóa',
         style: 'destructive',
         onPress: async () => {
-          setDeletingHistoryId(item.id);
+          setDeletingSessionId(session.id);
           try {
-            const res = await deleteAiInteraction(item.id);
-            if (res.success) {
-              setHistoryItems((prev) => prev.filter((x) => x.id !== item.id));
-            } else {
-              Alert.alert('Lỗi', res.message || 'Không thể xóa mục lịch sử này.');
+            if (session.interactionIds.length > 0) {
+              await Promise.allSettled(
+                session.interactionIds.map((id) => deleteAiInteraction(id))
+              );
+            }
+            setHistorySessions((prev) => {
+              const next = prev.filter((x) => x.id !== session.id);
+              void saveStoredMobileSessions(next);
+              return next;
+            });
+            if (activeSessionId === session.id) {
+              handleStartNewSession();
             }
           } finally {
-            setDeletingHistoryId(null);
+            setDeletingSessionId(null);
           }
         },
       },
@@ -319,7 +314,7 @@ export const CopilotScreen: React.FC = () => {
   const handleClearAllHistory = () => {
     Alert.alert(
       'Xóa toàn bộ lịch sử AI?',
-      'Toàn bộ lịch sử hỏi đáp Trợ lý OPC đã lưu sẽ bị xóa.',
+      'Toàn bộ các cuộc trò chuyện Gemini đã lưu sẽ bị xóa.',
       [
         { text: 'Hủy', style: 'cancel' },
         {
@@ -329,9 +324,10 @@ export const CopilotScreen: React.FC = () => {
             setIsClearingAll(true);
             try {
               const res = await clearAiChatHistory();
+              await clearStoredMobileSessions();
               if (res.success) {
-                setHistoryItems([]);
-                setMessages([buildWelcomeMessage()]);
+                setHistorySessions([]);
+                handleStartNewSession();
                 Alert.alert('Hoàn tất', 'Đã xóa toàn bộ lịch sử hội thoại AI.');
               } else {
                 Alert.alert('Lỗi', res.message || 'Không thể xóa lịch sử.');
@@ -348,8 +344,8 @@ export const CopilotScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Trợ lý OPC"
-        subtitle={isLoading ? 'Đang đồng bộ...' : 'AI Sổ sách & Pháp lý'}
+        title="Trợ lý Gemini"
+        subtitle={isLoading ? 'Đang đồng bộ...' : 'Gemini Sổ sách & Pháp lý'}
         showAssistant={false}
         onPressBack={() => navigation.goBack()}
         rightSlot={
@@ -363,17 +359,17 @@ export const CopilotScreen: React.FC = () => {
               style={styles.headerIconBtn}
             >
               <Ionicons name="time-outline" size={18} color={COLORS.textInverse} />
-              {historyItems.length > 0 && (
+              {historySessions.length > 0 && (
                 <View style={styles.headerBadge}>
                   <Text style={styles.headerBadgeText}>
-                    {historyItems.length > 99 ? '99+' : historyItems.length}
+                    {historySessions.length > 99 ? '99+' : historySessions.length}
                   </Text>
                 </View>
               )}
             </TouchableOpacity>
             <TouchableOpacity
               activeOpacity={0.78}
-              onPress={() => setMessages([buildWelcomeMessage()])}
+              onPress={handleStartNewSession}
               style={styles.headerIconBtn}
             >
               <Ionicons name="add-circle-outline" size={19} color={COLORS.textInverse} />
@@ -443,7 +439,7 @@ export const CopilotScreen: React.FC = () => {
               <View style={[styles.aiBubble, styles.typingBubble]}>
                 <ActivityIndicator size="small" color={COLORS.primary} />
                 <Text style={styles.typingText}>
-                  Trợ lý OPC đang tra cứu sổ sách và tổng hợp...
+                  Gemini đang tra cứu sổ sách và tổng hợp...
                 </Text>
               </View>
             </View>
@@ -451,29 +447,6 @@ export const CopilotScreen: React.FC = () => {
         </ScrollView>
 
         <View style={[styles.composerWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.promptsRow}
-          >
-            {CONTEXT_OPTIONS.map((opt) => {
-              const active = contextType === opt.value;
-              return (
-                <TouchableOpacity
-                  key={opt.value}
-                  activeOpacity={0.8}
-                  disabled={isSending}
-                  onPress={() => setContextType(opt.value)}
-                  style={[styles.contextChip, active && styles.contextChipActive]}
-                >
-                  <Text style={[styles.contextChipText, active && styles.contextChipTextActive]}>
-                    {opt.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -521,12 +494,12 @@ export const CopilotScreen: React.FC = () => {
 
       <AppModal
         visible={historyOpen}
-        title="Lịch sử hỏi đáp AI"
-        subtitle={`${historyItems.length} cuộc hội thoại đã lưu trên hệ thống`}
+        title="Lịch sử trò chuyện"
+        subtitle={`${historySessions.length} cuộc trò chuyện đã lưu`}
         onClose={() => setHistoryOpen(false)}
         footer={
           <View style={styles.modalFooterRow}>
-            {historyItems.length > 0 && (
+            {historySessions.length > 0 && (
               <AppButton
                 title="Xóa tất cả"
                 variant="danger"
@@ -549,47 +522,44 @@ export const CopilotScreen: React.FC = () => {
             <SkeletonBox width="100%" height={68} />
             <SkeletonBox width="100%" height={68} />
           </View>
-        ) : historyItems.length === 0 ? (
+        ) : historySessions.length === 0 ? (
           <EmptyState
             icon="chatbubbles-outline"
             title="Chưa có lịch sử hội thoại"
-            description="Các câu hỏi bạn gửi cho Trợ lý OPC sẽ được lưu tại đây."
+            description="Các câu hỏi bạn gửi cho Gemini sẽ được lưu tại đây."
           />
         ) : (
           <View style={styles.historyList}>
-            {historyItems.map((item) => (
+            {historySessions.map((sess) => (
               <TouchableOpacity
-                key={item.id}
+                key={sess.id}
                 activeOpacity={0.82}
-                onPress={() => handleLoadHistoryItem(item)}
+                onPress={() => handleLoadSession(sess)}
                 style={styles.historyCard}
               >
                 <View style={styles.historyTop}>
-                  <StatusBadge
-                    label={CONTEXT_LABELS[item.interactionType] || 'Tổng quát'}
-                    tone="primary"
-                  />
-                  <Text style={styles.historyTime}>{formatVnDateTime(item.createdAt)}</Text>
+                  <StatusBadge label={`${sess.messages.length} tin nhắn`} tone="primary" />
+                  <Text style={styles.historyTime}>{formatVnDateTime(sess.updatedAt)}</Text>
                 </View>
 
                 <Text style={styles.historyQuestion} numberOfLines={2}>
-                  {item.inputContent}
+                  {sess.title}
                 </Text>
                 <Text style={styles.historyAnswer} numberOfLines={2}>
-                  {item.outputContent}
+                  {sess.preview}
                 </Text>
 
                 <View style={styles.historyActions}>
-                  <Text style={styles.historyOpenHint}>Chạm để mở lại</Text>
+                  <Text style={styles.historyOpenHint}>Chạm để mở tiếp cuộc trò chuyện</Text>
                   <TouchableOpacity
                     activeOpacity={0.75}
-                    disabled={deletingHistoryId === item.id}
-                    onPress={() => handleDeleteHistoryItem(item)}
+                    disabled={deletingSessionId === sess.id}
+                    onPress={() => handleDeleteSession(sess)}
                     style={styles.historyDeleteBtn}
                   >
                     <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
                     <Text style={styles.historyDeleteText}>
-                      {deletingHistoryId === item.id ? 'Đang xóa...' : 'Xóa'}
+                      {deletingSessionId === sess.id ? 'Đang xóa...' : 'Xóa'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -694,26 +664,6 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   promptsRow: { flexDirection: 'row', gap: 8, paddingBottom: 2 },
-  contextChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.borderStrong,
-  },
-  contextChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  contextChipText: {
-    fontSize: FONT_SIZE.xs,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
-  },
-  contextChipTextActive: {
-    color: COLORS.textInverse,
-  },
   promptChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,

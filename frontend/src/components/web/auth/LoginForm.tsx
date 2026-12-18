@@ -58,7 +58,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             </div>
           )}
 
-          <form onSubmit={onSubmit} className="login-form">
+          <form onSubmit={onSubmit} autoComplete="off" className="login-form">
             <div className="login-field">
               <label htmlFor="login-username" className="login-label">
                 TÊN ĐĂNG NHẬP HOẶC EMAIL
@@ -69,7 +69,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   id="login-username"
                   type="text"
                   required
-                  autoComplete="username"
+                  autoComplete="off"
                   value={email}
                   onChange={(e) => onChangeEmail(e.target.value)}
                   placeholder="Nhập tên đăng nhập hoặc email"
@@ -88,7 +88,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   required
-                  autoComplete="current-password"
+                  autoComplete="off"
                   value={password}
                   onChange={(e) => onChangePassword(e.target.value)}
                   placeholder="••••••••••••"

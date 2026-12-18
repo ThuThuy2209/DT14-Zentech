@@ -272,7 +272,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-base text-slate-900">Duyệt Email Nhắc Nợ</h3>
                     <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                      Soạn bởi Trợ lý AI OPC SmartOffice
+                      Soạn bởi Trợ lý AI Gemini
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">

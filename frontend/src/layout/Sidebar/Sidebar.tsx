@@ -98,7 +98,7 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     title: 'PHÁP LÝ',
     items: [
       { id: 'tax-calendar', label: 'Lịch nghĩa vụ pháp lý', icon: CalendarDays, badgeVariant: 'amber' },
-      { id: 'copilot', label: 'Trợ lý & Tra cứu luật', icon: Sparkles },
+      { id: 'gemini', label: 'Trợ lý Gemini', icon: Sparkles },
     ],
   },
   {

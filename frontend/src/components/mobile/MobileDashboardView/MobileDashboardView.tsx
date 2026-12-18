@@ -122,9 +122,9 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
           )}
           <button
             type="button"
-            onClick={() => onNavigate?.('copilot')}
+            onClick={() => onNavigate?.('gemini')}
             className="mdv-ai-btn"
-            title="Mở Trợ lý OPC"
+            title="Mở Trợ lý Gemini"
           >
             <Zap className="w-4 h-4" />
           </button>

@@ -355,7 +355,7 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
                 <div className="cm-ai-head">
                   <span className="cm-ai-title">
                     <Sparkles className="w-4 h-4 text-emerald-600" />
-                    AI Copilot - Kết quả thẩm định pháp lý hợp đồng
+                    AI Gemini - Kết quả thẩm định pháp lý hợp đồng
                   </span>
                   <span className="cm-ai-badge">An toàn 100%</span>
                 </div>

@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { SkeletonCardList, UserAvatar } from '../../common';
 import type {
-  AiChatContextType,
   AiCopilotSettings,
   CopilotLiveSnapshot,
   CopilotMessage,
@@ -33,21 +32,11 @@ import { formatVND } from '../../../utils/format';
 import { CopilotModals } from './CopilotModals';
 import './CopilotContent.css';
 
-const CONTEXT_OPTIONS: { value: AiChatContextType; label: string }[] = [
-  { value: 'GENERAL', label: 'Tổng quát' },
-  { value: 'LEGAL_TAX', label: 'Pháp lý & Thuế' },
-  { value: 'ACCOUNTING', label: 'Kế toán TT133' },
-  { value: 'DEBT', label: 'Công nợ' },
-  { value: 'INVOICE', label: 'Hóa đơn' },
-];
-
 interface CopilotContentProps {
   onNavigate?: (tab: string) => void;
   snapshot: CopilotLiveSnapshot;
   isLoadingSnapshot: boolean;
   isSendingMessage: boolean;
-  contextType: AiChatContextType;
-  onChangeContextType: (val: AiChatContextType) => void;
   sessionLabel: string;
   messages: CopilotMessage[];
   inputValue: string;
@@ -94,8 +83,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
   snapshot,
   isLoadingSnapshot,
   isSendingMessage,
-  contextType,
-  onChangeContextType,
   sessionLabel,
   messages,
   inputValue,
@@ -122,7 +109,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
           </div>
           <div>
             <div className="cp-title-row">
-              <h2 className="cp-title">Trợ lý OPC SmartOffice</h2>
+              <h2 className="cp-title">Trợ lý AI Gemini</h2>
               <span className="cp-version-badge">Sổ sách thời gian thực</span>
             </div>
             <div className="cp-status-row">
@@ -145,7 +132,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
 
           <button type="button" onClick={onOpenSettingsModal} className="cp-header-btn">
             <Settings className="w-4 h-4 text-slate-500" />
-            <span>Cài đặt trợ lý</span>
+            <span>Cài đặt Gemini</span>
           </button>
 
           <button
@@ -441,7 +428,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
             <div className="cp-ai-col">
               <div className="cp-text-bubble cp-typing-bubble">
                 <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                <span>Trợ lý OPC đang tra cứu sổ sách và tổng hợp câu trả lời...</span>
+                <span>Gemini đang tra cứu sổ sách và tổng hợp câu trả lời...</span>
               </div>
             </div>
           </div>
@@ -450,23 +437,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
       </div>
 
       <div className="cp-composer">
-        <div className="cp-context-bar">
-          <span className="cp-prompts-label">Chủ đề:</span>
-          {CONTEXT_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onChangeContextType(opt.value)}
-              disabled={isSendingMessage}
-              className={`cp-context-chip ${
-                contextType === opt.value ? 'cp-context-chip--active' : ''
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
         <div className="cp-prompts-bar">
           <span className="cp-prompts-label">Gợi ý nhanh:</span>
           {quickPrompts.map((p, idx) => (
@@ -493,7 +463,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 onSendMessage();
               }
             }}
-            placeholder="Hỏi trợ lý về thuế, hóa đơn, dòng tiền, công nợ..."
+            placeholder="Hỏi Gemini về thuế, hóa đơn, dòng tiền, công nợ..."
             className="cp-text-input"
             disabled={isSendingMessage}
           />

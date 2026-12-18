@@ -66,6 +66,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
     // PHÁP LÝ
     case 'tax-calendar':
       return <TaxCalendarPage initialMode="calendar" onNavigate={onNavigate} />;
+    case 'gemini':
     case 'copilot':
       return <CopilotPage onNavigate={onNavigate} />;
 

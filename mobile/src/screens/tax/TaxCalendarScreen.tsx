@@ -22,6 +22,7 @@ import {
   type BadgeTone,
 } from '../../components/common';
 import { ApprovalStatus, LegalPeriodComputedStatus } from '../../constants/status';
+import { useAuth } from '../../context/AuthContext';
 import {
   completeLegalObligationPeriod,
   getLegalObligationPeriods,
@@ -38,11 +39,22 @@ import {
   type TaxDeclarationDetail,
   type TaxDeclarationSummary,
 } from '../../services/taxService';
-import { LegalCreateModal, PeriodUpdateModal, VatDraftDetailModal } from './TaxModals';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate, getCurrentQuarter } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
+import { getJsonStorage, setJsonStorage, STORAGE_KEYS } from '../../utils/storage';
+import {
+  BhxhConfigModal,
+  BhxhPaymentModal,
+  calcInsuranceAmounts,
+  DEFAULT_INSURANCE_CONFIG,
+  DEFAULT_INSURANCE_HISTORY,
+  VatHistoryModal,
+  type InsuranceConfig,
+  type InsuranceHistoryItem,
+} from './BhxhModals';
+import { LegalCreateModal, PeriodUpdateModal, VatDraftDetailModal } from './TaxModals';
 
 type TaxTab = 'legal' | 'vat';
 type LegalFilter = '' | 'OVERDUE' | 'UPCOMING' | 'COMPLETED';
@@ -64,8 +76,10 @@ const getLegalStatusMeta = (status: string): { label: string; tone: BadgeTone } 
 
 export const TaxCalendarScreen: React.FC = () => {
   const navigation = useNavigation();
+  const { company } = useAuth();
   const now = new Date();
   const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
 
   const [activeTab, setActiveTab] = useState<TaxTab>('legal');
   const [legalFilter, setLegalFilter] = useState<LegalFilter>('');
@@ -87,7 +101,81 @@ export const TaxCalendarScreen: React.FC = () => {
   const [isGeneratingDraft, setIsGeneratingDraft] = useState<boolean>(false);
   const [selectedDraftDetail, setSelectedDraftDetail] = useState<TaxDeclarationDetail | null>(null);
   const [loadingDraftId, setLoadingDraftId] = useState<number | null>(null);
+  const [vatHistoryOpen, setVatHistoryOpen] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  // BHXH reminder & payment state
+  const [bhxhConfig, setBhxhConfig] = useState<InsuranceConfig>(DEFAULT_INSURANCE_CONFIG);
+  const [bhxhHistory, setBhxhHistory] = useState<InsuranceHistoryItem[]>(DEFAULT_INSURANCE_HISTORY);
+  const [bhxhConfigOpen, setBhxhConfigOpen] = useState<boolean>(false);
+  const [bhxhPaymentOpen, setBhxhPaymentOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    void Promise.all([
+      getJsonStorage<InsuranceConfig>(STORAGE_KEYS.INSURANCE_CONFIG, DEFAULT_INSURANCE_CONFIG),
+      getJsonStorage<InsuranceHistoryItem[]>(
+        STORAGE_KEYS.INSURANCE_HISTORY,
+        DEFAULT_INSURANCE_HISTORY
+      ),
+    ]).then(([cfg, hist]) => {
+      setBhxhConfig(cfg);
+      setBhxhHistory(hist);
+    });
+  }, []);
+
+  const { total: totalBhxhAmount } = calcInsuranceAmounts(bhxhConfig);
+  const bhxhDeadlineDate = new Date(currentYear, currentMonth - 1, bhxhConfig.deadlineDay);
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysUntilBhxh = Math.round(
+    (bhxhDeadlineDate.getTime() - startToday.getTime()) / (1000 * 60 * 60 * 24)
+  );
+  const isBhxhReminderUrgent =
+    !bhxhConfig.isPaid &&
+    bhxhConfig.autoRemindEnabled &&
+    daysUntilBhxh >= 0 &&
+    daysUntilBhxh <= bhxhConfig.remindDaysBefore;
+
+  const handleSaveBhxhConfig = async () => {
+    await setJsonStorage(STORAGE_KEYS.INSURANCE_CONFIG, bhxhConfig);
+    setBhxhConfigOpen(false);
+    Alert.alert('Thành công', 'Đã lưu cấu hình nhắc đóng BHXH!');
+  };
+
+  const handleMarkBhxhPaid = async () => {
+    const mm = String(currentMonth).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const paidDateStr = `${dd}/${mm}/${currentYear} ${hh}:${min}`;
+    const nextCfg: InsuranceConfig = {
+      ...bhxhConfig,
+      isPaid: true,
+      paidDate: paidDateStr,
+    };
+    const nextHist: InsuranceHistoryItem[] = [
+      {
+        id: `BH-${currentMonth}-${Date.now()}`,
+        period: `Tháng ${mm}/${currentYear}`,
+        amount: formatVND(totalBhxhAmount),
+        payDate: paidDateStr,
+        bankRef: `FT${String(Date.now()).slice(-10)}`,
+        status: 'Cơ quan BHXH đã ghi nhận',
+        agency: 'BHXH TP.HCM',
+      },
+      ...bhxhHistory,
+    ];
+    setBhxhConfig(nextCfg);
+    setBhxhHistory(nextHist);
+    await Promise.all([
+      setJsonStorage(STORAGE_KEYS.INSURANCE_CONFIG, nextCfg),
+      setJsonStorage(STORAGE_KEYS.INSURANCE_HISTORY, nextHist),
+    ]);
+    setBhxhPaymentOpen(false);
+    Alert.alert(
+      'Đã xác nhận nộp BHXH',
+      `Đã ghi nhận nộp ${formatVND(totalBhxhAmount)} kỳ Tháng ${mm}/${currentYear}.`
+    );
+  };
 
   const loadLegal = useCallback(
     async (isPull = false) => {
@@ -294,6 +382,82 @@ export const TaxCalendarScreen: React.FC = () => {
       >
         {activeTab === 'legal' ? (
           <>
+            {/* Banner / Thẻ Nghĩa vụ Bảo hiểm (BHXH - BHYT - BHTN) */}
+            {bhxhConfig.isPaid ? (
+              <AppCard style={styles.bhxhPaidCard}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.bhxhHeadLeft}>
+                    <Ionicons name="checkmark-circle" size={18} color={COLORS.success} />
+                    <Text style={[styles.bhxhTitle, { color: COLORS.success }]}>
+                      Đã đóng BHXH Tháng {currentMonth}/{currentYear}
+                    </Text>
+                  </View>
+                  <TouchableOpacity onPress={() => setBhxhConfigOpen(true)}>
+                    <Text style={styles.linkBtnText}>Cấu hình</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.mutedSub}>
+                  Số tiền: {formatVND(totalBhxhAmount)} • Xác nhận lúc {bhxhConfig.paidDate || 'hôm nay'}
+                </Text>
+              </AppCard>
+            ) : (
+              <AppCard
+                style={isBhxhReminderUrgent ? styles.bhxhUrgentCard : styles.bhxhInfoCard}
+              >
+                <View style={styles.rowBetween}>
+                  <View style={styles.bhxhHeadLeft}>
+                    <Ionicons
+                      name={isBhxhReminderUrgent ? 'notifications' : 'heart-outline'}
+                      size={17}
+                      color={isBhxhReminderUrgent ? COLORS.warning : COLORS.primary}
+                    />
+                    <Text
+                      style={[
+                        styles.bhxhTitle,
+                        isBhxhReminderUrgent && { color: COLORS.warning },
+                      ]}
+                    >
+                      Nhắc đóng BHXH Tháng {currentMonth}/{currentYear}
+                    </Text>
+                  </View>
+                  <StatusBadge
+                    label={
+                      daysUntilBhxh < 0
+                        ? `Quá hạn ${Math.abs(daysUntilBhxh)} ngày`
+                        : daysUntilBhxh === 0
+                          ? 'Hạn hôm nay'
+                          : `Còn ${daysUntilBhxh} ngày`
+                    }
+                    tone={daysUntilBhxh <= 3 ? 'warning' : 'info'}
+                  />
+                </View>
+                <Text style={styles.bhxhDesc}>
+                  Hạn ngày {bhxhConfig.deadlineDay}/{currentMonth}/{currentYear} • Dự kiến nộp{' '}
+                  {formatVND(totalBhxhAmount)} ({bhxhConfig.employeesCount} nhân sự)
+                </Text>
+                <View style={styles.periodActionsRow}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setBhxhConfigOpen(true)}
+                    style={styles.miniActionBtn}
+                  >
+                    <Ionicons name="settings-outline" size={14} color={COLORS.textSecondary} />
+                    <Text style={styles.miniActionText}>Cấu hình &amp; Lịch sử</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setBhxhPaymentOpen(true)}
+                    style={[styles.miniActionBtn, styles.miniActionSoft]}
+                  >
+                    <Ionicons name="card-outline" size={14} color={COLORS.primary} />
+                    <Text style={[styles.miniActionText, { color: COLORS.primary }]}>
+                      Nộp tiền BHXH
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </AppCard>
+            )}
+
             <View style={styles.legalToolbar}>
               <ScrollView
                 horizontal
@@ -520,9 +684,14 @@ export const TaxCalendarScreen: React.FC = () => {
               )}
             </AppCard>
 
-            <Text style={styles.sectionTitle}>
-              Bản nháp tờ khai năm {currentYear} ({taxDrafts.length})
-            </Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>
+                Bản nháp tờ khai năm {currentYear} ({taxDrafts.length})
+              </Text>
+              <TouchableOpacity activeOpacity={0.75} onPress={() => setVatHistoryOpen(true)}>
+                <Text style={styles.linkBtnText}>Lịch sử nộp ({taxDrafts.length})</Text>
+              </TouchableOpacity>
+            </View>
             {taxDrafts.length === 0 ? (
               <EmptyState
                 icon="folder-open-outline"
@@ -599,6 +768,34 @@ export const TaxCalendarScreen: React.FC = () => {
         draft={selectedDraftDetail}
         onClose={() => setSelectedDraftDetail(null)}
         onApproved={() => void loadVat(true)}
+      />
+
+      <BhxhConfigModal
+        visible={bhxhConfigOpen}
+        config={bhxhConfig}
+        history={bhxhHistory}
+        onChangeConfig={setBhxhConfig}
+        onSave={() => void handleSaveBhxhConfig()}
+        onOpenPayment={() => setBhxhPaymentOpen(true)}
+        onClose={() => setBhxhConfigOpen(false)}
+      />
+
+      <BhxhPaymentModal
+        visible={bhxhPaymentOpen}
+        config={bhxhConfig}
+        companyName={company?.companyName || 'Công ty TNHH Một thành viên Minh Software'}
+        taxCode={company?.taxCode || '0319002001'}
+        month={currentMonth}
+        year={currentYear}
+        onConfirmPaid={() => void handleMarkBhxhPaid()}
+        onClose={() => setBhxhPaymentOpen(false)}
+      />
+
+      <VatHistoryModal
+        visible={vatHistoryOpen}
+        drafts={taxDrafts}
+        onSelectDraft={(id) => void handleOpenDraftDetail(id)}
+        onClose={() => setVatHistoryOpen(false)}
       />
     </View>
   );
@@ -756,4 +953,30 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   recalcBtn: { minHeight: 40, paddingHorizontal: 12 },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 4,
+  },
+  linkBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.primary },
+  bhxhInfoCard: { padding: SPACING.md, gap: 6, borderLeftWidth: 4, borderLeftColor: COLORS.primary },
+  bhxhUrgentCard: {
+    padding: SPACING.md,
+    gap: 6,
+    backgroundColor: COLORS.warningBg,
+    borderColor: COLORS.warningBorder,
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.warning,
+  },
+  bhxhPaidCard: {
+    padding: SPACING.md,
+    gap: 6,
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primaryBorder,
+  },
+  bhxhHeadLeft: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  bhxhTitle: { fontSize: FONT_SIZE.sm, fontWeight: '800', color: COLORS.textPrimary, flexShrink: 1 },
+  bhxhDesc: { fontSize: FONT_SIZE.xs, color: COLORS.textSecondary, lineHeight: 17 },
 });

@@ -677,10 +677,10 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('copilot')}
+                  onClick={() => onNavigate?.('gemini')}
                   className="text-[#197a42] hover:text-[#145a32] font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
                 >
-                  Mở Trợ lý tra cứu <ArrowRight className="w-3 h-3" />
+                  Mở Trợ lý Gemini <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
             </div>

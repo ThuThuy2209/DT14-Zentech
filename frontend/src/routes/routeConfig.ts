@@ -20,7 +20,7 @@ export const VALID_TABS = [
   'emails',
   // PHÁP LÝ
   'tax-calendar',
-  'copilot',
+  'gemini',
   // HỆ THỐNG
   'settings',
   'audit-logs',

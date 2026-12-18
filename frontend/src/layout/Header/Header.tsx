@@ -305,7 +305,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="header-actions">
         <div className="header-ai-status">
           <span className="header-ai-dot" />
-          <span>Trợ lý kế toán • <strong>Sẵn sàng</strong></span>
+          <span>Trợ lý Gemini • <strong>Sẵn sàng</strong></span>
         </div>
 
         {onReloadPage && (

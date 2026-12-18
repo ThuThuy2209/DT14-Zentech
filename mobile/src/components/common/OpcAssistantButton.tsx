@@ -24,7 +24,7 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({ onPress 
       onPress();
       return;
     }
-    navigation.navigate('Copilot');
+    navigation.navigate('Gemini');
   };
 
   return (
@@ -33,7 +33,7 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({ onPress 
       onPress={handlePress}
       hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel="Mở Trợ lý OPC"
+      accessibilityLabel="Mở Trợ lý Gemini"
       style={styles.btn}
     >
       <Svg width={24} height={24} viewBox="0 0 28 28" fill="none">

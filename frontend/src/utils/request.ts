@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../constants/api';
+import { getAccessToken } from './authStorage';
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -14,7 +15,7 @@ export async function request<T = any>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<ApiResponse<T>> {
-  const token = localStorage.getItem('accessToken');
+  const token = getAccessToken();
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
 
   const headers: Record<string, string> = {
@@ -73,7 +74,7 @@ export async function downloadBlob(
   endpoint: string,
   defaultFilename: string
 ): Promise<ApiResponse<{ filename: string }>> {
-  const token = localStorage.getItem('accessToken');
+  const token = getAccessToken();
   const headers: Record<string, string> = {};
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
