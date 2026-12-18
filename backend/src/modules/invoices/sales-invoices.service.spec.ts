@@ -25,6 +25,7 @@ describe('SalesInvoicesService (BUG-06: Financial consistency validation)', () =
     },
     salesInvoice: {
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
       findUnique: vi.fn().mockImplementation(({ where }: any) => {
         if (where?.id === 1) {
           return Promise.resolve({

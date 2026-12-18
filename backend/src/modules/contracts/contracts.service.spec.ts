@@ -48,7 +48,7 @@ describe('ContractsService & AcceptanceService (Validation Rules)', () => {
           }),
       },
       acceptanceRecord: {
-        findUnique: vi.fn().mockResolvedValue({
+        findFirst: vi.fn().mockResolvedValue({
           id: 9,
           acceptanceCode: 'NT-DUP-001',
         }),

@@ -18,7 +18,10 @@ import {
   getVnYearMonth,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
-import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import {
+  buildDefaultContractSigners,
+  getPrimaryCompanyInfo,
+} from '../../common/utils/company-info.util.js';
 import {
   ContractStatus,
   RecordStatus,
@@ -34,10 +37,13 @@ export class ContractsService {
   /**
    * Lấy danh sách mẫu hợp đồng và các phiên bản
    */
-  async getTemplates() {
-    await this.seedDefaultTemplateIfEmpty();
+  async getTemplates(companyId?: number) {
+    await this.seedDefaultTemplateIfEmpty(companyId);
     return this.prisma.contractTemplate.findMany({
-      where: { status: RecordStatus.ACTIVE },
+      where: {
+        status: RecordStatus.ACTIVE,
+        ...(companyId ? { OR: [{ companyId }, { companyId: null }] } : {}),
+      },
       include: {
         versions: {
           orderBy: { versionNumber: 'desc' },
@@ -50,9 +56,10 @@ export class ContractsService {
   /**
    * Tạo mẫu hợp đồng mới
    */
-  async createTemplate(dto: CreateTemplateDto) {
+  async createTemplate(dto: CreateTemplateDto, companyId?: number) {
     return this.prisma.contractTemplate.create({
       data: {
+        companyId: companyId ?? null,
         templateName: dto.templateName.trim(),
         description: dto.description?.trim() || null,
         status: RecordStatus.ACTIVE,
@@ -83,13 +90,14 @@ export class ContractsService {
   /**
    * Khởi tạo mẫu Hợp đồng mặc định nếu DB chưa có
    */
-  private async seedDefaultTemplateIfEmpty() {
+  private async seedDefaultTemplateIfEmpty(companyId?: number) {
     try {
       const count = await this.prisma.contractTemplate.count();
       if (count === 0) {
-        const company = await getPrimaryCompanyInfo(this.prisma);
+        const company = await getPrimaryCompanyInfo(this.prisma, companyId);
         await this.prisma.contractTemplate.create({
           data: {
+            companyId: null,
             templateName: 'Hợp đồng Dịch vụ Phát triển Phần mềm & Vận hành',
             description: 'Mẫu hợp đồng kinh tế chuẩn dành cho dịch vụ CNTT và bảo trì hệ thống',
             status: RecordStatus.ACTIVE,
@@ -140,11 +148,19 @@ export class ContractsService {
   /**
    *  TẠO HỢP ĐỒNG (TỰ SINH MÃ HOẶC TỪ BÁO GIÁ / MẪU)
    */
-  async create(createContractDto: CreateContractDto, userId?: number) {
-    // 1. Kiểm tra khách hàng
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: createContractDto.customerId },
-    });
+  async create(
+    createContractDto: CreateContractDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    // 1. Kiểm tra khách hàng thuộc đúng doanh nghiệp
+    const customer = companyId
+      ? await this.prisma.customer.findFirst({
+          where: { id: createContractDto.customerId, companyId },
+        })
+      : await this.prisma.customer.findUnique({
+          where: { id: createContractDto.customerId },
+        });
     if (!customer) {
       throw new NotFoundException(
         `Không tìm thấy khách hàng với ID #${createContractDto.customerId}`,
@@ -156,12 +172,30 @@ export class ContractsService {
       );
     }
 
-    // 2. Tự sinh mã hợp đồng chuẩn: HD-YYYYMM-XXXX
+    if (createContractDto.quotationId) {
+      const quotation = companyId
+        ? await this.prisma.quotation.findFirst({
+            where: { id: createContractDto.quotationId, companyId },
+          })
+        : await this.prisma.quotation.findUnique({
+            where: { id: createContractDto.quotationId },
+          });
+      if (!quotation) {
+        throw new NotFoundException(
+          `Không tìm thấy báo giá với ID #${createContractDto.quotationId}`,
+        );
+      }
+    }
+
+    // 2. Tự sinh mã hợp đồng chuẩn: HD-YYYYMM-XXXX theo từng doanh nghiệp
     let contractCode = createContractDto.contractCode?.trim();
     if (!contractCode) {
       const prefix = `HD-${getVnYearMonth()}-`;
       const existingCodes = await this.prisma.contract.findMany({
-        where: { contractCode: { startsWith: prefix } },
+        where: {
+          contractCode: { startsWith: prefix },
+          ...(companyId ? { companyId } : {}),
+        },
         select: { contractCode: true },
       });
       contractCode = buildNextMonthlyCode(
@@ -169,8 +203,11 @@ export class ContractsService {
         existingCodes.map((c) => c.contractCode),
       );
     } else {
-      const existing = await this.prisma.contract.findUnique({
-        where: { contractCode },
+      const existing = await this.prisma.contract.findFirst({
+        where: {
+          contractCode,
+          ...(companyId ? { companyId } : {}),
+        },
       });
       if (existing) {
         throw new ConflictException(
@@ -182,9 +219,21 @@ export class ContractsService {
     // 3. Nếu có templateVersionId: Tự động điền trường thay thế (FR-41, FR-42)
     let contractContent = createContractDto.contractContent;
     if (createContractDto.templateVersionId) {
-      const templateVersion = await this.prisma.contractTemplateVersion.findUnique({
-        where: { id: createContractDto.templateVersionId },
-      });
+      const templateVersion = companyId
+        ? await this.prisma.contractTemplateVersion.findFirst({
+            where: {
+              id: createContractDto.templateVersionId,
+              template: { OR: [{ companyId }, { companyId: null }] },
+            },
+          })
+        : await this.prisma.contractTemplateVersion.findUnique({
+            where: { id: createContractDto.templateVersionId },
+          });
+      if (!templateVersion && companyId) {
+        throw new NotFoundException(
+          `Không tìm thấy mẫu hợp đồng với phiên bản #${createContractDto.templateVersionId}`,
+        );
+      }
       if (templateVersion) {
         contractContent = templateVersion.content
           .replace(/{{contract_code}}/g, contractCode)
@@ -200,7 +249,7 @@ export class ContractsService {
       }
     }
 
-    const company = await getPrimaryCompanyInfo(this.prisma);
+    const company = await getPrimaryCompanyInfo(this.prisma, companyId);
 
     if (!contractContent) {
       contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa ${company.companyName} và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.`;
@@ -214,6 +263,7 @@ export class ContractsService {
     return this.prisma.$transaction(async (tx) => {
       const contract = await tx.contract.create({
         data: {
+          companyId: companyId ?? null,
           contractCode,
           contractName: createContractDto.contractName.trim(),
           customerId: createContractDto.customerId,
@@ -235,33 +285,13 @@ export class ContractsService {
 
       // Tự động thêm 2 bên ký mặc định (đại diện doanh nghiệp từ DB và đại diện khách hàng)
       await tx.contractSigner.createMany({
-        data: [
-          {
-            contractId: contract.id,
-            signerName: company.representative,
-            signerEmail: company.email,
-            signerRole: 'Đại diện Bên A (Giám đốc)',
-            signingOrder: 1,
-            signingStatus: SigningStatus.PENDING,
-          },
-          ...(customer.email
-            ? [
-                {
-                  contractId: contract.id,
-                  signerName: customer.contactPerson || customer.customerName,
-                  signerEmail: customer.email,
-                  signerRole: 'Đại diện Bên B (Khách hàng)',
-                  signingOrder: 2,
-                  signingStatus: SigningStatus.PENDING,
-                },
-              ]
-            : []),
-        ],
+        data: buildDefaultContractSigners(contract.id, company, customer),
       });
 
       // Ghi nhật ký hoạt động
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'CREATE_CONTRACT',
           entityType: 'CONTRACT',
@@ -277,12 +307,12 @@ export class ContractsService {
   /**
    * FR-43: LẤY DANH SÁCH HỢP ĐỒNG CÓ PHÂN TRANG & TÌM KIẾM
    */
-  async findAll(query: FilterContractDto) {
+  async findAll(query: FilterContractDto, companyId?: number) {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Number(query.limit) : 10;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = companyId ? { companyId } : {};
 
     if (query.customerId) {
       where.customerId = Number(query.customerId);
@@ -341,32 +371,39 @@ export class ContractsService {
   /**
    * XEM CHI TIẾT 1 HỢP ĐỒNG ĐẦY ĐỦ CÁC QUAN HỆ
    */
-  async findOne(id: number) {
-    const contract = await this.prisma.contract.findUnique({
-      where: { id },
-      include: {
-        customer: true,
-        quotation: true,
-        templateVersion: {
-          include: { template: true },
-        },
-        signers: {
-          orderBy: { signingOrder: 'asc' },
-        },
-        signatureRequests: {
-          orderBy: { id: 'desc' },
-          include: {
-            events: {
-              orderBy: { eventTime: 'asc' },
-            },
+  async findOne(id: number, companyId?: number) {
+    const includeRelations = {
+      customer: true,
+      quotation: true,
+      templateVersion: {
+        include: { template: true },
+      },
+      signers: {
+        orderBy: { signingOrder: 'asc' as const },
+      },
+      signatureRequests: {
+        orderBy: { id: 'desc' as const },
+        include: {
+          events: {
+            orderBy: { eventTime: 'asc' as const },
           },
         },
-        acceptanceRecords: {
-          orderBy: { id: 'desc' },
-        },
-        salesInvoices: true,
       },
-    });
+      acceptanceRecords: {
+        orderBy: { id: 'desc' as const },
+      },
+      salesInvoices: true,
+    };
+
+    const contract = companyId
+      ? await this.prisma.contract.findFirst({
+          where: { id, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.contract.findUnique({
+          where: { id },
+          include: includeRelations,
+        });
 
     if (!contract) {
       throw new NotFoundException(`Không tìm thấy hợp đồng với ID #${id}`);
@@ -378,8 +415,14 @@ export class ContractsService {
   /**
    * CẬP NHẬT THÔNG TIN HỢP ĐỒNG
    */
-  async update(id: number, updateContractDto: UpdateContractDto, userId?: number) {
-    const contract = await this.findOne(id);
+  async update(
+    id: number,
+    updateContractDto: UpdateContractDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const contract = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? contract.companyId ?? undefined;
 
     // Hợp đồng đã gửi ký hoặc đã ký không được sửa nội dung trực tiếp
     if (
@@ -431,6 +474,7 @@ export class ContractsService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'UPDATE_CONTRACT',
         entityType: 'CONTRACT',
@@ -445,8 +489,9 @@ export class ContractsService {
   /**
    * XÓA HỢP ĐỒNG
    */
-  async remove(id: number, userId?: number) {
-    const contract = await this.findOne(id);
+  async remove(id: number, userId?: number, companyId?: number) {
+    const contract = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? contract.companyId ?? undefined;
 
     if (
       contract.acceptanceRecords.length > 0 ||
@@ -459,6 +504,7 @@ export class ContractsService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'DELETE_CONTRACT',
         entityType: 'CONTRACT',
@@ -479,8 +525,8 @@ export class ContractsService {
   /**
    *Thêm người ký vào hợp đồng
    */
-  async addSigner(contractId: number, dto: AddSignerDto) {
-    const contract = await this.findOne(contractId);
+  async addSigner(contractId: number, dto: AddSignerDto, companyId?: number) {
+    const contract = await this.findOne(contractId, companyId);
 
     if (contract.status === ContractStatus.SIGNED) {
       throw new BadRequestException(
@@ -503,8 +549,8 @@ export class ContractsService {
   /**
    * Lấy danh sách người ký của hợp đồng
    */
-  async getSigners(contractId: number) {
-    await this.findOne(contractId);
+  async getSigners(contractId: number, companyId?: number) {
+    await this.findOne(contractId, companyId);
     return this.prisma.contractSigner.findMany({
       where: { contractId },
       orderBy: { signingOrder: 'asc' },
@@ -516,8 +562,13 @@ export class ContractsService {
   /**
    * GỬI HỢP ĐỒNG ĐẾN CỔNG KÝ SỐ SANDBOX
    */
-  async sendToSandboxSign(contractId: number, userId?: number) {
-    const contract = await this.findOne(contractId);
+  async sendToSandboxSign(
+    contractId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const contract = await this.findOne(contractId, companyId);
+    const resolvedCompanyId = companyId ?? contract.companyId ?? undefined;
 
     //Kiểm tra điều kiện ký
     if (contract.status === ContractStatus.SIGNED) {
@@ -596,6 +647,7 @@ export class ContractsService {
       // Ghi nhật ký
       await tx.activityLog.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           userId: userId || null,
           action: 'SIGN_CONTRACT_SANDBOX',
           entityType: 'CONTRACT',
@@ -617,8 +669,8 @@ export class ContractsService {
   /**
    *Xem trạng thái và lịch sử sự kiện ký số Sandbox
    */
-  async getSigningStatus(contractId: number) {
-    await this.findOne(contractId);
+  async getSigningStatus(contractId: number, companyId?: number) {
+    await this.findOne(contractId, companyId);
 
     return this.prisma.contractSignatureRequest.findMany({
       where: { contractId },

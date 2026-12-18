@@ -1,9 +1,17 @@
 /**
- * Trạng thái hoạt động chung cho các danh mục (users, customers, services, contract_templates, legal_obligations, bank_accounts)
+ * Trạng thái hoạt động chung cho các danh mục (users, companies, customers, services, contract_templates, legal_obligations, bank_accounts)
  */
 export const RecordStatus = {
   ACTIVE: 'ACTIVE',
   INACTIVE: 'INACTIVE',
+} as const;
+
+/**
+ * Vai trò người dùng trong hệ thống
+ */
+export const UserRole = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
+  COMPANY_ADMIN: 'COMPANY_ADMIN',
 } as const;
 
 /**

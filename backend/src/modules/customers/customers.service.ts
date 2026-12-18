@@ -15,12 +15,15 @@ export class CustomersService {
   /**
    * Tạo mới một khách hàng
    */
-  async create(createCustomerDto: CreateCustomerDto) {
-    // 1. Kiểm tra mã số thuế trùng lặp nếu có nhập
+  async create(createCustomerDto: CreateCustomerDto, companyId?: number) {
+    // 1. Kiểm tra mã số thuế trùng lặp trong phạm vi doanh nghiệp nếu có nhập
     if (createCustomerDto.taxCode) {
       const normalizedTaxCode = createCustomerDto.taxCode.trim();
       const existing = await this.prisma.customer.findFirst({
-        where: { taxCode: normalizedTaxCode },
+        where: {
+          taxCode: normalizedTaxCode,
+          ...(companyId ? { companyId } : {}),
+        },
       });
 
       if (existing) {
@@ -33,6 +36,7 @@ export class CustomersService {
     // 2. Tạo bản ghi khách hàng
     return this.prisma.customer.create({
       data: {
+        companyId: companyId ?? null,
         customerName: createCustomerDto.customerName.trim(),
         taxCode: createCustomerDto.taxCode?.trim() || null,
         address: createCustomerDto.address?.trim() || null,
@@ -47,12 +51,12 @@ export class CustomersService {
   /**
    * Lấy danh sách khách hàng có phân trang và tìm kiếm
    */
-  async findAll(query: FilterCustomerDto) {
+  async findAll(query: FilterCustomerDto, companyId?: number) {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Number(query.limit) : 10;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = companyId ? { companyId } : {};
 
     // Lọc theo trạng thái hoạt động
     if (query.status) {
@@ -103,19 +107,32 @@ export class CustomersService {
   /**
    * Xem chi tiết thông tin một khách hàng
    */
-  async findOne(id: number) {
-    const customer = await this.prisma.customer.findUnique({
-      where: { id },
-      include: {
-        _count: {
-          select: {
-            quotations: true,
-            contracts: true,
-            salesInvoices: true,
+  async findOne(id: number, companyId?: number) {
+    const customer = companyId
+      ? await this.prisma.customer.findFirst({
+          where: { id, companyId },
+          include: {
+            _count: {
+              select: {
+                quotations: true,
+                contracts: true,
+                salesInvoices: true,
+              },
+            },
           },
-        },
-      },
-    });
+        })
+      : await this.prisma.customer.findUnique({
+          where: { id },
+          include: {
+            _count: {
+              select: {
+                quotations: true,
+                contracts: true,
+                salesInvoices: true,
+              },
+            },
+          },
+        });
 
     if (!customer) {
       throw new NotFoundException(`Không tìm thấy khách hàng với ID #${id}`);
@@ -127,16 +144,22 @@ export class CustomersService {
   /**
    * Cập nhật thông tin khách hàng
    */
-  async update(id: number, updateCustomerDto: UpdateCustomerDto) {
-    // 1. Kiểm tra tồn tại
-    await this.findOne(id);
+  async update(
+    id: number,
+    updateCustomerDto: UpdateCustomerDto,
+    companyId?: number,
+  ) {
+    // 1. Kiểm tra tồn tại trong phạm vi doanh nghiệp
+    const current = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? current.companyId ?? undefined;
 
-    // 2. Nếu có đổi mã số thuế, kiểm tra không bị trùng với khách hàng khác
+    // 2. Nếu có đổi mã số thuế, kiểm tra không bị trùng với khách hàng khác cùng công ty
     if (updateCustomerDto.taxCode) {
       const normalizedTaxCode = updateCustomerDto.taxCode.trim();
       const existing = await this.prisma.customer.findFirst({
         where: {
           taxCode: normalizedTaxCode,
+          ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
           NOT: { id },
         },
       });
@@ -178,8 +201,8 @@ export class CustomersService {
   /**
    * Xóa khách hàng (Tự động xóa mềm nếu đã có dữ liệu giao dịch phát sinh)
    */
-  async remove(id: number) {
-    const customer = await this.findOne(id);
+  async remove(id: number, companyId?: number) {
+    const customer = await this.findOne(id, companyId);
 
     // Kiểm tra xem khách hàng đã phát sinh báo giá, hợp đồng hoặc hóa đơn chưa
     const hasTransactions =

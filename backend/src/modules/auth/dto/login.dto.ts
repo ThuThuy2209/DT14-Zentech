@@ -1,16 +1,25 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class LoginDto {
-  @ApiProperty({
-    example: 'admin',
-    description: 'Tên đăng nhập hoặc Email',
+  @ApiPropertyOptional({
+    example: '0319002001',
+    description: 'Mã số thuế doanh nghiệp (ưu tiên cho trang Doanh nghiệp)',
   })
-  @IsNotEmpty({ message: 'Tên đăng nhập hoặc email không được để trống' })
-  usernameOrEmail!: string;
+  @IsOptional()
+  @IsString()
+  taxCode?: string;
+
+  @ApiPropertyOptional({
+    example: '0319002001',
+    description: 'Mã số thuế, tên đăng nhập hoặc email',
+  })
+  @IsOptional()
+  @IsString()
+  usernameOrEmail?: string;
 
   @ApiProperty({
-    example: 'Admin@123',
+    example: 'Minh@2026',
     description: 'Mật khẩu',
   })
   @IsNotEmpty({ message: 'Mật khẩu không được để trống' })

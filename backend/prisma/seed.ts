@@ -36,8 +36,17 @@ async function main() {
     where: { taxCode: '0319002001' },
   });
   if (defaultCompany) {
-    const tenantModels = [
-      prisma.user,
+    await prisma.user.updateMany({
+      where: { companyId: null, role: { not: 'SUPER_ADMIN' } },
+      data: { companyId: defaultCompany.id },
+    });
+
+    const tenantModels: Array<{
+      updateMany: (args: {
+        where: { companyId: null };
+        data: { companyId: number };
+      }) => Promise<unknown>;
+    }> = [
       prisma.customer,
       prisma.service,
       prisma.emailAccount,

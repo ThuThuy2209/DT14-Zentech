@@ -1,6 +1,7 @@
 import {
   BadGatewayException,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
 import { vi } from 'vitest';
 import { ApprovalsService } from './approvals.service.js';
@@ -35,6 +36,7 @@ function createPrismaMock() {
     approvalRequest: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       count: vi.fn(),
     },
     emailLog: {
@@ -400,6 +402,89 @@ describe('ApprovalsService', () => {
           entityType: 'EMAIL_LOG',
           entityId: 19,
           userId: 5,
+        }),
+      });
+    });
+  });
+
+  describe('cô lập dữ liệu multi-tenant theo companyId', () => {
+    it('findAll và findEmailLogs lọc đúng theo companyId', async () => {
+      prismaMock.approvalRequest.findMany.mockResolvedValue([]);
+      prismaMock.approvalRequest.count.mockResolvedValue(0);
+      prismaMock.emailLog.findMany.mockResolvedValue([]);
+      prismaMock.emailLog.count.mockResolvedValue(0);
+
+      await service.findAll({ status: ApprovalStatus.PENDING }, 2);
+      expect(prismaMock.approvalRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { companyId: 2, status: ApprovalStatus.PENDING },
+        }),
+      );
+      expect(prismaMock.approvalRequest.count).toHaveBeenLastCalledWith({
+        where: { status: ApprovalStatus.PENDING, companyId: 2 },
+      });
+
+      await service.findEmailLogs({ sendStatus: EmailSendStatus.SENT }, 2);
+      expect(prismaMock.emailLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            approvalRequest: { companyId: 2 },
+            sendStatus: EmailSendStatus.SENT,
+          },
+        }),
+      );
+    });
+
+    it('chặn findOne chéo công ty và truyền companyId khi lấy tên công ty gửi SMTP', async () => {
+      prismaMock.approvalRequest.findFirst.mockResolvedValueOnce(null);
+
+      await expect(service.findOne(99, 2)).rejects.toThrow(NotFoundException);
+      expect(prismaMock.approvalRequest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 99, companyId: 2 },
+        }),
+      );
+
+      prismaMock.approvalRequest.findFirst.mockResolvedValueOnce({
+        id: 40,
+        companyId: 2,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ Cty 2',
+        content: 'Nội dung',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 21,
+            recipient: 'partner@company2.vn',
+            subject: 'Nhắc nợ',
+            content: 'Nội dung',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+      prismaMock.company.findFirst.mockResolvedValueOnce({
+        companyName: 'Lan Creative Studio',
+      });
+      smtpMailerMock.sendMail.mockResolvedValueOnce({ messageId: '<ok-2>' });
+      txMock.emailLog.update.mockResolvedValueOnce({
+        id: 21,
+        sendStatus: EmailSendStatus.SENT,
+      });
+
+      await service.sendApprovedEmail(40, {}, 7, 2);
+
+      expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
+        where: { id: 2 },
+      });
+      expect(smtpMailerMock.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          companyName: 'Lan Creative Studio',
+        }),
+      );
+      expect(txMock.activityLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          companyId: 2,
+          action: 'SEND_APPROVED_EMAIL',
         }),
       });
     });

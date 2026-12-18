@@ -32,10 +32,13 @@ export class SalesInvoicesService {
   /**
    * TỰ SINH SỐ HÓA ĐƠN BÁN RA: HD-YYYYMM-XXXX
    */
-  private async generateInvoiceNumber(): Promise<string> {
+  private async generateInvoiceNumber(companyId?: number): Promise<string> {
     const prefix = `HD-${getVnYearMonth()}-`;
     const existingCodes = await this.prisma.salesInvoice.findMany({
-      where: { invoiceNumber: { startsWith: prefix } },
+      where: {
+        invoiceNumber: { startsWith: prefix },
+        ...(companyId ? { companyId } : {}),
+      },
       select: { invoiceNumber: true },
     });
     return buildNextMonthlyCode(
@@ -115,7 +118,11 @@ export class SalesInvoicesService {
   /**
    * LẬP HÓA ĐƠN BÁN RA MỚI (FR-65)
    */
-  async create(dto: CreateSalesInvoiceDto, userId?: number) {
+  async create(
+    dto: CreateSalesInvoiceDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // 0. Kiểm tra tính nhất quán tài chính (FR-68) trước khi xử lý tiếp
     const { subtotal, taxAmount, totalAmount } =
       this.resolveAndValidateAmounts(
@@ -125,10 +132,14 @@ export class SalesInvoicesService {
       );
     const outstandingAmount = totalAmount;
 
-    // 1. Kiểm tra khách hàng
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: dto.customerId },
-    });
+    // 1. Kiểm tra khách hàng thuộc đúng doanh nghiệp
+    const customer = companyId
+      ? await this.prisma.customer.findFirst({
+          where: { id: dto.customerId, companyId },
+        })
+      : await this.prisma.customer.findUnique({
+          where: { id: dto.customerId },
+        });
     if (!customer) {
       throw new NotFoundException(`Không tìm thấy khách hàng với ID #${dto.customerId}`);
     }
@@ -140,9 +151,13 @@ export class SalesInvoicesService {
 
     // 2. Kiểm tra hợp đồng nếu có
     if (dto.contractId) {
-      const contract = await this.prisma.contract.findUnique({
-        where: { id: dto.contractId },
-      });
+      const contract = companyId
+        ? await this.prisma.contract.findFirst({
+            where: { id: dto.contractId, companyId },
+          })
+        : await this.prisma.contract.findUnique({
+            where: { id: dto.contractId },
+          });
       if (!contract) {
         throw new NotFoundException(`Không tìm thấy hợp đồng với ID #${dto.contractId}`);
       }
@@ -155,14 +170,23 @@ export class SalesInvoicesService {
 
     // 3. Kiểm tra nghiệm thu nếu có
     if (dto.acceptanceId) {
-      const acceptance = (await this.prisma.acceptanceRecord.findUnique({
-        where: { id: dto.acceptanceId },
-        include: {
-          contract: {
-            select: { customerId: true },
-          },
-        },
-      })) as {
+      const acceptance = (await (companyId
+        ? this.prisma.acceptanceRecord.findFirst({
+            where: { id: dto.acceptanceId, companyId },
+            include: {
+              contract: {
+                select: { customerId: true },
+              },
+            },
+          })
+        : this.prisma.acceptanceRecord.findUnique({
+            where: { id: dto.acceptanceId },
+            include: {
+              contract: {
+                select: { customerId: true },
+              },
+            },
+          }))) as {
         id: number;
         result: string;
         contractId?: number;
@@ -193,11 +217,26 @@ export class SalesInvoicesService {
       }
     }
 
-    // 4. Sinh số hóa đơn
-    const invoiceNumber = dto.invoiceNumber?.trim() || (await this.generateInvoiceNumber());
+    if (dto.documentId && companyId) {
+      const doc = await this.prisma.document.findFirst({
+        where: { id: dto.documentId, companyId },
+      });
+      if (!doc) {
+        throw new NotFoundException(
+          `Không tìm thấy tài liệu đính kèm với ID #${dto.documentId}`,
+        );
+      }
+    }
 
-    const existingNumber = await this.prisma.salesInvoice.findUnique({
-      where: { invoiceNumber },
+    // 4. Sinh số hóa đơn theo từng doanh nghiệp
+    const invoiceNumber =
+      dto.invoiceNumber?.trim() || (await this.generateInvoiceNumber(companyId));
+
+    const existingNumber = await this.prisma.salesInvoice.findFirst({
+      where: {
+        invoiceNumber,
+        ...(companyId ? { companyId } : {}),
+      },
     });
     if (existingNumber) {
       throw new ConflictException(`Số hóa đơn ${invoiceNumber} đã tồn tại trong hệ thống`);
@@ -212,6 +251,7 @@ export class SalesInvoicesService {
     // 6. Lưu vào DB
     const invoice = await this.prisma.salesInvoice.create({
       data: {
+        companyId: companyId ?? null,
         invoiceNumber,
         customerId: dto.customerId,
         contractId: dto.contractId || null,
@@ -249,6 +289,7 @@ export class SalesInvoicesService {
     // 7. Ghi nhật ký
     await this.prisma.activityLog.create({
       data: {
+        companyId: companyId ?? null,
         userId: userId || null,
         action: 'CREATE_SALES_INVOICE',
         entityType: 'SALES_INVOICE',
@@ -267,21 +308,35 @@ export class SalesInvoicesService {
     acceptanceId: number,
     dto: CreateFromAcceptanceDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const acceptance = await this.prisma.acceptanceRecord.findUnique({
-      where: { id: acceptanceId },
-      include: {
-        contract: {
+    const acceptance = companyId
+      ? await this.prisma.acceptanceRecord.findFirst({
+          where: { id: acceptanceId, companyId },
           include: {
-            customer: true,
+            contract: {
+              include: {
+                customer: true,
+              },
+            },
           },
-        },
-      },
-    });
+        })
+      : await this.prisma.acceptanceRecord.findUnique({
+          where: { id: acceptanceId },
+          include: {
+            contract: {
+              include: {
+                customer: true,
+              },
+            },
+          },
+        });
 
     if (!acceptance) {
       throw new NotFoundException(`Không tìm thấy hồ sơ nghiệm thu với ID #${acceptanceId}`);
     }
+
+    const resolvedCompanyId = companyId ?? acceptance.companyId ?? undefined;
 
     if (acceptance.result !== AcceptanceResult.PASSED) {
       throw new BadRequestException(
@@ -296,7 +351,7 @@ export class SalesInvoicesService {
     const totalAmount = Math.round((subtotal + taxAmount) * 100) / 100;
     const outstandingAmount = totalAmount;
 
-    const invoiceNumber = await this.generateInvoiceNumber();
+    const invoiceNumber = await this.generateInvoiceNumber(resolvedCompanyId);
     const { invoiceDate, dueDate } = this.resolveAndValidateInvoiceDates(
       getTodayVnDate(),
       dto.dueDate,
@@ -304,6 +359,7 @@ export class SalesInvoicesService {
 
     const invoice = await this.prisma.salesInvoice.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         invoiceNumber,
         customerId: acceptance.contract.customerId,
         contractId: acceptance.contractId,
@@ -339,6 +395,7 @@ export class SalesInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'CREATE_SALES_INVOICE_FROM_ACCEPTANCE',
         entityType: 'SALES_INVOICE',
@@ -353,12 +410,12 @@ export class SalesInvoicesService {
   /**
    * TRA CỨU & DANH SÁCH HÓA ĐƠN BÁN RA (FR-70)
    */
-  async findAll(query: FilterSalesInvoiceDto) {
+  async findAll(query: FilterSalesInvoiceDto, companyId?: number) {
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = companyId ? { companyId } : {};
 
     if (query.customerId) {
       where.customerId = Number(query.customerId);
@@ -442,19 +499,26 @@ export class SalesInvoicesService {
   /**
    * XEM CHI TIẾT 1 HÓA ĐƠN BÁN RA (FR-70, FR-71)
    */
-  async findOne(id: number) {
-    const invoice = await this.prisma.salesInvoice.findUnique({
-      where: { id },
-      include: {
-        customer: true,
-        contract: true,
-        acceptanceRecord: true,
-        document: true,
-        payments: {
-          orderBy: { paymentDate: 'desc' },
-        },
+  async findOne(id: number, companyId?: number) {
+    const includeRelations = {
+      customer: true,
+      contract: true,
+      acceptanceRecord: true,
+      document: true,
+      payments: {
+        orderBy: { paymentDate: 'desc' as const },
       },
-    });
+    };
+
+    const invoice = companyId
+      ? await this.prisma.salesInvoice.findFirst({
+          where: { id, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.salesInvoice.findUnique({
+          where: { id },
+          include: includeRelations,
+        });
 
     if (!invoice) {
       throw new NotFoundException(`Không tìm thấy hóa đơn bán ra với ID #${id}`);
@@ -466,8 +530,25 @@ export class SalesInvoicesService {
   /**
    * CẬP NHẬT THÔNG TIN HÓA ĐƠN BÁN RA (KHI CÒN LÀ DRAFT)
    */
-  async update(id: number, dto: UpdateSalesInvoiceDto, userId?: number) {
-    const invoice = await this.findOne(id);
+  async update(
+    id: number,
+    dto: UpdateSalesInvoiceDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const invoice = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
+
+    if (dto.documentId && resolvedCompanyId) {
+      const doc = await this.prisma.document.findFirst({
+        where: { id: dto.documentId, companyId: resolvedCompanyId },
+      });
+      if (!doc) {
+        throw new NotFoundException(
+          `Không tìm thấy tài liệu đính kèm với ID #${dto.documentId}`,
+        );
+      }
+    }
 
     if (invoice.invoiceStatus !== SalesInvoiceStatus.DRAFT) {
       throw new BadRequestException('Chỉ có thể chỉnh sửa hóa đơn khi còn ở trạng thái Nháp (DRAFT)');
@@ -528,6 +609,7 @@ export class SalesInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'UPDATE_SALES_INVOICE',
         entityType: 'SALES_INVOICE',
@@ -542,8 +624,9 @@ export class SalesInvoicesService {
   /**
    * PHÁT HÀNH HÓA ĐƠN (DRAFT -> ISSUED) (FR-69)
    */
-  async issue(id: number, userId?: number) {
-    const invoice = await this.findOne(id);
+  async issue(id: number, userId?: number, companyId?: number) {
+    const invoice = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
 
     if (invoice.invoiceStatus === SalesInvoiceStatus.ISSUED) {
       throw new BadRequestException('Hóa đơn này đã được phát hành trước đó');
@@ -570,6 +653,7 @@ export class SalesInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'ISSUE_SALES_INVOICE',
         entityType: 'SALES_INVOICE',
@@ -584,8 +668,9 @@ export class SalesInvoicesService {
   /**
    * HỦY HÓA ĐƠN BÁN RA (FR-69)
    */
-  async cancel(id: number, reason?: string, userId?: number) {
-    const invoice = await this.findOne(id);
+  async cancel(id: number, reason?: string, userId?: number, companyId?: number) {
+    const invoice = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
 
     if (Number(invoice.paidAmount) > 0) {
       throw new BadRequestException('Không thể hủy hóa đơn đã có khoản thanh toán');
@@ -606,6 +691,7 @@ export class SalesInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'CANCEL_SALES_INVOICE',
         entityType: 'SALES_INVOICE',
