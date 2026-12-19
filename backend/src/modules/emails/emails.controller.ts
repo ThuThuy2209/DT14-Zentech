@@ -15,6 +15,10 @@ import {
 import type { Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 import { EmailsService } from './emails.service.js';
 import { ConnectEmailAccountDto } from './dto/connect-email-account.dto.js';
 import {
@@ -37,9 +41,13 @@ export class EmailsController {
   @HttpCode(HttpStatus.CREATED)
   async connectAccount(
     @Body() dto: ConnectEmailAccountDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.connectAccount(dto, user?.id);
+    const data = await this.service.connectAccount(
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.connected
@@ -51,8 +59,8 @@ export class EmailsController {
 
   @ApiOperation({ summary: 'Lấy danh sách tài khoản email đã kết nối' })
   @Get('accounts')
-  async findAllAccounts() {
-    const data = await this.service.findAllAccounts();
+  async findAllAccounts(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.service.findAllAccounts(requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh sách tài khoản email thành công',
@@ -65,9 +73,13 @@ export class EmailsController {
   @HttpCode(HttpStatus.OK)
   async testConnection(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.testConnection(id, user?.id);
+    const data = await this.service.testConnection(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Kết nối tài khoản email hoạt động bình thường',
@@ -81,9 +93,14 @@ export class EmailsController {
   async syncAccount(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: SyncEmailDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.syncAccount(id, dto, user?.id);
+    const data = await this.service.syncAccount(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: `Đồng bộ thành công ${data.newlySyncedCount} email mới`,
@@ -96,9 +113,13 @@ export class EmailsController {
   @HttpCode(HttpStatus.OK)
   async disconnectAccount(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.disconnectAccount(id, user?.id);
+    const data = await this.service.disconnectAccount(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Ngắt kết nối tài khoản email thành công',
@@ -112,9 +133,13 @@ export class EmailsController {
   @Delete('accounts/:id')
   async removeAccount(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.removeAccount(id, user?.id);
+    const data = await this.service.removeAccount(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Xóa tài khoản email thành công',
@@ -126,8 +151,14 @@ export class EmailsController {
     summary: 'Tra cứu danh sách email đã đồng bộ (lọc phân loại, đính kèm, từ khóa, ngày nhận)',
   })
   @Get('messages')
-  async findAllMessages(@Query() query: FilterEmailMessageDto) {
-    const data = await this.service.findAllMessages(query);
+  async findAllMessages(
+    @Query() query: FilterEmailMessageDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findAllMessages(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách email đã đồng bộ thành công',
@@ -137,8 +168,11 @@ export class EmailsController {
 
   @ApiOperation({ summary: 'Xem chi tiết nội dung email và danh sách tệp đính kèm' })
   @Get('messages/:id')
-  async findOneMessage(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.service.findOneMessage(id);
+  async findOneMessage(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findOneMessage(id, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy chi tiết email thành công',
@@ -151,9 +185,14 @@ export class EmailsController {
   async updateCategory(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateEmailCategoryDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.updateCategory(id, dto, user?.id);
+    const data = await this.service.updateCategory(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Cập nhật phân loại email thành công',
@@ -166,9 +205,12 @@ export class EmailsController {
   async downloadAttachment(
     @Param('attachmentId', ParseIntPipe) attachmentId: number,
     @Res() res: Response,
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const { absPath, fileName } =
-      await this.service.getAttachmentForDownload(attachmentId);
+    const { absPath, fileName } = await this.service.getAttachmentForDownload(
+      attachmentId,
+      requireCompanyId(user),
+    );
     res.download(absPath, fileName);
   }
 
@@ -179,11 +221,12 @@ export class EmailsController {
   @HttpCode(HttpStatus.CREATED)
   async saveAttachmentAsDocument(
     @Param('attachmentId', ParseIntPipe) attachmentId: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.service.saveAttachmentAsDocument(
       attachmentId,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -199,11 +242,12 @@ export class EmailsController {
   @HttpCode(HttpStatus.CREATED)
   async importAttachmentAsInvoice(
     @Param('attachmentId', ParseIntPipe) attachmentId: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.service.importAttachmentAsInvoice(
       attachmentId,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,

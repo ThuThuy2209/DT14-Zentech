@@ -9,7 +9,7 @@ export class BankTransactionsService {
   constructor(private readonly prisma: PrismaService) {}
 
   // 1. Lấy danh sách giao dịch ngân hàng (hỗ trợ lọc thu/chi, trạng thái, tìm kiếm, ngày tháng)
-  async findAll(query: FilterTransactionDto) {
+  async findAll(query: FilterTransactionDto, companyId?: number) {
     const page = Math.max(Number(query.page) || 1, 1);
     const limit = Math.max(Number(query.limit) || 20, 1);
     const where: any = {};
@@ -17,6 +17,12 @@ export class BankTransactionsService {
     if (query.statementId) where.statementId = Number(query.statementId);
     if (query.accountId) {
       where.statement = { accountId: Number(query.accountId) };
+    }
+    if (companyId) {
+      where.statement = {
+        ...where.statement,
+        bankAccount: { companyId },
+      };
     }
     if (query.reconciliationStatus) {
       where.reconciliationStatus = query.reconciliationStatus;
@@ -62,9 +68,12 @@ export class BankTransactionsService {
   }
 
   // 2. Lấy chi tiết 1 giao dịch ngân hàng
-  async findOne(id: number) {
-    const item = await this.prisma.bankTransaction.findUnique({
-      where: { id },
+  async findOne(id: number, companyId?: number) {
+    const item = await this.prisma.bankTransaction.findFirst({
+      where: {
+        id,
+        ...(companyId ? { statement: { bankAccount: { companyId } } } : {}),
+      },
       include: {
         statement: {
           include: {

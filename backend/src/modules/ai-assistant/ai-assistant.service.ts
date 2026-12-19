@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AppConfig } from '../../config/configuration.js';
@@ -46,9 +51,12 @@ export class AiAssistantService {
    * Gom ngữ cảnh số liệu thực tế từ sổ sách DB (công nợ quá hạn, tổng thu/chi, hóa đơn lỗi, lịch pháp lý)
    * để truyền sang `ai_service` theo đúng schema `business_context` (FR-103).
    */
-  private async buildBusinessContext(): Promise<{
+  private async buildBusinessContext(companyId?: number): Promise<{
     businessContext: AiBusinessContext;
-    invoiceByNormalizedNo: Map<string, { id: number; invoiceNumber: string; outstanding: number }>;
+    invoiceByNormalizedNo: Map<
+      string,
+      { id: number; invoiceNumber: string; outstanding: number }
+    >;
     pendingDebtInvoiceIds: Set<number>;
   }> {
     const [
@@ -60,12 +68,13 @@ export class AiAssistantService {
       legalPeriods,
       debtReminderApprovalsRaw,
     ] = await Promise.all([
-      getPrimaryCompanyInfo(this.prisma),
+      getPrimaryCompanyInfo(this.prisma, companyId),
       this.prisma.salesInvoice.findMany({
         where: {
           invoiceStatus: {
             notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
           },
+          ...(companyId ? { companyId } : {}),
         },
         orderBy: [{ dueDate: 'asc' }, { id: 'desc' }],
         select: {
@@ -86,6 +95,7 @@ export class AiAssistantService {
           duplicateStatus: PurchaseDuplicateStatus.VALID,
           buyerTaxStatus: BuyerTaxStatus.MATCHED,
           paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+          ...(companyId ? { companyId } : {}),
         },
         _sum: { totalAmount: true },
       }),
@@ -96,11 +106,13 @@ export class AiAssistantService {
             { buyerTaxStatus: BuyerTaxStatus.MISMATCHED },
           ],
           paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+          ...(companyId ? { companyId } : {}),
         },
       }),
       this.prisma.expense.aggregate({
         where: {
           status: { not: ExpenseStatus.CANCELLED },
+          ...(companyId ? { companyId } : {}),
         },
         _sum: { amount: true },
       }),
@@ -112,6 +124,7 @@ export class AiAssistantService {
               LegalPeriodStatus.NOT_APPLICABLE,
             ],
           },
+          ...(companyId ? { obligation: { companyId } } : {}),
         },
         orderBy: [{ dueDate: 'asc' }, { id: 'desc' }],
         take: 20,
@@ -130,7 +143,10 @@ export class AiAssistantService {
       }),
       this.prisma.approvalRequest?.findMany
         ? this.prisma.approvalRequest.findMany({
-            where: { approvalType: 'DEBT_REMINDER' },
+            where: {
+              approvalType: 'DEBT_REMINDER',
+              ...(companyId ? { companyId } : {}),
+            },
             orderBy: { id: 'desc' },
             select: {
               referenceId: true,
@@ -195,7 +211,8 @@ export class AiAssistantService {
     overdueInvoices.sort((a, b) => b.overdue_days - a.overdue_days);
 
     const pendingDebtInvoiceIds = new Set<number>();
-    const debtReminderApprovals: AiBusinessContext['debt_reminder_approvals'] = [];
+    const debtReminderApprovals: AiBusinessContext['debt_reminder_approvals'] =
+      [];
     for (const approval of debtReminderApprovalsRaw) {
       if (approval.referenceId == null) continue;
       if (approval.status === ApprovalStatus.PENDING) {
@@ -271,6 +288,7 @@ export class AiAssistantService {
     >,
     pendingDebtInvoiceIds: Set<number>,
     userId?: number,
+    companyId?: number,
   ): Promise<number | null> {
     if (!targetInvoiceNo || !this.receivablesService) return null;
 
@@ -289,6 +307,7 @@ export class AiAssistantService {
         matched.id,
         { salesInvoiceId: matched.id },
         userId,
+        companyId,
       );
       return approval?.id ?? null;
     } catch (error) {
@@ -303,10 +322,10 @@ export class AiAssistantService {
   /**
    * Hỏi đáp trợ lý AI & tra cứu pháp lý, lưu vết vào bảng `ai_interactions`.
    */
-  async chat(dto: ChatAssistantDto, userId?: number) {
+  async chat(dto: ChatAssistantDto, userId?: number, companyId?: number) {
     // Thu thập số liệu tổng hợp của doanh nghiệp từ DB (doanh thu, công nợ, nghĩa vụ thuế...)
     const { businessContext, invoiceByNormalizedNo, pendingDebtInvoiceIds } =
-      await this.buildBusinessContext();
+      await this.buildBusinessContext(companyId);
 
     // lấy link url ai
     const aiServiceUrl = this.configService?.get('ai.aiServiceUrl', {
@@ -335,12 +354,14 @@ export class AiAssistantService {
         invoiceByNormalizedNo,
         pendingDebtInvoiceIds,
         userId,
+        companyId,
       );
     }
 
     // lưu lịch sử chat
     const saved = await this.prisma.aiInteraction.create({
       data: {
+        companyId: companyId ?? null,
         userId: userId ?? null,
         interactionType: result.interactionType,
         inputContent: dto.message,
@@ -360,9 +381,7 @@ export class AiAssistantService {
       interactionType: result.interactionType,
       suggestedAction: result.suggestedAction ?? null,
       targetInvoiceNo: result.targetInvoiceNo ?? null,
-      ...(createdDraftApprovalId !== null
-        ? { createdDraftApprovalId }
-        : {}),
+      ...(createdDraftApprovalId !== null ? { createdDraftApprovalId } : {}),
       createdAt: saved.createdAt,
       ...(result.fallbackReason
         ? { fallbackReason: result.fallbackReason }
@@ -373,7 +392,11 @@ export class AiAssistantService {
   /**
    * Lấy lịch sử tương tác AI của người dùng hiện tại (có phân trang & lọc)
    */
-  async findAllInteractions(query: FilterAiInteractionDto, userId?: number) {
+  async findAllInteractions(
+    query: FilterAiInteractionDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     const page = query.page && Number(query.page) > 0 ? Number(query.page) : 1;
     const limit =
       query.limit && Number(query.limit) > 0 ? Number(query.limit) : 20;
@@ -382,6 +405,7 @@ export class AiAssistantService {
     const createdAtRange = getVnDayRange(query.fromDate, query.toDate);
     const where: Prisma.AiInteractionWhereInput = {
       ...(userId ? { userId } : {}),
+      ...(companyId ? { companyId } : {}),
       ...(query.interactionType
         ? { interactionType: query.interactionType.toUpperCase() }
         : {}),
@@ -412,11 +436,12 @@ export class AiAssistantService {
   /**
    * Xóa một bản ghi lịch sử tương tác AI theo ID
    */
-  async removeInteraction(id: number, userId?: number) {
+  async removeInteraction(id: number, userId?: number, companyId?: number) {
     const existing = await this.prisma.aiInteraction.findFirst({
       where: {
         id,
         ...(userId ? { userId } : {}),
+        ...(companyId ? { companyId } : {}),
       },
     });
 
@@ -431,10 +456,11 @@ export class AiAssistantService {
   /**
    * Dọn lịch sử hội thoại chat của người dùng (giữ lại các bản ghi báo cáo tuần `WEEKLY_SUMMARY`)
    */
-  async clearChatHistory(userId?: number) {
+  async clearChatHistory(userId?: number, companyId?: number) {
     const result = await this.prisma.aiInteraction.deleteMany({
       where: {
         ...(userId ? { userId } : {}),
+        ...(companyId ? { companyId } : {}),
         OR: [
           { interactionType: null },
           { interactionType: { not: 'WEEKLY_SUMMARY' } },

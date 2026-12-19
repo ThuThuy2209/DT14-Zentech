@@ -20,6 +20,10 @@ import { DocumentsService } from './documents.service.js';
 import { UploadDocumentDto } from './dto/upload-document.dto.js';
 import { FilterDocumentDto } from './dto/filter-document.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 import { docMulterOptions } from './multer.config.js';
 
 @ApiTags('Documents')
@@ -63,9 +67,14 @@ export class DocumentsController {
   async upload(
     @UploadedFile() file: Express.Multer.File,
     @Body() dto: UploadDocumentDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.upload(file, dto, user?.id);
+    const data = await this.service.upload(
+      file,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Tải lên tài liệu thành công',
@@ -75,8 +84,11 @@ export class DocumentsController {
 
   @ApiOperation({ summary: 'Lấy danh sách tài liệu (lọc theo loại, từ khóa)' })
   @Get()
-  async findAll(@Query() query: FilterDocumentDto) {
-    const data = await this.service.findAll(query);
+  async findAll(
+    @Query() query: FilterDocumentDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findAll(query, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh sách tài liệu thành công',
@@ -86,8 +98,11 @@ export class DocumentsController {
 
   @ApiOperation({ summary: 'Xem thông tin chi tiết một tài liệu' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.service.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findOne(id, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy thông tin tài liệu thành công',
@@ -97,8 +112,15 @@ export class DocumentsController {
 
   @ApiOperation({ summary: 'Tải xuống tệp tài liệu theo ID' })
   @Get(':id/download')
-  async download(@Param('id', ParseIntPipe) id: number, @Res() res: Response) {
-    const { absPath, documentName } = await this.service.getFileForDownload(id);
+  async download(
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const { absPath, documentName } = await this.service.getFileForDownload(
+      id,
+      requireCompanyId(user),
+    );
     res.download(absPath, documentName);
   }
 
@@ -106,9 +128,13 @@ export class DocumentsController {
   @Delete(':id')
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.remove(id, user?.id);
+    const data = await this.service.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Xóa tài liệu thành công',

@@ -50,6 +50,7 @@ export class BankStatementsService {
     file: ExpressMulterFile,
     accountId: number,
     userId: number,
+    companyId?: number,
   ) {
     // file.buffer : chỉ xuất hiện khi lưu file vào RAM
     if (!file?.buffer) {
@@ -58,8 +59,8 @@ export class BankStatementsService {
       );
     }
 
-    const account = await this.prisma.bankAccount.findUnique({
-      where: { id: accountId },
+    const account = await this.prisma.bankAccount.findFirst({
+      where: { id: accountId, ...(companyId ? { companyId } : {}) },
     });
 
     if (!account) {
@@ -81,7 +82,10 @@ export class BankStatementsService {
     // digest : xuất ra hash dạng hex
     const fileHash = createHash('sha256').update(file.buffer).digest('hex');
     const existed = await this.prisma.bankStatement.findFirst({
-      where: { fileHash },
+      where: {
+        fileHash,
+        ...(companyId ? { bankAccount: { companyId } } : {}),
+      },
       include: { bankAccount: true },
     });
 
@@ -211,6 +215,7 @@ export class BankStatementsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'UPLOAD_BANK_STATEMENT',
           entityType: 'BANK_STATEMENT',
@@ -244,12 +249,13 @@ export class BankStatementsService {
   }
 
   // 2. Danh sách đợt sao kê
-  async findAllStatements(query: FilterStatementDto) {
+  async findAllStatements(query: FilterStatementDto, companyId?: number) {
     const page = Math.max(Number(query.page) || 1, 1);
     const limit = Math.max(Number(query.limit) || 10, 1);
     const where: any = {};
 
     if (query.accountId) where.accountId = Number(query.accountId);
+    if (companyId) where.bankAccount = { companyId };
 
     const [items, total] = await Promise.all([
       this.prisma.bankStatement.findMany({
@@ -277,9 +283,12 @@ export class BankStatementsService {
   }
 
   // 3. Chi tiết đợt sao kê
-  async findOneStatement(id: number) {
-    const item = await this.prisma.bankStatement.findUnique({
-      where: { id },
+  async findOneStatement(id: number, companyId?: number) {
+    const item = await this.prisma.bankStatement.findFirst({
+      where: {
+        id,
+        ...(companyId ? { bankAccount: { companyId } } : {}),
+      },
       include: {
         bankAccount: true,
         importer: { select: { id: true, fullName: true, username: true } },
@@ -292,10 +301,13 @@ export class BankStatementsService {
   }
 
   // 4. Xóa đợt sao kê (không cho xóa nếu đã đối chiếu)
-  async removeStatement(id: number, userId?: number) {
+  async removeStatement(id: number, userId?: number, companyId?: number) {
     return this.prisma.$transaction(async (tx) => {
-      const item = await tx.bankStatement.findUnique({
-        where: { id },
+      const item = await tx.bankStatement.findFirst({
+        where: {
+          id,
+          ...(companyId ? { bankAccount: { companyId } } : {}),
+        },
         include: { transactions: { include: { reconciliations: true } } },
       });
 
@@ -319,6 +331,7 @@ export class BankStatementsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'DELETE_BANK_STATEMENT',
           entityType: 'BANK_STATEMENT',
