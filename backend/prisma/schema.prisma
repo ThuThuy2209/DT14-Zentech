@@ -50,6 +50,7 @@ model Company {
   customers         Customer[]
   services          Service[]
   emailAccounts     EmailAccount[]
+  emailLogs         EmailLog[]
   documents         Document[]
   purchaseInvoices  PurchaseInvoice[]
   quotations        Quotation[]
@@ -113,18 +114,25 @@ model Service {
 // 3. EMAIL & TÀI LIỆU (DOCUMENTS)
 
 model EmailAccount {
-  id                  Int       @id @default(autoincrement()) @map("email_account_id")
-  companyId           Int?      @map("company_id")
-  emailAddress        String    @map("email_address") @db.VarChar(150)
-  provider            String    @db.VarChar(100)
-  connectionStatus    String    @map("connection_status") @db.VarChar(30)
-  credentialReference String?   @map("credential_reference") @db.VarChar(255)
-  lastSyncAt          DateTime? @map("last_sync_at")
+  id                Int       @id @default(autoincrement()) @map("email_account_id")
+  companyId         Int?      @map("company_id")
+  emailAddress      String    @map("email_address") @db.VarChar(150)
+  provider          String    @db.VarChar(100)
+  connectionStatus  String    @map("connection_status") @db.VarChar(30)
+  encryptedPassword String?   @map("encrypted_password") @db.VarChar(255)
+  imapHost          String?   @map("imap_host") @db.VarChar(120)
+  imapPort          Int?      @map("imap_port")
+  imapSecure        Boolean?  @map("imap_secure")
+  smtpHost          String?   @map("smtp_host") @db.VarChar(120)
+  smtpPort          Int?      @map("smtp_port")
+  smtpSecure        Boolean?  @map("smtp_secure")
+  lastSyncAt        DateTime? @map("last_sync_at")
 
   // Quan hệ
   company  Company?       @relation(fields: [companyId], references: [id])
   messages EmailMessage[]
 
+  @@unique([companyId, emailAddress])
   @@index([companyId])
   @@map("email_accounts")
 }
@@ -656,6 +664,7 @@ model ApprovalRequest {
 
 model EmailLog {
   id           Int       @id @default(autoincrement()) @map("email_log_id")
+  companyId    Int?      @map("company_id")
   approvalId   Int?      @map("approval_id")
   recipient    String    @db.VarChar(255)
   subject      String?   @db.VarChar(500)
@@ -665,8 +674,10 @@ model EmailLog {
   errorMessage String?   @map("error_message") @db.Text
 
   // Quan hệ
+  company         Company?         @relation(fields: [companyId], references: [id])
   approvalRequest ApprovalRequest? @relation(fields: [approvalId], references: [id])
 
+  @@index([companyId])
   @@map("email_logs")
 }
 

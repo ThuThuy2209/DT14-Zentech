@@ -33,9 +33,10 @@ export class EmailsController {
   constructor(private readonly service: EmailsService) {}
 
   @ApiOperation({
-    summary: 'Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (IMAP)',
+    summary:
+      'Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (dùng chung IMAP & SMTP)',
     description:
-      'Có thể bỏ trống emailAddress/password (hoặc gửi {}) để dùng tài khoản mặc định trong .env, hoặc bỏ trống password khi cập nhật tài khoản đã lưu để giữ lại mật khẩu cũ.',
+      'Doanh nghiệp cần nhập emailAddress và password (có thể nhập trùng tài khoản trong .env để test). Khi cập nhật tài khoản đã lưu, có thể bỏ trống password để giữ lại mật khẩu cũ.',
   })
   @Post('accounts')
   @HttpCode(HttpStatus.CREATED)

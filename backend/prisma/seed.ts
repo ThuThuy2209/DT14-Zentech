@@ -50,6 +50,7 @@ async function main() {
       prisma.customer,
       prisma.service,
       prisma.emailAccount,
+      prisma.emailLog,
       prisma.document,
       prisma.purchaseInvoice,
       prisma.quotation,

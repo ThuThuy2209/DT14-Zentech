@@ -3,10 +3,12 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import { vi } from 'vitest';
 import { ApprovalsService } from './approvals.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { SmtpMailerService } from './smtp-mailer.service.js';
+import { EmailCryptoUtil } from '../emails/utils/email-crypto.util.js';
 import {
   ApprovalStatus,
   EmailSendStatus,
@@ -16,6 +18,7 @@ import {
 function createPrismaMock() {
   const tx = {
     approvalRequest: {
+      findFirst: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
       updateMany: vi.fn(),
@@ -43,6 +46,9 @@ function createPrismaMock() {
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    emailAccount: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
     company: {
       findFirst: vi.fn().mockResolvedValue({
         companyName: 'Công ty TNHH Minh Software',
@@ -61,6 +67,7 @@ describe('ApprovalsService', () => {
   let prismaMock: ReturnType<typeof createPrismaMock>['prisma'];
   let txMock: ReturnType<typeof createPrismaMock>['tx'];
   let smtpMailerMock: { sendMail: ReturnType<typeof vi.fn> };
+  let emailCrypto: EmailCryptoUtil;
 
   beforeEach(() => {
     const mocks = createPrismaMock();
@@ -70,9 +77,18 @@ describe('ApprovalsService', () => {
       sendMail: vi.fn(),
     };
 
+    const configMock = {
+      get: vi.fn(
+        (key: string) =>
+          key === 'EMAIL_ENCRYPTION_KEY' ? 'approvals-test-secret' : undefined,
+      ),
+    } as unknown as ConfigService;
+    emailCrypto = new EmailCryptoUtil(configMock);
+
     service = new ApprovalsService(
       prismaMock as unknown as PrismaService,
       smtpMailerMock as unknown as SmtpMailerService,
+      emailCrypto,
     );
   });
 
@@ -178,21 +194,22 @@ describe('ApprovalsService', () => {
 
   describe('approve & reject (FR-109, FR-110, RULE10, RULE11)', () => {
     it('phê duyệt bản nháp TAX_DECLARATION và đồng bộ kỳ nghĩa vụ pháp lý', async () => {
-      txMock.approvalRequest.findUnique
-        .mockResolvedValueOnce({
-          id: 20,
-          approvalType: 'TAX_DECLARATION',
-          referenceId: 7,
-          title: 'Bản nháp Tờ khai thuế GTGT Quý 4/2026',
-          status: ApprovalStatus.PENDING,
-        })
-        .mockResolvedValueOnce({
-          id: 20,
-          status: ApprovalStatus.APPROVED,
-        });
+      txMock.approvalRequest.findFirst = vi.fn().mockResolvedValueOnce({
+        id: 20,
+        companyId: 1,
+        approvalType: 'TAX_DECLARATION',
+        referenceId: 7,
+        title: 'Bản nháp Tờ khai thuế GTGT Quý 4/2026',
+        status: ApprovalStatus.PENDING,
+      });
+      txMock.approvalRequest.findUnique.mockResolvedValueOnce({
+        id: 20,
+        companyId: 1,
+        status: ApprovalStatus.APPROVED,
+      });
       txMock.approvalRequest.updateMany.mockResolvedValue({ count: 1 });
 
-      const result = await service.approve(20, 3);
+      const result = await service.approve(20, 3, 1);
 
       expect(result?.status).toBe(ApprovalStatus.APPROVED);
       expect(txMock.legalObligationPeriod.updateMany).toHaveBeenCalledWith({
@@ -428,7 +445,10 @@ describe('ApprovalsService', () => {
       expect(prismaMock.emailLog.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            approvalRequest: { companyId: 2 },
+            OR: [
+              { companyId: 2 },
+              { companyId: null, approvalRequest: { companyId: 2 } },
+            ],
             sendStatus: EmailSendStatus.SENT,
           },
         }),
@@ -485,6 +505,113 @@ describe('ApprovalsService', () => {
         data: expect.objectContaining({
           companyId: 2,
           action: 'SEND_APPROVED_EMAIL',
+        }),
+      });
+    });
+
+    it('gửi email bằng SMTP theo tài khoản email của công ty và giải mã mật khẩu', async () => {
+      const encryptedPassword = emailCrypto.encryptPassword('company2-app-pass');
+
+      prismaMock.approvalRequest.findFirst.mockResolvedValueOnce({
+        id: 41,
+        companyId: 2,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ Cty 2',
+        content: 'Nội dung',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 21,
+            recipient: 'partner@company2.vn',
+            subject: 'Nhắc nợ',
+            content: 'Nội dung',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+      prismaMock.company.findFirst.mockResolvedValueOnce({
+        companyName: 'Lan Creative Studio',
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
+        id: 9,
+        emailAddress: 'ketoan@lan.vn',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpSecure: false,
+        encryptedPassword,
+      });
+      smtpMailerMock.sendMail.mockResolvedValueOnce({ messageId: '<ok-3>' });
+      txMock.emailLog.update.mockResolvedValueOnce({
+        id: 21,
+        sendStatus: EmailSendStatus.SENT,
+      });
+
+      await service.sendApprovedEmail(41, {}, 7, 2);
+
+      expect(smtpMailerMock.sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          smtp: {
+            host: 'smtp.gmail.com',
+            port: 587,
+            secure: false,
+            user: 'ketoan@lan.vn',
+            pass: 'company2-app-pass',
+            from: 'ketoan@lan.vn',
+          },
+        }),
+      );
+      expect(txMock.emailLog.update).toHaveBeenCalledWith({
+        where: { id: 21 },
+        data: expect.objectContaining({
+          companyId: 2,
+          sendStatus: EmailSendStatus.SENT,
+        }),
+      });
+    });
+
+    it('không fallback sang .env khi giải mã mật khẩu SMTP của công ty thất bại (C-05)', async () => {
+      prismaMock.approvalRequest.findFirst.mockResolvedValueOnce({
+        id: 42,
+        companyId: 2,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ Cty 2',
+        content: 'Nội dung',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 22,
+            recipient: 'partner@company2.vn',
+            subject: 'Nhắc nợ',
+            content: 'Nội dung',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+      prismaMock.company.findFirst.mockResolvedValueOnce({
+        companyName: 'Lan Creative Studio',
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
+        id: 9,
+        emailAddress: 'ketoan@lan.vn',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpSecure: false,
+        encryptedPassword: 'corrupted-ciphertext',
+      });
+      txMock.emailLog.update.mockResolvedValueOnce({
+        id: 22,
+        sendStatus: EmailSendStatus.FAILED,
+      });
+
+      await expect(service.sendApprovedEmail(42, {}, 7, 2)).rejects.toThrow(
+        BadGatewayException,
+      );
+      expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+      expect(txMock.emailLog.update).toHaveBeenCalledWith({
+        where: { id: 22 },
+        data: expect.objectContaining({
+          companyId: 2,
+          sendStatus: EmailSendStatus.FAILED,
         }),
       });
     });
