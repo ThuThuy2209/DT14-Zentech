@@ -23,7 +23,11 @@ export class ExpensesService {
   constructor(private readonly prisma: PrismaService) {}
 
   // Tạo khoản chi phí mới
-  async create(createExpenseDto: CreateExpenseDto, userId?: number) {
+  async create(
+    createExpenseDto: CreateExpenseDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     assertValidDateRange(
       createExpenseDto.expenseDate,
       createExpenseDto.dueDate,
@@ -33,8 +37,11 @@ export class ExpensesService {
 
     // 1. Kiểm tra tài liệu chứng từ đính kèm (nếu có truyền)
     if (createExpenseDto.documentId) {
-      const doc = await this.prisma.document.findUnique({
-        where: { id: createExpenseDto.documentId },
+      const doc = await this.prisma.document.findFirst({
+        where: {
+          id: createExpenseDto.documentId,
+          ...(companyId ? { companyId } : {}),
+        },
       });
       if (!doc) {
         throw new NotFoundException(
@@ -46,6 +53,7 @@ export class ExpensesService {
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.expense.create({
         data: {
+          companyId: companyId ?? null,
           category: createExpenseDto.category.trim(),
           description: createExpenseDto.description?.trim() || null,
           amount: createExpenseDto.amount,
@@ -63,6 +71,7 @@ export class ExpensesService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'CREATE_EXPENSE',
           entityType: 'EXPENSE',
@@ -76,7 +85,7 @@ export class ExpensesService {
   }
 
   // Lấy danh sách chi phí có phân trang, lọc theo danh mục, trạng thái, khoảng ngày
-  async findAll(query: FilterExpenseDto) {
+  async findAll(query: FilterExpenseDto, companyId?: number) {
     const page = query.page && Number(query.page) > 0 ? Number(query.page) : 1;
     const limit =
       query.limit && Number(query.limit) > 0 ? Number(query.limit) : 10;
@@ -84,6 +93,10 @@ export class ExpensesService {
 
     const expenseDateRange = getVnDateOnlyRange(query.fromDate, query.toDate);
     const where: any = {};
+
+    if (companyId) {
+      where.companyId = companyId;
+    }
 
     if (query.category) {
       where.category = { contains: query.category.trim(), mode: 'insensitive' };
@@ -152,9 +165,9 @@ export class ExpensesService {
   }
 
   // Xem chi tiết một khoản chi
-  async findOne(id: number) {
-    const expense = await this.prisma.expense.findUnique({
-      where: { id },
+  async findOne(id: number, companyId?: number) {
+    const expense = await this.prisma.expense.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
       include: {
         document: true,
         bankReconciliations: {
@@ -177,8 +190,9 @@ export class ExpensesService {
     id: number,
     updateExpenseDto: UpdateExpenseDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const existing = await this.findOne(id);
+    const existing = await this.findOne(id, companyId);
 
     // xđ ngày phát sinh
     const nextExpenseDate = updateExpenseDto.expenseDate
@@ -225,8 +239,11 @@ export class ExpensesService {
     }
 
     if (updateExpenseDto.documentId) {
-      const doc = await this.prisma.document.findUnique({
-        where: { id: updateExpenseDto.documentId },
+      const doc = await this.prisma.document.findFirst({
+        where: {
+          id: updateExpenseDto.documentId,
+          ...(companyId ? { companyId } : {}),
+        },
       });
       if (!doc) {
         throw new NotFoundException(
@@ -268,6 +285,7 @@ export class ExpensesService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'UPDATE_EXPENSE',
           entityType: 'EXPENSE',
@@ -281,8 +299,8 @@ export class ExpensesService {
   }
 
   // Xóa một khoản chi phí
-  async remove(id: number, userId?: number) {
-    const expense = await this.findOne(id);
+  async remove(id: number, userId?: number, companyId?: number) {
+    const expense = await this.findOne(id, companyId);
 
     // Kiểm tra xem khoản chi đã được đối soát ngân hàng chưa
     const hasReconciled = await this.prisma.bankReconciliation.count({
@@ -299,6 +317,7 @@ export class ExpensesService {
       await tx.expense.delete({ where: { id } });
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'DELETE_EXPENSE',
           entityType: 'EXPENSE',
@@ -314,7 +333,7 @@ export class ExpensesService {
   }
 
   // Thống kê chi phí theo danh mục (phục vụ Báo cáo & Dashboard FR-114)
-  async getStatistics(year?: number) {
+  async getStatistics(year?: number, companyId?: number) {
     const currentYear = year || getVnYear();
     const startDate = toVnDate(`${currentYear}-01-01`);
     const endDate = toVnDate(`${currentYear}-12-31`);
@@ -328,6 +347,7 @@ export class ExpensesService {
         status: {
           not: ExpenseStatus.CANCELLED,
         },
+        ...(companyId ? { companyId } : {}),
       },
       select: {
         category: true,
