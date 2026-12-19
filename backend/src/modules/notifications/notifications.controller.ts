@@ -16,6 +16,10 @@ import { NotificationsService } from './notifications.service.js';
 import { CreateNotificationDto } from './dto/create-notification.dto.js';
 import { FilterNotificationDto } from './dto/filter-notification.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Notifications')
 @Controller('notifications')
@@ -26,9 +30,13 @@ export class NotificationsController {
   @Get()
   async findAll(
     @Query() query: FilterNotificationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.findAll(query, user?.id);
+    const data = await this.service.findAll(
+      query,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách thông báo thành công',
@@ -42,8 +50,11 @@ export class NotificationsController {
   })
   @Post('sync-alerts')
   @HttpCode(HttpStatus.OK)
-  async syncAlerts(@CurrentUser() user: { id: number }) {
-    const data = await this.service.syncAlerts(user?.id);
+  async syncAlerts(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.service.syncAlerts(
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,
@@ -56,9 +67,13 @@ export class NotificationsController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateNotificationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.create(dto, user?.id);
+    const data = await this.service.create(
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Tạo thông báo thành công',
@@ -68,8 +83,11 @@ export class NotificationsController {
 
   @ApiOperation({ summary: 'Đánh dấu tất cả thông báo là đã đọc' })
   @Patch('read-all')
-  async markAllAsRead(@CurrentUser() user: { id: number }) {
-    const data = await this.service.markAllAsRead(user?.id);
+  async markAllAsRead(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.service.markAllAsRead(
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Đã đánh dấu đọc tất cả thông báo',
@@ -81,9 +99,13 @@ export class NotificationsController {
   @Patch(':id/read')
   async markAsRead(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.markAsRead(id, user?.id);
+    const data = await this.service.markAsRead(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Đã đánh dấu đọc thông báo',
@@ -95,9 +117,13 @@ export class NotificationsController {
   @Delete(':id')
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.remove(id, user?.id);
+    const data = await this.service.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Xóa thông báo thành công',
