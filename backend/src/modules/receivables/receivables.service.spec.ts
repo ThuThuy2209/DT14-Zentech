@@ -126,6 +126,8 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
       due_date: '2026-01-15',
       company_phone: '02835122001',
       company_email: 'ketoan@minhsoftware.example',
+      company_name: 'Công ty TNHH Một thành viên Minh Software',
+      representative: 'Nguyễn Văn Minh',
       bank_account_holder: 'CONG TY MINH SOFTWARE',
       bank_account_number: '102099888999',
       bank_name: 'Vietcombank',

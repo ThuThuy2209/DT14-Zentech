@@ -30,6 +30,11 @@ export class AiExtractionService {
   async extractInvoice(
     filePath: string,
     originalName: string,
+    companyContext?: {
+      companyId?: number | null;
+      companyTaxId?: string;
+      companyName?: string;
+    },
   ): Promise<ExtractedInvoiceResult> {
     const rawUrl = (
       process.env.AI_SERVICE_URL || 'http://localhost:5000'
@@ -56,6 +61,15 @@ export class AiExtractionService {
           const fileBuffer = fs.readFileSync(filePath);
           const blob = new Blob([fileBuffer]);
           formData.append('file', blob, originalName);
+          if (companyContext?.companyId != null) {
+            formData.append('company_id', String(companyContext.companyId));
+          }
+          if (companyContext?.companyTaxId) {
+            formData.append('company_tax_id', companyContext.companyTaxId);
+          }
+          if (companyContext?.companyName) {
+            formData.append('company_name', companyContext.companyName);
+          }
 
           const response = await fetch(aiServiceUrl, {
             method: 'POST',

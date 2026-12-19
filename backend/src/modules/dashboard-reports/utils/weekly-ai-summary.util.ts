@@ -4,6 +4,9 @@ import {
 } from '../../../common/utils/ai-service.util.js';
 
 export interface WeeklySummaryRequestPayload {
+  company_id?: string | null;
+  company_tax_id?: string;
+  company_name?: string;
   period: string;
   total_revenue: number;
   total_expense: number;

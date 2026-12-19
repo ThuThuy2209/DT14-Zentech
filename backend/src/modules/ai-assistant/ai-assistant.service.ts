@@ -254,6 +254,8 @@ export class AiAssistantService {
     return {
       businessContext: {
         company: {
+          company_id: company.id != null ? String(company.id) : undefined,
+          company_tax_id: company.taxCode,
           company_name: company.companyName,
           tax_code: company.taxCode,
           representative: company.representative,
