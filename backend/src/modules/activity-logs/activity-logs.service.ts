@@ -12,6 +12,7 @@ export class ActivityLogsService {
    */
   async recordLog(params: {
     userId?: number | null;
+    companyId?: number | null;
     action: string;
     entityType: string;
     entityId: number;
@@ -20,6 +21,7 @@ export class ActivityLogsService {
     return this.prisma.activityLog.create({
       data: {
         userId: params.userId ?? null,
+        companyId: params.companyId ?? null,
         action: params.action,
         entityType: params.entityType,
         entityId: params.entityId,
@@ -31,12 +33,16 @@ export class ActivityLogsService {
   /**
    * Tra cứu danh sách nhật ký hoạt động (lọc theo hành động, đối tượng, thời gian, từ khóa)
    */
-  async findAll(query: FilterActivityLogDto) {
+  async findAll(query: FilterActivityLogDto, companyId?: number) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
     const where: any = {};
+
+    if (companyId) {
+      where.companyId = companyId;
+    }
 
     // lọc theo action(hành động)
     // contain so sánh gần đúng
@@ -106,9 +112,9 @@ export class ActivityLogsService {
   /**
    * Xem chi tiết một bản ghi nhật ký hoạt động
    */
-  async findOne(id: number) {
-    const log = await this.prisma.activityLog.findUnique({
-      where: { id },
+  async findOne(id: number, companyId?: number) {
+    const log = await this.prisma.activityLog.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
       include: {
         user: {
           select: {
