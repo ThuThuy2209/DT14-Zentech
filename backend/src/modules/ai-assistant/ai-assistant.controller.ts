@@ -12,6 +12,10 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 import { AiAssistantService } from './ai-assistant.service.js';
 import { ChatAssistantDto } from './dto/chat-assistant.dto.js';
 import { FilterAiInteractionDto } from './dto/filter-ai-interaction.dto.js';
@@ -29,9 +33,9 @@ export class AiAssistantController {
   @HttpCode(HttpStatus.OK)
   async chat(
     @Body() dto: ChatAssistantDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.chat(dto, user?.id);
+    const data = await this.service.chat(dto, user?.id, requireCompanyId(user));
     return {
       success: true,
       message:
@@ -48,9 +52,13 @@ export class AiAssistantController {
   @Get('interactions')
   async findAllInteractions(
     @Query() query: FilterAiInteractionDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.findAllInteractions(query, user?.id);
+    const data = await this.service.findAllInteractions(
+      query,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy lịch sử tương tác AI thành công',
@@ -62,8 +70,11 @@ export class AiAssistantController {
     summary: 'Xóa toàn bộ lịch sử hội thoại chat AI của người dùng hiện tại',
   })
   @Delete('interactions')
-  async clearChatHistory(@CurrentUser() user: { id: number }) {
-    const data = await this.service.clearChatHistory(user?.id);
+  async clearChatHistory(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.service.clearChatHistory(
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Đã xóa lịch sử hội thoại AI',
@@ -77,9 +88,13 @@ export class AiAssistantController {
   @Delete('interactions/:id')
   async removeInteraction(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.removeInteraction(id, user?.id);
+    const data = await this.service.removeInteraction(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Xóa lịch sử tương tác AI thành công',
