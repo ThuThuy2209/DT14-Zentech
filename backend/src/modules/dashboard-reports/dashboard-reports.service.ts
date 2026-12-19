@@ -131,7 +131,11 @@ export class DashboardReportsService {
   /**
    * Dashboard tổng quan các chỉ số quan trọng của doanh nghiệp
    */
-  async getOverview(query: FilterReportDto, userId?: number) {
+  async getOverview(
+    query: FilterReportDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     const dateRange = this.buildDateOnlyRange(query.fromDate, query.toDate); // mốc vn dạng giờ utc
     const timestampRange = getVnDayRange(query.fromDate, query.toDate); // mốc vn dạng giờ vn
     const todayVn = getTodayVnDate();
@@ -151,6 +155,7 @@ export class DashboardReportsService {
             notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
           },
           ...(dateRange ? { invoiceDate: dateRange } : {}),
+          ...(companyId ? { companyId } : {}),
         },
         select: {
           id: true,
@@ -162,7 +167,10 @@ export class DashboardReportsService {
         },
       }),
       this.prisma.purchaseInvoice.findMany({
-        where: dateRange ? { invoiceDate: dateRange } : undefined,
+        where: {
+          ...(dateRange ? { invoiceDate: dateRange } : {}),
+          ...(companyId ? { companyId } : {}),
+        },
         select: {
           id: true,
           totalAmount: true,
@@ -175,6 +183,7 @@ export class DashboardReportsService {
         where: {
           status: { not: ExpenseStatus.CANCELLED },
           ...(dateRange ? { expenseDate: dateRange } : {}),
+          ...(companyId ? { companyId } : {}),
         },
         select: {
           id: true,
@@ -183,7 +192,10 @@ export class DashboardReportsService {
         },
       }),
       this.prisma.contract.findMany({
-        where: timestampRange ? { createdAt: timestampRange } : undefined,
+        where: {
+          ...(timestampRange ? { createdAt: timestampRange } : {}),
+          ...(companyId ? { companyId } : {}),
+        },
         select: {
           id: true,
           contractValue: true,
@@ -191,7 +203,10 @@ export class DashboardReportsService {
         },
       }),
       this.prisma.legalObligationPeriod.findMany({
-        where: dateRange ? { dueDate: dateRange } : undefined,
+        where: {
+          ...(dateRange ? { dueDate: dateRange } : {}),
+          ...(companyId ? { obligation: { companyId } } : {}),
+        },
         select: {
           id: true,
           dueDate: true,
@@ -202,12 +217,16 @@ export class DashboardReportsService {
         },
       }),
       this.prisma.approvalRequest.count({
-        where: { status: ApprovalStatus.PENDING },
+        where: {
+          status: ApprovalStatus.PENDING,
+          ...(companyId ? { companyId } : {}),
+        },
       }),
       this.prisma.notification.count({
         where: {
           isRead: false,
           ...(userId ? { userId } : {}),
+          ...(companyId ? { companyId } : {}),
         },
       }),
     ]);
@@ -363,7 +382,7 @@ export class DashboardReportsService {
   /**
    * Báo cáo hóa đơn đầu ra & đầu vào
    */
-  async getInvoicesReport(query: FilterReportDto) {
+  async getInvoicesReport(query: FilterReportDto, companyId?: number) {
     const dateRange = this.buildDateOnlyRange(query.fromDate, query.toDate);
     const scope = query.invoiceType || InvoiceReportScope.ALL;
     const statusFilter = query.status?.trim().toUpperCase();
@@ -381,11 +400,13 @@ export class DashboardReportsService {
       ...(dateRange ? { invoiceDate: dateRange } : {}),
       ...(query.customerId ? { customerId: query.customerId } : {}),
       ...(statusFilter ? { invoiceStatus: statusFilter } : {}),
+      ...(companyId ? { companyId } : {}),
     };
 
     const purchaseWhere: Prisma.PurchaseInvoiceWhereInput = {
       ...(dateRange ? { invoiceDate: dateRange } : {}),
       ...(statusFilter ? { paymentStatus: statusFilter } : {}),
+      ...(companyId ? { companyId } : {}),
     };
 
     const [salesInvoices, purchaseInvoices] = await Promise.all([
@@ -478,7 +499,7 @@ export class DashboardReportsService {
   /**
    * Báo cáo công nợ phải thu
    */
-  async getReceivablesReport(query: FilterReportDto) {
+  async getReceivablesReport(query: FilterReportDto, companyId?: number) {
     const dateRange = this.buildDateOnlyRange(query.fromDate, query.toDate);
     const statusFilter = query.status?.trim().toUpperCase();
 
@@ -498,6 +519,7 @@ export class DashboardReportsService {
         },
         ...(dateRange ? { invoiceDate: dateRange } : {}),
         ...(query.customerId ? { customerId: query.customerId } : {}),
+        ...(companyId ? { companyId } : {}),
       },
       orderBy: [{ dueDate: 'asc' }, { id: 'desc' }],
       include: {
@@ -563,7 +585,7 @@ export class DashboardReportsService {
   /**
    * Báo cáo hợp đồng theo trạng thái và giá trị
    */
-  async getContractsReport(query: FilterReportDto) {
+  async getContractsReport(query: FilterReportDto, companyId?: number) {
     const createdAtRange = getVnDayRange(query.fromDate, query.toDate);
     const statusFilter = query.status?.trim().toUpperCase();
     const validContractStatuses = Object.values(ContractStatus) as string[];
@@ -579,6 +601,7 @@ export class DashboardReportsService {
         ...(createdAtRange ? { createdAt: createdAtRange } : {}),
         ...(query.customerId ? { customerId: query.customerId } : {}),
         ...(statusFilter ? { status: statusFilter } : {}),
+        ...(companyId ? { companyId } : {}),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
@@ -643,7 +666,7 @@ export class DashboardReportsService {
   /**
    * Báo cáo nghĩa vụ pháp lý sắp đến hạn, quá hạn, đã hoàn thành
    */
-  async getLegalObligationsReport(query: FilterReportDto) {
+  async getLegalObligationsReport(query: FilterReportDto, companyId?: number) {
     const dueDateRange = this.buildDateOnlyRange(query.fromDate, query.toDate);
     const statusFilter = query.status?.trim().toUpperCase();
 
@@ -657,7 +680,10 @@ export class DashboardReportsService {
     }
 
     const periods = await this.prisma.legalObligationPeriod.findMany({
-      where: dueDateRange ? { dueDate: dueDateRange } : undefined,
+      where: {
+        ...(dueDateRange ? { dueDate: dueDateRange } : {}),
+        ...(companyId ? { obligation: { companyId } } : {}),
+      },
       orderBy: [{ dueDate: 'asc' }, { id: 'desc' }],
       include: {
         obligation: {
@@ -734,12 +760,17 @@ export class DashboardReportsService {
   /**
    * Lấy danh sách chi phí vận hành kèm chứng từ để xuất sheet ChiPhiVanHanh
    */
-  private async getExpensesForExport(fromDate?: string, toDate?: string) {
+  private async getExpensesForExport(
+    fromDate?: string,
+    toDate?: string,
+    companyId?: number,
+  ) {
     const dateRange = this.buildDateOnlyRange(fromDate, toDate);
     return this.prisma.expense.findMany({
       where: {
         status: { not: ExpenseStatus.CANCELLED },
         ...(dateRange ? { expenseDate: dateRange } : {}),
+        ...(companyId ? { companyId } : {}),
       },
       orderBy: [{ expenseDate: 'desc' }, { id: 'desc' }],
       include: {
@@ -758,9 +789,10 @@ export class DashboardReportsService {
   async exportExcel(
     dto: ExportReportDto,
     userId?: number,
+    companyId?: number,
   ): Promise<{ buffer: Buffer; filename: string }> {
     // tên công ty
-    const company = await getPrimaryCompanyInfo(this.prisma);
+    const company = await getPrimaryCompanyInfo(this.prisma, companyId);
     // kỳ báo cáo
     const periodLabel = this.buildPeriodLabel(dto.fromDate, dto.toDate);
     // thông tin chung gồm tên công ty và kỳ báo cáo
@@ -776,12 +808,12 @@ export class DashboardReportsService {
 
       const [overview, invoices, expenses, receivables, contracts, legals] =
         await Promise.all([
-          this.getOverview(baseFilter, userId),
-          this.getInvoicesReport(baseFilter),
-          this.getExpensesForExport(dto.fromDate, dto.toDate),
-          this.getReceivablesReport(baseFilter),
-          this.getContractsReport(baseFilter),
-          this.getLegalObligationsReport(baseFilter),
+          this.getOverview(baseFilter, userId, companyId),
+          this.getInvoicesReport(baseFilter, companyId),
+          this.getExpensesForExport(dto.fromDate, dto.toDate, companyId),
+          this.getReceivablesReport(baseFilter, companyId),
+          this.getContractsReport(baseFilter, companyId),
+          this.getLegalObligationsReport(baseFilter, companyId),
         ]);
 
       sheets.push(
@@ -794,7 +826,7 @@ export class DashboardReportsService {
         buildLegalObligationsSheet(meta, legals.items),
       );
     } else if (dto.reportType === ExportReportType.INVOICES) {
-      const report = await this.getInvoicesReport(dto);
+      const report = await this.getInvoicesReport(dto, companyId);
       if (
         report.invoiceType === InvoiceReportScope.ALL ||
         report.invoiceType === InvoiceReportScope.SALES
@@ -808,13 +840,13 @@ export class DashboardReportsService {
         sheets.push(buildPurchaseInvoicesSheet(meta, report.purchaseInvoices));
       }
     } else if (dto.reportType === ExportReportType.RECEIVABLES) {
-      const report = await this.getReceivablesReport(dto);
+      const report = await this.getReceivablesReport(dto, companyId);
       sheets.push(buildReceivablesSheet(meta, report.items));
     } else if (dto.reportType === ExportReportType.CONTRACTS) {
-      const report = await this.getContractsReport(dto);
+      const report = await this.getContractsReport(dto, companyId);
       sheets.push(buildContractsSheet(meta, report.items));
     } else {
-      const report = await this.getLegalObligationsReport(dto);
+      const report = await this.getLegalObligationsReport(dto, companyId);
       sheets.push(buildLegalObligationsSheet(meta, report.items));
     }
 
@@ -823,6 +855,7 @@ export class DashboardReportsService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: companyId ?? null,
         userId: userId || null,
         action: 'EXPORT_REPORT',
         entityType: 'REPORT',
@@ -862,7 +895,11 @@ export class DashboardReportsService {
    * Tổng hợp tình hình tài chính tuần từ DB và gọi AI Service phân tích
    * Tự động fallback sang bản tóm tắt nội bộ nếu ai_service chưa bật hoặc timeout.
    */
-  async getWeeklySummary(query: WeeklySummaryDto = {}, userId?: number) {
+  async getWeeklySummary(
+    query: WeeklySummaryDto = {},
+    userId?: number,
+    companyId?: number,
+  ) {
     const { from, to } = this.resolveWeeklyDateRange(
       query.fromDate,
       query.toDate,
@@ -871,9 +908,9 @@ export class DashboardReportsService {
 
     // nhận kq tổng, công nợ quá hạn, nghĩa vụ pháp lý
     const [overview, overdueReport, legalReport] = await Promise.all([
-      this.getOverview({ fromDate: from, toDate: to }, userId),
-      this.getReceivablesReport({ status: 'OVERDUE' }),
-      this.getLegalObligationsReport({}),
+      this.getOverview({ fromDate: from, toDate: to }, userId, companyId),
+      this.getReceivablesReport({ status: 'OVERDUE' }, companyId),
+      this.getLegalObligationsReport({}, companyId),
     ]);
 
     // lọc 20 nghĩa vụ pháp lý sắp đến hạn hoặc quá hạn
@@ -912,6 +949,7 @@ export class DashboardReportsService {
 
     await this.prisma.aiInteraction.create({
       data: {
+        companyId: companyId ?? null,
         userId: userId ?? null,
         interactionType: 'WEEKLY_SUMMARY',
         inputContent: JSON.stringify(payload),
