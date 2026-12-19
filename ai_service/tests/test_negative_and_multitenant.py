@@ -138,3 +138,32 @@ def test_weekly_summary_multitenant_company_name(monkeypatch):
     response = client.post("/api/v1/ai/agent/weekly-financial-summary", json=payload)
     assert response.status_code == 200
     assert response.json()["success"] is True
+
+
+def test_extract_invoice_accepts_webp_image():
+    mock_invoice = InvoiceExtractSchema(
+        supplier_tax_id="0309998887",
+        supplier_name="Công ty NCC WebP",
+        buyer_tax_id="0311112222",
+        buyer_name="Công ty Alpha",
+        invoice_number="INV-WEBP-01",
+        invoice_date="2026-12-19",
+        subtotal=1_000_000,
+        vat_amount=100_000,
+        total_amount=1_100_000,
+        suggested_account="642",
+        accounting_reason="Chi phí văn phòng",
+        flags=[],
+    )
+    with (
+        patch("app.api.v1.invoice.parse_image_to_text", return_value="HD INV-WEBP-01"),
+        patch("app.api.v1.invoice.extract_invoice_structured_data", return_value=mock_invoice),
+    ):
+        res = client.post(
+            "/api/v1/ai/invoices/extract-ocr",
+            files={"file": ("invoice.webp", b"RIFF....WEBP", "image/webp")},
+            data={"company_id": "tenant-webp", "company_tax_id": "0311112222"},
+        )
+    assert res.status_code == 200
+    assert res.json()["success"] is True
+    assert res.json()["data"]["invoice_number"] == "INV-WEBP-01"
