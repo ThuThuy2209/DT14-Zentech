@@ -47,6 +47,9 @@ class ReminderEmailRequest(BaseModel):
     representative: Optional[str] = Field(
         default="Nguyễn Minh Tuấn", description="Người đại diện ký tên cuối thư"
     )
+    company_name: Optional[str] = Field(
+        default=None, description="Tên doanh nghiệp gửi email nhắc nợ (multi-tenant)"
+    )
 
 
 class ReminderEmailData(BaseModel):
@@ -135,6 +138,10 @@ class UpcomingObligationItem(BaseModel):
 
 
 class WeeklySummaryRequest(BaseModel):
+    company_name: Optional[str] = Field(
+        default=None,
+        description="Tên doanh nghiệp cần tóm tắt tài chính (multi-tenant)",
+    )
     period: Optional[str] = Field(
         default="Tuần này",
         description="Kỳ tóm tắt, ví dụ: 'Tuần 47/2026 (17/11 - 23/11/2026)'",
