@@ -24,16 +24,17 @@ async def extract_invoice(
     company_name: Optional[str] = Form(default=None, description="Tên doanh nghiệp người mua để đối chiếu"),
 ):
     """
-    Nhận tệp hóa đơn mua vào (.pdf, .jpg, .jpeg, .png), đọc văn bản thô qua PDF/OCR,
+    Nhận tệp hóa đơn mua vào (.pdf, .jpg, .jpeg, .png, .webp), đọc văn bản thô qua PDF/OCR,
     bóc tách JSON chuẩn hóa đơn bằng AI và gắn cờ cảnh báo bất thường tự động.
     """
     filename = (file.filename or "").lower()
+    image_extensions = (".png", ".jpg", ".jpeg", ".webp")
 
     # 1. Kiểm tra định dạng file
-    if not filename.endswith((".pdf", ".png", ".jpg", ".jpeg")):
+    if not filename.endswith((".pdf", *image_extensions)):
         return error_response(
             "ERR_INVALID_FILE_TYPE",
-            "Định dạng file không hỗ trợ (.pdf, .jpg, .png, .jpeg)",
+            "Định dạng file không hỗ trợ (.pdf, .jpg, .jpeg, .png, .webp)",
             status_code=400,
         )
 
@@ -57,7 +58,7 @@ async def extract_invoice(
                     pass
                 except Exception as scan_err:
                     logger.warning("Không thể render PDF scan sang ảnh: %s", scan_err)
-        elif filename.endswith((".png", ".jpg", ".jpeg")):
+        elif filename.endswith(image_extensions):
             raw_text = parse_image_to_text(file_bytes)
     except RuntimeError as ocr_err:
         return error_response("ERR_OCR_UNAVAILABLE", str(ocr_err), status_code=503)
