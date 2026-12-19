@@ -927,8 +927,14 @@ export class DashboardReportsService {
         estimated_amount: 0,
       }));
 
+    // thông tin doanh nghiệp để AI điền tên công ty & đối chiếu (multi-tenant)
+    const company = await getPrimaryCompanyInfo(this.prisma, companyId);
+
     // đóng gói toàn bộ dữ liệu tóm tắt tuần
     const payload: WeeklySummaryRequestPayload = {
+      company_id: company.id != null ? String(company.id) : undefined,
+      company_tax_id: company.taxCode,
+      company_name: company.companyName,
       period: periodLabel,
       total_revenue: overview.financial.totalRevenue, // tổng doanh thu
       total_expense: overview.financial.totalExpense, // tổng chi phí

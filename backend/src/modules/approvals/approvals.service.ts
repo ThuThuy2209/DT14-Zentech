@@ -8,6 +8,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   ApprovalStatus,
+  EmailConnectionStatus,
   EmailSendStatus,
   LegalPeriodStatus,
 } from '../../common/constants/status.constant.js';
@@ -21,7 +22,11 @@ import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
 import { UpdateApprovalDto } from './dto/update-approval.dto.js';
 import { RejectApprovalDto } from './dto/reject-approval.dto.js';
 import { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
-import { SmtpMailerService } from './smtp-mailer.service.js';
+import {
+  SmtpMailerService,
+  type SmtpConfigOverride,
+} from './smtp-mailer.service.js';
+import { EmailCryptoUtil } from '../emails/utils/email-crypto.util.js';
 
 // yêu cầu phê duyệt cần thêm thông tin sau
 const APPROVAL_DETAIL_INCLUDE = {
@@ -42,6 +47,7 @@ export class ApprovalsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly smtpMailerService: SmtpMailerService,
+    private readonly emailCrypto: EmailCryptoUtil,
   ) {}
 
   /**
@@ -136,7 +142,12 @@ export class ApprovalsService {
     const skip = (page - 1) * limit;
 
     const where: Prisma.EmailLogWhereInput = companyId
-      ? { approvalRequest: { companyId } }
+      ? {
+          OR: [
+            { companyId },
+            { companyId: null, approvalRequest: { companyId } },
+          ],
+        }
       : {};
 
     if (query.sendStatus) {
@@ -376,6 +387,7 @@ export class ApprovalsService {
       else if (nextRecipient) {
         await tx.emailLog.create({
           data: {
+            companyId: resolvedCompanyId ?? null,
             approvalId: id,
             recipient: nextRecipient,
             subject: nextSubject ?? nextTitle ?? existing.title,
@@ -571,6 +583,47 @@ export class ApprovalsService {
   }
 
   /**
+   * Lấy cấu hình SMTP gửi email riêng theo doanh nghiệp (đọc từ email_accounts).
+   * - Nếu công ty CHƯA cấu hình tài khoản email -> trả undefined để dùng mail mặc định trong .env (hỗ trợ demo).
+   * - Nếu công ty ĐÃ có tài khoản -> giải mã mật khẩu và trả đủ bộ để gửi (lỗi giải mã sẽ ném thẳng, không lùi về .env).
+   */
+  async resolveOutboundSmtp(
+    companyId?: number,
+  ): Promise<SmtpConfigOverride | undefined> {
+    if (!companyId) return undefined;
+
+    // [Bước 1] Tìm tài khoản email đầu tiên còn hoạt động có cấu hình gửi SMTP của đúng công ty
+    const account = await this.prisma.emailAccount.findFirst({
+      where: {
+        companyId,
+        connectionStatus: { not: EmailConnectionStatus.DISCONNECTED },
+        OR: [
+          { smtpHost: { not: null } },
+          { encryptedPassword: { not: null } },
+        ],
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    if (!account) return undefined;
+
+    // [Bước 2] Giải mã mật khẩu dùng chung (không nuốt lỗi để tránh âm thầm gửi bằng .env hệ thống)
+    const pass = account.encryptedPassword
+      ? this.emailCrypto.decryptPassword(account.encryptedPassword)
+      : undefined;
+
+    // [Bước 3] Trả về cấu hình SMTP đầy đủ dùng chính emailAddress của công ty làm người gửi
+    return {
+      host: account.smtpHost ?? undefined,
+      port: account.smtpPort ?? undefined,
+      secure: account.smtpSecure ?? undefined,
+      user: account.emailAddress,
+      pass,
+      from: account.emailAddress,
+    };
+  }
+
+  /**
    * Gửi email qua SMTP cho yêu cầu ĐÃ ĐƯỢC PHÊ DUYỆT và ghi kết quả vào email_logs + activity_logs
    */
   async sendApprovedEmail(
@@ -648,13 +701,17 @@ export class ApprovalsService {
       resolvedCompanyId,
     );
 
+    // cấu hình SMTP theo doanh nghiệp (all-or-nothing nếu công ty đã khai báo SMTP)
     try {
+      const smtp = await this.resolveOutboundSmtp(resolvedCompanyId);
+
       // gửi mail
       const sendResult = await this.smtpMailerService.sendMail({
         to: recipient,
         subject,
         text: content,
         companyName: company.companyName,
+        ...(smtp ? { smtp } : {}),
       });
 
       const sentAt = new Date();
@@ -664,6 +721,7 @@ export class ApprovalsService {
           ? await tx.emailLog.update({
               where: { id: latestEmailLog.id },
               data: {
+                companyId: resolvedCompanyId ?? null,
                 recipient,
                 subject,
                 content,
@@ -674,6 +732,7 @@ export class ApprovalsService {
             }) // k có tạo mới
           : await tx.emailLog.create({
               data: {
+                companyId: resolvedCompanyId ?? null,
                 approvalId: id,
                 recipient,
                 subject,
@@ -717,6 +776,7 @@ export class ApprovalsService {
           ? await tx.emailLog.update({
               where: { id: latestEmailLog.id },
               data: {
+                companyId: resolvedCompanyId ?? null,
                 recipient,
                 subject,
                 content,
@@ -727,6 +787,7 @@ export class ApprovalsService {
             }) // k có tạo mới
           : await tx.emailLog.create({
               data: {
+                companyId: resolvedCompanyId ?? null,
                 approvalId: id,
                 recipient,
                 subject,

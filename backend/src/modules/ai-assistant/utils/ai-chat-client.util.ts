@@ -5,6 +5,8 @@ import {
 
 export interface AiBusinessContext {
   company: {
+    company_id?: string | null;
+    company_tax_id?: string;
     company_name: string;
     tax_code: string;
     representative: string;

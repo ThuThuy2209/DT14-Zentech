@@ -2,6 +2,7 @@ import { PrismaClient } from '../../generated/prisma/client.js';
 import { SigningStatus } from '../constants/status.constant.js';
 
 export interface PrimaryCompanyInfo {
+  id?: number | null;
   companyName: string;
   taxCode: string;
   address: string;
@@ -51,6 +52,7 @@ export function buildDefaultContractSigners(
 }
 
 export const DEFAULT_COMPANY_INFO: PrimaryCompanyInfo = {
+  id: null,
   companyName: 'Công ty TNHH Một thành viên Minh Software',
   taxCode: '0319002001',
   address: 'Số 2 Võ Oanh, P. Thạnh Mỹ Tây, TP.HCM',
@@ -78,6 +80,7 @@ export async function getPrimaryCompanyInfo(
   }
 
   return {
+    id: company.id ?? null,
     companyName: company.companyName || DEFAULT_COMPANY_INFO.companyName,
     taxCode: company.taxCode || DEFAULT_COMPANY_INFO.taxCode,
     address: company.address || DEFAULT_COMPANY_INFO.address,

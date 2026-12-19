@@ -544,6 +544,8 @@ ${params.companyName}`;
     bankName?: string;
     companyPhone: string;
     companyEmail: string;
+    companyName?: string;
+    representative?: string;
     customPrompt?: string;
   }): Promise<{
     subject: string;
@@ -579,6 +581,10 @@ ${params.companyName}`;
           status_text: payload.statusText,
           company_phone: payload.companyPhone,
           company_email: payload.companyEmail,
+          ...(payload.companyName ? { company_name: payload.companyName } : {}),
+          ...(payload.representative
+            ? { representative: payload.representative }
+            : {}),
           ...(payload.accountNumber && payload.bankName
             ? {
                 bank_account_holder: payload.accountHolder,
@@ -760,6 +766,8 @@ ${params.companyName}`;
         bankName,
         companyPhone: company.phone,
         companyEmail: company.email,
+        companyName: company.companyName,
+        representative: company.representative,
         customPrompt: dto.customPrompt?.trim(),
       });
 
@@ -795,6 +803,7 @@ ${params.companyName}`;
         status: ApprovalStatus.PENDING,
         emailLogs: {
           create: {
+            companyId: resolvedCompanyId ?? null,
             recipient,
             subject,
             content,

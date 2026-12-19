@@ -268,6 +268,7 @@ export class PurchaseInvoicesService {
     const relFilePath = getDocRelPath(file.filename);
     const {
       companyId: resolvedCompanyId,
+      companyName,
       taxCode: companyTaxCode,
     } = await this.resolveCompanyInfo(companyId);
 
@@ -288,6 +289,11 @@ export class PurchaseInvoicesService {
     const extracted = await this.aiExtractionService.extractInvoice(
       file.path,
       originalName,
+      {
+        companyId: resolvedCompanyId,
+        companyTaxId: companyTaxCode,
+        companyName,
+      },
     );
 
     // 4. Kiểm tra quy tắc nghiệp vụ:
