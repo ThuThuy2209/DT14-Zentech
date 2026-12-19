@@ -1,7 +1,11 @@
 """Router xử lý OCR và bóc tách dữ liệu hóa đơn mua vào (PDF / Hình ảnh)."""
 
+import logging
 import traceback
-from fastapi import APIRouter, UploadFile, File
+from typing import Optional
+from fastapi import APIRouter, UploadFile, File, Form
+
+logger = logging.getLogger(__name__)
 from app.core.config import settings
 from app.core.response import success_response, error_response
 from app.services.pdf_parser import parse_pdf_to_text, render_pdf_pages_to_png_bytes
@@ -13,7 +17,12 @@ router = APIRouter(prefix="/invoices", tags=["Invoice Processing"])
 
 
 @router.post("/extract-ocr")
-async def extract_invoice(file: UploadFile = File(...)):
+async def extract_invoice(
+    file: UploadFile = File(...),
+    company_id: Optional[str] = Form(default=None, description="ID doanh nghiệp (multi-tenant)"),
+    company_tax_id: Optional[str] = Form(default=None, description="Mã số thuế doanh nghiệp người mua để đối chiếu"),
+    company_name: Optional[str] = Form(default=None, description="Tên doanh nghiệp người mua để đối chiếu"),
+):
     """
     Nhận tệp hóa đơn mua vào (.pdf, .jpg, .jpeg, .png), đọc văn bản thô qua PDF/OCR,
     bóc tách JSON chuẩn hóa đơn bằng AI và gắn cờ cảnh báo bất thường tự động.
@@ -47,7 +56,7 @@ async def extract_invoice(file: UploadFile = File(...)):
                     # Giữ nguyên raw_text rỗng để trả về thông báo rõ ràng bên dưới nếu chưa cài OCR
                     pass
                 except Exception as scan_err:
-                    print(f"[Invoice OCR] Không thể render PDF scan sang ảnh: {scan_err}")
+                    logger.warning("Không thể render PDF scan sang ảnh: %s", scan_err)
         elif filename.endswith((".png", ".jpg", ".jpeg")):
             raw_text = parse_image_to_text(file_bytes)
     except RuntimeError as ocr_err:
@@ -66,7 +75,11 @@ async def extract_invoice(file: UploadFile = File(...)):
 
     # 3. Trích xuất dữ liệu có cấu trúc bằng Gemini AI & Gợi ý tài khoản TT 133
     try:
-        structured_data = extract_invoice_structured_data(raw_text)
+        structured_data = extract_invoice_structured_data(
+            raw_text,
+            company_name=company_name,
+            company_tax_id=company_tax_id,
+        )
         invoice_data = structured_data.model_dump()
 
         # 4. Kiểm tra tự động các cờ cảnh báo bất thường (flags)
@@ -74,6 +87,7 @@ async def extract_invoice(file: UploadFile = File(...)):
             supplier_tax_id=structured_data.supplier_tax_id,
             invoice_number=structured_data.invoice_number,
             invoice_date=structured_data.invoice_date,
+            company_id=company_id,
         )
         flags = set(invoice_data.get("flags") or [])
         flags.update(duplicate_flags)
@@ -87,10 +101,12 @@ async def extract_invoice(file: UploadFile = File(...)):
         ):
             flags.add("WARNING_CALCULATION_MISMATCH")
 
-        # Cảnh báo 2: Sai MST bên mua (không trùng MST của Minh Software)
+        # Cảnh báo 2: Sai MST bên mua (đối chiếu với MST doanh nghiệp đang thao tác)
+        expected_tax_id = (company_tax_id or settings.COMPANY_TAX_ID).strip()
         if (
             structured_data.buyer_tax_id
-            and structured_data.buyer_tax_id.strip() != settings.COMPANY_TAX_ID
+            and expected_tax_id
+            and structured_data.buyer_tax_id.strip() != expected_tax_id
         ):
             flags.add("ERROR_WRONG_TAX_ID")
 
