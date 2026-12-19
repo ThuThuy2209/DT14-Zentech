@@ -159,12 +159,21 @@ class WeeklySummaryRequest(BaseModel):
     )
 
 
+class WeeklyKeyMetrics(BaseModel):
+    total_revenue: float = Field(default=0.0, description="Tổng doanh thu trong tuần (VNĐ)")
+    total_expense: float = Field(default=0.0, description="Tổng chi phí trong tuần (VNĐ)")
+    net_cashflow: float = Field(default=0.0, description="Dòng tiền ròng (VNĐ)")
+    profit_margin: str = Field(default="0.0%", description="Tỷ suất lợi nhuận gộp tạm tính")
+    overdue_count: int = Field(default=0, description="Số khoản công nợ quá hạn")
+    overdue_total_amount: float = Field(default=0.0, description="Tổng tiền công nợ quá hạn (VNĐ)")
+
+
 class WeeklySummaryResponseData(BaseModel):
     period: str = Field(description="Kỳ báo cáo tóm tắt")
     executive_summary: str = Field(
         description="Tóm tắt nhận định điều hành tổng quan về sức khỏe tài chính trong tuần"
     )
-    key_metrics: dict = Field(
+    key_metrics: WeeklyKeyMetrics = Field(
         description="Các chỉ số tài chính cơ bản trong tuần (doanh thu, chi phí, dòng tiền ròng, tỷ suất)"
     )
     risks_and_alerts: List[str] = Field(
