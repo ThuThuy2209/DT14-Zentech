@@ -62,14 +62,26 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
     }
 
-    if (
-      user.role !== UserRole.SUPER_ADMIN &&
-      user.company &&
-      user.company.status !== RecordStatus.ACTIVE
-    ) {
-      throw new UnauthorizedException(
-        'Tài khoản doanh nghiệp hiện đang bị khóa!',
-      );
+    // nếu role k phải admin
+    if (user.role !== UserRole.SUPER_ADMIN) {
+      // phải có role doanh nghiệp cụ thể
+      if (user.role !== UserRole.COMPANY_ADMIN) {
+        throw new UnauthorizedException('Vai trò tài khoản không hợp lệ!');
+      }
+
+      // phải có công ty
+      if (!user.company) {
+        throw new UnauthorizedException(
+          'Tài khoản chưa được gán với doanh nghiệp nào!',
+        );
+      }
+
+      // trạng thái doanh nghiệp phải hoạt động
+      if (user.company.status !== RecordStatus.ACTIVE) {
+        throw new UnauthorizedException(
+          'Tài khoản doanh nghiệp hiện đang bị khóa!',
+        );
+      }
     }
 
     return user;
