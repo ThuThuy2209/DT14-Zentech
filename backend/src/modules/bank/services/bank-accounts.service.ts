@@ -16,11 +16,18 @@ export class BankAccountsService {
   constructor(private readonly prisma: PrismaService) {}
 
   // 1. Thêm tài khoản ngân hàng mới
-  async create(createDto: CreateBankAccountDto, userId?: number) {
+  async create(
+    createDto: CreateBankAccountDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       // KT sự tồn tại của số tài khoản ngân hàng trước khi thêm mới
       const existing = await tx.bankAccount.findFirst({
-        where: { accountNumber: createDto.accountNumber.trim() },
+        where: {
+          accountNumber: createDto.accountNumber.trim(),
+          ...(companyId ? { companyId } : {}),
+        },
       });
 
       if (existing) {
@@ -32,6 +39,7 @@ export class BankAccountsService {
       // Thêm mới tài khoản ngân hàng
       const created = await tx.bankAccount.create({
         data: {
+          companyId: companyId ?? null,
           bankName: createDto.bankName.trim(),
           accountNumber: createDto.accountNumber.trim(),
           accountHolder: createDto.accountHolder.trim(),
@@ -42,6 +50,7 @@ export class BankAccountsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'CREATE_BANK_ACCOUNT',
           entityType: 'BANK_ACCOUNT',
@@ -55,13 +64,17 @@ export class BankAccountsService {
   }
 
   // 2. Lấy danh sách tài khoản ngân hàng (có phân trang & lọc)
-  async findAll(query: FilterBankAccountDto) {
+  async findAll(query: FilterBankAccountDto, companyId?: number) {
     const page = query.page && Number(query.page) > 0 ? Number(query.page) : 1; // page
     const limit =
       query.limit && Number(query.limit) > 0 ? Number(query.limit) : 10; // limit
     const skip = (page - 1) * limit; // offset
 
     const where: any = {};
+
+    if (companyId) {
+      where.companyId = companyId;
+    }
 
     if (query.status) {
       where.status = query.status;
@@ -102,9 +115,9 @@ export class BankAccountsService {
   }
 
   // 3. Lấy chi tiết 1 tài khoản ngân hàng
-  async findOne(id: number) {
-    const account = await this.prisma.bankAccount.findUnique({
-      where: { id },
+  async findOne(id: number, companyId?: number) {
+    const account = await this.prisma.bankAccount.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
       // số lượng bản ghi sao kê liên quan đến tài khoản ngân hàng
       include: {
         _count: {
@@ -123,11 +136,16 @@ export class BankAccountsService {
   }
 
   // 4. Cập nhật thông tin tài khoản ngân hàng
-  async update(id: number, updateDto: UpdateBankAccountDto, userId?: number) {
+  async update(
+    id: number,
+    updateDto: UpdateBankAccountDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     return this.prisma.$transaction(async (tx) => {
       // Kiểm tra tồn tại tài khoản ngân hàng trước khi cập nhật
-      const account = await tx.bankAccount.findUnique({
-        where: { id },
+      const account = await tx.bankAccount.findFirst({
+        where: { id, ...(companyId ? { companyId } : {}) },
       });
 
       if (!account) {
@@ -139,7 +157,10 @@ export class BankAccountsService {
       // Kiểm tra trùng lặp nếu có đổi số tài khoản
       if (updateDto.accountNumber) {
         const existing = await tx.bankAccount.findFirst({
-          where: { accountNumber: updateDto.accountNumber.trim() },
+          where: {
+            accountNumber: updateDto.accountNumber.trim(),
+            ...(companyId ? { companyId } : {}),
+          },
         });
 
         if (existing && existing.id !== id) {
@@ -169,6 +190,7 @@ export class BankAccountsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'UPDATE_BANK_ACCOUNT',
           entityType: 'BANK_ACCOUNT',
@@ -186,11 +208,12 @@ export class BankAccountsService {
     id: number,
     statusDto: UpdateBankAccountStatusDto,
     userId?: number,
+    companyId?: number,
   ) {
     return this.prisma.$transaction(async (tx) => {
       // Kiểm tra tồn tại tài khoản ngân hàng trước khi cập nhật trạng thái
-      const account = await tx.bankAccount.findUnique({
-        where: { id },
+      const account = await tx.bankAccount.findFirst({
+        where: { id, ...(companyId ? { companyId } : {}) },
       });
 
       if (!account) {
@@ -206,6 +229,7 @@ export class BankAccountsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'UPDATE_BANK_ACCOUNT_STATUS',
           entityType: 'BANK_ACCOUNT',
@@ -219,11 +243,11 @@ export class BankAccountsService {
   }
 
   // 6. Xóa tài khoản ngân hàng (Dùng transaction cô lập kiểm tra và xóa)
-  async remove(id: number, userId?: number) {
+  async remove(id: number, userId?: number, companyId?: number) {
     return this.prisma.$transaction(async (tx) => {
       // Kiểm tra tồn tại tài khoản ngân hàng trước khi xóa
-      const account = await tx.bankAccount.findUnique({
-        where: { id },
+      const account = await tx.bankAccount.findFirst({
+        where: { id, ...(companyId ? { companyId } : {}) },
         // số lượng bản ghi sao kê liên quan đến tài khoản ngân hàng
         include: {
           _count: {
@@ -251,6 +275,7 @@ export class BankAccountsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'DELETE_BANK_ACCOUNT',
           entityType: 'BANK_ACCOUNT',
