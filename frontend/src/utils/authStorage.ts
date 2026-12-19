@@ -57,6 +57,19 @@ export function getStoredCompany<T = Record<string, unknown>>(): Partial<T> {
 }
 
 /**
+ * Đọc an toàn thông tin người dùng đã lưu cục bộ.
+ */
+export function getStoredUser<T = Record<string, unknown>>(): Partial<T> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as Partial<T>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Cập nhật cache thông tin doanh nghiệp đúng vùng lưu trữ tương ứng với phiên hiện tại.
  */
 export function setStoredCompany(company: unknown): void {

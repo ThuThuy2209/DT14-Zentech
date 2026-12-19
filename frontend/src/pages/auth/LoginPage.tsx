@@ -1,12 +1,15 @@
 // src/pages/auth/LoginPage.tsx
 import React, { useState } from 'react';
-import { login } from '../../services/authService';
+import { adminLogin, login } from '../../services/authService';
 import { LoginForm } from '../../components/web/auth/LoginForm';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notify';
 
 interface LoginPageProps {
-  onLoginSuccess?: () => void;
+  onLoginSuccess?: (isAdmin: boolean) => void;
 }
+
+// Tài khoản Super Admin hệ thống (đăng nhập bằng username này sẽ vào cổng /admin)
+const SUPER_ADMIN_USERNAME = 'admin';
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState('');
@@ -21,13 +24,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     setIsLoading(true);
     setErrorMessage(null);
 
-    const res = await login({ email, password, rememberMe });
+    // Nhập `admin` -> đăng nhập cổng Super Admin, ngược lại là cổng Doanh nghiệp
+    const isAdmin = email.trim().toLowerCase() === SUPER_ADMIN_USERNAME;
+
+    const res = isAdmin
+      ? await adminLogin({ usernameOrEmail: email, password, rememberMe })
+      : await login({ usernameOrEmail: email, password, rememberMe });
 
     setIsLoading(false);
 
     if (res.success) {
-      void notifySuccess('Đăng nhập thành công!');
-      if (onLoginSuccess) onLoginSuccess();
+      void notifySuccess(
+        isAdmin ? 'Đăng nhập Quản trị thành công!' : 'Đăng nhập thành công!'
+      );
+      if (onLoginSuccess) onLoginSuccess(isAdmin);
     } else {
       const msg = res.message || 'Đăng nhập không thành công';
       setErrorMessage(msg);
