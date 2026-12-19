@@ -141,14 +141,28 @@ export class ApprovalsService {
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.EmailLogWhereInput = companyId
-      ? {
-          OR: [
-            { companyId },
-            { companyId: null, approvalRequest: { companyId } },
-          ],
-        }
-      : {};
+    const andConditions: Prisma.EmailLogWhereInput[] = [];
+    if (companyId) {
+      andConditions.push({
+        OR: [
+          { companyId },
+          { companyId: null, approvalRequest: { companyId } },
+        ],
+      });
+    }
+
+    if (query.search?.trim()) {
+      const keyword = query.search.trim();
+      andConditions.push({
+        OR: [
+          { recipient: { contains: keyword, mode: 'insensitive' } }, // người nhận
+          { subject: { contains: keyword, mode: 'insensitive' } }, // chủ đề
+        ],
+      });
+    }
+
+    const where: Prisma.EmailLogWhereInput =
+      andConditions.length > 0 ? { AND: andConditions } : {};
 
     if (query.sendStatus) {
       where.sendStatus = query.sendStatus;
@@ -156,14 +170,6 @@ export class ApprovalsService {
 
     if (query.approvalId) {
       where.approvalId = query.approvalId;
-    }
-
-    if (query.search?.trim()) {
-      const keyword = query.search.trim();
-      where.OR = [
-        { recipient: { contains: keyword, mode: 'insensitive' } }, // người nhận
-        { subject: { contains: keyword, mode: 'insensitive' } }, // chủ đề
-      ];
     }
 
     // khoản ngày theo múi giờ vn
@@ -479,7 +485,12 @@ export class ApprovalsService {
       // thì cập nhật phê duyệt kéo theo -> kỳ pháp lý
       if (existing.approvalType === 'TAX_DECLARATION' && existing.referenceId) {
         await tx.legalObligationPeriod.updateMany({
-          where: { id: existing.referenceId },
+          where: {
+            id: existing.referenceId,
+            ...(resolvedCompanyId
+              ? { obligation: { companyId: resolvedCompanyId } }
+              : {}),
+          },
           data: {
             status: LegalPeriodStatus.COMPLETED,
             completedDate: getTodayVnDate(),

@@ -564,6 +564,48 @@ export class BankReconciliationsService {
         );
       }
 
+      if (dto.salesInvoiceId) {
+        const invoice = await tx.salesInvoice.findFirst({
+          where: {
+            id: dto.salesInvoiceId,
+            ...(companyId ? { companyId } : {}),
+          },
+          select: { id: true },
+        });
+        if (!invoice) {
+          throw new NotFoundException(
+            `Không tìm thấy hóa đơn bán ra ID #${dto.salesInvoiceId}`,
+          );
+        }
+      }
+
+      if (dto.purchaseInvoiceId) {
+        const invoice = await tx.purchaseInvoice.findFirst({
+          where: {
+            id: dto.purchaseInvoiceId,
+            ...(companyId ? { companyId } : {}),
+          },
+          select: { id: true },
+        });
+        if (!invoice) {
+          throw new NotFoundException(
+            `Không tìm thấy hóa đơn mua vào ID #${dto.purchaseInvoiceId}`,
+          );
+        }
+      }
+
+      if (dto.expenseId) {
+        const expense = await tx.expense.findFirst({
+          where: { id: dto.expenseId, ...(companyId ? { companyId } : {}) },
+          select: { id: true },
+        });
+        if (!expense) {
+          throw new NotFoundException(
+            `Không tìm thấy khoản chi ID #${dto.expenseId}`,
+          );
+        }
+      }
+
       const reconciliation = await tx.bankReconciliation.create({
         data: {
           transactionId: dto.transactionId,
