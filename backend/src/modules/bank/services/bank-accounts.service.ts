@@ -19,7 +19,7 @@ export class BankAccountsService {
   async create(createDto: CreateBankAccountDto, userId?: number) {
     return this.prisma.$transaction(async (tx) => {
       // KT sự tồn tại của số tài khoản ngân hàng trước khi thêm mới
-      const existing = await tx.bankAccount.findUnique({
+      const existing = await tx.bankAccount.findFirst({
         where: { accountNumber: createDto.accountNumber.trim() },
       });
 
@@ -138,7 +138,7 @@ export class BankAccountsService {
 
       // Kiểm tra trùng lặp nếu có đổi số tài khoản
       if (updateDto.accountNumber) {
-        const existing = await tx.bankAccount.findUnique({
+        const existing = await tx.bankAccount.findFirst({
           where: { accountNumber: updateDto.accountNumber.trim() },
         });
 

@@ -475,7 +475,7 @@ model BankAccount {
   id            Int    @id @default(autoincrement()) @map("account_id")
   companyId     Int?   @map("company_id")
   bankName      String @map("bank_name") @db.VarChar(150)
-  accountNumber String @unique @map("account_number") @db.VarChar(50)
+  accountNumber String @map("account_number") @db.VarChar(50)
   accountHolder String @map("account_holder") @db.VarChar(150)
   currency      String @default("VND") @db.VarChar(10)
   status        String @default("ACTIVE") @db.VarChar(30)

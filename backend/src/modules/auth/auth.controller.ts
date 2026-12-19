@@ -13,7 +13,9 @@ import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateCompanyDto } from './dto/update-company.dto.js';
 import { Public } from '../../common/decorators/public.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { UserRole } from '../../common/constants/status.constant.js';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -40,6 +42,7 @@ export class AuthController {
    * 2. Đăng xuất
    */
   @ApiOperation({ summary: 'Đăng xuất' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logout() {
@@ -54,6 +57,7 @@ export class AuthController {
    * 3. Lấy thông tin tài khoản hiện tại
    */
   @ApiOperation({ summary: 'Lấy thông tin tài khoản hiện tại' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Get('me')
   async getProfile(@CurrentUser() user: { id: number }) {
     const data = await this.authService.getProfile(user.id);
@@ -68,6 +72,7 @@ export class AuthController {
    * 4. Đổi mật khẩu
    */
   @ApiOperation({ summary: 'Đổi mật khẩu' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   async changePassword(
@@ -120,6 +125,7 @@ export class AuthController {
    * 7. Cấu hình hệ thống
    */
   @ApiOperation({ summary: 'Xem cấu hình hệ thống' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Get('system-config')
   async getSystemConfig() {
     const data = await this.authService.getSystemConfig();

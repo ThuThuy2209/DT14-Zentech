@@ -1,12 +1,10 @@
 import {
   ConflictException,
-  ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
 import bcrypt from 'bcrypt';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service.js';
-import { SuperAdminGuard } from '../admin/guards/super-admin.guard.js';
 
 describe('AuthService (MST Login & Super Admin)', () => {
   it('đăng nhập doanh nghiệp bằng Mã số thuế (0319002001) + Mật khẩu trả về đúng Minh Software', async () => {
@@ -95,17 +93,6 @@ describe('AuthService (MST Login & Super Admin)', () => {
     expect(result.accessToken).toBe('super-admin-token');
     expect(result.user.role).toBe('SUPER_ADMIN');
     expect(result.user.companyId).toBeNull();
-  });
-
-  it('SuperAdminGuard chặn tài khoản COMPANY_ADMIN bằng ForbiddenException', () => {
-    const guard = new SuperAdminGuard();
-    const ctx = {
-      switchToHttp: () => ({
-        getRequest: () => ({ user: { id: 1, role: 'COMPANY_ADMIN' } }),
-      }),
-    } as any;
-
-    expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
   });
 
   it('chặn Super Admin đăng nhập nhầm tại cổng doanh nghiệp (/auth/login)', async () => {

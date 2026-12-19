@@ -60,6 +60,8 @@ export class AdminService {
           },
           _count: {
             select: {
+              users: true,
+              customers: true,
               documents: true,
               purchaseInvoices: true,
               salesInvoices: true,
@@ -79,6 +81,47 @@ export class AdminService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * 2. THỐNG KÊ TỔNG QUAN HỆ THỐNG
+   */
+  async getOverview() {
+    const [
+      totalCompanies,
+      activeCompanies,
+      inactiveCompanies,
+      totalUsers,
+      activeUsers,
+      totalPurchaseInvoices,
+      totalSalesInvoices,
+      totalContracts,
+    ] = await Promise.all([
+      this.prisma.company.count(),
+      this.prisma.company.count({ where: { status: RecordStatus.ACTIVE } }),
+      this.prisma.company.count({ where: { status: RecordStatus.INACTIVE } }),
+      this.prisma.user.count({ where: { role: { not: UserRole.SUPER_ADMIN } } }),
+      this.prisma.user.count({
+        where: {
+          role: { not: UserRole.SUPER_ADMIN },
+          status: RecordStatus.ACTIVE,
+        },
+      }),
+      this.prisma.purchaseInvoice.count(),
+      this.prisma.salesInvoice.count(),
+      this.prisma.contract.count(),
+    ]);
+
+    return {
+      totalCompanies,
+      activeCompanies,
+      inactiveCompanies,
+      totalUsers,
+      activeUsers,
+      totalPurchaseInvoices,
+      totalSalesInvoices,
+      totalContracts,
     };
   }
 
@@ -125,7 +168,7 @@ export class AdminService {
   /**
    * 4. THÊM MỚI DOANH NGHIỆP + TÀI KHOẢN ĐĂNG NHẬP
    */
-  async createCompany(dto: CreateCompanyDto) {
+  async createCompany(dto: CreateCompanyDto, adminUserId?: number) {
     const taxCode = dto.taxCode.trim();
     const companyName = dto.companyName.trim();
     const username = (dto.username?.trim() || `dn_${taxCode}`).toLowerCase();
@@ -185,6 +228,17 @@ export class AdminService {
         },
       });
 
+      await tx.activityLog.create({
+        data: {
+          companyId: null,
+          userId: adminUserId ?? null,
+          action: 'ADMIN_CREATE_COMPANY',
+          entityType: 'COMPANY',
+          entityId: company.id,
+          description: `Super Admin tạo doanh nghiệp "${company.companyName}" (MST: ${company.taxCode}) cùng tài khoản "${user.username}".`,
+        },
+      });
+
       return { company, user };
     });
   }
@@ -192,7 +246,11 @@ export class AdminService {
   /**
    * 5. CẬP NHẬT THÔNG TIN DOANH NGHIỆP
    */
-  async updateCompany(id: number, dto: UpdateCompanyAdminDto) {
+  async updateCompany(
+    id: number,
+    dto: UpdateCompanyAdminDto,
+    adminUserId?: number,
+  ) {
     const existing = await this.prisma.company.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy doanh nghiệp với ID #${id}`);
@@ -241,6 +299,27 @@ export class AdminService {
         });
       }
 
+      const changedFields: string[] = [];
+      if (dto.companyName) changedFields.push('companyName');
+      if (dto.taxCode) changedFields.push('taxCode');
+      if (dto.address !== undefined) changedFields.push('address');
+      if (dto.email !== undefined) changedFields.push('email');
+      if (dto.phone !== undefined) changedFields.push('phone');
+      if (dto.representative !== undefined) changedFields.push('representative');
+      if (dto.status) changedFields.push(`status=${dto.status}`);
+      if (passwordHash) changedFields.push('password=RESET');
+
+      await tx.activityLog.create({
+        data: {
+          companyId: null,
+          userId: adminUserId ?? null,
+          action: 'ADMIN_UPDATE_COMPANY',
+          entityType: 'COMPANY',
+          entityId: company.id,
+          description: `Super Admin cập nhật doanh nghiệp "${company.companyName}" (MST: ${company.taxCode})${changedFields.length > 0 ? ` [${changedFields.join(', ')}]` : ''}.`,
+        },
+      });
+
       return company;
     });
   }
@@ -248,13 +327,29 @@ export class AdminService {
   /**
    * 6. KHÓA / MỞ KHÓA TÀI KHOẢN DOANH NGHIỆP
    */
-  async setCompanyLockStatus(id: number, lock: boolean) {
+  async setCompanyLockStatus(
+    id: number,
+    lock: boolean,
+    adminUserId?: number,
+    auditAction?:
+      | 'ADMIN_LOCK_COMPANY'
+      | 'ADMIN_UNLOCK_COMPANY'
+      | 'ADMIN_DELETE_COMPANY',
+  ) {
     const existing = await this.prisma.company.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy doanh nghiệp với ID #${id}`);
     }
 
     const nextStatus = lock ? RecordStatus.INACTIVE : RecordStatus.ACTIVE;
+    const action =
+      auditAction ?? (lock ? 'ADMIN_LOCK_COMPANY' : 'ADMIN_UNLOCK_COMPANY');
+    const actionLabel =
+      action === 'ADMIN_DELETE_COMPANY'
+        ? 'xóa mềm (ngưng hoạt động)'
+        : lock
+          ? 'khóa'
+          : 'mở khóa';
 
     return this.prisma.$transaction(async (tx) => {
       const company = await tx.company.update({
@@ -267,6 +362,17 @@ export class AdminService {
         data: { status: nextStatus },
       });
 
+      await tx.activityLog.create({
+        data: {
+          companyId: null,
+          userId: adminUserId ?? null,
+          action,
+          entityType: 'COMPANY',
+          entityId: company.id,
+          description: `Super Admin ${actionLabel} doanh nghiệp "${existing.companyName}" (MST: ${existing.taxCode}).`,
+        },
+      });
+
       return company;
     });
   }
@@ -274,7 +380,7 @@ export class AdminService {
   /**
    * 7. XÓA MỀM DOANH NGHIỆP (KHÓA HOẠT ĐỘNG ĐỂ BẢO TOÀN CHỨNG TỪ KẾ TOÁN)
    */
-  async deleteCompany(id: number) {
+  async deleteCompany(id: number, adminUserId?: number) {
     const existing = await this.prisma.company.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy doanh nghiệp với ID #${id}`);
@@ -286,10 +392,68 @@ export class AdminService {
       );
     }
 
-    const company = await this.setCompanyLockStatus(id, true);
+    const company = await this.setCompanyLockStatus(
+      id,
+      true,
+      adminUserId,
+      'ADMIN_DELETE_COMPANY',
+    );
     return {
       isSoftDeleted: true,
       company,
+    };
+  }
+
+  /**
+   * 8. ĐẶT LẠI MẬT KHẨU TÀI KHOẢN DOANH NGHIỆP
+   */
+  async resetUserPassword(
+    id: number,
+    newPassword: string,
+    adminUserId?: number,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(
+        `Không tìm thấy tài khoản người dùng với ID #${id}`,
+      );
+    }
+    if (user.role === UserRole.SUPER_ADMIN) {
+      throw new BadRequestException(
+        'Không thể đặt lại mật khẩu của tài khoản Super Admin qua cổng này!',
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const updated = await this.prisma.user.update({
+      where: { id },
+      data: { passwordHash },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        fullName: true,
+        role: true,
+        status: true,
+        companyId: true,
+      },
+    });
+
+    await this.prisma.activityLog.create({
+      data: {
+        companyId: user.companyId ?? null,
+        userId: adminUserId ?? null,
+        action: 'ADMIN_RESET_USER_PASSWORD',
+        entityType: 'USER',
+        entityId: user.id,
+        description: `Super Admin đặt lại mật khẩu tài khoản "${user.username}" (${user.email}).`,
+      },
+    });
+
+    return {
+      userId: updated.id,
+      username: updated.username,
+      message: 'Đặt lại mật khẩu thành công',
     };
   }
 }

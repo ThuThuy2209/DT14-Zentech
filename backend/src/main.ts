@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { RolesGuard } from './common/guards/roles.guard.js';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from './config/configuration.js';
 
@@ -55,9 +56,9 @@ async function bootstrap() {
   // 5. Standard Exception Filter
   app.useGlobalFilters(new AllExceptionsFilter(isProduction));
 
-  // 6.config authentication globally
+  // 6.config authentication & RBAC globally
   const reflector = app.get(Reflector);
-  app.useGlobalGuards(new JwtAuthGuard(reflector));
+  app.useGlobalGuards(new JwtAuthGuard(reflector), new RolesGuard(reflector));
 
   // 7. Swagger Documentation
   const swaggerConfig = new DocumentBuilder()
