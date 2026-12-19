@@ -31,6 +31,7 @@ from app.schemas.agent import (
     ChatResponseData,
     WeeklySummaryRequest,
     WeeklySummaryResponseData,
+    WeeklyKeyMetrics,
 )
 
 _clients: dict[str, "genai.Client"] = {}
@@ -838,14 +839,14 @@ def get_mock_weekly_summary(request: WeeklySummaryRequest) -> WeeklySummaryRespo
     return WeeklySummaryResponseData(
         period=period,
         executive_summary=exec_summary,
-        key_metrics={
-            "total_revenue": revenue,
-            "total_expense": expense,
-            "net_cashflow": net_flow,
-            "profit_margin": margin_str,
-            "overdue_count": overdue_count,
-            "overdue_total_amount": total_overdue_amount,
-        },
+        key_metrics=WeeklyKeyMetrics(
+            total_revenue=revenue,
+            total_expense=expense,
+            net_cashflow=net_flow,
+            profit_margin=margin_str,
+            overdue_count=overdue_count,
+            overdue_total_amount=total_overdue_amount,
+        ),
         risks_and_alerts=risks,
         action_recommendations=actions,
         disclaimer=(
@@ -905,13 +906,22 @@ def generate_weekly_financial_summary(request: WeeklySummaryRequest) -> WeeklySu
     3. risks_and_alerts: Mảng các chuỗi cảnh báo cụ thể (nợ quá hạn > 30 ngày, nguy cơ thâm hụt tiền mặt, hạn thuế).
     4. action_recommendations: Mảng các hành động đề xuất cụ thể (ví dụ: duyệt gửi email nhắc nợ hóa đơn cụ thể, trích quỹ đóng thuế).
     5. disclaimer: Giữ nguyên câu cảnh báo FR-107.
-    6. audit_explanation: Giải thích tóm tắt logic AI phân tích đề xuất (BR-AI-10).
+    6. audit_explanation: Giải thích tóm tắt logic AI phân tích đề xuất (tuân thủ BR-AI-07 và BR-AI-10).
     """
 
     cleaned_text = _call_gemini_structured(prompt, WeeklySummaryResponseData, temperature=0.3)
     if cleaned_text:
         try:
-            return WeeklySummaryResponseData.model_validate_json(cleaned_text)
+            data = WeeklySummaryResponseData.model_validate_json(cleaned_text)
+            if "FR-107" not in data.disclaimer:
+                data.disclaimer = (
+                    f"{data.disclaimer.rstrip('. ')}. (Cảnh báo tham khảo theo FR-107)."
+                )
+            if "BR-AI-07" not in data.audit_explanation:
+                data.audit_explanation = (
+                    f"[BR-AI-07] {data.audit_explanation}"
+                )
+            return data
         except Exception as val_err:
             logger.warning("Lỗi parse JSON weekly summary từ Gemini: %s", val_err)
 
