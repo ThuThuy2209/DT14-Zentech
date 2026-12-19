@@ -55,11 +55,14 @@ Anh Minh là lập trình viên tự do, mới thành lập Công ty TNHH Một 
 
 ## 8. Cấu trúc thư mục
 
+```text
 DT14-Zentech/
-├── backend/  
-├── frontend/  
-├── ai_service/  
+├── backend/
+├── frontend/
+├── mobile/
+├── ai_service/
 └── Documents/
+```
 
 ## 9. Kết quả mong đợi
 
