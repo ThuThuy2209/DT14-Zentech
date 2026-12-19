@@ -87,7 +87,10 @@ export class EmailsService {
    ** lấy thông số host, port, provider, email, password,..
    ** (ưu tiên từ input mới -> DB cũ -> cấu hình .env)
    */
-  private async resolveConnectInput(dto: ConnectEmailAccountDto) {
+  private async resolveConnectInput(
+    dto: ConnectEmailAccountDto,
+    companyId?: number,
+  ) {
     // lấy địa chỉ email từ env
     const envEmail = (
       this.configService.get<string>('IMAP_USER')?.trim() ||
@@ -113,7 +116,10 @@ export class EmailsService {
     // kt tk email tồn tại
     // tìm tài khoản email đã lưu = email người dùng nhập vào
     const existing = await this.prisma.emailAccount.findFirst({
-      where: { emailAddress: { equals: emailAddress, mode: 'insensitive' } },
+      where: {
+        emailAddress: { equals: emailAddress, mode: 'insensitive' },
+        ...(companyId ? { companyId } : {}),
+      },
     });
 
     // giải mã gmail tồn tại bằng mk mã hóa -> nhận lại mk đã giải mã
@@ -169,10 +175,14 @@ export class EmailsService {
   /**
    * Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp qua IMAP
    */
-  async connectAccount(dto: ConnectEmailAccountDto = {}, userId?: number) {
+  async connectAccount(
+    dto: ConnectEmailAccountDto = {},
+    userId?: number,
+    companyId?: number,
+  ) {
     // 1. Chuẩn bị thông số (input -> DB cũ -> .env)
     const { existing, emailAddress, provider, host, port, secure, password } =
-      await this.resolveConnectInput(dto);
+      await this.resolveConnectInput(dto, companyId);
 
     // thông tin đăng nhập đã được mã hóa
     const encryptedCreds = this.emailCrypto.encryptCredentials({
@@ -224,6 +234,7 @@ export class EmailsService {
           })
         : await tx.emailAccount.create({
             data: {
+              companyId: companyId ?? null,
               emailAddress,
               provider,
               connectionStatus,
@@ -233,6 +244,7 @@ export class EmailsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: connected ? 'CONNECT_EMAIL_ACCOUNT' : 'CONNECT_EMAIL_FAILED',
           entityType: 'EMAIL_ACCOUNT',
@@ -257,8 +269,9 @@ export class EmailsService {
   /**
    * Danh sách tài khoản email đã cấu hình (che hoàn toàn thông tin mật khẩu)
    */
-  async findAllAccounts() {
+  async findAllAccounts(companyId?: number) {
     const accounts = await this.prisma.emailAccount.findMany({
+      where: companyId ? { companyId } : {},
       orderBy: { id: 'desc' },
       include: {
         _count: {
@@ -273,10 +286,14 @@ export class EmailsService {
   /**
    * Kiểm tra lại trạng thái kết nối IMAP của một tài khoản
    */
-  async testConnection(accountId: number, userId?: number) {
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-    });
+  async testConnection(accountId: number, userId?: number, companyId?: number) {
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+        });
 
     if (!account) {
       throw new NotFoundException(
@@ -302,6 +319,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'TEST_EMAIL_CONNECTION',
             entityType: 'EMAIL_ACCOUNT',
@@ -332,6 +350,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'TEST_EMAIL_CONNECTION_FAILED',
             entityType: 'EMAIL_ACCOUNT',
@@ -350,11 +369,15 @@ export class EmailsService {
   /**
    * Ngắt kết nối hộp thư và xóa thông tin xác thực đã lưu
    */
-  async disconnectAccount(accountId: number, userId?: number) {
+  async disconnectAccount(accountId: number, userId?: number, companyId?: number) {
     // tìm tài khoản email
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-    });
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+        });
 
     if (!account) {
       throw new NotFoundException(
@@ -373,6 +396,7 @@ export class EmailsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'DISCONNECT_EMAIL_ACCOUNT',
           entityType: 'EMAIL_ACCOUNT',
@@ -390,15 +414,22 @@ export class EmailsService {
   /**
    * Xóa tài khoản email (chỉ cho phép khi chưa có email đã đồng bộ)
    */
-  async removeAccount(accountId: number, userId?: number) {
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-      include: {
-        _count: {
-          select: { messages: true },
-        },
+  async removeAccount(accountId: number, userId?: number, companyId?: number) {
+    const includeRelations = {
+      _count: {
+        select: { messages: true },
       },
-    });
+    };
+
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+          include: includeRelations,
+        });
 
     if (!account) {
       throw new NotFoundException(
@@ -416,6 +447,7 @@ export class EmailsService {
       await tx.emailAccount.delete({ where: { id: accountId } });
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'DELETE_EMAIL_ACCOUNT',
           entityType: 'EMAIL_ACCOUNT',
@@ -431,11 +463,20 @@ export class EmailsService {
   /**
    * Đồng bộ email mới và tệp đính kèm từ hộp thư IMAP
    */
-  async syncAccount(accountId: number, dto: SyncEmailDto, userId?: number) {
+  async syncAccount(
+    accountId: number,
+    dto: SyncEmailDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // tài khoản email
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-    });
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+        });
 
     if (!account) {
       throw new NotFoundException(
@@ -477,6 +518,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'SYNC_EMAIL_FAILED',
             entityType: 'EMAIL_ACCOUNT',
@@ -511,6 +553,7 @@ export class EmailsService {
         where: {
           status: RecordStatus.ACTIVE,
           email: { not: null },
+          ...(companyId ? { companyId } : {}),
         },
         select: { email: true },
       }),
@@ -618,6 +661,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'SYNC_EMAILS',
             entityType: 'EMAIL_ACCOUNT',
@@ -649,12 +693,15 @@ export class EmailsService {
   /**
    * Tra cứu danh sách email đã đồng bộ (FR-15, FR-16, FR-19)
    */
-  async findAllMessages(query: FilterEmailMessageDto) {
+  async findAllMessages(query: FilterEmailMessageDto, companyId?: number) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
     const where: Prisma.EmailMessageWhereInput = {};
+    if (companyId) {
+      where.emailAccount = { companyId };
+    }
 
     if (query.emailAccountId) {
       where.emailAccountId = query.emailAccountId;
@@ -723,36 +770,43 @@ export class EmailsService {
   /**
    * Xem chi tiết nội dung email và tệp đính kèm (FR-16)
    */
-  async findOneMessage(id: number) {
-    const message = await this.prisma.emailMessage.findUnique({
-      where: { id },
-      include: {
-        emailAccount: { select: SAFE_ACCOUNT_SELECT },
-        attachments: {
-          orderBy: { id: 'asc' },
-        },
-        documents: {
-          select: {
-            id: true,
-            documentName: true,
-            documentType: true,
-            filePath: true,
-            uploadedAt: true,
-          },
-        },
-        purchaseInvoices: {
-          select: {
-            id: true,
-            invoiceNumber: true,
-            supplierName: true,
-            totalAmount: true,
-            duplicateStatus: true,
-            buyerTaxStatus: true,
-            paymentStatus: true,
-          },
+  async findOneMessage(id: number, companyId?: number) {
+    const includeRelations = {
+      emailAccount: { select: SAFE_ACCOUNT_SELECT },
+      attachments: {
+        orderBy: { id: 'asc' as const },
+      },
+      documents: {
+        select: {
+          id: true,
+          documentName: true,
+          documentType: true,
+          filePath: true,
+          uploadedAt: true,
         },
       },
-    });
+      purchaseInvoices: {
+        select: {
+          id: true,
+          invoiceNumber: true,
+          supplierName: true,
+          totalAmount: true,
+          duplicateStatus: true,
+          buyerTaxStatus: true,
+          paymentStatus: true,
+        },
+      },
+    };
+
+    const message = companyId
+      ? await this.prisma.emailMessage.findFirst({
+          where: { id, emailAccount: { companyId } },
+          include: includeRelations,
+        })
+      : await this.prisma.emailMessage.findUnique({
+          where: { id },
+          include: includeRelations,
+        });
 
     if (!message) {
       throw new NotFoundException(`Không tìm thấy email ID #${id}`);
@@ -768,10 +822,15 @@ export class EmailsService {
     id: number,
     dto: UpdateEmailCategoryDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const existing = await this.prisma.emailMessage.findUnique({
-      where: { id },
-    });
+    const existing = companyId
+      ? await this.prisma.emailMessage.findFirst({
+          where: { id, emailAccount: { companyId } },
+        })
+      : await this.prisma.emailMessage.findUnique({
+          where: { id },
+        });
 
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy email ID #${id}`);
@@ -788,6 +847,7 @@ export class EmailsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'CLASSIFY_EMAIL',
           entityType: 'EMAIL_MESSAGE',
@@ -803,10 +863,17 @@ export class EmailsService {
   /**
    * Lấy đường dẫn an toàn để tải về tệp đính kèm email
    */
-  async getAttachmentForDownload(attachmentId: number) {
-    const attachment = await this.prisma.emailAttachment.findUnique({
-      where: { id: attachmentId },
-    });
+  async getAttachmentForDownload(attachmentId: number, companyId?: number) {
+    const attachment = companyId
+      ? await this.prisma.emailAttachment.findFirst({
+          where: {
+            id: attachmentId,
+            emailMessage: { emailAccount: { companyId } },
+          },
+        })
+      : await this.prisma.emailAttachment.findUnique({
+          where: { id: attachmentId },
+        });
 
     if (!attachment) {
       throw new NotFoundException(
@@ -830,13 +897,27 @@ export class EmailsService {
   /**
    * Lưu tệp đính kèm email vào kho Tài liệu (documents) gắn liên kết emailMessageId (FR-17, FR-18)
    */
-  async saveAttachmentAsDocument(attachmentId: number, userId?: number) {
-    const attachment = await this.prisma.emailAttachment.findUnique({
-      where: { id: attachmentId },
-      include: {
-        emailMessage: true,
-      },
-    });
+  async saveAttachmentAsDocument(
+    attachmentId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const attachment = companyId
+      ? await this.prisma.emailAttachment.findFirst({
+          where: {
+            id: attachmentId,
+            emailMessage: { emailAccount: { companyId } },
+          },
+          include: {
+            emailMessage: true,
+          },
+        })
+      : await this.prisma.emailAttachment.findUnique({
+          where: { id: attachmentId },
+          include: {
+            emailMessage: true,
+          },
+        });
 
     if (!attachment) {
       throw new NotFoundException(
@@ -855,6 +936,7 @@ export class EmailsService {
       where: {
         emailMessageId: attachment.emailId,
         filePath: attachment.filePath,
+        ...(companyId ? { companyId } : {}),
       },
     });
 
@@ -876,6 +958,7 @@ export class EmailsService {
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.document.create({
         data: {
+          companyId: companyId ?? null,
           documentName: attachment.fileName,
           filePath: attachment.filePath,
           fileType: attachment.fileType,
@@ -889,6 +972,7 @@ export class EmailsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'ARCHIVE_EMAIL_ATTACHMENT',
           entityType: 'DOCUMENT',
@@ -908,13 +992,27 @@ export class EmailsService {
    * Đẩy tệp đính kèm hóa đơn từ email sang quy trình OCR hóa đơn đầu vào
    * Tái sử dụng trọn vẹn PurchaseInvoicesService.uploadInvoice và gắn emailMessageId liên kết.
    */
-  async importAttachmentAsInvoice(attachmentId: number, userId?: number) {
-    const attachment = await this.prisma.emailAttachment.findUnique({
-      where: { id: attachmentId },
-      include: {
-        emailMessage: true,
-      },
-    });
+  async importAttachmentAsInvoice(
+    attachmentId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const attachment = companyId
+      ? await this.prisma.emailAttachment.findFirst({
+          where: {
+            id: attachmentId,
+            emailMessage: { emailAccount: { companyId } },
+          },
+          include: {
+            emailMessage: true,
+          },
+        })
+      : await this.prisma.emailAttachment.findUnique({
+          where: { id: attachmentId },
+          include: {
+            emailMessage: true,
+          },
+        });
 
     if (!attachment) {
       throw new NotFoundException(
@@ -942,6 +1040,7 @@ export class EmailsService {
       const uploadResult = await this.purchaseInvoicesService.uploadInvoice(
         stagedFile,
         userId,
+        companyId,
       );
 
       // cập nhật hóa đơn, tài liệu đính kèm
@@ -963,6 +1062,7 @@ export class EmailsService {
         }),
         this.prisma.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'IMPORT_INVOICE_FROM_EMAIL',
             entityType: 'PURCHASE_INVOICE',
@@ -993,6 +1093,7 @@ export class EmailsService {
 
       await this.prisma.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'IMPORT_INVOICE_FROM_EMAIL_FAILED',
           entityType: 'EMAIL_MESSAGE',
