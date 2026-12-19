@@ -417,9 +417,13 @@ export class TaxDeclarationsService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      // Cập nhật trạng thái phê duyệt bản nháp tờ khai
-      const approvedRecord = await tx.approvalRequest.update({
-        where: { id },
+      // Khóa điều kiện status = PENDING ngay trong transaction để tránh duyệt trùng/đua request
+      const claim = await tx.approvalRequest.updateMany({
+        where: {
+          id,
+          status: ApprovalStatus.PENDING,
+          ...(companyId ? { companyId } : {}),
+        },
         data: {
           status: dto.status,
           reviewedBy: userId || null,
@@ -430,11 +434,23 @@ export class TaxDeclarationsService {
               : null,
         },
       });
+      if (claim.count === 0) {
+        throw new BadRequestException(
+          'Bản nháp tờ khai này đã được xử lý trước đó, vui lòng tải lại!',
+        );
+      }
 
-      // Nếu phê duyệt thành công: Cập nhật kỳ nghĩa vụ pháp lý tương ứng sang COMPLETED (nếu có)
+      const approvedRecord = await tx.approvalRequest.findUnique({
+        where: { id },
+      });
+
+      // Nếu phê duyệt thành công: Cập nhật kỳ nghĩa vụ pháp lý tương ứng thuộc đúng doanh nghiệp
       if (dto.status === ApprovalStatus.APPROVED && draft.referenceId) {
         await tx.legalObligationPeriod.updateMany({
-          where: { id: draft.referenceId },
+          where: {
+            id: draft.referenceId,
+            ...(companyId ? { obligation: { companyId } } : {}),
+          },
           data: {
             status: LegalPeriodStatus.COMPLETED,
             completedDate: getTodayVnDate(),

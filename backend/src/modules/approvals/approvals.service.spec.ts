@@ -213,7 +213,7 @@ describe('ApprovalsService', () => {
 
       expect(result?.status).toBe(ApprovalStatus.APPROVED);
       expect(txMock.legalObligationPeriod.updateMany).toHaveBeenCalledWith({
-        where: { id: 7 },
+        where: { id: 7, obligation: { companyId: 1 } },
         data: expect.objectContaining({
           status: LegalPeriodStatus.COMPLETED,
         }),
@@ -445,9 +445,39 @@ describe('ApprovalsService', () => {
       expect(prismaMock.emailLog.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            OR: [
-              { companyId: 2 },
-              { companyId: null, approvalRequest: { companyId: 2 } },
+            AND: [
+              {
+                OR: [
+                  { companyId: 2 },
+                  { companyId: null, approvalRequest: { companyId: 2 } },
+                ],
+              },
+            ],
+            sendStatus: EmailSendStatus.SENT,
+          },
+        }),
+      );
+
+      await service.findEmailLogs(
+        { sendStatus: EmailSendStatus.SENT, search: 'partner' },
+        2,
+      );
+      expect(prismaMock.emailLog.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            AND: [
+              {
+                OR: [
+                  { companyId: 2 },
+                  { companyId: null, approvalRequest: { companyId: 2 } },
+                ],
+              },
+              {
+                OR: [
+                  { recipient: { contains: 'partner', mode: 'insensitive' } },
+                  { subject: { contains: 'partner', mode: 'insensitive' } },
+                ],
+              },
             ],
             sendStatus: EmailSendStatus.SENT,
           },

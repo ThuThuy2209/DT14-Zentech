@@ -51,11 +51,23 @@ export class NotificationsService {
     currentUserId?: number,
     companyId?: number,
   ) {
-    // nếu dto.userId không được cung cấp, fallback sang user đang đăng nhập
-    const targetUserId = await this.resolveUserId(
-      dto.userId ?? currentUserId,
-      companyId,
-    );
+    let targetUserId: number;
+    if (dto.userId !== undefined) {
+      if (companyId && dto.userId !== currentUserId) {
+        const targetUser = await this.prisma.user.findFirst({
+          where: { id: dto.userId, companyId },
+          select: { id: true },
+        });
+        if (!targetUser) {
+          throw new NotFoundException(
+            `Không tìm thấy tài khoản người dùng ID #${dto.userId} trong doanh nghiệp`,
+          );
+        }
+      }
+      targetUserId = dto.userId;
+    } else {
+      targetUserId = await this.resolveUserId(currentUserId, companyId);
+    }
     return this.prisma.notification.create({
       data: {
         companyId: companyId ?? null,
