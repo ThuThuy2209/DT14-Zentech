@@ -235,7 +235,8 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
                   <input
                     type="text"
                     readOnly
-                    value={taxCode || '0319002001'}
+                    value={taxCode}
+                    placeholder="Chưa có MST"
                     className="st-input st-input--pl12 st-input--readonly"
                   />
                 </div>
@@ -615,15 +616,17 @@ export const SettingsContent: React.FC<SettingsContentProps> = ({
               </div>
               <div className="st-ai-sub">Địa chỉ nhận hóa đơn điện tử từ đối tác:</div>
               <div className="st-inbox-box">
-                <span className="st-inbox-addr">{email || 'ketoan@minhsoftware.vn'}</span>
-                <button
-                  type="button"
-                  onClick={() => onCopyToClipboard(email || 'ketoan@minhsoftware.vn')}
-                  className="st-copy-btn"
-                  title="Sao chép email"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
+                <span className="st-inbox-addr">{email || 'Chưa cấu hình email doanh nghiệp'}</span>
+                {email && (
+                  <button
+                    type="button"
+                    onClick={() => onCopyToClipboard(email)}
+                    className="st-copy-btn"
+                    title="Sao chép email"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
               <p className="st-ai-note">
                 Chuyển tiếp hóa đơn PDF hoặc XML vào email này để hệ thống tự động trích xuất và đưa

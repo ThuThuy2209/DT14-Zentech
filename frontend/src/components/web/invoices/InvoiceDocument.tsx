@@ -3,7 +3,8 @@ import React from 'react';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import { getInvoiceItemInfo } from '../../../pages/invoices/invoices.data';
 import { formatVnDate } from '../../../utils/dateVn';
-import { formatNumber, formatVND } from '../../../utils/format';
+import { formatNumber, formatVND, getNameInitials } from '../../../utils/format';
+import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import './InvoiceDocument.css';
 
 interface InvoiceDocumentProps {
@@ -14,16 +15,22 @@ export const InvoiceDocument: React.FC<InvoiceDocumentProps> = ({ inv }) => {
   const isDuplicate = inv.duplicateStatus === 'DUPLICATE';
   const isTaxMismatched = inv.buyerTaxStatus === 'MISMATCHED';
   const itemInfo = getInvoiceItemInfo(inv);
+  const tenant = getActiveTenantInfo();
+  const logoInitials = getNameInitials(tenant.shortCompanyLabel, 'DN');
+  const serialYear = inv.invoiceDate
+    ? String(new Date(inv.invoiceDate).getFullYear()).slice(-2)
+    : String(new Date().getFullYear()).slice(-2);
+  const serialCode = `1C${serialYear}TMM`;
 
   return (
     <div className="inv-doc-paper">
       {/* Header hóa đơn */}
       <div className="inv-doc-header">
         <div className="inv-doc-brand">
-          <div className="inv-doc-logo">MS</div>
+          <div className="inv-doc-logo">{logoInitials}</div>
           <div>
-            <p className="inv-doc-brand-text">CÔNG TY TNHH MTV</p>
-            <p className="inv-doc-brand-text">MINH SOFTWARE</p>
+            <p className="inv-doc-brand-text">{tenant.shortCompanyLabel.toUpperCase()}</p>
+            <p className="inv-doc-brand-text text-[11px] opacity-80">CHỨNG TỪ ĐẦU VÀO</p>
           </div>
         </div>
         <div className="inv-doc-serial">
@@ -31,7 +38,7 @@ export const InvoiceDocument: React.FC<InvoiceDocumentProps> = ({ inv }) => {
             Mẫu số: <span className="inv-doc-serial-val">01GTKT</span>
           </p>
           <p>
-            Ký hiệu: <span className="inv-doc-serial-val">1C26TMS</span>
+            Ký hiệu: <span className="inv-doc-serial-val">{serialCode}</span>
           </p>
           <p>
             Số: <span className="inv-doc-serial-num">{inv.invoiceNumber}</span>
@@ -85,7 +92,7 @@ export const InvoiceDocument: React.FC<InvoiceDocumentProps> = ({ inv }) => {
                 isDuplicate ? 'inv-doc-info-val--danger' : ''
               }`}
             >
-              CÔNG TY TNHH MTV MINH SOFTWARE
+              {tenant.companyName.toUpperCase()}
             </td>
           </tr>
           <tr>
@@ -95,15 +102,17 @@ export const InvoiceDocument: React.FC<InvoiceDocumentProps> = ({ inv }) => {
                 isTaxMismatched ? 'inv-doc-info-val--danger' : 'inv-doc-info-val--semi'
               }`}
             >
-              {inv.buyerTaxCode || '0319002001'}
+              {inv.buyerTaxCode || tenant.taxCode || 'Chưa cập nhật'}
               {isTaxMismatched && (
-                <span className="inv-doc-warn-note">⚠ Không khớp 0319002001</span>
+                <span className="inv-doc-warn-note">
+                  ⚠ Không khớp {tenant.taxCode || 'MST doanh nghiệp'}
+                </span>
               )}
             </td>
           </tr>
           <tr>
             <td className="inv-doc-info-label">Địa chỉ:</td>
-            <td className="inv-doc-info-val">Số 2 Võ Oanh, P. Thạnh Mỹ Tây, TP.HCM</td>
+            <td className="inv-doc-info-val">{tenant.address || 'Theo địa chỉ đăng ký doanh nghiệp'}</td>
           </tr>
         </tbody>
       </table>

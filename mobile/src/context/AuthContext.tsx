@@ -72,7 +72,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           getStoredUser<AuthUser>(),
           getStoredCompany<CompanyData>(),
         ]);
-        if (cachedUser) setUser(cachedUser);
+        if (cachedUser) {
+          if (cachedUser.role === 'SUPER_ADMIN') {
+            await clearAuthStorage();
+            setUser(null);
+            setCompany(null);
+            return;
+          }
+          setUser(cachedUser);
+        }
         if (cachedCompany) setCompany(cachedCompany);
 
         await syncProfileAndCompany();
@@ -90,6 +98,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (payload: LoginPayload): Promise<{ success: boolean; message?: string }> => {
       const res = await loginApi(payload);
       if (res.success && res.data?.user) {
+        if (res.data.user.role === 'SUPER_ADMIN') {
+          await clearAuthStorage();
+          setUser(null);
+          setCompany(null);
+          return {
+            success: false,
+            message:
+              'Tài khoản Quản trị hệ thống (SUPER_ADMIN) chỉ đăng nhập tại cổng /admin trên Web. Vui lòng sử dụng tài khoản doanh nghiệp trên Mobile.',
+          };
+        }
         setUser(res.data.user);
         if (res.data.company) {
           setCompany(res.data.company);

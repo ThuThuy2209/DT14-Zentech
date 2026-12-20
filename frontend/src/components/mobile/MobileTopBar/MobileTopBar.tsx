@@ -1,5 +1,5 @@
 // src/components/mobile/MobileTopBar/MobileTopBar.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -13,6 +13,7 @@ import {
 import { BrandLogo, LoadingState, UserAvatar } from '../../common';
 import type { NotificationItemData } from '../../../services/notificationService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
+import { getActiveTenantInfo, TENANT_UPDATED_EVENT } from '../../../utils/tenantContext';
 import './MobileTopBar.css';
 
 interface MobileTopBarProps {
@@ -44,12 +45,23 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   onDeleteNotification,
 }) => {
   const [showNotificationModal, setShowNotificationModal] = useState<boolean>(false);
+  const [tenant, setTenant] = useState(() => getActiveTenantInfo());
   const todayText = formatVnDate(new Date());
+
+  useEffect(() => {
+    const syncTenant = () => setTenant(getActiveTenantInfo());
+    window.addEventListener(TENANT_UPDATED_EVENT, syncTenant);
+    window.addEventListener('storage', syncTenant);
+    return () => {
+      window.removeEventListener(TENANT_UPDATED_EVENT, syncTenant);
+      window.removeEventListener('storage', syncTenant);
+    };
+  }, []);
 
   return (
     <header className="mtb-header">
       <div className="mtb-top-row">
-        <BrandLogo size="sm" subtitle="Minh Software (OPC)" badge="OPC" />
+        <BrandLogo size="sm" subtitle={tenant.shortCompanyLabel} badge="OPC" />
 
         <div className="mtb-actions">
           {onReloadPage && (
@@ -77,9 +89,13 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             type="button"
             onClick={onOpenProfile}
             className="mtb-avatar-btn"
-            title="Hồ sơ cá nhân Nguyễn Văn Minh"
+            title={`Hồ sơ cá nhân ${tenant.representative}`}
           >
-            <UserAvatar size="sm" title="Nguyễn Văn Minh" />
+            <UserAvatar
+              size="sm"
+              initials={tenant.initials}
+              title={tenant.representative}
+            />
           </button>
         </div>
       </div>

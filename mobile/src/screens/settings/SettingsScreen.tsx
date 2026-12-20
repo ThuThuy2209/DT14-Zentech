@@ -20,7 +20,7 @@ import type { MainStackParamList } from '../../navigation/RootNavigator';
 import { getSystemConfig, type SystemConfigData } from '../../services/authService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
-import { getJsonStorage, setJsonStorage, STORAGE_KEYS } from '../../utils/storage';
+import { getJsonStorage, getScopedStorageKey, setJsonStorage, STORAGE_KEYS } from '../../utils/storage';
 
 type SettingsTab = 'rules' | 'sandbox';
 type StackNav = NativeStackNavigationProp<MainStackParamList>;
@@ -64,7 +64,8 @@ const MODULE_LABELS: Record<string, string> = {
 
 export const SettingsScreen: React.FC = () => {
   const navigation = useNavigation<StackNav>();
-  const { company } = useAuth();
+  const { user, company } = useAuth();
+  const rulesStorageKey = getScopedStorageKey(STORAGE_KEYS.SETTINGS_RULES, company?.id, user?.id);
 
   const [tab, setTab] = useState<SettingsTab>('rules');
   const [rules, setRules] = useState<SettingsRulesConfig>(DEFAULT_RULES);
@@ -95,16 +96,16 @@ export const SettingsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void getJsonStorage<SettingsRulesConfig>(STORAGE_KEYS.SETTINGS_RULES, DEFAULT_RULES).then(
-      (saved) => setRules(saved)
+    void getJsonStorage<SettingsRulesConfig>(rulesStorageKey, DEFAULT_RULES).then((saved) =>
+      setRules(saved)
     );
     void loadSystemConfig(false);
-  }, [loadSystemConfig]);
+  }, [loadSystemConfig, rulesStorageKey]);
 
   const handleSaveRules = async () => {
     setIsSavingRules(true);
     try {
-      await setJsonStorage(STORAGE_KEYS.SETTINGS_RULES, rules);
+      await setJsonStorage(rulesStorageKey, rules);
       Alert.alert('Thành công', 'Đã lưu quy tắc kiểm soát & tự động hóa!');
     } finally {
       setIsSavingRules(false);
@@ -112,7 +113,7 @@ export const SettingsScreen: React.FC = () => {
   };
 
   const modulesList = systemConfig?.modules ? Object.entries(systemConfig.modules) : [];
-  const docInboxEmail = company?.email || 'ketoan@minhsoftware.example';
+  const docInboxEmail = company?.email || user?.email || 'Chưa cấu hình email doanh nghiệp';
 
   return (
     <View style={styles.root}>
@@ -168,7 +169,7 @@ export const SettingsScreen: React.FC = () => {
                     />
                   </View>
                   <Text style={styles.descText}>
-                    Bắt buộc chủ doanh nghiệp ({company?.representative || 'Nguyễn Văn Minh'}) duyệt
+                    Bắt buộc chủ doanh nghiệp ({company?.representative || user?.fullName || 'Chủ doanh nghiệp'}) duyệt
                     thủ công trước khi gửi email nhắc nợ hoặc chốt tờ khai thuế.
                   </Text>
                 </View>

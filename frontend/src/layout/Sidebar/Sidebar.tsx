@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo, UserAvatar } from '../../components/common';
 import { logout } from '../../services/authService';
+import { getActiveTenantInfo, TENANT_UPDATED_EVENT } from '../../utils/tenantContext';
 import { confirmAction, notifySuccess } from '../../utils/notify';
 import './Sidebar.css';
 
@@ -124,7 +125,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const [showLogoutMenu, setShowLogoutMenu] = useState<boolean>(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [tenant, setTenant] = useState(() => getActiveTenantInfo());
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const syncTenant = () => setTenant(getActiveTenantInfo());
+    window.addEventListener(TENANT_UPDATED_EVENT, syncTenant);
+    window.addEventListener('storage', syncTenant);
+    return () => {
+      window.removeEventListener(TENANT_UPDATED_EVENT, syncTenant);
+      window.removeEventListener('storage', syncTenant);
+    };
+  }, []);
 
   useEffect(() => {
     if (!showLogoutMenu) return;
@@ -181,7 +193,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="flex flex-col flex-1 min-h-0">
         {/* Logo thương hiệu & nút thu gọn nhóm */}
         <div className="sidebar-header flex items-center justify-between gap-1.5 border-b border-white/10">
-          <BrandLogo size="md" theme="dark" subtitle="Minh Software (OPC)" />
+          <BrandLogo size="md" theme="dark" subtitle={tenant.shortCompanyLabel} />
 
           <button
             type="button"
@@ -265,8 +277,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {showLogoutMenu && (
           <div className="absolute bottom-full left-3 right-3 mb-2 bg-[#104929] rounded-lg shadow-xl border border-white/15 p-2 z-50">
             <div className="p-2 border-b border-white/10 mb-1">
-              <p className="text-xs font-bold text-white">Nguyễn Văn Minh</p>
-              <p className="text-[11px] text-emerald-100/70 truncate">Giám đốc • Minh Software (OPC)</p>
+              <p className="text-xs font-bold text-white">{tenant.representative}</p>
+              <p className="text-[11px] text-emerald-100/70 truncate">
+                Giám đốc • {tenant.shortCompanyLabel}
+              </p>
             </div>
 
             <button
@@ -310,15 +324,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div
             onClick={onOpenProfile}
             className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
-            title="Xem hồ sơ cá nhân Nguyễn Văn Minh"
+            title={`Xem hồ sơ cá nhân ${tenant.representative}`}
           >
-            <UserAvatar size="md" showOnlineDot title="Nguyễn Văn Minh" />
+            <UserAvatar
+              size="md"
+              showOnlineDot
+              initials={tenant.initials}
+              title={tenant.representative}
+            />
             <div className="text-left truncate">
               <p className="text-xs font-bold text-white group-hover:text-green-200 transition-colors truncate">
-                Nguyễn Văn Minh
+                {tenant.representative}
               </p>
               <p className="text-[11px] text-emerald-100/70 truncate max-w-[110px]">
-                Minh Software (OPC)
+                {tenant.shortCompanyLabel}
               </p>
             </div>
           </div>

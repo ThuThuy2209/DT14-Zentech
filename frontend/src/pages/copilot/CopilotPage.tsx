@@ -16,6 +16,7 @@ import {
   saveStoredChatSessions,
 } from '../../utils/chatSessionUtils';
 import { getCompany } from '../../services/authService';
+import { getActiveTenantInfo } from '../../utils/tenantContext';
 import { getContracts } from '../../services/contractService';
 import { getBankAccounts, getExpenseStatistics } from '../../services/financeService';
 import { getPurchaseInvoices } from '../../services/invoiceService';
@@ -44,7 +45,7 @@ const CURRENT_PERIOD_LABEL = `Quý ${CURRENT_QUARTER}/${CURRENT_YEAR}`;
 
 const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   companyName: 'Doanh nghiệp OPC',
-  representativeName: 'Nguyễn Văn Minh',
+  representativeName: 'Chủ doanh nghiệp',
   totalBankBalance: 0,
   totalRevenue: 0,
   totalExpenses: 0,
@@ -155,7 +156,12 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       }),
     ])
       .then(([compRes, bankRes, expRes, recSumRes, recListRes, invRes, ctrRes, taxRes]) => {
-        const next: CopilotLiveSnapshot = { ...EMPTY_SNAPSHOT };
+        const activeTenant = getActiveTenantInfo();
+        const next: CopilotLiveSnapshot = {
+          ...EMPTY_SNAPSHOT,
+          companyName: activeTenant.companyName,
+          representativeName: activeTenant.representative,
+        };
 
         if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
           next.companyName = compRes.value.data.companyName || next.companyName;

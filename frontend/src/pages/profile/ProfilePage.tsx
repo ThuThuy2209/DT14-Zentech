@@ -4,6 +4,7 @@ import { logout, getCompany, updateCompany, changePassword, getProfile } from '.
 import { ProfileContent } from '../../components/web/profile/ProfileContent';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import { setStoredCompany } from '../../utils/authStorage';
+import { notifyTenantUpdated } from '../../utils/tenantContext';
 
 interface ProfilePageProps {
   onNavigate?: (tab: string) => void;
@@ -17,12 +18,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [fullName, setFullName] = useState('Nguyễn Văn Minh');
-  const [companyName, setCompanyName] = useState('Công ty TNHH Một thành viên Minh Software');
-  const [taxCode, setTaxCode] = useState('0319002001');
-  const [phone, setPhone] = useState('028 3512 2001');
-  const [email, setEmail] = useState('ketoan@minhsoftware.example');
-  const [address, setAddress] = useState('Số 2 Võ Oanh, Phường Thạnh Mỹ Tây, Thành phố Hồ Chí Minh');
+  const [fullName, setFullName] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [taxCode, setTaxCode] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -46,6 +47,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
           if (comp.phone) setPhone(comp.phone);
           if (comp.representative) setFullName(comp.representative);
           setStoredCompany(comp);
+          notifyTenantUpdated();
         }
       } catch (err) {
         console.error('Lỗi khi tải dữ liệu hồ sơ:', err);
@@ -61,7 +63,10 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
     try {
       const res = await updateCompany({ companyName, taxCode, address, email, phone, representative: fullName });
       if (res.success) {
-        if (res.data) setStoredCompany(res.data);
+        if (res.data) {
+          setStoredCompany(res.data);
+          notifyTenantUpdated();
+        }
         setShowEditModal(false);
         void notifySuccess('Cập nhật thông tin doanh nghiệp thành công!');
       } else {

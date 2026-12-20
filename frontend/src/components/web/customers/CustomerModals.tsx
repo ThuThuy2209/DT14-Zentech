@@ -21,6 +21,7 @@ import type {
 } from '../../../pages/customers/customers.types';
 import { AcceptanceResult, type AcceptanceResultType } from '../../../constants/status.constant';
 import { formatVND } from '../../../utils/format';
+import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import './CustomerModals.css';
 
 interface CustomerFormModalProps {
@@ -387,7 +388,7 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
                   <div>
                     <p className="cm-cert-title">Chứng thư số VNPT SmartCA (Sandbox Cá nhân/OPC)</p>
                     <p className="cm-cert-sub">
-                      Chủ thể: NGUYEN VAN MINH (Minh Software OPC) • Hạn dùng: 2028
+                      Chủ thể: {getActiveTenantInfo().representative.toUpperCase()} ({getActiveTenantInfo().shortCompanyLabel}) • Hạn dùng: 2028
                     </p>
                   </div>
                 </div>

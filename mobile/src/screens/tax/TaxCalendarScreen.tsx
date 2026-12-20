@@ -43,7 +43,7 @@ import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate, getCurrentQuarter } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
-import { getJsonStorage, setJsonStorage, STORAGE_KEYS } from '../../utils/storage';
+import { getJsonStorage, getScopedStorageKey, setJsonStorage, STORAGE_KEYS } from '../../utils/storage';
 import {
   BhxhConfigModal,
   BhxhPaymentModal,
@@ -76,7 +76,9 @@ const getLegalStatusMeta = (status: string): { label: string; tone: BadgeTone } 
 
 export const TaxCalendarScreen: React.FC = () => {
   const navigation = useNavigation();
-  const { company } = useAuth();
+  const { user, company } = useAuth();
+  const bhxhConfigKey = getScopedStorageKey(STORAGE_KEYS.INSURANCE_CONFIG, company?.id, user?.id);
+  const bhxhHistoryKey = getScopedStorageKey(STORAGE_KEYS.INSURANCE_HISTORY, company?.id, user?.id);
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth() + 1;
@@ -112,16 +114,13 @@ export const TaxCalendarScreen: React.FC = () => {
 
   useEffect(() => {
     void Promise.all([
-      getJsonStorage<InsuranceConfig>(STORAGE_KEYS.INSURANCE_CONFIG, DEFAULT_INSURANCE_CONFIG),
-      getJsonStorage<InsuranceHistoryItem[]>(
-        STORAGE_KEYS.INSURANCE_HISTORY,
-        DEFAULT_INSURANCE_HISTORY
-      ),
+      getJsonStorage<InsuranceConfig>(bhxhConfigKey, DEFAULT_INSURANCE_CONFIG),
+      getJsonStorage<InsuranceHistoryItem[]>(bhxhHistoryKey, DEFAULT_INSURANCE_HISTORY),
     ]).then(([cfg, hist]) => {
       setBhxhConfig(cfg);
       setBhxhHistory(hist);
     });
-  }, []);
+  }, [bhxhConfigKey, bhxhHistoryKey]);
 
   const { total: totalBhxhAmount } = calcInsuranceAmounts(bhxhConfig);
   const bhxhDeadlineDate = new Date(currentYear, currentMonth - 1, bhxhConfig.deadlineDay);
@@ -136,7 +135,7 @@ export const TaxCalendarScreen: React.FC = () => {
     daysUntilBhxh <= bhxhConfig.remindDaysBefore;
 
   const handleSaveBhxhConfig = async () => {
-    await setJsonStorage(STORAGE_KEYS.INSURANCE_CONFIG, bhxhConfig);
+    await setJsonStorage(bhxhConfigKey, bhxhConfig);
     setBhxhConfigOpen(false);
     Alert.alert('Thành công', 'Đã lưu cấu hình nhắc đóng BHXH!');
   };
@@ -167,8 +166,8 @@ export const TaxCalendarScreen: React.FC = () => {
     setBhxhConfig(nextCfg);
     setBhxhHistory(nextHist);
     await Promise.all([
-      setJsonStorage(STORAGE_KEYS.INSURANCE_CONFIG, nextCfg),
-      setJsonStorage(STORAGE_KEYS.INSURANCE_HISTORY, nextHist),
+      setJsonStorage(bhxhConfigKey, nextCfg),
+      setJsonStorage(bhxhHistoryKey, nextHist),
     ]);
     setBhxhPaymentOpen(false);
     Alert.alert(
@@ -783,8 +782,8 @@ export const TaxCalendarScreen: React.FC = () => {
       <BhxhPaymentModal
         visible={bhxhPaymentOpen}
         config={bhxhConfig}
-        companyName={company?.companyName || 'Công ty TNHH Một thành viên Minh Software'}
-        taxCode={company?.taxCode || '0319002001'}
+        companyName={company?.companyName || 'Doanh nghiệp OPC'}
+        taxCode={company?.taxCode || 'CHUA_CAP_MST'}
         month={currentMonth}
         year={currentYear}
         onConfirmPaid={() => void handleMarkBhxhPaid()}

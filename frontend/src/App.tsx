@@ -22,15 +22,15 @@ export default function App() {
 
   const handleLoginSuccess = (isAdmin: boolean) => {
     if (typeof window !== 'undefined') {
-      window.history.replaceState({}, '', isAdmin ? '/admin' : '/');
+      window.history.replaceState({}, '', isAdmin ? '/admin/companies' : '/dashboard');
     }
     setIsAuthenticated(true);
   };
 
-  const handleLogout = () => {
+  const handleLogout = (fromAdmin = false) => {
     clearAuthSession();
     if (typeof window !== 'undefined') {
-      window.history.replaceState({}, '', '/');
+      window.history.replaceState({}, '', fromAdmin ? '/admin/login' : '/login');
     }
     setIsAuthenticated(false);
   };
@@ -40,16 +40,16 @@ export default function App() {
   }
 
   if (readStoredRole() === 'SUPER_ADMIN') {
-    return <AdminPage onLogout={handleLogout} />;
+    return <AdminPage onLogout={() => handleLogout(true)} />;
   }
 
   return (
-    <AppLayout onLogout={handleLogout}>
+    <AppLayout onLogout={() => handleLogout(false)}>
       {({ activeTab, setActiveTab }) => (
         <AppRoutes
           activeTab={activeTab}
           onNavigate={setActiveTab}
-          onLogout={handleLogout}
+          onLogout={() => handleLogout(false)}
         />
       )}
     </AppLayout>

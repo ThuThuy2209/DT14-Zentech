@@ -17,10 +17,10 @@ const SIZE_MAP = {
 } as const;
 
 /**
- * Avatar tròn thống nhất ký tự VM cho chủ doanh nghiệp OPC.
+ * Avatar tròn hiển thị chữ cái viết tắt tên đại diện doanh nghiệp OPC.
  */
 export const UserAvatar: React.FC<UserAvatarProps> = ({
-  initials = 'VM',
+  initials = 'DN',
   size = 'md',
   showOnlineDot = false,
 }) => {

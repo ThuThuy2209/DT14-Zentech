@@ -43,6 +43,7 @@ import {
   clearStoredMobileSessions,
   CONTEXT_LABELS,
   formatTimeLabel,
+  getChatSessionsKey,
   loadStoredMobileSessions,
   mergeMobileSessions,
   saveStoredMobileSessions,
@@ -61,6 +62,7 @@ export const CopilotScreen: React.FC = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { user, company } = useAuth();
+  const chatSessionsKey = getChatSessionsKey(company?.id, user?.id);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const now = new Date();
@@ -90,7 +92,8 @@ export const CopilotScreen: React.FC = () => {
       vatCarriedForward: number;
       periodName: string;
     }): MobileChatMessage => {
-      const bossName = company?.representative || user?.fullName || 'Nguyễn Văn Minh';
+      const bossName =
+        company?.representative || user?.fullName || user?.username || 'Chủ doanh nghiệp';
       if (!summary) {
         return {
           id: 'welcome',
@@ -165,7 +168,7 @@ export const CopilotScreen: React.FC = () => {
     setIsLoadingHistory(true);
     try {
       const [localStored, res] = await Promise.all([
-        loadStoredMobileSessions(),
+        loadStoredMobileSessions(chatSessionsKey),
         getAiInteractions({ page: 1, limit: 60 }),
       ]);
       const remoteItems = res.success && res.data?.items ? res.data.items : [];
@@ -173,7 +176,7 @@ export const CopilotScreen: React.FC = () => {
     } finally {
       setIsLoadingHistory(false);
     }
-  }, []);
+  }, [chatSessionsKey]);
 
   useEffect(() => {
     void loadSnapshot();
@@ -254,7 +257,7 @@ export const CopilotScreen: React.FC = () => {
             messages: nextMsgs,
           };
           const nextList = [updatedSession, ...prev.filter((s) => s.id !== activeSessionId)];
-          void saveStoredMobileSessions(nextList);
+          void saveStoredMobileSessions(nextList, chatSessionsKey);
           return nextList;
         });
       } else {
@@ -297,7 +300,7 @@ export const CopilotScreen: React.FC = () => {
             }
             setHistorySessions((prev) => {
               const next = prev.filter((x) => x.id !== session.id);
-              void saveStoredMobileSessions(next);
+              void saveStoredMobileSessions(next, chatSessionsKey);
               return next;
             });
             if (activeSessionId === session.id) {
@@ -324,7 +327,7 @@ export const CopilotScreen: React.FC = () => {
             setIsClearingAll(true);
             try {
               const res = await clearAiChatHistory();
-              await clearStoredMobileSessions();
+              await clearStoredMobileSessions(chatSessionsKey);
               if (res.success) {
                 setHistorySessions([]);
                 handleStartNewSession();

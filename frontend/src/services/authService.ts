@@ -5,6 +5,7 @@ import {
   getAccessToken,
   saveAuthSession,
 } from '../utils/authStorage';
+import { notifyTenantUpdated } from '../utils/tenantContext';
 
 export type UserRole = 'SUPER_ADMIN' | 'COMPANY_ADMIN';
 
@@ -81,6 +82,7 @@ export async function login(payload: LoginPayload): Promise<ApiResponse<LoginDat
   if (response.success && response.data) {
     const { accessToken, user, company } = response.data;
     saveAuthSession({ accessToken, user, company }, Boolean(payload.rememberMe));
+    notifyTenantUpdated();
   }
 
   return response;
@@ -102,6 +104,7 @@ export async function adminLogin(
   if (response.success && response.data) {
     const { accessToken, user, company } = response.data;
     saveAuthSession({ accessToken, user, company }, Boolean(payload.rememberMe));
+    notifyTenantUpdated();
   }
 
   return response;
@@ -117,6 +120,7 @@ export async function logout(): Promise<void> {
     console.error('Logout error:', e);
   } finally {
     clearAuthSession();
+    notifyTenantUpdated();
   }
 }
 

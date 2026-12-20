@@ -12,6 +12,8 @@ export interface AuthUser {
   username: string;
   email: string;
   fullName?: string;
+  role?: 'SUPER_ADMIN' | 'COMPANY_ADMIN' | string;
+  companyId?: number | null;
   status: string;
   createdAt?: string;
 }

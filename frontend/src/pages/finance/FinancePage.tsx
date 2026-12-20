@@ -57,6 +57,7 @@ import { ExpensesTab } from '../../components/web/finance/ExpensesTab';
 import { BankTab } from '../../components/web/finance/BankTab';
 import { formatVND } from '../../utils/format';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
+import { getActiveTenantInfo } from '../../utils/tenantContext';
 import { confirmAction, notifyError, notifyInfo, notifySuccess, promptInput } from '../../utils/notify';
 
 interface FinancePageProps {
@@ -231,22 +232,30 @@ export const FinancePage: React.FC<FinancePageProps> = ({
     return true;
   });
 
-  const buildDefaultEmailDraft = (debt: DebtRecord): DebtDraftFormState => ({
-    recipient: debt.recipientEmail || 'ketoan@doitac.example',
-    subject: `[Minh Software] Nhắc thanh toán công nợ hợp đồng ${debt.contractCode}`,
-    content: `Kính gửi: Ban Giám đốc & Phòng Kế toán ${debt.companyName},
+  const buildDefaultEmailDraft = (debt: DebtRecord): DebtDraftFormState => {
+    const tenant = getActiveTenantInfo();
+    const primaryBank = bankAccounts[0];
+    const bankLine = primaryBank
+      ? `${primaryBank.accountNumber} - ${primaryBank.bankName}`
+      : 'Tài khoản ngân hàng doanh nghiệp';
 
-Lời đầu tiên, Minh Software xin gửi lời chào trân trọng đến Quý công ty.
+    return {
+      recipient: debt.recipientEmail || 'ketoan@doitac.example',
+      subject: `[${tenant.shortCompanyLabel}] Nhắc thanh toán công nợ hợp đồng ${debt.contractCode}`,
+      content: `Kính gửi: Ban Giám đốc & Phòng Kế toán ${debt.companyName},
+
+Lời đầu tiên, ${tenant.companyName} xin gửi lời chào trân trọng đến Quý công ty.
 Theo hợp đồng/hóa đơn ${debt.contractCode} (${debt.contractName}), số tiền công nợ còn lại là ${formatVND(debt.remainingDebt)} đã quá hạn thanh toán${debt.overdueDays ? ` ${debt.overdueDays} ngày` : ''}.
 
 Kính đề nghị Quý công ty sắp xếp thanh toán vào tài khoản:
-• Tên TK: CÔNG TY TNHH MTV MINH SOFTWARE
-• Số TK: 102099000001 - Vietcombank CN TP.HCM
+• Tên TK: ${tenant.companyName.toUpperCase()}
+• Số TK: ${bankLine}
 • Nội dung CK: ${debt.contractCode} thanh toan cong no
 
 Trân trọng cảm ơn sự hợp tác của Quý công ty!
-Đại diện Minh Software - Nguyễn Văn Minh`,
-  });
+Đại diện ${tenant.shortCompanyLabel} - ${tenant.representative}`,
+    };
+  };
 
   const handleOpenEmailModal = async (debt: DebtRecord) => {
     setSelectedDebt(debt);

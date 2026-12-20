@@ -17,6 +17,7 @@ interface ScreenHeaderProps {
   showAssistant?: boolean;
   onPressBack?: () => void;
   onPressAvatar?: () => void;
+  avatarInitials?: string;
   rightSlot?: React.ReactNode;
 }
 
@@ -27,6 +28,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   showAssistant = true,
   onPressBack,
   onPressAvatar,
+  avatarInitials,
   rightSlot,
 }) => {
   const insets = useSafeAreaInsets();
@@ -66,7 +68,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
         {rightSlot}
         {onPressAvatar && (
           <TouchableOpacity activeOpacity={0.8} onPress={onPressAvatar}>
-            <UserAvatar size="sm" showOnlineDot />
+            <UserAvatar size="sm" initials={avatarInitials} showOnlineDot />
           </TouchableOpacity>
         )}
       </View>

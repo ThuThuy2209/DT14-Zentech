@@ -35,7 +35,7 @@ import { getExpenseStatistics, type ExpenseStatistics } from '../../services/fin
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { getCurrentQuarter } from '../../utils/dateVn';
-import { formatCompactVND, formatVND } from '../../utils/format';
+import { formatCompactVND, formatVND, getNameInitials, getShortCompanyLabel } from '../../utils/format';
 import { setApiBaseUrlOverride } from '../../utils/storage';
 import { DashboardCalendarModal } from './DashboardCalendarModal';
 
@@ -65,7 +65,9 @@ export const DashboardScreen: React.FC = () => {
   const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
   const [selectedPeriod, setSelectedPeriod] = useState<string>(periodLabel);
   const displayName =
-    company?.representative || user?.fullName || user?.username || 'Nguyễn Văn Minh';
+    company?.representative || user?.fullName || user?.username || 'Chủ doanh nghiệp';
+  const avatarInitials = getNameInitials(displayName, 'DN');
+  const shortCompany = getShortCompanyLabel(company?.companyName, 'Doanh nghiệp OPC');
 
   const loadDashboard = useCallback(
     async (isPullRefresh = false) => {
@@ -195,7 +197,8 @@ export const DashboardScreen: React.FC = () => {
     <View style={styles.root}>
       <ScreenHeader
         showBrand
-        subtitle={company?.companyName || 'Minh Software (OPC)'}
+        subtitle={shortCompany}
+        avatarInitials={avatarInitials}
         onPressAvatar={() => navigation.navigate('Menu')}
         rightSlot={
           <TouchableOpacity
@@ -233,7 +236,7 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.flexShrinkBox}>
               <Text style={styles.greeting}>Xin chào, {displayName}</Text>
               <Text style={styles.companyName} numberOfLines={2}>
-                {company?.companyName || 'Công ty TNHH Một thành viên Minh Software'}
+                {company?.companyName || 'Doanh nghiệp OPC'}
               </Text>
             </View>
             <TouchableOpacity
@@ -249,7 +252,7 @@ export const DashboardScreen: React.FC = () => {
           <View style={styles.metaRow}>
             <Ionicons name="business-outline" size={14} color={COLORS.primary} />
             <Text style={styles.metaText} numberOfLines={1}>
-              MST: {company?.taxCode || '0319002001'}
+              MST: {company?.taxCode || 'Chưa cập nhật'}
             </Text>
           </View>
         </AppCard>

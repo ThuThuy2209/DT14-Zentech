@@ -1,17 +1,20 @@
 // src/pages/auth/LoginPage.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { adminLogin, login } from '../../services/authService';
-import { LoginForm } from '../../components/web/auth/LoginForm';
+import { LoginForm, type LoginPortalMode } from '../../components/web/auth/LoginForm';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notify';
 
 interface LoginPageProps {
   onLoginSuccess?: (isAdmin: boolean) => void;
 }
 
-// Tài khoản Super Admin hệ thống (đăng nhập bằng username này sẽ vào cổng /admin)
-const SUPER_ADMIN_USERNAME = 'admin';
+function getInitialPortalMode(): LoginPortalMode {
+  if (typeof window === 'undefined') return 'company';
+  return window.location.pathname.startsWith('/admin') ? 'admin' : 'company';
+}
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
+  const [portalMode, setPortalMode] = useState<LoginPortalMode>(getInitialPortalMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -19,14 +22,35 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    const syncPortalFromPath = () => {
+      setPortalMode(getInitialPortalMode());
+      setErrorMessage(null);
+    };
+    window.addEventListener('popstate', syncPortalFromPath);
+    return () => window.removeEventListener('popstate', syncPortalFromPath);
+  }, []);
+
+  const handleSwitchPortal = (nextMode: LoginPortalMode) => {
+    setPortalMode(nextMode);
+    setEmail('');
+    setPassword('');
+    setShowPassword(false);
+    setErrorMessage(null);
+    if (typeof window !== 'undefined') {
+      const targetPath = nextMode === 'admin' ? '/admin/login' : '/login';
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ portalMode: nextMode }, '', targetPath);
+      }
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setErrorMessage(null);
 
-    // Nhập `admin` -> đăng nhập cổng Super Admin, ngược lại là cổng Doanh nghiệp
-    const isAdmin = email.trim().toLowerCase() === SUPER_ADMIN_USERNAME;
-
+    const isAdmin = portalMode === 'admin';
     const res = isAdmin
       ? await adminLogin({ usernameOrEmail: email, password, rememberMe })
       : await login({ usernameOrEmail: email, password, rememberMe });
@@ -35,7 +59,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
     if (res.success) {
       void notifySuccess(
-        isAdmin ? 'Đăng nhập Quản trị thành công!' : 'Đăng nhập thành công!'
+        isAdmin ? 'Đăng nhập Cổng Quản trị thành công!' : 'Đăng nhập doanh nghiệp thành công!'
       );
       if (onLoginSuccess) onLoginSuccess(isAdmin);
     } else {
@@ -46,11 +70,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   };
 
   const handleForgotPassword = () => {
-    void notifyInfo('Vui lòng liên hệ quản trị viên nội bộ để cấp lại mật khẩu.');
+    void notifyInfo(
+      portalMode === 'admin'
+        ? 'Tài khoản Quản trị hệ thống được cấp trực tiếp bởi bộ phận vận hành kỹ thuật.'
+        : 'Vui lòng liên hệ Quản trị viên hệ thống tại /admin/login để đặt lại mật khẩu doanh nghiệp.'
+    );
   };
 
   return (
     <LoginForm
+      portalMode={portalMode}
+      onSwitchPortal={handleSwitchPortal}
       email={email}
       onChangeEmail={setEmail}
       password={password}
