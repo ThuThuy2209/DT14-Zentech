@@ -1,7 +1,13 @@
 """Điểm khởi chạy chính của phân hệ AI Service (FastAPI) - DT14 OPC SmartOffice."""
 
+import logging
 import sys
 from pathlib import Path
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
 
 # Tự động thêm thư mục gốc ai_service vào sys.path để Python nhận diện module 'app'
 CURRENT_DIR = Path(__file__).resolve().parent

@@ -26,9 +26,12 @@ export class BankReconciliationsService {
   constructor(private readonly prisma: PrismaService) {}
 
   // 1. Đề xuất đối chiếu cho 1 giao dịch ngân hàng
-  async getSuggestions(transactionId: number) {
-    const transaction = await this.prisma.bankTransaction.findUnique({
-      where: { id: transactionId },
+  async getSuggestions(transactionId: number, companyId?: number) {
+    const transaction = await this.prisma.bankTransaction.findFirst({
+      where: {
+        id: transactionId,
+        ...(companyId ? { statement: { bankAccount: { companyId } } } : {}),
+      },
       include: {
         statement: { include: { bankAccount: true } },
         reconciliations: true,
@@ -61,6 +64,7 @@ export class BankReconciliationsService {
           invoiceStatus: {
             notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
           },
+          ...(companyId ? { companyId } : {}),
         },
         take: 200,
         include: { customer: true },
@@ -78,12 +82,16 @@ export class BankReconciliationsService {
               ],
             },
             duplicateStatus: { not: PurchaseDuplicateStatus.DUPLICATE },
+            ...(companyId ? { companyId } : {}),
           },
           take: 200,
           orderBy: { invoiceDate: 'desc' },
         }),
         this.prisma.expense.findMany({
-          where: { status: ExpenseStatus.UNPAID },
+          where: {
+            status: ExpenseStatus.UNPAID,
+            ...(companyId ? { companyId } : {}),
+          },
           take: 200,
           orderBy: { expenseDate: 'desc' },
         }),
@@ -99,7 +107,7 @@ export class BankReconciliationsService {
   }
 
   // 2. Đề xuất đối chiếu cho tất cả giao dịch ngân hàng
-  async getAutoMatches() {
+  async getAutoMatches(companyId?: number) {
     // 1. Lấy danh sách giao dịch chưa hoặc mới đối chiếu một phần
     const candidateTransactions = await this.prisma.bankTransaction.findMany({
       where: {
@@ -109,6 +117,7 @@ export class BankReconciliationsService {
             ReconciliationStatus.PARTIALLY_RECONCILED,
           ],
         },
+        ...(companyId ? { statement: { bankAccount: { companyId } } } : {}),
       },
       take: 50,
       orderBy: { transactionDate: 'desc' },
@@ -139,6 +148,7 @@ export class BankReconciliationsService {
               invoiceStatus: {
                 notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
               },
+              ...(companyId ? { companyId } : {}),
             },
             take: 200,
             include: { customer: true },
@@ -156,6 +166,7 @@ export class BankReconciliationsService {
                 ],
               },
               duplicateStatus: { not: PurchaseDuplicateStatus.DUPLICATE },
+              ...(companyId ? { companyId } : {}),
             },
             take: 200,
             orderBy: { invoiceDate: 'desc' },
@@ -163,7 +174,10 @@ export class BankReconciliationsService {
         : Promise.resolve([]),
       hasMoneyOut
         ? this.prisma.expense.findMany({
-            where: { status: ExpenseStatus.UNPAID },
+            where: {
+              status: ExpenseStatus.UNPAID,
+              ...(companyId ? { companyId } : {}),
+            },
             take: 200,
             orderBy: { expenseDate: 'desc' },
           })
@@ -205,7 +219,11 @@ export class BankReconciliationsService {
   }
 
   // 3. Xác nhận đối chiếu
-  async confirm(dto: ConfirmReconciliationDto, userId: number) {
+  async confirm(
+    dto: ConfirmReconciliationDto,
+    userId: number,
+    companyId?: number,
+  ) {
     // Phải chọn đúng 1 đối tượng đối chiếu
     // vd: [10, undefine, undefine].length -> = 1
     const targetCount = [
@@ -231,8 +249,11 @@ export class BankReconciliationsService {
      */
 
     return this.prisma.$transaction(async (tx) => {
-      const transaction = await tx.bankTransaction.findUnique({
-        where: { id: dto.transactionId },
+      const transaction = await tx.bankTransaction.findFirst({
+        where: {
+          id: dto.transactionId,
+          ...(companyId ? { statement: { bankAccount: { companyId } } } : {}),
+        },
         include: { reconciliations: true },
       });
 
@@ -303,8 +324,11 @@ export class BankReconciliationsService {
 
       // 2. Xử lý Hóa đơn bán ra (Tiền vào -> Gạch nợ khách hàng)
       if (dto.salesInvoiceId) {
-        const invoice = await tx.salesInvoice.findUnique({
-          where: { id: dto.salesInvoiceId },
+        const invoice = await tx.salesInvoice.findFirst({
+          where: {
+            id: dto.salesInvoiceId,
+            ...(companyId ? { companyId } : {}),
+          },
         });
         if (!invoice) {
           throw new NotFoundException(
@@ -375,8 +399,11 @@ export class BankReconciliationsService {
 
       // 3. Xử lý Hóa đơn mua vào (Tiền ra -> Gạch nợ nhà cung cấp)
       if (dto.purchaseInvoiceId) {
-        const invoice = await tx.purchaseInvoice.findUnique({
-          where: { id: dto.purchaseInvoiceId },
+        const invoice = await tx.purchaseInvoice.findFirst({
+          where: {
+            id: dto.purchaseInvoiceId,
+            ...(companyId ? { companyId } : {}),
+          },
         });
         if (!invoice) {
           throw new NotFoundException(
@@ -423,8 +450,8 @@ export class BankReconciliationsService {
 
       // 4. Xử lý Khoản chi phí: tổng tiền đã đối chiếu >= tiền khoản chi này - 0.005 -> trả
       if (dto.expenseId) {
-        const expense = await tx.expense.findUnique({
-          where: { id: dto.expenseId },
+        const expense = await tx.expense.findFirst({
+          where: { id: dto.expenseId, ...(companyId ? { companyId } : {}) },
           include: {
             bankReconciliations: {
               where: { matchStatus: MatchStatus.CONFIRMED },
@@ -488,6 +515,7 @@ export class BankReconciliationsService {
       // 6. Ghi nhật ký hoạt động
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'CONFIRM_BANK_RECONCILIATION',
           entityType: 'BANK_RECONCILIATION',
@@ -504,7 +532,11 @@ export class BankReconciliationsService {
   }
 
   // 4. Từ chối đề xuất đối chiếu và lưu lịch sử
-  async reject(dto: RejectReconciliationDto, userId?: number) {
+  async reject(
+    dto: RejectReconciliationDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // Phải chọn đúng 1 đối tượng đối chiếu
     // vd: [10, undefine, undefine].length -> = 1
     const targetCount = [
@@ -520,13 +552,58 @@ export class BankReconciliationsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const transaction = await tx.bankTransaction.findUnique({
-        where: { id: dto.transactionId },
+      const transaction = await tx.bankTransaction.findFirst({
+        where: {
+          id: dto.transactionId,
+          ...(companyId ? { statement: { bankAccount: { companyId } } } : {}),
+        },
       });
       if (!transaction) {
         throw new NotFoundException(
           `Không tìm thấy giao dịch ID #${dto.transactionId}`,
         );
+      }
+
+      if (dto.salesInvoiceId) {
+        const invoice = await tx.salesInvoice.findFirst({
+          where: {
+            id: dto.salesInvoiceId,
+            ...(companyId ? { companyId } : {}),
+          },
+          select: { id: true },
+        });
+        if (!invoice) {
+          throw new NotFoundException(
+            `Không tìm thấy hóa đơn bán ra ID #${dto.salesInvoiceId}`,
+          );
+        }
+      }
+
+      if (dto.purchaseInvoiceId) {
+        const invoice = await tx.purchaseInvoice.findFirst({
+          where: {
+            id: dto.purchaseInvoiceId,
+            ...(companyId ? { companyId } : {}),
+          },
+          select: { id: true },
+        });
+        if (!invoice) {
+          throw new NotFoundException(
+            `Không tìm thấy hóa đơn mua vào ID #${dto.purchaseInvoiceId}`,
+          );
+        }
+      }
+
+      if (dto.expenseId) {
+        const expense = await tx.expense.findFirst({
+          where: { id: dto.expenseId, ...(companyId ? { companyId } : {}) },
+          select: { id: true },
+        });
+        if (!expense) {
+          throw new NotFoundException(
+            `Không tìm thấy khoản chi ID #${dto.expenseId}`,
+          );
+        }
       }
 
       const reconciliation = await tx.bankReconciliation.create({
@@ -546,6 +623,7 @@ export class BankReconciliationsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'REJECT_BANK_RECONCILIATION',
           entityType: 'BANK_RECONCILIATION',
@@ -562,7 +640,7 @@ export class BankReconciliationsService {
   }
 
   // 5. Hủy kết quả đối chiếu (Rollback công nợ về trạng thái cũ)
-  async remove(id: number, userId?: number) {
+  async remove(id: number, userId?: number, companyId?: number) {
     /*
      * 1 - rollback hóa đơn bán ra (nếu chọn)
      * 2 - rollback hóa đơn mua vào (nếu chọn)
@@ -571,8 +649,13 @@ export class BankReconciliationsService {
      * 5 - Cập nhật trạng thái giao dịch ngân hàng
      */
     return this.prisma.$transaction(async (tx) => {
-      const reconciliation = await tx.bankReconciliation.findUnique({
-        where: { id },
+      const reconciliation = await tx.bankReconciliation.findFirst({
+        where: {
+          id,
+          ...(companyId
+            ? { transaction: { statement: { bankAccount: { companyId } } } }
+            : {}),
+        },
         include: { transaction: true },
       });
 
@@ -587,6 +670,7 @@ export class BankReconciliationsService {
         await tx.bankReconciliation.delete({ where: { id } });
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId || null,
             action: 'REMOVE_BANK_RECONCILIATION',
             entityType: 'BANK_RECONCILIATION',
@@ -786,6 +870,7 @@ export class BankReconciliationsService {
       // 5. Ghi nhật ký hủy đối chiếu
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'REMOVE_BANK_RECONCILIATION',
           entityType: 'BANK_RECONCILIATION',
@@ -802,13 +887,16 @@ export class BankReconciliationsService {
   }
 
   // 5. Lấy danh sách lịch sử đối chiếu
-  async findAll(query: FilterReconciliationDto) {
+  async findAll(query: FilterReconciliationDto, companyId?: number) {
     const page = Math.max(Number(query.page) || 1, 1);
     const limit = Math.max(Number(query.limit) || 20, 1);
     const where: any = {};
 
     if (query.transactionId) where.transactionId = Number(query.transactionId);
     if (query.matchStatus) where.matchStatus = query.matchStatus;
+    if (companyId) {
+      where.transaction = { statement: { bankAccount: { companyId } } };
+    }
 
     const [items, total] = await Promise.all([
       this.prisma.bankReconciliation.findMany({

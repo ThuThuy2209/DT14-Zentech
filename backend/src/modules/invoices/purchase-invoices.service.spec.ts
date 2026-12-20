@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { AiExtractionService } from './ai-extraction.service.js';
 import { PurchaseInvoicesService } from './purchase-invoices.service.js';
 import {
   ALLOWED_INVOICE_OCR_EXTS,
@@ -165,5 +166,132 @@ describe('PurchaseInvoicesService & OCR Upload Filter (BUG-04)', () => {
     await expect(service.confirm(24, 1)).rejects.toThrow(BadRequestException);
     await expect(service.confirm(25, 1)).rejects.toThrow(BadRequestException);
     expect(mockPrisma.purchaseInvoice.update).not.toHaveBeenCalled();
+  });
+
+  it('tự động nhận diện công ty theo companyId để đối chiếu MST người mua trên hóa đơn', async () => {
+    const mockPrisma = {
+      company: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 1,
+          companyName: 'Công ty TNHH Một thành viên Minh Software',
+          taxCode: '0319002001',
+        }),
+      },
+      purchaseInvoice: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 25,
+          companyId: 1,
+          invoiceNumber: '000025',
+          sellerTaxCode: '9900000025',
+          buyerTaxCode: '0319002001',
+          invoiceDate: new Date('2026-12-10T00:00:00.000Z'),
+          dueDate: new Date('2027-01-09T00:00:00.000Z'),
+          totalAmount: 11_000_000,
+          paidAmount: 0,
+        }),
+        update: vi.fn().mockImplementation(({ data }) =>
+          Promise.resolve({ id: 25, ...data }),
+        ),
+      },
+      activityLog: { create: vi.fn().mockResolvedValue({ id: 1 }) },
+    };
+    const service = new PurchaseInvoicesService(mockPrisma as any, {} as any);
+
+    const mismatched = await service.update(
+      25,
+      { buyerTaxCode: '0319002002' },
+      1,
+      1,
+    );
+    expect(mismatched.buyerTaxStatus).toBe('MISMATCHED');
+
+    const matched = await service.update(
+      25,
+      { buyerTaxCode: '0319002001' },
+      1,
+      1,
+    );
+    expect(matched.buyerTaxStatus).toBe('MATCHED');
+  });
+
+  it('AiExtractionService trả trạng thái FAILED (không bịa 0319002001 hay 5.500.000đ) khi AI Service không phản hồi', async () => {
+    const extractionService = new AiExtractionService();
+    const prevMock = process.env.ENABLE_OCR_MOCK_FALLBACK;
+    delete process.env.ENABLE_OCR_MOCK_FALLBACK;
+
+    try {
+      const result = await extractionService.extractInvoice(
+        'non-existent-file.pdf',
+        'HD_000001.pdf',
+      );
+      expect(result.ocrStatus).toBe('FAILED');
+      expect(result.buyerTaxCode).toBe('');
+      expect(result.totalAmount).toBe(0);
+    } finally {
+      if (prevMock !== undefined) {
+        process.env.ENABLE_OCR_MOCK_FALLBACK = prevMock;
+      }
+    }
+  });
+
+  it('uploadInvoice khi OCR FAILED giữ ocrStatus FAILED, MISMATCHED và không đánh nhầm trùng hóa đơn', async () => {
+    const findFirstSpy = vi.fn();
+    const createInvSpy = vi.fn().mockImplementation(({ data }) =>
+      Promise.resolve({ id: 99, ...data, document: null }),
+    );
+    const mockPrisma = {
+      company: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 2,
+          companyName: 'Lan Creative Studio',
+          taxCode: '0319002002',
+        }),
+      },
+      document: {
+        create: vi.fn().mockResolvedValue({ id: 50, fileSize: BigInt(1024) }),
+      },
+      purchaseInvoice: {
+        findFirst: findFirstSpy,
+        create: createInvSpy,
+      },
+      activityLog: { create: vi.fn().mockResolvedValue({ id: 1 }) },
+    };
+    const mockAi = {
+      extractInvoice: vi.fn().mockResolvedValue({
+        supplierName: 'Chưa nhận diện được (OCR lỗi - vui lòng nhập tay)',
+        invoiceNumber: '',
+        sellerTaxCode: '',
+        buyerTaxCode: '',
+        invoiceDate: '2026-12-18',
+        subtotal: 0,
+        taxAmount: 0,
+        totalAmount: 0,
+        ocrStatus: 'FAILED',
+        confidenceScore: 0,
+      }),
+    };
+
+    const service = new PurchaseInvoicesService(
+      mockPrisma as any,
+      mockAi as any,
+    );
+    const res = await service.uploadInvoice(
+      {
+        originalname: 'scan.png',
+        filename: 'scan-123.png',
+        mimetype: 'image/png',
+        size: 1024,
+        path: 'uploads/documents/scan-123.png',
+      } as Express.Multer.File,
+      2,
+      2,
+    );
+
+    expect(findFirstSpy).not.toHaveBeenCalled();
+    expect(res.invoice.ocrStatus).toBe('FAILED');
+    expect(res.invoice.buyerTaxStatus).toBe('MISMATCHED');
+    expect(res.invoice.duplicateStatus).toBe('VALID');
+    expect(res.invoice.invoiceNumber).toBeNull();
+    expect(res.alerts.isOcrFailed).toBe(true);
   });
 });

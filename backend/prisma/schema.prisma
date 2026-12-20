@@ -11,14 +11,17 @@ datasource db {
 
 model User {
   id           Int      @id @default(autoincrement()) @map("user_id")
+  companyId    Int?     @map("company_id")
   username     String   @unique @db.VarChar(100)
   passwordHash String   @map("password_hash") @db.VarChar(255)
   email        String   @unique @db.VarChar(150)
   fullName     String   @map("full_name") @db.VarChar(150)
+  role         String   @default("COMPANY_ADMIN") @db.VarChar(30)
   status       String   @default("ACTIVE") @db.VarChar(30)
   createdAt    DateTime @default(now()) @map("created_at")
 
   // Quan hệ
+  company                  Company?             @relation(fields: [companyId], references: [id])
   uploadedDocuments        Document[]           @relation("UploadedByUser")
   importedBankStatements   BankStatement[]      @relation("ImportedByUser")
   confirmedReconciliations BankReconciliation[] @relation("ConfirmedByUser")
@@ -27,18 +30,41 @@ model User {
   activityLogs             ActivityLog[]
   aiInteractions           AiInteraction[]
 
+  @@index([companyId])
   @@map("users")
 }
 
 model Company {
   id             Int      @id @default(autoincrement()) @map("company_id")
   companyName    String   @map("company_name") @db.VarChar(255)
-  taxCode        String   @map("tax_code") @db.VarChar(50)
+  taxCode        String   @unique @map("tax_code") @db.VarChar(50)
   address        String?  @db.Text
   email          String?  @db.VarChar(150)
   phone          String?  @db.VarChar(30)
   representative String?  @db.VarChar(150)
+  status         String   @default("ACTIVE") @db.VarChar(30)
   createdAt      DateTime @default(now()) @map("created_at")
+
+  // Quan hệ Multi-tenant
+  users             User[]
+  customers         Customer[]
+  services          Service[]
+  emailAccounts     EmailAccount[]
+  emailLogs         EmailLog[]
+  documents         Document[]
+  purchaseInvoices  PurchaseInvoice[]
+  quotations        Quotation[]
+  contractTemplates ContractTemplate[]
+  contracts         Contract[]
+  acceptanceRecords AcceptanceRecord[]
+  salesInvoices     SalesInvoice[]
+  bankAccounts      BankAccount[]
+  expenses          Expense[]
+  legalObligations  LegalObligation[]
+  approvalRequests  ApprovalRequest[]
+  notifications     Notification[]
+  activityLogs      ActivityLog[]
+  aiInteractions    AiInteraction[]
 
   @@map("companies")
 }
@@ -47,6 +73,7 @@ model Company {
 
 model Customer {
   id            Int      @id @default(autoincrement()) @map("customer_id")
+  companyId     Int?     @map("company_id")
   customerName  String   @map("customer_name") @db.VarChar(255)
   taxCode       String?  @map("tax_code") @db.VarChar(50)
   address       String?  @db.Text
@@ -57,15 +84,18 @@ model Customer {
   createdAt     DateTime @default(now()) @map("created_at")
 
   // Quan hệ
+  company       Company?       @relation(fields: [companyId], references: [id])
   quotations    Quotation[]
   contracts     Contract[]
   salesInvoices SalesInvoice[]
 
+  @@index([companyId])
   @@map("customers")
 }
 
 model Service {
   id          Int      @id @default(autoincrement()) @map("service_id")
+  companyId   Int?     @map("company_id")
   serviceName String   @map("service_name") @db.VarChar(255)
   description String?  @db.Text
   unit        String?  @db.VarChar(50)
@@ -74,24 +104,36 @@ model Service {
   createdAt   DateTime @default(now()) @map("created_at")
 
   // Quan hệ
+  company        Company?        @relation(fields: [companyId], references: [id])
   quotationItems QuotationItem[]
 
+  @@index([companyId])
   @@map("services")
 }
 
 // 3. EMAIL & TÀI LIỆU (DOCUMENTS)
 
 model EmailAccount {
-  id                  Int       @id @default(autoincrement()) @map("email_account_id")
-  emailAddress        String    @map("email_address") @db.VarChar(150)
-  provider            String    @db.VarChar(100)
-  connectionStatus    String    @map("connection_status") @db.VarChar(30)
-  credentialReference String?   @map("credential_reference") @db.VarChar(255)
-  lastSyncAt          DateTime? @map("last_sync_at")
+  id                Int       @id @default(autoincrement()) @map("email_account_id")
+  companyId         Int?      @map("company_id")
+  emailAddress      String    @map("email_address") @db.VarChar(150)
+  provider          String    @db.VarChar(100)
+  connectionStatus  String    @map("connection_status") @db.VarChar(30)
+  encryptedPassword String?   @map("encrypted_password") @db.VarChar(255)
+  imapHost          String?   @map("imap_host") @db.VarChar(120)
+  imapPort          Int?      @map("imap_port")
+  imapSecure        Boolean?  @map("imap_secure")
+  smtpHost          String?   @map("smtp_host") @db.VarChar(120)
+  smtpPort          Int?      @map("smtp_port")
+  smtpSecure        Boolean?  @map("smtp_secure")
+  lastSyncAt        DateTime? @map("last_sync_at")
 
   // Quan hệ
+  company  Company?       @relation(fields: [companyId], references: [id])
   messages EmailMessage[]
 
+  @@unique([companyId, emailAddress])
+  @@index([companyId])
   @@map("email_accounts")
 }
 
@@ -133,6 +175,7 @@ model EmailAttachment {
 
 model Document {
   id             Int      @id @default(autoincrement()) @map("document_id")
+  companyId      Int?     @map("company_id")
   documentName   String   @map("document_name") @db.VarChar(255)
   filePath       String   @map("file_path") @db.VarChar(500)
   fileType       String?  @map("file_type") @db.VarChar(50)
@@ -143,6 +186,7 @@ model Document {
   emailMessageId Int?     @map("email_message_id")
 
   // Quan hệ
+  company                Company?                   @relation(fields: [companyId], references: [id])
   uploader               User?                      @relation("UploadedByUser", fields: [uploadedBy], references: [id])
   emailMessage           EmailMessage?              @relation(fields: [emailMessageId], references: [id])
   purchaseInvoices       PurchaseInvoice[]
@@ -153,6 +197,7 @@ model Document {
   expenses               Expense[]
   legalObligationPeriods LegalObligationPeriod[]
 
+  @@index([companyId])
   @@map("documents")
 }
 
@@ -160,6 +205,7 @@ model Document {
 
 model PurchaseInvoice {
   id                Int       @id @default(autoincrement()) @map("purchase_invoice_id")
+  companyId         Int?      @map("company_id")
   supplierName      String    @map("supplier_name") @db.VarChar(200)
   emailMessageId    Int?      @map("email_message_id")
   invoiceNumber     String?   @map("invoice_number") @db.VarChar(100)
@@ -179,10 +225,12 @@ model PurchaseInvoice {
   documentId        Int?      @map("document_id")
 
   // Quan hệ
+  company             Company?             @relation(fields: [companyId], references: [id])
   emailMessage        EmailMessage?        @relation(fields: [emailMessageId], references: [id])
   document            Document?            @relation(fields: [documentId], references: [id])
   bankReconciliations BankReconciliation[]
 
+  @@index([companyId])
   @@index([sellerTaxCode, invoiceNumber])
   @@index([invoiceDate])
   @@index([duplicateStatus, buyerTaxStatus, paymentStatus])
@@ -193,7 +241,8 @@ model PurchaseInvoice {
 
 model Quotation {
   id             Int       @id @default(autoincrement()) @map("quotation_id")
-  quotationCode  String    @unique @map("quotation_code") @db.VarChar(50)
+  companyId      Int?      @map("company_id")
+  quotationCode  String    @map("quotation_code") @db.VarChar(50)
   customerId     Int       @map("customer_id")
   createdDate    DateTime  @map("created_date") @db.Date
   validUntil     DateTime? @map("valid_until") @db.Date
@@ -205,10 +254,13 @@ model Quotation {
   note           String?   @db.Text
 
   // Quan hệ
+  company  Company?        @relation(fields: [companyId], references: [id])
   customer Customer        @relation(fields: [customerId], references: [id])
   items    QuotationItem[]
   contract Contract?
 
+  @@unique([companyId, quotationCode])
+  @@index([companyId])
   @@map("quotations")
 }
 
@@ -234,14 +286,17 @@ model QuotationItem {
 
 model ContractTemplate {
   id           Int      @id @default(autoincrement()) @map("template_id")
+  companyId    Int?     @map("company_id")
   templateName String   @map("template_name") @db.VarChar(255)
   description  String?  @db.Text
   status       String   @default("ACTIVE") @db.VarChar(30)
   createdAt    DateTime @default(now()) @map("created_at")
 
   // Quan hệ
+  company  Company?                  @relation(fields: [companyId], references: [id])
   versions ContractTemplateVersion[]
 
+  @@index([companyId])
   @@map("contract_templates")
 }
 
@@ -262,7 +317,8 @@ model ContractTemplateVersion {
 
 model Contract {
   id                Int       @id @default(autoincrement()) @map("contract_id")
-  contractCode      String    @unique @map("contract_code") @db.VarChar(50)
+  companyId         Int?      @map("company_id")
+  contractCode      String    @map("contract_code") @db.VarChar(50)
   quotationId       Int?      @unique @map("quotation_id")
   customerId        Int       @map("customer_id")
   templateVersionId Int?      @map("template_version_id")
@@ -276,6 +332,7 @@ model Contract {
   documentId        Int?      @map("document_id")
 
   // Quan hệ
+  company           Company?                   @relation(fields: [companyId], references: [id])
   quotation         Quotation?                 @relation(fields: [quotationId], references: [id])
   customer          Customer                   @relation(fields: [customerId], references: [id])
   templateVersion   ContractTemplateVersion?   @relation(fields: [templateVersionId], references: [id])
@@ -285,6 +342,8 @@ model Contract {
   acceptanceRecords AcceptanceRecord[]
   salesInvoices     SalesInvoice[]
 
+  @@unique([companyId, contractCode])
+  @@index([companyId])
   @@map("contracts")
 }
 
@@ -339,8 +398,9 @@ model ContractSignEvent {
 
 model AcceptanceRecord {
   id                 Int      @id @default(autoincrement()) @map("acceptance_id")
+  companyId          Int?     @map("company_id")
   contractId         Int      @map("contract_id")
-  acceptanceCode     String   @unique @map("acceptance_code") @db.VarChar(50)
+  acceptanceCode     String   @map("acceptance_code") @db.VarChar(50)
   acceptanceDate     DateTime @map("acceptance_date") @db.Date
   content            String?  @db.Text
   result             String   @db.VarChar(30)
@@ -349,10 +409,13 @@ model AcceptanceRecord {
   createdAt          DateTime @default(now()) @map("created_at")
 
   // Quan hệ
+  company          Company?       @relation(fields: [companyId], references: [id])
   contract         Contract       @relation(fields: [contractId], references: [id])
   evidenceDocument Document?      @relation(fields: [evidenceDocumentId], references: [id])
   salesInvoices    SalesInvoice[]
 
+  @@unique([companyId, acceptanceCode])
+  @@index([companyId])
   @@map("acceptance_records")
 }
 
@@ -360,7 +423,8 @@ model AcceptanceRecord {
 
 model SalesInvoice {
   id                Int       @id @default(autoincrement()) @map("sales_invoice_id")
-  invoiceNumber     String    @unique @map("invoice_number") @db.VarChar(100)
+  companyId         Int?      @map("company_id")
+  invoiceNumber     String    @map("invoice_number") @db.VarChar(100)
   customerId        Int       @map("customer_id")
   contractId        Int?      @map("contract_id")
   acceptanceId      Int?      @map("acceptance_id")
@@ -379,6 +443,7 @@ model SalesInvoice {
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
   // Quan hệ
+  company             Company?             @relation(fields: [companyId], references: [id])
   customer            Customer             @relation(fields: [customerId], references: [id])
   contract            Contract?            @relation(fields: [contractId], references: [id])
   acceptanceRecord    AcceptanceRecord?    @relation(fields: [acceptanceId], references: [id])
@@ -386,6 +451,8 @@ model SalesInvoice {
   payments            Payment[]
   bankReconciliations BankReconciliation[]
 
+  @@unique([companyId, invoiceNumber])
+  @@index([companyId])
   @@index([customerId])
   @@index([invoiceStatus, dueDate])
   @@index([invoiceDate])
@@ -414,15 +481,19 @@ model Payment {
 
 model BankAccount {
   id            Int    @id @default(autoincrement()) @map("account_id")
+  companyId     Int?   @map("company_id")
   bankName      String @map("bank_name") @db.VarChar(150)
-  accountNumber String @unique @map("account_number") @db.VarChar(50)
+  accountNumber String @map("account_number") @db.VarChar(50)
   accountHolder String @map("account_holder") @db.VarChar(150)
   currency      String @default("VND") @db.VarChar(10)
   status        String @default("ACTIVE") @db.VarChar(30)
 
   // Quan hệ
+  company    Company?        @relation(fields: [companyId], references: [id])
   statements BankStatement[]
 
+  @@unique([companyId, accountNumber])
+  @@index([companyId])
   @@map("bank_accounts")
 }
 
@@ -492,6 +563,7 @@ model BankReconciliation {
 
 model Expense {
   id          Int       @id @default(autoincrement()) @map("expense_id")
+  companyId   Int?      @map("company_id")
   category    String    @db.VarChar(100)
   description String?   @db.Text
   amount      Decimal   @map("amount") @db.Decimal(18, 2)
@@ -501,9 +573,11 @@ model Expense {
   documentId  Int?      @map("document_id")
 
   // Quan hệ
+  company             Company?             @relation(fields: [companyId], references: [id])
   document            Document?            @relation(fields: [documentId], references: [id])
   bankReconciliations BankReconciliation[]
 
+  @@index([companyId])
   @@index([status, expenseDate])
   @@map("expenses")
 }
@@ -525,6 +599,7 @@ model LegalObligationType {
 
 model LegalObligation {
   id               Int     @id @default(autoincrement()) @map("obligation_id")
+  companyId        Int?    @map("company_id")
   obligationName   String  @map("obligation_name") @db.VarChar(255)
   obligationTypeId BigInt? @map("obligation_type_id")
   frequencyType    String? @map("frequency_type") @db.VarChar(30)
@@ -535,9 +610,11 @@ model LegalObligation {
   status           String  @default("ACTIVE") @db.VarChar(30)
 
   // Quan hệ
+  company        Company?                @relation(fields: [companyId], references: [id])
   obligationType LegalObligationType?    @relation(fields: [obligationTypeId], references: [id])
   periods        LegalObligationPeriod[]
 
+  @@index([companyId])
   @@map("legal_obligations")
 }
 
@@ -564,6 +641,7 @@ model LegalObligationPeriod {
 
 model ApprovalRequest {
   id              Int       @id @default(autoincrement()) @map("approval_id")
+  companyId       Int?      @map("company_id")
   approvalType    String    @map("approval_type") @db.VarChar(50)
   referenceId     Int?      @map("reference_id")
   title           String    @db.VarChar(255)
@@ -574,9 +652,11 @@ model ApprovalRequest {
   rejectionReason String?   @map("rejection_reason") @db.Text
 
   // Quan hệ
+  company   Company?   @relation(fields: [companyId], references: [id])
   reviewer  User?      @relation("ReviewedByUser", fields: [reviewedBy], references: [id])
   emailLogs EmailLog[]
 
+  @@index([companyId])
   @@index([status, approvalType])
   @@index([approvalType, referenceId])
   @@map("approval_requests")
@@ -584,6 +664,7 @@ model ApprovalRequest {
 
 model EmailLog {
   id           Int       @id @default(autoincrement()) @map("email_log_id")
+  companyId    Int?      @map("company_id")
   approvalId   Int?      @map("approval_id")
   recipient    String    @db.VarChar(255)
   subject      String?   @db.VarChar(500)
@@ -593,13 +674,16 @@ model EmailLog {
   errorMessage String?   @map("error_message") @db.Text
 
   // Quan hệ
+  company         Company?         @relation(fields: [companyId], references: [id])
   approvalRequest ApprovalRequest? @relation(fields: [approvalId], references: [id])
 
+  @@index([companyId])
   @@map("email_logs")
 }
 
 model Notification {
   id               Int      @id @default(autoincrement()) @map("notification_id")
+  companyId        Int?     @map("company_id")
   userId           Int      @map("user_id")
   title            String   @db.VarChar(255)
   content          String?  @db.Text
@@ -609,14 +693,17 @@ model Notification {
   createdAt        DateTime @default(now()) @map("created_at")
 
   // Quan hệ
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company? @relation(fields: [companyId], references: [id])
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([companyId])
   @@index([userId, isRead])
   @@map("notifications")
 }
 
 model ActivityLog {
   id          Int      @id @default(autoincrement()) @map("activity_log_id")
+  companyId   Int?     @map("company_id")
   userId      Int?     @map("user_id")
   action      String   @db.VarChar(100)
   entityType  String?  @map("entity_type") @db.VarChar(100)
@@ -625,14 +712,17 @@ model ActivityLog {
   createdAt   DateTime @default(now()) @map("created_at")
 
   // Quan hệ
-  user User? @relation(fields: [userId], references: [id])
+  company Company? @relation(fields: [companyId], references: [id])
+  user    User?    @relation(fields: [userId], references: [id])
 
+  @@index([companyId])
   @@index([createdAt])
   @@map("activity_logs")
 }
 
 model AiInteraction {
   id              Int      @id @default(autoincrement()) @map("ai_interaction_id")
+  companyId       Int?     @map("company_id")
   userId          Int?     @map("user_id")
   interactionType String?  @map("interaction_type") @db.VarChar(50)
   inputContent    String?  @map("input_content") @db.Text
@@ -642,7 +732,9 @@ model AiInteraction {
   createdAt       DateTime @default(now()) @map("created_at")
 
   // Quan hệ
-  user User? @relation(fields: [userId], references: [id])
+  company Company? @relation(fields: [companyId], references: [id])
+  user    User?    @relation(fields: [userId], references: [id])
 
+  @@index([companyId])
   @@map("ai_interactions")
 }

@@ -15,7 +15,7 @@ Phân hệ **AI Service** đóng vai trò là "bộ não" xử lý tác vụ th�
 | **Language & Engine** | Python 3.11 + FastAPI + Uvicorn | Chạy tại Port `5000` (`http://localhost:5000`) | 
 | **PDF Extraction** | `pdfplumber` | Bóc tách 100% text layer từ PDF điện tử gốc (< 0.1s/trang) | 
 | **Image OCR** | `paddleocr` | Đọc chữ từ ảnh chụp/scan hóa đơn giấy, chạy local 100% | 
-| **LLM Engine** | Google Gemini API (`gemini-1.5-flash`) | Phân tích ngữ cảnh, trích xuất JSON Mode & Tool Calling | 
+| **LLM Engine** | Google Gemini API (`gemini-3.5-flash-lite` / `gemini-3.5-flash`) | Phân tích ngữ cảnh, trích xuất JSON Mode (Structured Output) | 
 | **LLM Framework** | `google-genai` & `langchain` | Quản lý Pipeline Prompt và AI Agent Tools | 
 | **Data Validation** | `pydantic` | Ép kiểu dữ liệu trả về theo đúng JSON Schema đã thống nhất | 
 | **Metrics & Testing** | `scikit-learn` & `pandas` | Chạy script tự động đo đạc chỉ số F1-Score $\ge 0.90$ | 
@@ -28,7 +28,11 @@ Tất cả API trả về từ AI Service cho Backend NestJS đều bọc trong 
 
 * **Endpoint:** `POST /api/v1/ai/invoices/extract-ocr`
 
-* **Content-Type:** `multipart/form-data` (File PDF/PNG/JPG)
+* **Content-Type:** `multipart/form-data`
+  * `file` *(bắt buộc)*: Tệp hóa đơn (`.pdf`, `.png`, `.jpg`, `.jpeg`).
+  * `company_id` *(tùy chọn, multi-tenant)*: ID doanh nghiệp đang thao tác để tách bộ kiểm tra trùng lặp.
+  * `company_tax_id` *(tùy chọn, multi-tenant)*: Mã số thuế doanh nghiệp người mua để đối chiếu.
+  * `company_name` *(tùy chọn, multi-tenant)*: Tên doanh nghiệp người mua để đối chiếu ngữ cảnh.
 
 ```
 {
@@ -66,9 +70,9 @@ Tất cả API trả về từ AI Service cho Backend NestJS đều bọc trong 
 
 #### Giải thích danh sách Cảnh báo (`flags`):
 
-* `WARNING_DUPLICATE`: Trùng kết hợp (Số hóa đơn + Ngày lập + MST người bán) trong cơ sở dữ liệu.
+* `WARNING_DUPLICATE`: Trùng kết hợp `(company_id, supplier_tax_id, invoice_number, invoice_date)` — tách biệt theo từng doanh nghiệp (multi-tenant).
 
-* `ERROR_WRONG_TAX_ID`: `buyer_tax_id` trên hóa đơn không trùng MST công ty Minh Software (`0318888888`).
+* `ERROR_WRONG_TAX_ID`: `buyer_tax_id` trên hóa đơn không khớp với `company_tax_id` của doanh nghiệp đang thao tác (mặc định fallback về cấu hình hệ thống nếu không truyền).
 
 * `WARNING_CALCULATION_MISMATCH`: Tiền hàng + Tiền thuế $\neq$ Tổng tiền thanh toán.
 
@@ -76,9 +80,9 @@ Tất cả API trả về từ AI Service cho Backend NestJS đều bọc trong 
 
 * **Endpoint:** `POST /api/v1/ai/agent/draft-reminder-email`
 
-* **Input Body (từ Backend truyền sang):** `{"customer_name": "...", "invoice_no": "...", "overdue_days": 30, "amount": 18000000}`
+* **Input Body (JSON từ Backend truyền sang):** gồm `customer_name`, `invoice_no`, `overdue_days`, `amount`, `recipient_email` và các trường mở rộng theo từng doanh nghiệp (multi-tenant): `company_name`, `due_date`, `issue_date`, `status_text`, `bank_account_holder`, `bank_account_number`, `bank_name`, `company_phone`, `company_email`, `representative`.
 
-```
+```json
 {
   "success": true,
   "message": "Tạo bản nháp email nhắc nợ thành công",
@@ -86,13 +90,28 @@ Tất cả API trả về từ AI Service cho Backend NestJS đều bọc trong 
     "action_type": "DRAFT_EMAIL_REMINDER",
     "status": "DRAFT",
     "recipient_email": "accounting@customer.com",
-    "email_subject": "[Thông báo] Nhắc nợ quá hạn thanh toán - Hóa đơn #HD-00123",
-    "email_body": "Kính gửi Quý khách hàng,\n\nCông ty Minh Software xin thông báo hóa đơn số #HD-00123 phát sinh ngày 06/10/2026 với số tiền 18.000.000 VNĐ đã quá hạn thanh toán 30 ngày. Rất mong Quý công ty sắp xếp thanh toán trước ngày...",
-    "audit_explanation": "AI Agent tự động đề xuất tạo bản nháp email do khoản công nợ vượt mốc quy định 30 ngày. Cần người dùng phê duyệt trước khi gửi."
+    "email_subject": "[Nhắc thanh toán] Hóa đơn HD-00123 - Công ty TNHH MTV Lan Creative Studio",
+    "email_body": "Kính gửi: Quý khách hàng...",
+    "audit_explanation": "AI Agent tự động đề xuất tạo bản nháp email nhắc nợ cho khách hàng..."
   }
 }
-
 ```
+
+### 3.3. Output Endpoint: Trợ lý Hỏi đáp AI & Tra cứu Pháp lý (`FR-102` → `FR-107`)
+
+* **Endpoint:** `POST /api/v1/ai/agent/chat`
+
+* **Input Body (JSON):** `message`, `history` *(tùy chọn)*, `context_type` (`GENERAL`, `LEGAL_TAX`, `ACCOUNTING`, `DEBT`, `INVOICE`), và `business_context` *(số liệu nội bộ riêng của từng doanh nghiệp do Backend lọc theo `companyId` truyền sang, gồm `company`, `financial_summary`, `overdue_invoices`, `upcoming_obligations`, `debt_reminder_approvals`)*.
+
+* **Output (`data`):** `reply`, `source_reference` (căn cứ pháp lý theo FR-106), `disclaimer` (cảnh báo tham khảo theo FR-107), `interaction_type`, `suggested_action` (`"CREATE_DEBT_REMINDER_DRAFT"` hoặc `null`), `target_invoice_no`.
+
+### 3.4. Output Endpoint: Tóm tắt Tình hình Tài chính Tuần (`BR-AI-07`)
+
+* **Endpoint:** `POST /api/v1/ai/agent/weekly-financial-summary`
+
+* **Input Body (JSON):** `company_name` *(tùy chọn, multi-tenant)*, `period`, `total_revenue`, `total_expense`, `net_cashflow`, `overdue_receivables`, `upcoming_obligations`.
+
+* **Output (`data`):** `period`, `executive_summary`, `key_metrics` (`WeeklyKeyMetrics`: `total_revenue`, `total_expense`, `net_cashflow`, `profit_margin`, `overdue_count`, `overdue_total_amount`), `risks_and_alerts`, `action_recommendations`, `disclaimer` (`FR-107`), `audit_explanation` (`BR-AI-07` / `BR-AI-10`).
 
 ## 🔄 4. LUỒNG PHỐI HỢP NHAU VẬN HÀNH (END-TO-END FLOW)
 
@@ -124,20 +143,20 @@ Mã nguồn AI Service nằm hoàn toàn tại thư mục `ai_service/` của re
 ai_service/
 ├── .env.example                  # File cấu hình biến môi trường mẫu
 ├── .gitignore                    # Chặn push .env, __pycache__, file hóa đơn test
-├── Dockerfile                    # File đóng gói container (Phối hợp với Trà - Port 5000)
+├── Dockerfile                    # File đóng gói container (Port 5000)
 ├── requirements.txt              # Khai báo thư viện (fastapi, pydantic, pdfplumber, paddleocr...)
-├── main.py                       # FastAPI entrypoint (chạy tại port 5000)
-├── evaluate.py                   # Script tự động đo chỉ số F1-Score nghiệm thu
-├── ground_truth.json             # Dataset đáp án chuẩn 1.500 chứng từ
+├── main.py                       # FastAPI entrypoint (logging chuẩn + /health + API v1)
+├── docs/                         # Báo cáo phân loại rủi ro AI theo EU AI Act
+├── eval/                         # evaluate.py, demo_scenario.py, benchmark_1500.py, ground_truth.json
+├── tests/                        # Unit tests, negative tests và multi-tenant tests (pytest)
 └── app/
-    ├── api/v1/                   # Endpoints (/invoices/extract-ocr, /agent/...)
+    ├── api/v1/                   # invoice.py (/invoices/extract-ocr), agent.py (/agent/*)
     ├── core/                     # config.py & response.py (API Contract)
-    ├── schemas/                  # invoice.py (Pydantic Models)
-    └── services/                 # ocr_engine.py, anomaly_detector.py, gemini_agent.py
-
+    ├── schemas/                  # invoice.py, agent.py (Pydantic Models)
+    └── services/                 # ocr_service.py, pdf_parser.py, anomaly_detector.py, ai_agent.py
 ```
 
-* **Quy ước Nhánh Git:** Phát triển trên nhánh `feat/ai-ocr` hoặc `feat/ai-agent`.
+* **Quy ước Nhánh Git:** Phát triển trên nhánh `feature/ai-ocr-service` (hoặc `feat/ai-ocr`, `feat/ai-agent`).
 
 * **Quy ước Commit:** Theo chuẩn Conventional Commit (`feat: ...`, `fix: ...`, `docs: ...`).
 

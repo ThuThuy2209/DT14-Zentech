@@ -17,6 +17,10 @@ import { UpdateSalesInvoiceDto } from './dto/update-sales-invoice.dto.js';
 import { FilterSalesInvoiceDto } from './dto/filter-sales-invoice.dto.js';
 import { CreateFromAcceptanceDto } from './dto/create-from-acceptance.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Sales Invoices')
 @Controller('sales-invoices')
@@ -31,11 +35,12 @@ export class SalesInvoicesController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createSalesInvoiceDto: CreateSalesInvoiceDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.salesInvoicesService.create(
       createSalesInvoiceDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -53,12 +58,13 @@ export class SalesInvoicesController {
   async createFromAcceptance(
     @Param('acceptanceId', ParseIntPipe) acceptanceId: number,
     @Body() dto: CreateFromAcceptanceDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.salesInvoicesService.createFromAcceptance(
       acceptanceId,
       dto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -72,8 +78,14 @@ export class SalesInvoicesController {
    */
   @ApiOperation({ summary: 'Tra cứu & danh sách hóa đơn bán ra' })
   @Get()
-  async findAll(@Query() query: FilterSalesInvoiceDto) {
-    const data = await this.salesInvoicesService.findAll(query);
+  async findAll(
+    @Query() query: FilterSalesInvoiceDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.salesInvoicesService.findAll(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách hóa đơn bán ra thành công',
@@ -86,8 +98,14 @@ export class SalesInvoicesController {
    */
   @ApiOperation({ summary: 'Xem chi tiết 1 hóa đơn bán ra' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.salesInvoicesService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.salesInvoicesService.findOne(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thông tin chi tiết hóa đơn bán ra thành công',
@@ -103,12 +121,13 @@ export class SalesInvoicesController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateSalesInvoiceDto: UpdateSalesInvoiceDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.salesInvoicesService.update(
       id,
       updateSalesInvoiceDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -124,9 +143,13 @@ export class SalesInvoicesController {
   @Post(':id/issue')
   async issue(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.salesInvoicesService.issue(id, user?.id);
+    const data = await this.salesInvoicesService.issue(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Phát hành chính thức hóa đơn thành công',
@@ -155,9 +178,14 @@ export class SalesInvoicesController {
   async cancel(
     @Param('id', ParseIntPipe) id: number,
     @Body('reason') reason: string,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.salesInvoicesService.cancel(id, reason, user?.id);
+    const data = await this.salesInvoicesService.cancel(
+      id,
+      reason,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Hủy hóa đơn bán ra thành công',

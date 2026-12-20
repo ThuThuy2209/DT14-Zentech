@@ -2,6 +2,10 @@ import { Controller, Get, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 import { DashboardReportsService } from './dashboard-reports.service.js';
 import { FilterReportDto } from './dto/filter-report.dto.js';
 import { ExportReportDto } from './dto/export-report.dto.js';
@@ -19,9 +23,13 @@ export class DashboardReportsController {
   @Get('overview')
   async getOverview(
     @Query() query: FilterReportDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.getOverview(query, user?.id);
+    const data = await this.service.getOverview(
+      query,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy số liệu Dashboard tổng quan thành công',
@@ -34,8 +42,14 @@ export class DashboardReportsController {
       'Báo cáo thống kê hóa đơn bán ra và mua vào (hỗ trợ lọc thời gian, khách hàng, trạng thái)',
   })
   @Get('invoices')
-  async getInvoicesReport(@Query() query: FilterReportDto) {
-    const data = await this.service.getInvoicesReport(query);
+  async getInvoicesReport(
+    @Query() query: FilterReportDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getInvoicesReport(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.hasData
@@ -50,8 +64,14 @@ export class DashboardReportsController {
       'Báo cáo công nợ phải thu (tổng phải thu, đã thu, còn nợ, quá hạn)',
   })
   @Get('receivables')
-  async getReceivablesReport(@Query() query: FilterReportDto) {
-    const data = await this.service.getReceivablesReport(query);
+  async getReceivablesReport(
+    @Query() query: FilterReportDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getReceivablesReport(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.hasData
@@ -65,8 +85,14 @@ export class DashboardReportsController {
     summary: 'Báo cáo hợp đồng theo trạng thái và giá trị',
   })
   @Get('contracts')
-  async getContractsReport(@Query() query: FilterReportDto) {
-    const data = await this.service.getContractsReport(query);
+  async getContractsReport(
+    @Query() query: FilterReportDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getContractsReport(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.hasData
@@ -81,8 +107,14 @@ export class DashboardReportsController {
       'Báo cáo nghĩa vụ pháp lý (quá hạn, sắp đến hạn, cần xác minh, hoàn thành)',
   })
   @Get('legal-obligations')
-  async getLegalObligationsReport(@Query() query: FilterReportDto) {
-    const data = await this.service.getLegalObligationsReport(query);
+  async getLegalObligationsReport(
+    @Query() query: FilterReportDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getLegalObligationsReport(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.hasData
@@ -99,9 +131,13 @@ export class DashboardReportsController {
   @Get('weekly-summary')
   async getWeeklySummary(
     @Query() query: WeeklySummaryDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.getWeeklySummary(query, user?.id);
+    const data = await this.service.getWeeklySummary(
+      query,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message:
@@ -127,12 +163,13 @@ export class DashboardReportsController {
   @Get('export')
   async exportExcel(
     @Query() query: ExportReportDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
     @Res() res: Response,
   ) {
     const { buffer, filename } = await this.service.exportExcel(
       query,
       user?.id,
+      requireCompanyId(user),
     );
     //Khai báo loại dữ liệu (MIME type) chuẩn của file Microsoft Excel (.xlsx)
     res.setHeader(

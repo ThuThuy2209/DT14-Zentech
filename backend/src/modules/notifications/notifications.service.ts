@@ -25,9 +25,13 @@ export class NotificationsService {
   /**
    * Lấy userId hợp lệ (ưu tiên user đang đăng nhập, fallback sang user đầu tiên nếu cần)
    */
-  private async resolveUserId(userId?: number): Promise<number> {
+  private async resolveUserId(
+    userId?: number,
+    companyId?: number,
+  ): Promise<number> {
     if (userId) return userId;
     const firstUser = await this.prisma.user.findFirst({
+      where: companyId ? { companyId } : undefined,
       orderBy: { id: 'asc' },
       select: { id: true },
     });
@@ -42,11 +46,31 @@ export class NotificationsService {
   /**
    * Tạo thông báo mới
    */
-  async create(dto: CreateNotificationDto, currentUserId?: number) {
-    // nếu dto.userId không được cung cấp, fallback sang user đang đăng nhập
-    const targetUserId = await this.resolveUserId(dto.userId ?? currentUserId);
+  async create(
+    dto: CreateNotificationDto,
+    currentUserId?: number,
+    companyId?: number,
+  ) {
+    let targetUserId: number;
+    if (dto.userId !== undefined) {
+      if (companyId && dto.userId !== currentUserId) {
+        const targetUser = await this.prisma.user.findFirst({
+          where: { id: dto.userId, companyId },
+          select: { id: true },
+        });
+        if (!targetUser) {
+          throw new NotFoundException(
+            `Không tìm thấy tài khoản người dùng ID #${dto.userId} trong doanh nghiệp`,
+          );
+        }
+      }
+      targetUserId = dto.userId;
+    } else {
+      targetUserId = await this.resolveUserId(currentUserId, companyId);
+    }
     return this.prisma.notification.create({
       data: {
+        companyId: companyId ?? null,
         userId: targetUserId,
         title: dto.title.trim(),
         content: dto.content,
@@ -59,8 +83,8 @@ export class NotificationsService {
   /**
    * Tự động quét và tạo thông báo nhắc hạn pháp lý, công nợ quá hạn và hóa đơn bất thường
    */
-  async syncAlerts(currentUserId?: number) {
-    const targetUserId = await this.resolveUserId(currentUserId);
+  async syncAlerts(currentUserId?: number, companyId?: number) {
+    const targetUserId = await this.resolveUserId(currentUserId, companyId);
     const todayVn = getTodayVnDate();
     // ngày hiện tại (GMT+7) + 7 ngày
     const upcomingDate = addDaysToVnDate(todayVn, 7);
@@ -77,6 +101,7 @@ export class NotificationsService {
       this.prisma.notification.findMany({
         where: {
           userId: targetUserId,
+          ...(companyId ? { companyId } : {}),
           notificationType: {
             in: ['LEGAL_OBLIGATION', 'OVERDUE_RECEIVABLE', 'INVOICE_WARNING'],
           },
@@ -102,6 +127,7 @@ export class NotificationsService {
           obligation: {
             applicability: LegalApplicability.APPLICABLE,
             status: RecordStatus.ACTIVE,
+            ...(companyId ? { companyId } : {}),
           },
         },
         include: { obligation: true },
@@ -114,6 +140,7 @@ export class NotificationsService {
           invoiceStatus: {
             notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
           },
+          ...(companyId ? { companyId } : {}),
         },
         include: { customer: true },
       }),
@@ -127,6 +154,7 @@ export class NotificationsService {
               buyerTaxStatus: { in: ['INVALID', BuyerTaxStatus.MISMATCHED] },
             },
           ],
+          ...(companyId ? { companyId } : {}),
         },
       }),
     ]);
@@ -147,6 +175,7 @@ export class NotificationsService {
     // để tránh tạo trùng lặp thông báo,
     // gom các thông báo cần tạo mới vào mảng toCreate,
     const toCreate: Array<{
+      companyId: number | null;
       userId: number;
       notificationType: string;
       referenceId: number;
@@ -172,6 +201,7 @@ export class NotificationsService {
       // thêm thông báo mới -> lọc trùng lặp
       existingMap.set(key, { id: -1, title });
       toCreate.push({
+        companyId: companyId ?? null,
         userId: targetUserId,
         notificationType,
         referenceId,
@@ -262,7 +292,11 @@ export class NotificationsService {
   /**
    * Lấy danh sách thông báo của người dùng kèm số lượng chưa đọc
    */
-  async findAll(query: FilterNotificationDto, currentUserId?: number) {
+  async findAll(
+    query: FilterNotificationDto,
+    currentUserId?: number,
+    companyId?: number,
+  ) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
@@ -270,6 +304,9 @@ export class NotificationsService {
     const where: any = {};
     if (currentUserId) {
       where.userId = currentUserId;
+    }
+    if (companyId) {
+      where.companyId = companyId;
     }
     if (query.isRead !== undefined) {
       where.isRead = query.isRead;
@@ -282,6 +319,9 @@ export class NotificationsService {
     const unreadWhere: any = { isRead: false };
     if (currentUserId) {
       unreadWhere.userId = currentUserId;
+    }
+    if (companyId) {
+      unreadWhere.companyId = companyId;
     }
 
     //items: danh sách thông báo,
@@ -311,9 +351,9 @@ export class NotificationsService {
   /**
    * Đánh dấu một thông báo là đã đọc
    */
-  async markAsRead(id: number, currentUserId?: number) {
-    const existing = await this.prisma.notification.findUnique({
-      where: { id },
+  async markAsRead(id: number, currentUserId?: number, companyId?: number) {
+    const existing = await this.prisma.notification.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
     });
     if (!existing || (currentUserId && existing.userId !== currentUserId)) {
       throw new NotFoundException(`Không tìm thấy thông báo ID #${id}`);
@@ -328,10 +368,13 @@ export class NotificationsService {
   /**
    * Đánh dấu tất cả thông báo chưa đọc của người dùng là đã đọc
    */
-  async markAllAsRead(currentUserId?: number) {
+  async markAllAsRead(currentUserId?: number, companyId?: number) {
     const where: any = { isRead: false };
     if (currentUserId) {
       where.userId = currentUserId;
+    }
+    if (companyId) {
+      where.companyId = companyId;
     }
 
     const result = await this.prisma.notification.updateMany({
@@ -347,9 +390,9 @@ export class NotificationsService {
   /**
    * Xóa một thông báo
    */
-  async remove(id: number, currentUserId?: number) {
-    const existing = await this.prisma.notification.findUnique({
-      where: { id },
+  async remove(id: number, currentUserId?: number, companyId?: number) {
+    const existing = await this.prisma.notification.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
     });
     if (!existing || (currentUserId && existing.userId !== currentUserId)) {
       throw new NotFoundException(`Không tìm thấy thông báo ID #${id}`);

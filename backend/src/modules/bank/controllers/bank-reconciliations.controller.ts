@@ -16,6 +16,10 @@ import { ConfirmReconciliationDto } from '../dto/confirm-reconciliation.dto.js';
 import { RejectReconciliationDto } from '../dto/reject-reconciliation.dto.js';
 import { FilterReconciliationDto } from '../dto/filter-reconciliation.dto.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../../common/utils/tenant.util.js';
 
 @ApiTags('Bank Reconciliations')
 @Controller('bank-reconciliations')
@@ -25,8 +29,8 @@ export class BankReconciliationsController {
   // 1. Quét tự động tất cả giao dịch với hóa đơn bán ra, mua vào, khoản thu chi
   @ApiOperation({ summary: 'Quét tự động và đề xuất đối chiếu giao dịch' })
   @Get('auto-match')
-  async getAutoMatches() {
-    const data = await this.service.getAutoMatches();
+  async getAutoMatches(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.service.getAutoMatches(requireCompanyId(user));
     return {
       success: true,
       message: 'Quét tự động và lấy danh sách đề xuất đối chiếu thành công',
@@ -39,8 +43,12 @@ export class BankReconciliationsController {
   @Get('suggest/:transactionId')
   async getSuggestions(
     @Param('transactionId', ParseIntPipe) transactionId: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.getSuggestions(transactionId);
+    const data = await this.service.getSuggestions(
+      transactionId,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách gợi ý đối chiếu thành công',
@@ -54,9 +62,13 @@ export class BankReconciliationsController {
   @HttpCode(HttpStatus.OK)
   async confirm(
     @Body() dto: ConfirmReconciliationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.confirm(dto, user?.id);
+    const data = await this.service.confirm(
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,
@@ -70,9 +82,13 @@ export class BankReconciliationsController {
   @HttpCode(HttpStatus.OK)
   async reject(
     @Body() dto: RejectReconciliationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.reject(dto, user?.id);
+    const data = await this.service.reject(
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,
@@ -85,9 +101,13 @@ export class BankReconciliationsController {
   @Delete(':id')
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.remove(id, user?.id);
+    const data = await this.service.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,
@@ -98,8 +118,11 @@ export class BankReconciliationsController {
   // 5. Lấy danh sách lịch sử các lần đối chiếu
   @ApiOperation({ summary: 'Lấy danh sách lịch sử đối chiếu' })
   @Get()
-  async findAll(@Query() query: FilterReconciliationDto) {
-    const data = await this.service.findAll(query);
+  async findAll(
+    @Query() query: FilterReconciliationDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findAll(query, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy lịch sử đối chiếu thành công',

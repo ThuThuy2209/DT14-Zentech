@@ -244,6 +244,7 @@ describe('AiAssistantService (FR-102 -> FR-107, AC-42)', () => {
       101,
       { salesInvoiceId: 101 },
       5,
+      undefined,
     );
     expect(result.suggestedAction).toBe('CREATE_DEBT_REMINDER_DRAFT');
     expect(result.targetInvoiceNo).toBe('#HD-202611-0001');

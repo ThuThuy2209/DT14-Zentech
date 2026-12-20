@@ -6,6 +6,8 @@ import {
   saveAuthSession,
 } from '../utils/authStorage';
 
+export type UserRole = 'SUPER_ADMIN' | 'COMPANY_ADMIN';
+
 // Interface nhận từ form đăng nhập
 export interface LoginPayload {
   email?: string;
@@ -22,9 +24,11 @@ export interface LoginData {
     username: string;
     email: string;
     fullName?: string;
+    role: UserRole;
+    companyId?: number | null;
     status: string;
   };
-  company?: any;
+  company?: CompanyData | null;
 }
 
 // Interface thông tin công ty
@@ -54,6 +58,8 @@ export interface AuthProfileResponse {
     username: string;
     email: string;
     fullName?: string;
+    role?: UserRole;
+    companyId?: number | null;
     status: string;
     createdAt?: string;
   };
@@ -71,6 +77,27 @@ export async function login(payload: LoginPayload): Promise<ApiResponse<LoginDat
   };
 
   const response = await post<LoginData>('/auth/login', requestBody);
+
+  if (response.success && response.data) {
+    const { accessToken, user, company } = response.data;
+    saveAuthSession({ accessToken, user, company }, Boolean(payload.rememberMe));
+  }
+
+  return response;
+}
+
+/**
+ * 1B. Đăng nhập Super Admin (/api/v1/admin/auth/login)
+ */
+export async function adminLogin(
+  payload: LoginPayload
+): Promise<ApiResponse<LoginData>> {
+  const requestBody = {
+    username: payload.usernameOrEmail || payload.email,
+    password: payload.password,
+  };
+
+  const response = await post<LoginData>('/admin/auth/login', requestBody);
 
   if (response.success && response.data) {
     const { accessToken, user, company } = response.data;

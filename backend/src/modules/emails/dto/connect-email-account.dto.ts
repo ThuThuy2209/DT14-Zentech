@@ -34,6 +34,22 @@ export const PROVIDER_IMAP_DEFAULTS: Record<
   },
 };
 
+export const PROVIDER_SMTP_DEFAULTS: Record<
+  string,
+  { host: string; port: number; secure: boolean }
+> = {
+  [EmailProvider.GMAIL]: {
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false,
+  },
+  [EmailProvider.OUTLOOK]: {
+    host: 'smtp.office365.com',
+    port: 587,
+    secure: false,
+  },
+};
+
 function trimToUndefined(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   const trimmed = value.trim();
@@ -43,7 +59,7 @@ function trimToUndefined(value: unknown): unknown {
 export class ConnectEmailAccountDto {
   @ApiPropertyOptional({
     description:
-      'Địa chỉ email hộp thư doanh nghiệp (bỏ trống sẽ lấy mặc định từ IMAP_USER / SMTP_USER trong .env)',
+      'Địa chỉ email hộp thư doanh nghiệp dùng chung cho cả nhận (IMAP) và gửi (SMTP)',
     example: 'ketoan@gmail.com',
   })
   @Transform(({ value }) => trimToUndefined(value))
@@ -66,7 +82,7 @@ export class ConnectEmailAccountDto {
 
   @ApiPropertyOptional({
     description:
-      'Mật khẩu ứng dụng (App Password). Bỏ trống khi cập nhật để giữ mật khẩu cũ, hoặc để hệ thống tự lấy từ .env',
+      'Mật khẩu ứng dụng (App Password) dùng chung cho cả IMAP & SMTP. Bỏ trống khi cập nhật để giữ mật khẩu cũ',
   })
   @Transform(({ value }) => trimToUndefined(value))
   @IsOptional()
@@ -97,10 +113,39 @@ export class ConnectEmailAccountDto {
   imapPort?: number;
 
   @ApiPropertyOptional({
-    description: 'Sử dụng SSL/TLS trực tiếp (mặc định true)',
+    description: 'Sử dụng SSL/TLS trực tiếp cho IMAP (mặc định true)',
     default: true,
   })
   @IsOptional()
   @IsBoolean({ message: 'imapSecure phải là true hoặc false' })
   imapSecure?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Máy chủ SMTP dùng để gửi email (mặc định tự điền cho GMAIL/OUTLOOK)',
+    example: 'smtp.gmail.com',
+  })
+  @Transform(({ value }) => trimToUndefined(value))
+  @IsOptional()
+  @IsString({ message: 'smtpHost phải là chuỗi' })
+  @MaxLength(120, { message: 'smtpHost tối đa 120 ký tự' })
+  smtpHost?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cổng SMTP (mặc định 587)',
+    example: 587,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'smtpPort phải là số nguyên' })
+  @Min(1)
+  @Max(65535)
+  smtpPort?: number;
+
+  @ApiPropertyOptional({
+    description: 'Sử dụng SSL/TLS trực tiếp cho SMTP (mặc định true khi port 465)',
+  })
+  @IsOptional()
+  @IsBoolean({ message: 'smtpSecure phải là true hoặc false' })
+  smtpSecure?: boolean;
 }

@@ -2,11 +2,14 @@
 
 import hashlib
 import json
+import logging
 import os
 import re
 import time
 from collections import OrderedDict
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 # Bắt buộc sử dụng endpoint v1beta cho Gemini API để hỗ trợ generateContent và JSON Schema
 os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
@@ -28,6 +31,7 @@ from app.schemas.agent import (
     ChatResponseData,
     WeeklySummaryRequest,
     WeeklySummaryResponseData,
+    WeeklyKeyMetrics,
 )
 
 _clients: dict[str, "genai.Client"] = {}
@@ -143,7 +147,7 @@ def _call_gemini_structured(
         try:
             client = get_genai_client(api_key=key)
         except Exception as init_err:
-            print(f"[AI Agent] Không thể khởi tạo Gemini client #{key_idx}: {init_err}")
+            logger.warning("Không thể khởi tạo Gemini client #%s: %s", key_idx, init_err)
             continue
 
         quota_exceeded = False
@@ -166,7 +170,7 @@ def _call_gemini_structured(
                     return cleaned
             except Exception as api_err:
                 err_str = str(api_err)
-                print(f"[AI Agent] Key #{key_idx} | Model '{model_name}' báo lỗi: {api_err}")
+                logger.warning("Key #%s | Model '%s' báo lỗi: %s", key_idx, model_name, api_err)
                 if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
                     quota_exceeded = True
                     break
@@ -311,7 +315,10 @@ def get_mock_invoice_data(raw_text: str = "") -> InvoiceExtractSchema:
 
 
 def extract_invoice_structured_data(
-    raw_text: str, allow_mock: bool = False
+    raw_text: str,
+    allow_mock: bool = False,
+    company_name: Optional[str] = None,
+    company_tax_id: Optional[str] = None,
 ) -> InvoiceExtractSchema:
     """
     Sử dụng Gemini LLM để bóc tách văn bản thô thành JSON chuẩn hóa đơn
@@ -324,13 +331,16 @@ def extract_invoice_structured_data(
     if _is_offline_mode(allow_mock=allow_mock):
         return get_mock_invoice_data(raw_text)
 
+    target_company_name = (company_name or "").strip() or settings.COMPANY_NAME
+    target_company_tax_id = (company_tax_id or "").strip() or settings.COMPANY_TAX_ID
+
     prompt = f"""
     Bạn là chuyên gia kế toán Việt Nam chuyên nghiệp cho doanh nghiệp vừa và nhỏ (áp dụng Thông tư 133/2016/TT-BTC).
     Nhiệm vụ của bạn là đọc kỹ văn bản thô trích xuất từ hóa đơn mua vào dưới đây, bóc tách chính xác các trường dữ liệu và định khoản tài khoản chi phí phù hợp.
 
     THÔNG TIN CÔNG TY NGƯỜI MUA (ĐỐI CHIẾU):
-    - Tên công ty: {settings.COMPANY_NAME}
-    - Mã số thuế: {settings.COMPANY_TAX_ID}
+    - Tên công ty: {target_company_name}
+    - Mã số thuế: {target_company_tax_id}
 
     QUY TẮC BÓC TÁCH & ĐỊNH KHOẢN:
     1. Thông tin hóa đơn:
@@ -368,7 +378,7 @@ def extract_invoice_structured_data(
         try:
             return InvoiceExtractSchema.model_validate_json(cleaned_text)
         except Exception as val_err:
-            print(f"[AI Agent] Lỗi parse JSON từ Gemini: {val_err}")
+            logger.warning("Lỗi parse JSON hóa đơn từ Gemini: %s", val_err)
 
     return get_mock_invoice_data(raw_text)
 
@@ -382,7 +392,7 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
     """
     formatted_amount = f"{request.amount:,.0f}".replace(",", ".")
     recipient = request.recipient_email or "accounting@customer.com"
-    company_name = settings.COMPANY_NAME
+    company_name = (request.company_name or "").strip() or settings.COMPANY_NAME
     account_holder = request.bank_account_holder or company_name.upper()
     account_number = request.bank_account_number or "102099000001"
     bank_name = request.bank_name or "Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)"
@@ -474,7 +484,7 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
                 data.recipient_email = recipient
                 return data
             except Exception as val_err:
-                print(f"[AI Agent] Lỗi parse JSON email từ Gemini: {val_err}")
+                logger.warning("Lỗi parse JSON email từ Gemini: %s", val_err)
 
     return ReminderEmailData(
         action_type="DRAFT_EMAIL_REMINDER",
@@ -697,6 +707,13 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
             role_label = "Chủ doanh nghiệp" if msg.role == "user" else "Trợ lý AI"
             history_context += f"{role_label}: {msg.content}\n"
 
+    biz_ctx = request.business_context or {}
+    company_ctx = biz_ctx.get("company") if isinstance(biz_ctx.get("company"), dict) else {}
+    company_name = (
+        str(company_ctx.get("company_name") or biz_ctx.get("company_name") or "").strip()
+        or settings.COMPANY_NAME
+    )
+
     if request.business_context:
         biz_context_str = (
             f"\nDỮ LIỆU SỐ LIỆU NỘI BỘ THỰC TẾ CỦA DOANH NGHIỆP TRONG HỆ THỐNG:\n"
@@ -704,7 +721,7 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
         )
     else:
         biz_context_str = (
-            f"\nDỮ LIỆU SỔ KẾ TOÁN THỰC TẾ HIỆN TẠI CỦA {settings.COMPANY_NAME}:\n"
+            f"\nDỮ LIỆU SỔ KẾ TOÁN THỰC TẾ HIỆN TẠI CỦA {company_name}:\n"
             f"- Công nợ quá hạn: Có 1 khoản nợ của 'Công ty CP Công nghệ Đại Việt' cho Hóa đơn #0000001 "
             f"với số tiền 16.500.000 VNĐ, đã quá hạn 31 ngày (vượt ngưỡng cảnh báo 30 ngày).\n"
             f"- Nghĩa vụ thuế & BHXH: Đóng BHXH ngày cuối cùng hàng tháng; Thuế GTGT và TNDN tạm tính theo quý "
@@ -712,7 +729,7 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
         )
 
     prompt = f"""
-    Bạn là Trợ lý AI Kế toán và Pháp lý chuyên nghiệp của Doanh nghiệp một thành viên ({settings.COMPANY_NAME}).
+    Bạn là Trợ lý AI Kế toán và Pháp lý chuyên nghiệp của Doanh nghiệp một thành viên ({company_name}).
     Nhiệm vụ của bạn là giải đáp câu hỏi của chủ doanh nghiệp một cách chính xác, ngắn gọn, dễ hiểu và chuyên nghiệp.
 
     QUY TẮC TƯ VẤN:
@@ -751,7 +768,7 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
             data.interaction_type = "LEGAL_QA"
             return data
         except Exception as val_err:
-            print(f"[AI Agent] Lỗi parse JSON chat từ Gemini: {val_err}")
+            logger.warning("Lỗi parse JSON chat từ Gemini: %s", val_err)
 
     return get_mock_chat_response(user_query, request.business_context)
 
@@ -822,14 +839,14 @@ def get_mock_weekly_summary(request: WeeklySummaryRequest) -> WeeklySummaryRespo
     return WeeklySummaryResponseData(
         period=period,
         executive_summary=exec_summary,
-        key_metrics={
-            "total_revenue": revenue,
-            "total_expense": expense,
-            "net_cashflow": net_flow,
-            "profit_margin": margin_str,
-            "overdue_count": overdue_count,
-            "overdue_total_amount": total_overdue_amount,
-        },
+        key_metrics=WeeklyKeyMetrics(
+            total_revenue=revenue,
+            total_expense=expense,
+            net_cashflow=net_flow,
+            profit_margin=margin_str,
+            overdue_count=overdue_count,
+            overdue_total_amount=total_overdue_amount,
+        ),
         risks_and_alerts=risks,
         action_recommendations=actions,
         disclaimer=(
@@ -869,8 +886,9 @@ def generate_weekly_financial_summary(request: WeeklySummaryRequest) -> WeeklySu
     ]
     obligation_text = "\n".join(obligation_info) if obligation_info else "Không có nghĩa vụ thuế/BHXH sắp đến hạn."
 
+    company_name = (request.company_name or "").strip() or settings.COMPANY_NAME
     prompt = f"""
-    Bạn là Giám đốc Tài chính Ảo (Virtual CFO) kiêm Chuyên gia Kế toán của Doanh nghiệp một thành viên ({settings.COMPANY_NAME}).
+    Bạn là Giám đốc Tài chính Ảo (Virtual CFO) kiêm Chuyên gia Kế toán của Doanh nghiệp một thành viên ({company_name}).
     Nhiệm vụ của bạn là tổng hợp và viết Bản Tóm Tắt Tình Hình Tài Chính Tuần (BR-AI-07) gửi cho Chủ Doanh nghiệp.
 
     DỮ LIỆU SỐ LIỆU TÀI CHÍNH ĐẦU VÀO TRONG {period}:
@@ -888,14 +906,23 @@ def generate_weekly_financial_summary(request: WeeklySummaryRequest) -> WeeklySu
     3. risks_and_alerts: Mảng các chuỗi cảnh báo cụ thể (nợ quá hạn > 30 ngày, nguy cơ thâm hụt tiền mặt, hạn thuế).
     4. action_recommendations: Mảng các hành động đề xuất cụ thể (ví dụ: duyệt gửi email nhắc nợ hóa đơn cụ thể, trích quỹ đóng thuế).
     5. disclaimer: Giữ nguyên câu cảnh báo FR-107.
-    6. audit_explanation: Giải thích tóm tắt logic AI phân tích đề xuất (BR-AI-10).
+    6. audit_explanation: Giải thích tóm tắt logic AI phân tích đề xuất (tuân thủ BR-AI-07 và BR-AI-10).
     """
 
     cleaned_text = _call_gemini_structured(prompt, WeeklySummaryResponseData, temperature=0.3)
     if cleaned_text:
         try:
-            return WeeklySummaryResponseData.model_validate_json(cleaned_text)
+            data = WeeklySummaryResponseData.model_validate_json(cleaned_text)
+            if "FR-107" not in data.disclaimer:
+                data.disclaimer = (
+                    f"{data.disclaimer.rstrip('. ')}. (Cảnh báo tham khảo theo FR-107)."
+                )
+            if "BR-AI-07" not in data.audit_explanation:
+                data.audit_explanation = (
+                    f"[BR-AI-07] {data.audit_explanation}"
+                )
+            return data
         except Exception as val_err:
-            print(f"[AI Agent] Lỗi parse JSON weekly summary từ Gemini: {val_err}")
+            logger.warning("Lỗi parse JSON weekly summary từ Gemini: %s", val_err)
 
     return get_mock_weekly_summary(request)

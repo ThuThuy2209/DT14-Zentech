@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -11,7 +12,10 @@ import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateCompanyDto } from './dto/update-company.dto.js';
 import { getVnYear } from '../../common/utils/date-vn.util.js';
-import { RecordStatus } from '../../common/constants/status.constant.js';
+import {
+  RecordStatus,
+  UserRole,
+} from '../../common/constants/status.constant.js';
 
 @Injectable()
 export class AuthService {
@@ -21,23 +25,80 @@ export class AuthService {
   ) {}
 
   /**
-   * 1. ĐĂNG NHẬP
+   * 1. ĐĂNG NHẬP DOANH NGHIỆP (BẰNG MÃ SỐ THUẾ + MẬT KHẨU, HOẶC USERNAME/EMAIL)
    */
   async login(loginDto: LoginDto) {
-    const { usernameOrEmail, password } = loginDto;
+    const rawTaxCode = loginDto.taxCode?.trim();
+    const rawIdentifier = (rawTaxCode || loginDto.usernameOrEmail || '').trim();
+    const { password } = loginDto;
 
-    // Tìm kiếm tài khoản theo username hoặc email
-    const user = await this.prisma.user.findFirst({
-      where: {
-        OR: [
-          { username: usernameOrEmail },
-          { email: usernameOrEmail },
-        ],
-      },
+    if (!rawIdentifier) {
+      throw new BadRequestException(
+        'Vui lòng nhập mã số thuế hoặc tên đăng nhập!',
+      );
+    }
+
+    let user: any = null;
+    let company: any = null;
+
+    // Ưu tiên tìm doanh nghiệp theo Mã số thuế (MST)
+    const companyByTaxCode = await this.prisma.company.findUnique({
+      where: { taxCode: rawIdentifier },
     });
 
+    if (companyByTaxCode) {
+      if (companyByTaxCode.status !== RecordStatus.ACTIVE) {
+        throw new UnauthorizedException(
+          'Tài khoản doanh nghiệp hiện đang bị khóa!',
+        );
+      }
+
+      company = companyByTaxCode;
+      user = await this.prisma.user.findFirst({
+        where: { companyId: companyByTaxCode.id },
+        orderBy: { id: 'asc' },
+      });
+
+      if (!user) {
+        throw new UnauthorizedException(
+          'Doanh nghiệp chưa có tài khoản đăng nhập!',
+        );
+      }
+    } else if (rawTaxCode) {
+      // Nếu client truyền tường minh field taxCode mà không tìm thấy MST
+      throw new UnauthorizedException(
+        'Mã số thuế hoặc mật khẩu không chính xác!',
+      );
+    } else {
+      // Fallback tìm theo username hoặc email
+      user = await this.prisma.user.findFirst({
+        where: {
+          OR: [{ username: rawIdentifier }, { email: rawIdentifier }],
+        },
+      });
+
+      if (user?.companyId) {
+        company = await this.prisma.company.findUnique({
+          where: { id: user.companyId },
+        });
+        if (company && company.status !== RecordStatus.ACTIVE) {
+          throw new UnauthorizedException(
+            'Tài khoản doanh nghiệp hiện đang bị khóa!',
+          );
+        }
+      }
+    }
+
     if (!user) {
-      throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác!');
+      throw new UnauthorizedException(
+        'Mã số thuế hoặc mật khẩu không chính xác!',
+      );
+    }
+
+    if (user.role === UserRole.SUPER_ADMIN) {
+      throw new UnauthorizedException(
+        'Tài khoản quản trị hệ thống vui lòng đăng nhập tại cổng Super Admin!',
+      );
     }
 
     if (user.status !== RecordStatus.ACTIVE) {
@@ -47,17 +108,18 @@ export class AuthService {
     // So khớp mật khẩu băm
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Tên đăng nhập hoặc mật khẩu không chính xác!');
+      throw new UnauthorizedException(
+        'Mã số thuế hoặc mật khẩu không chính xác!',
+      );
     }
-
-    // Lấy thông tin công ty của chủ doanh nghiệp
-    const company = await this.prisma.company.findFirst();
 
     // Sinh access token (hạn 7 ngày cho app/web)
     const payload = {
       sub: user.id,
       username: user.username,
       email: user.email,
+      role: user.role,
+      companyId: user.companyId ?? null,
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
@@ -69,9 +131,65 @@ export class AuthService {
         username: user.username,
         email: user.email,
         fullName: user.fullName,
+        role: user.role,
+        companyId: user.companyId ?? null,
         status: user.status,
       },
       company: company || null,
+    };
+  }
+
+  /**
+   * 1B. ĐĂNG NHẬP SUPER ADMIN (QUẢN TRỊ HỆ THỐNG)
+   */
+  async loginSuperAdmin(usernameOrEmail: string, password: string) {
+    const identifier = usernameOrEmail.trim();
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ username: identifier }, { email: identifier }],
+      },
+    });
+
+    if (!user || user.role !== UserRole.SUPER_ADMIN) {
+      throw new UnauthorizedException(
+        'Tài khoản quản trị hoặc mật khẩu không chính xác!',
+      );
+    }
+
+    if (user.status !== RecordStatus.ACTIVE) {
+      throw new UnauthorizedException(
+        'Tài khoản quản trị hiện đang bị khóa!',
+      );
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException(
+        'Tài khoản quản trị hoặc mật khẩu không chính xác!',
+      );
+    }
+
+    const payload = {
+      sub: user.id,
+      username: user.username,
+      email: user.email,
+      role: user.role,
+      companyId: null,
+    };
+
+    const accessToken = await this.jwtService.signAsync(payload);
+
+    return {
+      accessToken,
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+        companyId: null,
+        status: user.status,
+      },
     };
   }
 
@@ -86,6 +204,8 @@ export class AuthService {
         username: true,
         email: true,
         fullName: true,
+        role: true,
+        companyId: true,
         status: true,
         createdAt: true,
       },
@@ -95,7 +215,11 @@ export class AuthService {
       throw new UnauthorizedException('Không tìm thấy thông tin tài khoản!');
     }
 
-    const company = await this.prisma.company.findFirst();
+    const company = user.companyId
+      ? await this.prisma.company.findUnique({
+          where: { id: user.companyId },
+        })
+      : null;
 
     return {
       user,
@@ -144,8 +268,13 @@ export class AuthService {
   /**
    * 4. XEM THÔNG TIN DOANH NGHIỆP
    */
-  async getCompany() {
-    const company = await this.prisma.company.findFirst();
+  async getCompany(companyId?: number | null) {
+    if (!companyId) {
+      throw new NotFoundException('Tài khoản chưa gắn với doanh nghiệp nào!');
+    }
+    const company = await this.prisma.company.findUnique({
+      where: { id: companyId },
+    });
     if (!company) {
       throw new NotFoundException('Chưa có thông tin doanh nghiệp trong hệ thống!');
     }
@@ -155,22 +284,28 @@ export class AuthService {
   /**
    * 5. CẬP NHẬT THÔNG TIN DOANH NGHIỆP
    */
-  async updateCompany(dto: UpdateCompanyDto) {
-    let company = await this.prisma.company.findFirst();
+  async updateCompany(companyId: number | null | undefined, dto: UpdateCompanyDto) {
+    if (!companyId) {
+      throw new NotFoundException('Tài khoản chưa gắn với doanh nghiệp nào!');
+    }
+
+    const company = await this.prisma.company.findUnique({
+      where: { id: companyId },
+    });
 
     if (!company) {
-      // Nếu chưa có thì khởi tạo mới
-      company = await this.prisma.company.create({
-        data: {
-          companyName: dto.companyName || 'Công ty TNHH Một thành viên',
-          taxCode: dto.taxCode || '0000000000',
-          address: dto.address || null,
-          email: dto.email || null,
-          phone: dto.phone || null,
-          representative: dto.representative || null,
-        },
+      throw new NotFoundException('Chưa có thông tin doanh nghiệp trong hệ thống!');
+    }
+
+    if (dto.taxCode && dto.taxCode.trim() !== company.taxCode) {
+      const duplicateTax = await this.prisma.company.findUnique({
+        where: { taxCode: dto.taxCode.trim() },
       });
-      return company;
+      if (duplicateTax && duplicateTax.id !== company.id) {
+        throw new ConflictException(
+          `Mã số thuế ${dto.taxCode.trim()} đã thuộc về doanh nghiệp khác!`,
+        );
+      }
     }
 
     // Cập nhật thông tin công ty hiện có

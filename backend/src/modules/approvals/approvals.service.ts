@@ -8,6 +8,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   ApprovalStatus,
+  EmailConnectionStatus,
   EmailSendStatus,
   LegalPeriodStatus,
 } from '../../common/constants/status.constant.js';
@@ -21,7 +22,11 @@ import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
 import { UpdateApprovalDto } from './dto/update-approval.dto.js';
 import { RejectApprovalDto } from './dto/reject-approval.dto.js';
 import { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
-import { SmtpMailerService } from './smtp-mailer.service.js';
+import {
+  SmtpMailerService,
+  type SmtpConfigOverride,
+} from './smtp-mailer.service.js';
+import { EmailCryptoUtil } from '../emails/utils/email-crypto.util.js';
 
 // yêu cầu phê duyệt cần thêm thông tin sau
 const APPROVAL_DETAIL_INCLUDE = {
@@ -42,17 +47,45 @@ export class ApprovalsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly smtpMailerService: SmtpMailerService,
+    private readonly emailCrypto: EmailCryptoUtil,
   ) {}
+
+  /**
+   * Helper tìm yêu cầu phê duyệt có kiểm tra phạm vi công ty (multi-tenant).
+   */
+  private async findApprovalByScope(
+    client: Pick<PrismaService, 'approvalRequest'>,
+    id: number,
+    companyId?: number,
+  ) {
+    return companyId
+      ? client.approvalRequest.findFirst({ where: { id, companyId } })
+      : client.approvalRequest.findUnique({ where: { id } });
+  }
+
+  private async findApprovalWithDetail(id: number, companyId?: number) {
+    return companyId
+      ? this.prisma.approvalRequest.findFirst({
+          where: { id, companyId },
+          include: APPROVAL_DETAIL_INCLUDE,
+        })
+      : this.prisma.approvalRequest.findUnique({
+          where: { id },
+          include: APPROVAL_DETAIL_INCLUDE,
+        });
+  }
 
   /**
    * Danh sách yêu cầu phê duyệt kèm tổng số đang chờ duyệt
    */
-  async findAll(query: FilterApprovalDto) {
+  async findAll(query: FilterApprovalDto, companyId?: number) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.ApprovalRequestWhereInput = {};
+    const where: Prisma.ApprovalRequestWhereInput = companyId
+      ? { companyId }
+      : {};
 
     if (query.status) {
       where.status = query.status;
@@ -83,7 +116,10 @@ export class ApprovalsService {
       }),
       this.prisma.approvalRequest.count({ where }),
       this.prisma.approvalRequest.count({
-        where: { status: ApprovalStatus.PENDING },
+        where: {
+          status: ApprovalStatus.PENDING,
+          ...(companyId ? { companyId } : {}),
+        },
       }),
     ]);
 
@@ -100,12 +136,33 @@ export class ApprovalsService {
   /**
    * Tra cứu nhật ký gửi email
    */
-  async findEmailLogs(query: FilterEmailLogDto) {
+  async findEmailLogs(query: FilterEmailLogDto, companyId?: number) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.EmailLogWhereInput = {};
+    const andConditions: Prisma.EmailLogWhereInput[] = [];
+    if (companyId) {
+      andConditions.push({
+        OR: [
+          { companyId },
+          { companyId: null, approvalRequest: { companyId } },
+        ],
+      });
+    }
+
+    if (query.search?.trim()) {
+      const keyword = query.search.trim();
+      andConditions.push({
+        OR: [
+          { recipient: { contains: keyword, mode: 'insensitive' } }, // người nhận
+          { subject: { contains: keyword, mode: 'insensitive' } }, // chủ đề
+        ],
+      });
+    }
+
+    const where: Prisma.EmailLogWhereInput =
+      andConditions.length > 0 ? { AND: andConditions } : {};
 
     if (query.sendStatus) {
       where.sendStatus = query.sendStatus;
@@ -113,14 +170,6 @@ export class ApprovalsService {
 
     if (query.approvalId) {
       where.approvalId = query.approvalId;
-    }
-
-    if (query.search?.trim()) {
-      const keyword = query.search.trim();
-      where.OR = [
-        { recipient: { contains: keyword, mode: 'insensitive' } }, // người nhận
-        { subject: { contains: keyword, mode: 'insensitive' } }, // chủ đề
-      ];
     }
 
     // khoản ngày theo múi giờ vn
@@ -162,11 +211,8 @@ export class ApprovalsService {
   /**
    * Xem chi tiết một yêu cầu phê duyệt kèm người duyệt và lịch sử email
    */
-  async findOne(id: number) {
-    const approval = await this.prisma.approvalRequest.findUnique({
-      where: { id },
-      include: APPROVAL_DETAIL_INCLUDE,
-    });
+  async findOne(id: number, companyId?: number) {
+    const approval = await this.findApprovalWithDetail(id, companyId);
 
     if (!approval) {
       throw new NotFoundException(`Không tìm thấy yêu cầu phê duyệt ID #${id}`);
@@ -179,17 +225,21 @@ export class ApprovalsService {
    * Chỉnh sửa bản nháp trước khi duyệt hoặc sửa lại sau khi đã duyệt.
    * Nếu thay đổi nội dung/tiêu đề/người nhận sau khi đã APPROVED thì hủy hiệu lực duyệt cũ, chuyển về PENDING.
    */
-  async update(id: number, dto: UpdateApprovalDto, userId?: number) {
+  async update(
+    id: number,
+    dto: UpdateApprovalDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // 1. Kiểm tra điều kiện được phép sửa
-    // - Tìm bản ghi
-    const existing = await this.prisma.approvalRequest.findUnique({
-      where: { id },
-      include: APPROVAL_DETAIL_INCLUDE,
-    });
+    // - Tìm bản ghi trong phạm vi công ty
+    const existing = await this.findApprovalWithDetail(id, companyId);
 
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy yêu cầu phê duyệt ID #${id}`);
     }
+
+    const resolvedCompanyId = companyId ?? existing.companyId ?? undefined;
 
     // - Chặn nếu đã bị từ chối
     if (existing.status === ApprovalStatus.REJECTED) {
@@ -343,6 +393,7 @@ export class ApprovalsService {
       else if (nextRecipient) {
         await tx.emailLog.create({
           data: {
+            companyId: resolvedCompanyId ?? null,
             approvalId: id,
             recipient: nextRecipient,
             subject: nextSubject ?? nextTitle ?? existing.title,
@@ -355,6 +406,7 @@ export class ApprovalsService {
       if (hasActualChange) {
         await tx.activityLog.create({
           data: {
+            companyId: resolvedCompanyId ?? null,
             userId: userId || null,
             action: approvalRevoked
               ? 'REVOKE_APPROVAL_ON_EDIT'
@@ -383,15 +435,17 @@ export class ApprovalsService {
   /**
    * Phê duyệt nội dung chờ duyệt
    */
-  async approve(id: number, userId?: number) {
+  async approve(id: number, userId?: number, companyId?: number) {
     // 1. kiểm tra điều kiện hợp lệ
     return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.approvalRequest.findUnique({ where: { id } });
+      const existing = await this.findApprovalByScope(tx, id, companyId);
       if (!existing) {
         throw new NotFoundException(
           `Không tìm thấy yêu cầu phê duyệt ID #${id}`,
         );
       }
+
+      const resolvedCompanyId = companyId ?? existing.companyId ?? undefined;
 
       if (existing.status === ApprovalStatus.APPROVED) {
         throw new BadRequestException(
@@ -407,7 +461,11 @@ export class ApprovalsService {
 
       // 2 cập nhật trạng thái phê duyệt
       const updated = await tx.approvalRequest.updateMany({
-        where: { id, status: ApprovalStatus.PENDING },
+        where: {
+          id,
+          status: ApprovalStatus.PENDING,
+          ...(companyId ? { companyId } : {}),
+        },
         data: {
           status: ApprovalStatus.APPROVED,
           reviewedBy: userId || null,
@@ -427,7 +485,12 @@ export class ApprovalsService {
       // thì cập nhật phê duyệt kéo theo -> kỳ pháp lý
       if (existing.approvalType === 'TAX_DECLARATION' && existing.referenceId) {
         await tx.legalObligationPeriod.updateMany({
-          where: { id: existing.referenceId },
+          where: {
+            id: existing.referenceId,
+            ...(resolvedCompanyId
+              ? { obligation: { companyId: resolvedCompanyId } }
+              : {}),
+          },
           data: {
             status: LegalPeriodStatus.COMPLETED,
             completedDate: getTodayVnDate(),
@@ -438,6 +501,7 @@ export class ApprovalsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           userId: userId || null,
           action: 'APPROVE_REQUEST',
           entityType: 'APPROVAL_REQUEST',
@@ -456,7 +520,12 @@ export class ApprovalsService {
   /**
    * Từ chối yêu cầu phê duyệt kèm lý do bắt buộc (FR-110, RULE11)
    */
-  async reject(id: number, dto: RejectApprovalDto, userId?: number) {
+  async reject(
+    id: number,
+    dto: RejectApprovalDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // 1. Kiểm tra lý do từ chối (Bắt buộc)
     const reason = dto.rejectionReason.trim();
     if (!reason) {
@@ -465,12 +534,14 @@ export class ApprovalsService {
 
     // 2. kiểm tra điều kiện hợp lệ
     return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.approvalRequest.findUnique({ where: { id } });
+      const existing = await this.findApprovalByScope(tx, id, companyId);
       if (!existing) {
         throw new NotFoundException(
           `Không tìm thấy yêu cầu phê duyệt ID #${id}`,
         );
       }
+
+      const resolvedCompanyId = companyId ?? existing.companyId ?? undefined;
 
       if (existing.status === ApprovalStatus.APPROVED) {
         throw new BadRequestException(
@@ -485,7 +556,11 @@ export class ApprovalsService {
       }
 
       const updated = await tx.approvalRequest.updateMany({
-        where: { id, status: ApprovalStatus.PENDING },
+        where: {
+          id,
+          status: ApprovalStatus.PENDING,
+          ...(companyId ? { companyId } : {}),
+        },
         data: {
           status: ApprovalStatus.REJECTED,
           reviewedBy: userId || null,
@@ -502,6 +577,7 @@ export class ApprovalsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           userId: userId || null,
           action: 'REJECT_REQUEST',
           entityType: 'APPROVAL_REQUEST',
@@ -518,21 +594,62 @@ export class ApprovalsService {
   }
 
   /**
+   * Lấy cấu hình SMTP gửi email riêng theo doanh nghiệp (đọc từ email_accounts).
+   * - Nếu công ty CHƯA cấu hình tài khoản email -> trả undefined để dùng mail mặc định trong .env (hỗ trợ demo).
+   * - Nếu công ty ĐÃ có tài khoản -> giải mã mật khẩu và trả đủ bộ để gửi (lỗi giải mã sẽ ném thẳng, không lùi về .env).
+   */
+  async resolveOutboundSmtp(
+    companyId?: number,
+  ): Promise<SmtpConfigOverride | undefined> {
+    if (!companyId) return undefined;
+
+    // [Bước 1] Tìm tài khoản email đầu tiên còn hoạt động có cấu hình gửi SMTP của đúng công ty
+    const account = await this.prisma.emailAccount.findFirst({
+      where: {
+        companyId,
+        connectionStatus: { not: EmailConnectionStatus.DISCONNECTED },
+        OR: [
+          { smtpHost: { not: null } },
+          { encryptedPassword: { not: null } },
+        ],
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    if (!account) return undefined;
+
+    // [Bước 2] Giải mã mật khẩu dùng chung (không nuốt lỗi để tránh âm thầm gửi bằng .env hệ thống)
+    const pass = account.encryptedPassword
+      ? this.emailCrypto.decryptPassword(account.encryptedPassword)
+      : undefined;
+
+    // [Bước 3] Trả về cấu hình SMTP đầy đủ dùng chính emailAddress của công ty làm người gửi
+    return {
+      host: account.smtpHost ?? undefined,
+      port: account.smtpPort ?? undefined,
+      secure: account.smtpSecure ?? undefined,
+      user: account.emailAddress,
+      pass,
+      from: account.emailAddress,
+    };
+  }
+
+  /**
    * Gửi email qua SMTP cho yêu cầu ĐÃ ĐƯỢC PHÊ DUYỆT và ghi kết quả vào email_logs + activity_logs
    */
   async sendApprovedEmail(
     id: number,
     dto: SendApprovalEmailDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const approval = await this.prisma.approvalRequest.findUnique({
-      where: { id },
-      include: APPROVAL_DETAIL_INCLUDE,
-    });
+    const approval = await this.findApprovalWithDetail(id, companyId);
 
     if (!approval) {
       throw new NotFoundException(`Không tìm thấy yêu cầu phê duyệt ID #${id}`);
     }
+
+    const resolvedCompanyId = companyId ?? approval.companyId ?? undefined;
 
     // Bắt buộc phải ở trạng thái APPROVED mới được gửi
     if (approval.status !== ApprovalStatus.APPROVED) {
@@ -590,15 +707,22 @@ export class ApprovalsService {
       throw new BadRequestException('Nội dung email không được để trống');
     }
 
-    const company = await getPrimaryCompanyInfo(this.prisma);
+    const company = await getPrimaryCompanyInfo(
+      this.prisma,
+      resolvedCompanyId,
+    );
 
+    // cấu hình SMTP theo doanh nghiệp (all-or-nothing nếu công ty đã khai báo SMTP)
     try {
+      const smtp = await this.resolveOutboundSmtp(resolvedCompanyId);
+
       // gửi mail
       const sendResult = await this.smtpMailerService.sendMail({
         to: recipient,
         subject,
         text: content,
         companyName: company.companyName,
+        ...(smtp ? { smtp } : {}),
       });
 
       const sentAt = new Date();
@@ -608,6 +732,7 @@ export class ApprovalsService {
           ? await tx.emailLog.update({
               where: { id: latestEmailLog.id },
               data: {
+                companyId: resolvedCompanyId ?? null,
                 recipient,
                 subject,
                 content,
@@ -618,6 +743,7 @@ export class ApprovalsService {
             }) // k có tạo mới
           : await tx.emailLog.create({
               data: {
+                companyId: resolvedCompanyId ?? null,
                 approvalId: id,
                 recipient,
                 subject,
@@ -629,6 +755,7 @@ export class ApprovalsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: resolvedCompanyId ?? null,
             userId: userId || null,
             action: 'SEND_APPROVED_EMAIL',
             entityType: 'EMAIL_LOG',
@@ -660,6 +787,7 @@ export class ApprovalsService {
           ? await tx.emailLog.update({
               where: { id: latestEmailLog.id },
               data: {
+                companyId: resolvedCompanyId ?? null,
                 recipient,
                 subject,
                 content,
@@ -670,6 +798,7 @@ export class ApprovalsService {
             }) // k có tạo mới
           : await tx.emailLog.create({
               data: {
+                companyId: resolvedCompanyId ?? null,
                 approvalId: id,
                 recipient,
                 subject,
@@ -683,6 +812,7 @@ export class ApprovalsService {
         // Ghi log lỗi tích hợp dịch vụ gửi email
         await tx.activityLog.create({
           data: {
+            companyId: resolvedCompanyId ?? null,
             userId: userId || null,
             action: 'SEND_EMAIL_FAILED',
             entityType: 'EMAIL_LOG',

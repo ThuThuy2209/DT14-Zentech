@@ -33,3 +33,34 @@ describe('SmtpMailerService.renderStandardHtml', () => {
     expect(html).toContain('A &amp; B');
   });
 });
+
+describe('SmtpMailerService all-or-nothing tenant SMTP override (C-05)', () => {
+  it('từ chối cấu hình SMTP công ty bị thiếu trường thay vì trộn với .env hệ thống', async () => {
+    const configWithEnv = {
+      get: (key: string) => {
+        const map: Record<string, string> = {
+          SMTP_HOST: 'smtp.system.local',
+          SMTP_PORT: '587',
+          MAIL_USER: 'system@opc.local',
+          MAIL_PASSWORD: 'system-secret-pass',
+        };
+        return map[key];
+      },
+    } as unknown as ConfigService;
+
+    const service = new SmtpMailerService(configWithEnv);
+
+    await expect(
+      service.sendMail({
+        to: 'customer@example.com',
+        subject: 'Test',
+        text: 'Body',
+        smtp: {
+          host: 'smtp.company-b.vn',
+          user: 'ketoan@company-b.vn',
+          pass: undefined,
+        },
+      }),
+    ).rejects.toThrow('Cấu hình SMTP riêng của doanh nghiệp chưa đầy đủ');
+  });
+});

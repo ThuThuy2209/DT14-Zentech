@@ -3,10 +3,10 @@ import * as path from 'node:path';
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -21,6 +21,7 @@ import {
   ConnectEmailAccountDto,
   EmailProvider,
   PROVIDER_IMAP_DEFAULTS,
+  PROVIDER_SMTP_DEFAULTS,
 } from './dto/connect-email-account.dto.js';
 import {
   FilterEmailMessageDto,
@@ -57,90 +58,99 @@ export class EmailsService {
     private readonly emailCrypto: EmailCryptoUtil,
     private readonly imapClient: ImapClientService,
     private readonly purchaseInvoicesService: PurchaseInvoicesService,
-    private readonly configService: ConfigService,
   ) {}
 
   /*
-   * hàm lọc bỏ thông tin mật khẩu
+   * Hàm ẩn mật khẩu đã mã hóa trước khi trả dữ liệu tài khoản email về FE.
+   * FE dựa vào cờ hasCredentials để biết tài khoản đã lưu mật khẩu hay chưa.
    */
-  private toSafeAccount<T extends { credentialReference?: string | null }>(
+  private toSafeAccount<T extends { encryptedPassword?: string | null }>(
     account: T,
-  ): Omit<T, 'credentialReference'> & { hasCredentials: boolean } {
-    const { credentialReference, ...rest } = account;
+  ): Omit<T, 'encryptedPassword'> & {
+    hasCredentials: boolean;
+  } {
+    const { encryptedPassword, ...rest } = account;
     return {
       ...rest,
-      hasCredentials: Boolean(credentialReference),
+      hasCredentials: Boolean(encryptedPassword),
     };
   }
 
-  private safeDecryptExisting(credentialReference?: string | null) {
-    if (!credentialReference) return null;
+  /*
+   * Giải mã mật khẩu cũ trong DB; nếu lỗi (ví dụ đã đổi EMAIL_ENCRYPTION_KEY)
+   * thì trả null để tầng gọi yêu cầu người dùng nhập lại thay vì làm sập API.
+   */
+  private safeDecryptPassword(
+    encryptedPassword?: string | null,
+  ): string | null {
+    if (!encryptedPassword) return null;
     try {
-      return this.emailCrypto.decryptCredentials(credentialReference);
+      return this.emailCrypto.decryptPassword(encryptedPassword);
     } catch {
       return null;
     }
   }
 
   /**
-   ** Chuẩn hóa thông số kết nối IMAP
-   ** lấy thông số host, port, provider, email, password,..
-   ** (ưu tiên từ input mới -> DB cũ -> cấu hình .env)
+   * Chuẩn hóa toàn bộ thông số kết nối dùng chung 1 tài khoản/mật khẩu cho IMAP (nhận) & SMTP (gửi).
+   * Thứ tự ưu tiên:
+   *   1. Dữ liệu người dùng vừa nhập (dto)
+   *   2. Mặc định theo nhà cung cấp GMAIL / OUTLOOK (host, port, secure)
+   *   3. Cấu hình cũ đã lưu trong DB
+   * Không đọc .env ở đây vì mọi tài khoản email doanh nghiệp đều do từng công ty tự nhập.
    */
-  private async resolveConnectInput(dto: ConnectEmailAccountDto) {
-    // lấy địa chỉ email từ env
-    const envEmail = (
-      this.configService.get<string>('IMAP_USER')?.trim() ||
-      this.configService.get<string>('SMTP_USER')?.trim() ||
-      ''
-    ).toLowerCase();
-
-    // lấy mật khẩu từ env
-    const envPass =
-      this.configService.get<string>('IMAP_PASS')?.trim() ||
-      this.configService.get<string>('SMTP_PASS')?.trim() ||
-      '';
-
-    // email của người dùng nhập vào
-    const explicitEmail = dto.emailAddress?.trim().toLowerCase();
-    const emailAddress = explicitEmail || envEmail;
+  private async resolveConnectInput(
+    dto: ConnectEmailAccountDto,
+    companyId?: number,
+  ) {
+    // [Bước 1] Kiểm tra địa chỉ email người dùng nhập vào
+    const emailAddress = dto.emailAddress?.trim().toLowerCase() || '';
     if (!emailAddress) {
       throw new BadRequestException(
-        'Vui lòng nhập emailAddress hoặc cấu hình sẵn IMAP_USER / SMTP_USER trong file .env',
+        'Vui lòng nhập địa chỉ email của doanh nghiệp (emailAddress)!',
       );
     }
 
-    // kt tk email tồn tại
-    // tìm tài khoản email đã lưu = email người dùng nhập vào
+    // [Bước 2] Tìm xem email này đã từng lưu trong DB của công ty hiện tại chưa (không phân biệt hoa/thường)
     const existing = await this.prisma.emailAccount.findFirst({
-      where: { emailAddress: { equals: emailAddress, mode: 'insensitive' } },
+      where: {
+        emailAddress: { equals: emailAddress, mode: 'insensitive' },
+        ...(companyId ? { companyId } : {}),
+      },
     });
 
-    // giải mã gmail tồn tại bằng mk mã hóa -> nhận lại mk đã giải mã
-    const existingCreds = this.safeDecryptExisting(
-      existing?.credentialReference,
-    );
-
-    // mk người dùng nhập tay -> lấy mk này
-    // người dùng k nhập email lấy passord từ env hoặc password từ acc đã tồn tại
-    // người dùng nhập email -> lấy mk đã giải mã ở trên từ email tồn tại ở database
-    // email nhập vào giống email trong env thì lấy mk ở env
-    const password =
-      dto.password?.trim() ||
-      (!explicitEmail ? envPass || existingCreds?.password : undefined) ||
-      existingCreds?.password ||
-      (emailAddress === envEmail ? envPass : '');
+    // [Bước 3] Xác định mật khẩu dùng chung cho cả IMAP và SMTP:
+    // - Người dùng có nhập mật khẩu mới -> dùng mật khẩu mới
+    // - Không nhập -> thử giải mã mật khẩu cũ đã lưu trong DB
+    const explicitPassword = dto.password?.trim();
+    const existingPassword = explicitPassword
+      ? null
+      : this.safeDecryptPassword(existing?.encryptedPassword);
+    const password = explicitPassword || existingPassword || '';
 
     if (!password) {
       throw new BadRequestException(
-        'Vui lòng nhập mật khẩu ứng dụng IMAP hoặc cấu hình sẵn IMAP_PASS / SMTP_PASS trong file .env',
+        existing?.encryptedPassword
+          ? 'Không giải mã được mật khẩu đã lưu, vui lòng nhập lại mật khẩu ứng dụng email của doanh nghiệp!'
+          : 'Vui lòng nhập mật khẩu ứng dụng email của doanh nghiệp!',
       );
     }
 
+    // [Bước 4] Nếu user không đổi mật khẩu và mật khẩu cũ vẫn giải mã được -> giữ nguyên chuỗi mã hóa cũ trong DB
+    const keepExistingPassword =
+      !explicitPassword &&
+      Boolean(existing?.encryptedPassword) &&
+      existingPassword === password;
+
+    // [Bước 5] Lấy bộ mặc định IMAP/SMTP theo nhà cung cấp (GMAIL / OUTLOOK; CUSTOM thì tự nhập)
     const provider =
       dto.provider?.trim() || existing?.provider || EmailProvider.GMAIL;
-    const defaults = PROVIDER_IMAP_DEFAULTS[provider];
-    const host = dto.imapHost?.trim() || defaults?.host || existingCreds?.host;
+    const imapDefaults = PROVIDER_IMAP_DEFAULTS[provider];
+    const smtpDefaults = PROVIDER_SMTP_DEFAULTS[provider];
+
+    // [Bước 6] Chuẩn hóa thông số chiều NHẬN (IMAP): host, port, secure
+    const host =
+      dto.imapHost?.trim() || imapDefaults?.host || existing?.imapHost;
 
     if (!host) {
       throw new BadRequestException(
@@ -148,12 +158,33 @@ export class EmailsService {
       );
     }
 
-    const port = dto.imapPort ?? defaults?.port ?? existingCreds?.port ?? 993;
+    const port = dto.imapPort ?? imapDefaults?.port ?? existing?.imapPort ?? 993;
     const secure =
       dto.imapSecure ??
-      defaults?.secure ??
-      existingCreds?.secure ??
+      imapDefaults?.secure ??
+      existing?.imapSecure ??
       port === 993;
+
+    // [Bước 7] Chuẩn hóa thông số chiều GỬI (SMTP): host, port, secure
+    // (đăng nhập SMTP dùng chung emailAddress + password đã chốt ở Bước 1 & 3)
+    const smtpHost = (
+      dto.smtpHost?.trim() ||
+      smtpDefaults?.host ||
+      existing?.smtpHost ||
+      ''
+    ).trim();
+
+    const smtpPort = smtpHost
+      ? (dto.smtpPort ?? smtpDefaults?.port ?? existing?.smtpPort ?? 587)
+      : null;
+
+    const smtpSecure =
+      smtpPort != null
+        ? (dto.smtpSecure ??
+          smtpDefaults?.secure ??
+          existing?.smtpSecure ??
+          smtpPort === 465)
+        : null;
 
     return {
       existing,
@@ -163,25 +194,41 @@ export class EmailsService {
       port,
       secure,
       password,
+      keepExistingPassword,
+      smtpHost,
+      smtpPort,
+      smtpSecure,
     };
   }
-
   /**
-   * Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp qua IMAP
+   * Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (dùng chung cho IMAP & SMTP)
    */
-  async connectAccount(dto: ConnectEmailAccountDto = {}, userId?: number) {
-    // 1. Chuẩn bị thông số (input -> DB cũ -> .env)
-    const { existing, emailAddress, provider, host, port, secure, password } =
-      await this.resolveConnectInput(dto);
-
-    // thông tin đăng nhập đã được mã hóa
-    const encryptedCreds = this.emailCrypto.encryptCredentials({
+  async connectAccount(
+    dto: ConnectEmailAccountDto = {},
+    userId?: number,
+    companyId?: number,
+  ) {
+    // [Bước 1] Chuẩn bị đủ thông số kết nối (input -> defaults -> DB cũ)
+    const {
+      existing,
+      emailAddress,
+      provider,
       host,
       port,
       secure,
       password,
-    });
+      keepExistingPassword,
+      smtpHost,
+      smtpPort,
+      smtpSecure,
+    } = await this.resolveConnectInput(dto, companyId);
 
+    // [Bước 2] Mã hóa mật khẩu AES-256-GCM trước khi lưu (hoặc giữ nguyên token cũ nếu không đổi mật khẩu)
+    const encryptedPassword = keepExistingPassword
+      ? (existing?.encryptedPassword ?? null)
+      : this.emailCrypto.encryptPassword(password);
+
+    // [Bước 3] Thử đăng nhập thật vào máy chủ IMAP để biết trạng thái CONNECTED hay ERROR
     let connected = false;
     let errorMessage: string | null = null;
     let mailboxStats: {
@@ -209,8 +256,7 @@ export class EmailsService {
       ? EmailConnectionStatus.CONNECTED
       : EmailConnectionStatus.ERROR;
 
-    // email tồn tại cập nhật lại, chưa có tạo mới
-    // địa chỉ email, nhà cung cấp, trạng thái kết nối, mk mã hóa
+    // [Bước 4] Lưu/cập nhật tài khoản vào bảng email_accounts và ghi nhật ký thao tác trong cùng transaction
     const saved = await this.prisma.$transaction(async (tx) => {
       const account = existing
         ? await tx.emailAccount.update({
@@ -219,20 +265,34 @@ export class EmailsService {
               emailAddress,
               provider,
               connectionStatus,
-              credentialReference: encryptedCreds,
+              encryptedPassword,
+              imapHost: host,
+              imapPort: port,
+              imapSecure: secure,
+              smtpHost: smtpHost || null,
+              smtpPort: smtpPort ?? null,
+              smtpSecure: smtpSecure ?? null,
             },
           })
         : await tx.emailAccount.create({
             data: {
+              companyId: companyId ?? null,
               emailAddress,
               provider,
               connectionStatus,
-              credentialReference: encryptedCreds,
+              encryptedPassword,
+              imapHost: host,
+              imapPort: port,
+              imapSecure: secure,
+              smtpHost: smtpHost || null,
+              smtpPort: smtpPort ?? null,
+              smtpSecure: smtpSecure ?? null,
             },
           });
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: connected ? 'CONNECT_EMAIL_ACCOUNT' : 'CONNECT_EMAIL_FAILED',
           entityType: 'EMAIL_ACCOUNT',
@@ -257,8 +317,9 @@ export class EmailsService {
   /**
    * Danh sách tài khoản email đã cấu hình (che hoàn toàn thông tin mật khẩu)
    */
-  async findAllAccounts() {
+  async findAllAccounts(companyId?: number) {
     const accounts = await this.prisma.emailAccount.findMany({
+      where: companyId ? { companyId } : {},
       orderBy: { id: 'desc' },
       include: {
         _count: {
@@ -273,10 +334,14 @@ export class EmailsService {
   /**
    * Kiểm tra lại trạng thái kết nối IMAP của một tài khoản
    */
-  async testConnection(accountId: number, userId?: number) {
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-    });
+  async testConnection(accountId: number, userId?: number, companyId?: number) {
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+        });
 
     if (!account) {
       throw new NotFoundException(
@@ -284,9 +349,21 @@ export class EmailsService {
       );
     }
 
-    const creds = this.emailCrypto.decryptCredentials(
-      account.credentialReference,
+    if (!account.imapHost) {
+      throw new BadRequestException(
+        'Tài khoản email chưa có cấu hình máy chủ IMAP (imapHost)',
+      );
+    }
+
+    const password = this.emailCrypto.decryptPassword(
+      account.encryptedPassword,
     );
+    const creds = {
+      host: account.imapHost,
+      port: account.imapPort ?? 993,
+      secure: account.imapSecure ?? true,
+      password,
+    };
 
     try {
       const mailboxStats = await this.imapClient.testConnection({
@@ -302,6 +379,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'TEST_EMAIL_CONNECTION',
             entityType: 'EMAIL_ACCOUNT',
@@ -332,6 +410,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'TEST_EMAIL_CONNECTION_FAILED',
             entityType: 'EMAIL_ACCOUNT',
@@ -350,11 +429,19 @@ export class EmailsService {
   /**
    * Ngắt kết nối hộp thư và xóa thông tin xác thực đã lưu
    */
-  async disconnectAccount(accountId: number, userId?: number) {
+  async disconnectAccount(
+    accountId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
     // tìm tài khoản email
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-    });
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+        });
 
     if (!account) {
       throw new NotFoundException(
@@ -367,12 +454,13 @@ export class EmailsService {
         where: { id: accountId },
         data: {
           connectionStatus: EmailConnectionStatus.DISCONNECTED,
-          credentialReference: null,
+          encryptedPassword: null,
         },
       });
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'DISCONNECT_EMAIL_ACCOUNT',
           entityType: 'EMAIL_ACCOUNT',
@@ -390,15 +478,22 @@ export class EmailsService {
   /**
    * Xóa tài khoản email (chỉ cho phép khi chưa có email đã đồng bộ)
    */
-  async removeAccount(accountId: number, userId?: number) {
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-      include: {
-        _count: {
-          select: { messages: true },
-        },
+  async removeAccount(accountId: number, userId?: number, companyId?: number) {
+    const includeRelations = {
+      _count: {
+        select: { messages: true },
       },
-    });
+    };
+
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+          include: includeRelations,
+        });
 
     if (!account) {
       throw new NotFoundException(
@@ -416,6 +511,7 @@ export class EmailsService {
       await tx.emailAccount.delete({ where: { id: accountId } });
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'DELETE_EMAIL_ACCOUNT',
           entityType: 'EMAIL_ACCOUNT',
@@ -431,21 +527,42 @@ export class EmailsService {
   /**
    * Đồng bộ email mới và tệp đính kèm từ hộp thư IMAP
    */
-  async syncAccount(accountId: number, dto: SyncEmailDto, userId?: number) {
+  async syncAccount(
+    accountId: number,
+    dto: SyncEmailDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // tài khoản email
-    const account = await this.prisma.emailAccount.findUnique({
-      where: { id: accountId },
-    });
+    const account = companyId
+      ? await this.prisma.emailAccount.findFirst({
+          where: { id: accountId, companyId },
+        })
+      : await this.prisma.emailAccount.findUnique({
+          where: { id: accountId },
+        });
 
     if (!account) {
       throw new NotFoundException(
         `Không tìm thấy tài khoản email ID #${accountId}`,
       );
     }
-    // giải mã mk
-    const creds = this.emailCrypto.decryptCredentials(
-      account.credentialReference,
+    if (!account.imapHost) {
+      throw new BadRequestException(
+        'Tài khoản email chưa có cấu hình máy chủ IMAP (imapHost)',
+      );
+    }
+
+    // giải mã mật khẩu dùng chung
+    const password = this.emailCrypto.decryptPassword(
+      account.encryptedPassword,
     );
+    const creds = {
+      host: account.imapHost,
+      port: account.imapPort ?? 993,
+      secure: account.imapSecure ?? true,
+      password,
+    };
     // dùng để lọc ngày
     const sinceDate = dto.sinceDate ? toVnDate(dto.sinceDate) : undefined;
 
@@ -477,6 +594,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'SYNC_EMAIL_FAILED',
             entityType: 'EMAIL_ACCOUNT',
@@ -511,6 +629,7 @@ export class EmailsService {
         where: {
           status: RecordStatus.ACTIVE,
           email: { not: null },
+          ...(companyId ? { companyId } : {}),
         },
         select: { email: true },
       }),
@@ -618,6 +737,7 @@ export class EmailsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'SYNC_EMAILS',
             entityType: 'EMAIL_ACCOUNT',
@@ -649,12 +769,15 @@ export class EmailsService {
   /**
    * Tra cứu danh sách email đã đồng bộ (FR-15, FR-16, FR-19)
    */
-  async findAllMessages(query: FilterEmailMessageDto) {
+  async findAllMessages(query: FilterEmailMessageDto, companyId?: number) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
     const where: Prisma.EmailMessageWhereInput = {};
+    if (companyId) {
+      where.emailAccount = { companyId };
+    }
 
     if (query.emailAccountId) {
       where.emailAccountId = query.emailAccountId;
@@ -723,36 +846,43 @@ export class EmailsService {
   /**
    * Xem chi tiết nội dung email và tệp đính kèm (FR-16)
    */
-  async findOneMessage(id: number) {
-    const message = await this.prisma.emailMessage.findUnique({
-      where: { id },
-      include: {
-        emailAccount: { select: SAFE_ACCOUNT_SELECT },
-        attachments: {
-          orderBy: { id: 'asc' },
-        },
-        documents: {
-          select: {
-            id: true,
-            documentName: true,
-            documentType: true,
-            filePath: true,
-            uploadedAt: true,
-          },
-        },
-        purchaseInvoices: {
-          select: {
-            id: true,
-            invoiceNumber: true,
-            supplierName: true,
-            totalAmount: true,
-            duplicateStatus: true,
-            buyerTaxStatus: true,
-            paymentStatus: true,
-          },
+  async findOneMessage(id: number, companyId?: number) {
+    const includeRelations = {
+      emailAccount: { select: SAFE_ACCOUNT_SELECT },
+      attachments: {
+        orderBy: { id: 'asc' as const },
+      },
+      documents: {
+        select: {
+          id: true,
+          documentName: true,
+          documentType: true,
+          filePath: true,
+          uploadedAt: true,
         },
       },
-    });
+      purchaseInvoices: {
+        select: {
+          id: true,
+          invoiceNumber: true,
+          supplierName: true,
+          totalAmount: true,
+          duplicateStatus: true,
+          buyerTaxStatus: true,
+          paymentStatus: true,
+        },
+      },
+    };
+
+    const message = companyId
+      ? await this.prisma.emailMessage.findFirst({
+          where: { id, emailAccount: { companyId } },
+          include: includeRelations,
+        })
+      : await this.prisma.emailMessage.findUnique({
+          where: { id },
+          include: includeRelations,
+        });
 
     if (!message) {
       throw new NotFoundException(`Không tìm thấy email ID #${id}`);
@@ -768,10 +898,15 @@ export class EmailsService {
     id: number,
     dto: UpdateEmailCategoryDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const existing = await this.prisma.emailMessage.findUnique({
-      where: { id },
-    });
+    const existing = companyId
+      ? await this.prisma.emailMessage.findFirst({
+          where: { id, emailAccount: { companyId } },
+        })
+      : await this.prisma.emailMessage.findUnique({
+          where: { id },
+        });
 
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy email ID #${id}`);
@@ -788,6 +923,7 @@ export class EmailsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'CLASSIFY_EMAIL',
           entityType: 'EMAIL_MESSAGE',
@@ -803,10 +939,17 @@ export class EmailsService {
   /**
    * Lấy đường dẫn an toàn để tải về tệp đính kèm email
    */
-  async getAttachmentForDownload(attachmentId: number) {
-    const attachment = await this.prisma.emailAttachment.findUnique({
-      where: { id: attachmentId },
-    });
+  async getAttachmentForDownload(attachmentId: number, companyId?: number) {
+    const attachment = companyId
+      ? await this.prisma.emailAttachment.findFirst({
+          where: {
+            id: attachmentId,
+            emailMessage: { emailAccount: { companyId } },
+          },
+        })
+      : await this.prisma.emailAttachment.findUnique({
+          where: { id: attachmentId },
+        });
 
     if (!attachment) {
       throw new NotFoundException(
@@ -830,13 +973,27 @@ export class EmailsService {
   /**
    * Lưu tệp đính kèm email vào kho Tài liệu (documents) gắn liên kết emailMessageId (FR-17, FR-18)
    */
-  async saveAttachmentAsDocument(attachmentId: number, userId?: number) {
-    const attachment = await this.prisma.emailAttachment.findUnique({
-      where: { id: attachmentId },
-      include: {
-        emailMessage: true,
-      },
-    });
+  async saveAttachmentAsDocument(
+    attachmentId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const attachment = companyId
+      ? await this.prisma.emailAttachment.findFirst({
+          where: {
+            id: attachmentId,
+            emailMessage: { emailAccount: { companyId } },
+          },
+          include: {
+            emailMessage: true,
+          },
+        })
+      : await this.prisma.emailAttachment.findUnique({
+          where: { id: attachmentId },
+          include: {
+            emailMessage: true,
+          },
+        });
 
     if (!attachment) {
       throw new NotFoundException(
@@ -855,6 +1012,7 @@ export class EmailsService {
       where: {
         emailMessageId: attachment.emailId,
         filePath: attachment.filePath,
+        ...(companyId ? { companyId } : {}),
       },
     });
 
@@ -876,6 +1034,7 @@ export class EmailsService {
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.document.create({
         data: {
+          companyId: companyId ?? null,
           documentName: attachment.fileName,
           filePath: attachment.filePath,
           fileType: attachment.fileType,
@@ -889,6 +1048,7 @@ export class EmailsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'ARCHIVE_EMAIL_ATTACHMENT',
           entityType: 'DOCUMENT',
@@ -908,13 +1068,27 @@ export class EmailsService {
    * Đẩy tệp đính kèm hóa đơn từ email sang quy trình OCR hóa đơn đầu vào
    * Tái sử dụng trọn vẹn PurchaseInvoicesService.uploadInvoice và gắn emailMessageId liên kết.
    */
-  async importAttachmentAsInvoice(attachmentId: number, userId?: number) {
-    const attachment = await this.prisma.emailAttachment.findUnique({
-      where: { id: attachmentId },
-      include: {
-        emailMessage: true,
-      },
-    });
+  async importAttachmentAsInvoice(
+    attachmentId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const attachment = companyId
+      ? await this.prisma.emailAttachment.findFirst({
+          where: {
+            id: attachmentId,
+            emailMessage: { emailAccount: { companyId } },
+          },
+          include: {
+            emailMessage: true,
+          },
+        })
+      : await this.prisma.emailAttachment.findUnique({
+          where: { id: attachmentId },
+          include: {
+            emailMessage: true,
+          },
+        });
 
     if (!attachment) {
       throw new NotFoundException(
@@ -930,6 +1104,22 @@ export class EmailsService {
       );
     }
 
+    // Chặn import lặp cùng 1 tệp đính kèm từ cùng email (M-06)
+    const alreadyImported = await this.prisma.purchaseInvoice.findFirst({
+      where: {
+        emailMessageId: attachment.emailId,
+        paymentStatus: { not: 'REJECTED' },
+        document: { documentName: attachment.fileName },
+        ...(companyId ? { companyId } : {}),
+      },
+      select: { id: true, invoiceNumber: true },
+    });
+    if (alreadyImported) {
+      throw new ConflictException(
+        `Tệp "${attachment.fileName}" từ email #${attachment.emailId} đã được nhập thành hóa đơn mua vào #${alreadyImported.id}${alreadyImported.invoiceNumber ? ` (${alreadyImported.invoiceNumber})` : ''}!`,
+      );
+    }
+
     // tệp đính kèm được coppy sang uploads/documents/
     const stagedFile = stageAttachmentToDocuments(
       attachment.filePath,
@@ -942,6 +1132,7 @@ export class EmailsService {
       const uploadResult = await this.purchaseInvoicesService.uploadInvoice(
         stagedFile,
         userId,
+        companyId,
       );
 
       // cập nhật hóa đơn, tài liệu đính kèm
@@ -963,6 +1154,7 @@ export class EmailsService {
         }),
         this.prisma.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'IMPORT_INVOICE_FROM_EMAIL',
             entityType: 'PURCHASE_INVOICE',
@@ -993,6 +1185,7 @@ export class EmailsService {
 
       await this.prisma.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'IMPORT_INVOICE_FROM_EMAIL_FAILED',
           entityType: 'EMAIL_MESSAGE',

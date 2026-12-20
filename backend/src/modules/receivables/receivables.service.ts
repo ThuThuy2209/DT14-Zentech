@@ -63,19 +63,32 @@ export class ReceivablesService {
   /**
    * GHI NHẬN THANH TOÁN CHO HÓA ĐƠN BÁN RA (FR-72)
    */
-  async recordPayment(dto: RecordPaymentDto, userId?: number) {
-    const invoice = await this.prisma.salesInvoice.findUnique({
-      where: { id: dto.salesInvoiceId },
-      include: {
-        customer: true,
-      },
-    });
+  async recordPayment(
+    dto: RecordPaymentDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const invoice = companyId
+      ? await this.prisma.salesInvoice.findFirst({
+          where: { id: dto.salesInvoiceId, companyId },
+          include: {
+            customer: true,
+          },
+        })
+      : await this.prisma.salesInvoice.findUnique({
+          where: { id: dto.salesInvoiceId },
+          include: {
+            customer: true,
+          },
+        });
 
     if (!invoice) {
       throw new NotFoundException(
         `Không tìm thấy hóa đơn với ID #${dto.salesInvoiceId}`,
       );
     }
+
+    const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
 
     if (
       invoice.invoiceStatus === SalesInvoiceStatus.CANCELLED ||
@@ -147,6 +160,7 @@ export class ReceivablesService {
       }),
       this.prisma.activityLog.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           userId: userId || null,
           action: 'RECORD_PAYMENT',
           entityType: 'PAYMENT',
@@ -165,9 +179,10 @@ export class ReceivablesService {
   /**
    * TỔNG HỢP CÔNG NỢ PHẢI THU (FR-73, FR-76)
    */
-  async getSummary() {
+  async getSummary(companyId?: number) {
     const invoices = await this.prisma.salesInvoice.findMany({
       where: {
+        ...(companyId ? { companyId } : {}),
         invoiceStatus: {
           notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
         },
@@ -224,12 +239,13 @@ export class ReceivablesService {
   /**
    * DANH SÁCH & THEO DÕI CÔNG NỢ CHI TIẾT (FR-73, FR-74, FR-75)
    */
-  async findAll(query: FilterReceivableDto) {
+  async findAll(query: FilterReceivableDto, companyId?: number) {
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
     const where: any = {
+      ...(companyId ? { companyId } : {}),
       invoiceStatus: {
         notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
       },
@@ -300,13 +316,68 @@ export class ReceivablesService {
       this.prisma.salesInvoice.count({ where }),
     ]);
 
-    // Bổ sung thông tin phân loại tuổi nợ (Aging)
+    // Lấy bản nháp/trạng thái nhắc nợ mới nhất theo từng hóa đơn để FE hiển thị trạng thái đã duyệt/đã gửi
+    const invoiceIds = items.map((inv) => inv.id);
+    const latestReminderByInvoiceId = new Map<
+      number,
+      {
+        approvalId: number;
+        status: string;
+        sendStatus: string | null;
+        sentAt: Date | null;
+        reviewedAt: Date | null;
+      }
+    >();
+
+    if (invoiceIds.length > 0) {
+      const reminderApprovals = await this.prisma.approvalRequest.findMany({
+        where: {
+          approvalType: 'DEBT_REMINDER',
+          referenceId: { in: invoiceIds },
+          ...(companyId ? { companyId } : {}),
+        },
+        orderBy: { id: 'desc' },
+        select: {
+          id: true,
+          referenceId: true,
+          status: true,
+          reviewedAt: true,
+          emailLogs: {
+            orderBy: { id: 'desc' },
+            take: 1,
+            select: {
+              sendStatus: true,
+              sentAt: true,
+            },
+          },
+        },
+      });
+
+      for (const approval of reminderApprovals) {
+        if (
+          approval.referenceId &&
+          !latestReminderByInvoiceId.has(approval.referenceId)
+        ) {
+          const latestLog = approval.emailLogs?.[0];
+          latestReminderByInvoiceId.set(approval.referenceId, {
+            approvalId: approval.id,
+            status: approval.status,
+            sendStatus: latestLog?.sendStatus ?? null,
+            sentAt: latestLog?.sentAt ?? null,
+            reviewedAt: approval.reviewedAt ?? null,
+          });
+        }
+      }
+    }
+
+    // Bổ sung thông tin phân loại tuổi nợ (Aging) và trạng thái nhắc nợ gần nhất
     const enrichedItems = items.map((inv) => {
       const { overdueDays, agingStatus } = this.computeAging(inv, todayVn);
       return {
         ...inv,
         overdueDays,
         agingStatus,
+        latestReminder: latestReminderByInvoiceId.get(inv.id) ?? null,
       };
     });
 
@@ -322,18 +393,25 @@ export class ReceivablesService {
   /**
    * XEM CHI TIẾT CÔNG NỢ CỦA 1 HÓA ĐƠN
    */
-  async findOne(salesInvoiceId: number) {
-    const invoice = await this.prisma.salesInvoice.findUnique({
-      where: { id: salesInvoiceId },
-      include: {
-        customer: true,
-        contract: true,
-        acceptanceRecord: true,
-        payments: {
-          orderBy: { paymentDate: 'desc' },
-        },
+  async findOne(salesInvoiceId: number, companyId?: number) {
+    const includeRelations = {
+      customer: true,
+      contract: true,
+      acceptanceRecord: true,
+      payments: {
+        orderBy: { paymentDate: 'desc' as const },
       },
-    });
+    };
+
+    const invoice = companyId
+      ? await this.prisma.salesInvoice.findFirst({
+          where: { id: salesInvoiceId, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.salesInvoice.findUnique({
+          where: { id: salesInvoiceId },
+          include: includeRelations,
+        });
 
     if (!invoice) {
       throw new NotFoundException(
@@ -341,9 +419,13 @@ export class ReceivablesService {
       );
     }
 
+    const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
     const { overdueDays, agingStatus } = this.computeAging(invoice);
 
-    const reminderHistory = await this.getReminderHistory(salesInvoiceId);
+    const reminderHistory = await this.getReminderHistory(
+      salesInvoiceId,
+      resolvedCompanyId,
+    );
 
     return {
       ...invoice,
@@ -363,24 +445,37 @@ export class ReceivablesService {
   }
 
   private buildPaymentInfoSection(params: {
-    accountHolder: string;
-    accountNumber: string;
-    bankName: string;
+    accountHolder?: string;
+    accountNumber?: string;
+    bankName?: string;
     invoiceNumber: string;
     phone: string;
     email: string;
   }): string {
-    return [
-      'Thông tin chuyển khoản thanh toán chính thức:',
-      `- Tên chủ tài khoản: ${params.accountHolder}`,
-      `- Số tài khoản: ${params.accountNumber}`,
-      `- Ngân hàng: ${params.bankName}`,
-      `- Nội dung chuyển khoản: TT ${params.invoiceNumber}`,
-      '',
+    const lines: string[] = [];
+    if (params.accountNumber && params.bankName) {
+      lines.push(
+        'Thông tin chuyển khoản thanh toán chính thức:',
+        `- Tên chủ tài khoản: ${params.accountHolder}`,
+        `- Số tài khoản: ${params.accountNumber}`,
+        `- Ngân hàng: ${params.bankName}`,
+        `- Nội dung chuyển khoản: TT ${params.invoiceNumber}`,
+        '',
+      );
+    } else {
+      lines.push(
+        'Thông tin thanh toán:',
+        `- Nội dung chuyển khoản: TT ${params.invoiceNumber}`,
+        '- Quý khách vui lòng liên hệ trực tiếp bộ phận kế toán qua thông tin bên dưới để xác nhận số tài khoản thụ hưởng.',
+        '',
+      );
+    }
+    lines.push(
       'Mọi thắc mắc xin vui lòng liên hệ:',
       `- Hotline: ${params.phone}`,
       `- Email: ${params.email}`,
-    ].join('\n');
+    );
+    return lines.join('\n');
   }
 
   private buildFallbackReminderDraft(params: {
@@ -392,9 +487,9 @@ export class ReceivablesService {
     formattedDueDate: string;
     statusText: string;
     formattedAmount: string;
-    accountHolder: string;
-    accountNumber: string;
-    bankName: string;
+    accountHolder?: string;
+    accountNumber?: string;
+    bankName?: string;
     phone: string;
     email: string;
   }) {
@@ -442,6 +537,15 @@ ${params.companyName}`;
     amount: number;
     recipientEmail: string;
     dueDate: string;
+    issueDate: string;
+    statusText: string;
+    accountHolder?: string;
+    accountNumber?: string;
+    bankName?: string;
+    companyPhone: string;
+    companyEmail: string;
+    companyName?: string;
+    representative?: string;
     customPrompt?: string;
   }): Promise<{
     subject: string;
@@ -473,6 +577,21 @@ ${params.companyName}`;
           amount: payload.amount,
           recipient_email: payload.recipientEmail,
           due_date: payload.dueDate,
+          issue_date: payload.issueDate,
+          status_text: payload.statusText,
+          company_phone: payload.companyPhone,
+          company_email: payload.companyEmail,
+          ...(payload.companyName ? { company_name: payload.companyName } : {}),
+          ...(payload.representative
+            ? { representative: payload.representative }
+            : {}),
+          ...(payload.accountNumber && payload.bankName
+            ? {
+                bank_account_holder: payload.accountHolder,
+                bank_account_number: payload.accountNumber,
+                bank_name: payload.bankName,
+              }
+            : {}),
           ...(payload.customPrompt
             ? { custom_prompt: payload.customPrompt }
             : {}),
@@ -537,19 +656,29 @@ ${params.companyName}`;
     invoiceId: number,
     dto: CreateReminderDraftDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const invoice = await this.prisma.salesInvoice.findUnique({
-      where: { id: invoiceId },
-      include: {
-        customer: true,
-      },
-    });
+    const invoice = companyId
+      ? await this.prisma.salesInvoice.findFirst({
+          where: { id: invoiceId, companyId },
+          include: {
+            customer: true,
+          },
+        })
+      : await this.prisma.salesInvoice.findUnique({
+          where: { id: invoiceId },
+          include: {
+            customer: true,
+          },
+        });
 
     if (!invoice) {
       throw new NotFoundException(
         `Không tìm thấy hóa đơn với ID #${invoiceId}`,
       );
     }
+
+    const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
 
     if (
       invoice.invoiceStatus === SalesInvoiceStatus.DRAFT ||
@@ -569,9 +698,12 @@ ${params.companyName}`;
     }
 
     const [company, bankAccount] = await Promise.all([
-      getPrimaryCompanyInfo(this.prisma),
+      getPrimaryCompanyInfo(this.prisma, resolvedCompanyId),
       this.prisma.bankAccount.findFirst({
-        where: { status: RecordStatus.ACTIVE },
+        where: {
+          status: RecordStatus.ACTIVE,
+          ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+        },
         orderBy: { id: 'asc' },
       }),
     ]);
@@ -592,12 +724,10 @@ ${params.companyName}`;
       statusText = 'Đến hạn thanh toán hôm nay';
     }
 
-    const accountHolder =
-      bankAccount?.accountHolder || company.companyName.toUpperCase();
-    const accountNumber = bankAccount?.accountNumber || '102099000001';
-    const bankName =
-      bankAccount?.bankName ||
-      'Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)';
+    const accountHolder = bankAccount?.accountHolder?.trim() || undefined;
+    const accountNumber = bankAccount?.accountNumber?.trim() || undefined;
+    const bankName = bankAccount?.bankName?.trim() || undefined;
+    const formattedIssueDate = formatVnDate(invoice.invoiceDate, 'iso');
 
     const fallbackDraft = this.buildFallbackReminderDraft({
       customerName,
@@ -629,22 +759,32 @@ ${params.companyName}`;
         amount: outstanding,
         recipientEmail: recipient,
         dueDate: formattedDueDate,
+        issueDate: formattedIssueDate,
+        statusText,
+        accountHolder,
+        accountNumber,
+        bankName,
+        companyPhone: company.phone,
+        companyEmail: company.email,
+        companyName: company.companyName,
+        representative: company.representative,
         customPrompt: dto.customPrompt?.trim(),
       });
 
       if (aiDraft) {
         subject = aiDraft.subject;
-        // Bổ sung thông tin chuyển khoản từ DB nếu AI chưa đưa số tài khoản vào nội dung thư
-        content = aiDraft.body.includes(accountNumber)
-          ? aiDraft.body
-          : `${aiDraft.body}\n\n${this.buildPaymentInfoSection({
-              accountHolder,
-              accountNumber,
-              bankName,
-              invoiceNumber: invoice.invoiceNumber,
-              phone: company.phone,
-              email: company.email,
-            })}`;
+        // Để AI tự chèn thông tin chuyển khoản từ DB; chỉ chèn dự phòng nếu công ty có STK nhưng AI bỏ sót
+        content =
+          !accountNumber || aiDraft.body.includes(accountNumber)
+            ? aiDraft.body
+            : `${aiDraft.body}\n\n${this.buildPaymentInfoSection({
+                accountHolder,
+                accountNumber,
+                bankName,
+                invoiceNumber: invoice.invoiceNumber,
+                phone: company.phone,
+                email: company.email,
+              })}`;
         usedAi = true;
         if (aiDraft.auditExplanation) {
           aiAuditNote = ` - ${aiDraft.auditExplanation}`;
@@ -655,6 +795,7 @@ ${params.companyName}`;
     // Tạo bản ghi phê duyệt (ApprovalRequest) và EmailLog ở trạng thái PENDING (chờ chủ doanh nghiệp duyệt)
     const approval = await this.prisma.approvalRequest.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         approvalType: 'DEBT_REMINDER',
         referenceId: invoiceId,
         title: `AI soạn email nhắc nợ hóa đơn ${invoice.invoiceNumber} (${customerName})`,
@@ -662,6 +803,7 @@ ${params.companyName}`;
         status: ApprovalStatus.PENDING,
         emailLogs: {
           create: {
+            companyId: resolvedCompanyId ?? null,
             recipient,
             subject,
             content,
@@ -676,6 +818,7 @@ ${params.companyName}`;
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'AI_DRAFT_DEBT_REMINDER',
         entityType: 'APPROVAL_REQUEST',
@@ -696,19 +839,29 @@ ${params.companyName}`;
     approvalId: number,
     dto: ApproveReminderDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const approval = await this.prisma.approvalRequest.findUnique({
-      where: { id: approvalId },
-      include: {
-        emailLogs: true,
-      },
-    });
+    const approval = companyId
+      ? await this.prisma.approvalRequest.findFirst({
+          where: { id: approvalId, companyId },
+          include: {
+            emailLogs: true,
+          },
+        })
+      : await this.prisma.approvalRequest.findUnique({
+          where: { id: approvalId },
+          include: {
+            emailLogs: true,
+          },
+        });
 
     if (!approval || approval.approvalType !== 'DEBT_REMINDER') {
       throw new NotFoundException(
         `Không tìm thấy yêu cầu phê duyệt nhắc nợ với ID #${approvalId}`,
       );
     }
+
+    const resolvedCompanyId = companyId ?? approval.companyId ?? undefined;
 
     if (approval.status === ApprovalStatus.APPROVED) {
       throw new BadRequestException(
@@ -761,6 +914,7 @@ ${params.companyName}`;
       }),
       this.prisma.activityLog.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           userId: userId || null,
           action: 'APPROVE_AND_SEND_DEBT_REMINDER',
           entityType: 'APPROVAL_REQUEST',
@@ -780,11 +934,22 @@ ${params.companyName}`;
   /**
    * LỊCH SỬ NHẮC NỢ CỦA HÓA ĐƠN (FR-80)
    */
-  async getReminderHistory(invoiceId: number) {
+  async getReminderHistory(invoiceId: number, companyId?: number) {
+    if (companyId) {
+      const invoice = await this.prisma.salesInvoice.findFirst({
+        where: { id: invoiceId, companyId },
+        select: { id: true },
+      });
+      if (!invoice) {
+        throw new NotFoundException(`Không tìm thấy hóa đơn với ID #${invoiceId}`);
+      }
+    }
+
     return this.prisma.approvalRequest.findMany({
       where: {
         approvalType: 'DEBT_REMINDER',
         referenceId: invoiceId,
+        ...(companyId ? { companyId } : {}),
       },
       orderBy: { id: 'desc' },
       include: {

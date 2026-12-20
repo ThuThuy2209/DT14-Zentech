@@ -124,6 +124,13 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
       amount: 16500000,
       recipient_email: 'ketoan@daiviet.vn',
       due_date: '2026-01-15',
+      company_phone: '02835122001',
+      company_email: 'ketoan@minhsoftware.example',
+      company_name: 'Công ty TNHH Một thành viên Minh Software',
+      representative: 'Nguyễn Văn Minh',
+      bank_account_holder: 'CONG TY MINH SOFTWARE',
+      bank_account_number: '102099888999',
+      bank_name: 'Vietcombank',
       custom_prompt: 'Giọng văn lịch sự',
     });
     expect(Number(parsedBody.overdue_days)).toBeGreaterThan(0);
@@ -270,5 +277,111 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
         }),
       }),
     );
+  });
+
+  it('không ghi cứng số tài khoản 102099000001 khi doanh nghiệp chưa cấu hình tài khoản ngân hàng', async () => {
+    prismaMock.bankAccount.findFirst.mockResolvedValueOnce(null);
+    prismaMock.company.findFirst.mockResolvedValueOnce({
+      id: 2,
+      companyName: 'Công ty TNHH MTV Lan Creative Studio',
+      taxCode: '0319002002',
+      address: '142 Điện Biên Phủ, Quận 3, TP.HCM',
+      email: 'lan.studio@opc-demo.example',
+      phone: '02835122002',
+      representative: 'Nguyễn Thị Lan',
+    });
+    (prismaMock.salesInvoice as any).findFirst = vi.fn().mockResolvedValue({
+      id: 30,
+      companyId: 2,
+      invoiceNumber: 'HD-2026-030',
+      invoiceDate: new Date('2026-01-01T00:00:00.000Z'),
+      dueDate: new Date('2026-01-10T00:00:00.000Z'),
+      outstandingAmount: 9000000,
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      customer: {
+        id: 11,
+        customerName: 'Công ty B',
+        email: 'acc@companyb.vn',
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
+
+    const approval = await service.createReminderDraft(
+      30,
+      { salesInvoiceId: 30 },
+      2,
+      2,
+    );
+
+    expect(approval.emailLogs[0].content).toContain('Lan Creative Studio');
+    expect(approval.emailLogs[0].content).toContain('02835122002');
+    expect(approval.emailLogs[0].content).not.toContain('102099000001');
+  });
+
+  it('findAll trả về latestReminder mới nhất cho từng hóa đơn trong phạm vi công ty', async () => {
+    const sentAt = new Date('2026-12-18T10:00:00.000Z');
+    const reviewedAt = new Date('2026-12-18T10:00:00.000Z');
+    (prismaMock.salesInvoice as any).findMany = vi.fn().mockResolvedValue([
+      {
+        id: 101,
+        companyId: 2,
+        invoiceNumber: 'HD-BAN-2026-001',
+        invoiceDate: new Date('2026-10-01T00:00:00.000Z'),
+        dueDate: new Date('2026-10-13T00:00:00.000Z'),
+        outstandingAmount: 18_000_000,
+        customer: { id: 1, customerName: 'Hoàng Gia' },
+        contract: null,
+        payments: [],
+      },
+      {
+        id: 102,
+        companyId: 2,
+        invoiceNumber: 'HD-BAN-2026-002',
+        invoiceDate: new Date('2026-11-01T00:00:00.000Z'),
+        dueDate: new Date('2026-11-15T00:00:00.000Z'),
+        outstandingAmount: 5_000_000,
+        customer: { id: 2, customerName: 'Sao Mai' },
+        contract: null,
+        payments: [],
+      },
+    ]);
+    (prismaMock.salesInvoice as any).count = vi.fn().mockResolvedValue(2);
+    (prismaMock.approvalRequest as any).findMany = vi.fn().mockResolvedValue([
+      {
+        id: 12,
+        referenceId: 101,
+        status: ApprovalStatus.APPROVED,
+        reviewedAt,
+        emailLogs: [{ sendStatus: EmailSendStatus.SENT, sentAt }],
+      },
+      {
+        id: 8,
+        referenceId: 101,
+        status: ApprovalStatus.REJECTED,
+        reviewedAt: null,
+        emailLogs: [{ sendStatus: EmailSendStatus.PENDING, sentAt: null }],
+      },
+    ]);
+
+    const result = await service.findAll({ page: 1, limit: 10 }, 2);
+
+    expect((prismaMock.approvalRequest as any).findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          approvalType: 'DEBT_REMINDER',
+          referenceId: { in: [101, 102] },
+          companyId: 2,
+        },
+        orderBy: { id: 'desc' },
+      }),
+    );
+    expect(result.items[0].latestReminder).toEqual({
+      approvalId: 12,
+      status: ApprovalStatus.APPROVED,
+      sendStatus: EmailSendStatus.SENT,
+      sentAt,
+      reviewedAt,
+    });
+    expect(result.items[1].latestReminder).toBeNull();
   });
 });
