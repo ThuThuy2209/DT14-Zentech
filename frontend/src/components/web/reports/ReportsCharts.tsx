@@ -120,7 +120,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">Biểu đồ Cân đối Thu – Chi – Lợi nhuận</h3>
-                <p className="rep-chart-sub">Số liệu thực tế theo kỳ lọc đang chọn</p>
               </div>
               <span className="rep-chart-chip">{overview.periodLabel || 'Toàn thời gian'}</span>
             </div>
@@ -170,7 +169,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">Phân bổ Tình trạng Công nợ</h3>
-                <p className="rep-chart-sub">Theo nhóm tuổi nợ phải thu</p>
               </div>
               <span className="rep-chart-chip">{totalReceivableCount} khoản</span>
             </div>
@@ -261,7 +259,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">So sánh Hóa đơn Bán ra &amp; Mua vào</h3>
-                <p className="rep-chart-sub">Đối chiếu tiền hàng, thuế GTGT và tổng thanh toán</p>
               </div>
               <span className="rep-chart-chip">
                 {invoices.summary.sales.count} ra • {invoices.summary.purchase.count} vào
@@ -306,7 +303,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">Kiểm soát Hóa đơn Mua vào</h3>
-                <p className="rep-chart-sub">Phân loại chứng từ hợp lệ và bất thường</p>
               </div>
               <span className="rep-chart-chip">{purchaseTotal} hóa đơn</span>
             </div>
@@ -392,7 +388,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">Top Khách hàng còn Công nợ phải thu</h3>
-                <p className="rep-chart-sub">Xếp hạng theo số tiền còn phải thu cao nhất</p>
               </div>
               <span className="rep-chart-chip">
                 Còn nợ: {formatVND(receivables.summary.totalOutstanding)}
@@ -442,7 +437,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">Phân loại Tuổi nợ</h3>
-                <p className="rep-chart-sub">Tỷ lệ số khoản theo tình trạng thanh toán</p>
               </div>
               <span className="rep-chart-chip">{receivables.summary.totalCount} khoản</span>
             </div>
@@ -518,7 +512,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">Giá trị Hợp đồng theo Trạng thái</h3>
-                <p className="rep-chart-sub">Tổng hợp giá trị kinh tế theo tiến độ ký kết</p>
               </div>
               <span className="rep-chart-chip">{formatVND(contracts.summary.totalValue)}</span>
             </div>
@@ -563,7 +556,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
             <div className="rep-chart-head">
               <div>
                 <h3 className="rep-chart-title">Tỷ trọng Số lượng Hợp đồng</h3>
-                <p className="rep-chart-sub">Phân bố số hợp đồng theo trạng thái</p>
               </div>
               <span className="rep-chart-chip">{contracts.summary.totalCount} HĐ</span>
             </div>
@@ -630,7 +622,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
           <div className="rep-chart-head">
             <div>
               <h3 className="rep-chart-title">Tỷ lệ Tuân thủ Nghĩa vụ Pháp lý</h3>
-              <p className="rep-chart-sub">Phân bổ các kỳ nghĩa vụ thuế &amp; bảo hiểm</p>
             </div>
             <span className="rep-chart-chip rep-chart-chip--green">
               Hoàn thành {complianceRate}%
@@ -684,7 +675,6 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
           <div className="rep-chart-head">
             <div>
               <h3 className="rep-chart-title">Số lượng Kỳ nghĩa vụ theo Trạng thái</h3>
-              <p className="rep-chart-sub">Theo dõi nhanh các kỳ quá hạn và sắp đến hạn</p>
             </div>
             <span className="rep-chart-chip">{legal.summary.totalCount} kỳ</span>
           </div>

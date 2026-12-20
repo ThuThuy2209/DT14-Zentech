@@ -152,11 +152,6 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
           <h1 className="cust-title">
             {isCustomersMode ? 'Khách hàng' : 'Hợp đồng & Nghiệm thu'}
           </h1>
-          <p className="cust-subtitle">
-            {isCustomersMode
-              ? 'Danh bạ đối tác, MST & trạng thái hợp tác'
-              : 'Hợp đồng kinh tế, ký số Sandbox & biên bản nghiệm thu'}
-          </p>
         </div>
 
         <div className="cust-header-actions">

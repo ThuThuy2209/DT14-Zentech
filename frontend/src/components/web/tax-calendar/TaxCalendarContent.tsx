@@ -37,6 +37,7 @@ import type {
 } from '../../../pages/tax-calendar/tax.types';
 import { getDaysRemainingText } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
+import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import { TaxCalendarModals } from './TaxCalendarModals';
 import {
   TaxDeclarationPreviewModal,
@@ -260,11 +261,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
           <h1 className="tax-title">
             {mode === 'declarations' ? 'Tờ khai thuế' : 'Lịch nghĩa vụ pháp lý'}
           </h1>
-          <p className="tax-subtitle">
-            {mode === 'declarations'
-              ? 'Bản nháp tờ khai thuế GTGT, TNCN, TNDN chờ duyệt'
-              : 'Hạn nộp thuế, đóng BHXH & báo cáo định kỳ'}
-          </p>
         </div>
 
         <div className="tax-header-actions">
@@ -579,7 +575,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         <span className="tax-badge tax-badge--blue">Định kỳ tháng</span>
                       </div>
                       <p className="tax-event-desc">
-                        Kiểm tra đối soát hóa đơn đầu ra và sao kê tài khoản ngân hàng Vietcombank của Minh Software.
+                        Kiểm tra đối soát hóa đơn đầu ra và sao kê tài khoản ngân hàng của {getActiveTenantInfo().shortCompanyLabel}.
                       </p>
                     </div>
                   </div>
@@ -598,7 +594,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         <span className="tax-badge tax-badge--emerald">An toàn</span>
                       </div>
                       <p className="tax-event-desc">
-                        Doanh nghiệp tuân thủ tốt. Dữ liệu kế toán Minh Software tiếp tục được hệ thống đối soát tự động.
+                        Doanh nghiệp tuân thủ tốt. Dữ liệu kế toán {getActiveTenantInfo().shortCompanyLabel} tiếp tục được hệ thống đối soát tự động.
                       </p>
                     </div>
                   </div>
@@ -622,10 +618,10 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   </div>
                   <div className="tax-min-w-0">
                     <h3 className="tax-company-name">
-                      {taxCalculation?.company?.name || 'Công ty TNHH Một thành viên Minh Software'}
+                      {taxCalculation?.company?.name || getActiveTenantInfo().companyName}
                     </h3>
                     <p className="tax-company-mst">
-                      MST: {taxCalculation?.company?.taxCode || '0319002001'} • Mã BHXH: {insuranceConfig.unitCode}
+                      MST: {taxCalculation?.company?.taxCode || getActiveTenantInfo().taxCode || 'Chưa cập nhật'} • Mã BHXH: {insuranceConfig.unitCode}
                     </p>
                   </div>
                 </div>
@@ -634,7 +630,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <div className="tax-info-tile">
                     <span className="tax-tile-label">Đại diện pháp luật</span>
                     <span className="tax-tile-value">
-                      {taxCalculation?.company?.representative || 'Nguyễn Văn Minh (Giám đốc)'}
+                      {taxCalculation?.company?.representative || `${getActiveTenantInfo().representative} (Giám đốc)`}
                     </span>
                   </div>
                   <div className="tax-info-tile">
@@ -1124,6 +1120,8 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
 
       <TaxCalendarModals
         companyName={taxCalculation?.company.name}
+        taxCode={taxCalculation?.company.taxCode}
+        periodLabel={`${String(viewMonth).padStart(2, '0')}/${viewYear}`}
         showInsuranceModal={showInsuranceModal}
         onCloseInsuranceModal={onCloseInsuranceModal}
         insuranceConfig={insuranceConfig}

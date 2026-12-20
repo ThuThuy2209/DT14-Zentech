@@ -17,6 +17,8 @@ export interface PurchaseInvoiceItem {
   buyerTaxCode: string | null;
   invoiceDate: string;
   dueDate: string | null;
+  subtotal?: number | null;
+  taxAmount?: number | null;
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;
@@ -50,6 +52,8 @@ export interface UpdatePurchaseInvoicePayload {
   sellerTaxCode?: string;
   buyerTaxCode?: string;
   invoiceDate?: string;
+  subtotal?: number;
+  taxAmount?: number;
   totalAmount?: number;
 }
 
@@ -100,11 +104,18 @@ export interface UploadPurchaseInvoiceResult {
   id?: number;
   supplierName?: string;
   invoiceNumber?: string;
+  subtotal?: number | null;
+  taxAmount?: number | null;
   totalAmount?: number;
   duplicateStatus?: string;
   buyerTaxStatus?: string;
   ocrStatus?: string;
   warnings?: string[];
+  alerts?: {
+    isDuplicate?: boolean;
+    isTaxMismatched?: boolean;
+    isOcrFailed?: boolean;
+  };
 }
 
 export async function getPurchaseInvoices(params?: {

@@ -1,9 +1,12 @@
 // src/utils/chatSessionUtils.ts
 import type { AiInteractionItem } from '../services/aiAssistantService';
 import type { CopilotMessage, HistorySession } from '../pages/copilot/copilot.types';
+import { getTenantScopedKey } from './tenantContext';
 
 const STORAGE_KEY = 'opc_gemini_chat_sessions_v1';
 const SESSION_GAP_MS = 20 * 60 * 1000;
+
+const getScopedKey = () => getTenantScopedKey(STORAGE_KEY);
 
 export const INTERACTION_META_MAP: Record<string, { label: string; badgeColor: string }> = {
   LEGAL_TAX: {
@@ -50,7 +53,7 @@ function formatDateLabel(isoOrDate: string): string {
 export function loadStoredChatSessions(): HistorySession[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(getScopedKey());
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as HistorySession[]) : [];
@@ -62,7 +65,7 @@ export function loadStoredChatSessions(): HistorySession[] {
 export function saveStoredChatSessions(sessions: HistorySession[]): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, 40)));
+    localStorage.setItem(getScopedKey(), JSON.stringify(sessions.slice(0, 40)));
   } catch {
     // Bỏ qua nếu bộ nhớ đầy
   }
@@ -70,7 +73,7 @@ export function saveStoredChatSessions(sessions: HistorySession[]): void {
 
 export function clearStoredChatSessions(): void {
   if (typeof window === 'undefined') return;
-  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(getScopedKey());
 }
 
 /**

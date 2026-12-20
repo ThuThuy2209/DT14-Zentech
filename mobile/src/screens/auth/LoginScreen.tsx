@@ -125,13 +125,13 @@ export const LoginScreen: React.FC = () => {
             )}
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>TÊN ĐĂNG NHẬP HOẶC EMAIL</Text>
+              <Text style={styles.label}>MÃ SỐ THUẾ / TÊN ĐĂNG NHẬP</Text>
               <View style={styles.inputWrap}>
                 <Ionicons name="person-outline" size={18} color={COLORS.textMuted} />
                 <TextInput
                   value={usernameOrEmail}
                   onChangeText={setUsernameOrEmail}
-                  placeholder="Nhập tên đăng nhập hoặc email"
+                  placeholder="Nhập MST, tên đăng nhập hoặc email"
                   placeholderTextColor={COLORS.textMuted}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -255,7 +255,7 @@ export const LoginScreen: React.FC = () => {
           </AppCard>
 
           <Text style={styles.footerText}>
-            OPC SmartOffice Mobile • Minh Software (OPC)
+            OPC SmartOffice Mobile • Nền tảng đa doanh nghiệp
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

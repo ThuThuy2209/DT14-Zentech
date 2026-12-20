@@ -19,6 +19,7 @@ import type { MainStackParamList } from '../../navigation/RootNavigator';
 import { getSystemConfig, type SystemConfigData } from '../../services/authService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
+import { getNameInitials } from '../../utils/format';
 import { getApiBaseUrl, setApiBaseUrlOverride } from '../../utils/storage';
 
 const ACTIVE_MODULES: {
@@ -140,16 +141,23 @@ export const MenuScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.content}>
         <TouchableOpacity activeOpacity={0.82} onPress={() => navigation.navigate('Profile')}>
           <AppCard style={styles.profileCard}>
-            <UserAvatar size="lg" showOnlineDot />
+            <UserAvatar
+              size="lg"
+              showOnlineDot
+              initials={getNameInitials(
+                company?.representative || user?.fullName || user?.username,
+                'DN'
+              )}
+            />
             <View style={styles.profileInfo}>
               <Text style={styles.name} numberOfLines={1}>
-                {company?.representative || user?.fullName || user?.username || 'Nguyễn Văn Minh'}
+                {company?.representative || user?.fullName || user?.username || 'Chủ doanh nghiệp'}
               </Text>
               <Text style={styles.role} numberOfLines={1}>
-                {company?.companyName || 'Công ty TNHH MTV Minh Software'}
+                {company?.companyName || 'Doanh nghiệp OPC'}
               </Text>
               <Text style={styles.meta} numberOfLines={1}>
-                MST: {company?.taxCode || '0319002001'} • Hồ sơ &amp; Bảo mật
+                MST: {company?.taxCode || 'Chưa cập nhật'} • Hồ sơ &amp; Bảo mật
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
@@ -209,7 +217,7 @@ export const MenuScreen: React.FC = () => {
             <View style={styles.sysRow}>
               <Text style={styles.sysKey}>Người duyệt HITL</Text>
               <Text style={styles.sysVal}>
-                {company?.representative || 'Nguyễn Văn Minh'} (Giám đốc)
+                {company?.representative || user?.fullName || user?.username || 'Chủ doanh nghiệp'} (Giám đốc)
               </Text>
             </View>
             {sysConfig?.modules && Object.keys(sysConfig.modules).length > 0 && (

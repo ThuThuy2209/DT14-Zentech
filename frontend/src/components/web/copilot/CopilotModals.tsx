@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   Database,
   Lock,
-  Plus,
   Clock,
   X,
   Cpu,
@@ -35,7 +34,6 @@ interface CopilotModalsProps {
   onChangeHistorySearch: (val: string) => void;
   filteredHistory: HistorySession[];
   totalHistoryCount: number;
-  onStartNewChat: () => void;
   onLoadSession: (session: HistorySession) => void;
   onDeleteHistorySession: (id: string, e: React.MouseEvent) => void;
   onClearAllHistory: () => void;
@@ -62,7 +60,6 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
   onChangeHistorySearch,
   filteredHistory,
   totalHistoryCount,
-  onStartNewChat,
   onLoadSession,
   onDeleteHistorySession,
   onClearAllHistory,
@@ -94,17 +91,10 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                   <History className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="cpm-title">Lịch sử câu hỏi &amp; Phiên làm việc</h3>
-                  <p className="cpm-subtitle">
-                    Tra cứu các câu hỏi tài chính &amp; thuế đã trao đổi với Gemini
-                  </p>
+                  <h3 className="cpm-title">Lịch sử câu hỏi</h3>
                 </div>
               </div>
               <div className="cpm-header-actions">
-                <button type="button" onClick={onStartNewChat} className="cpm-new-chat-btn">
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Cuộc trò chuyện mới</span>
-                </button>
                 <button type="button" onClick={onCloseHistoryModal} className="cpm-close-btn">
                   <X className="w-5 h-5" />
                 </button>
@@ -203,9 +193,6 @@ export const CopilotModals: React.FC<CopilotModalsProps> = ({
                 </div>
                 <div>
                   <h3 className="cpm-title">Cài đặt dữ liệu &amp; Cấu hình Gemini</h3>
-                  <p className="cpm-subtitle">
-                    Kiểm soát nguồn dữ liệu sổ sách, chuẩn kế toán và cơ chế phê duyệt cho doanh nghiệp
-                  </p>
                 </div>
               </div>
               <button type="button" onClick={onCloseSettingsModal} className="cpm-close-btn">

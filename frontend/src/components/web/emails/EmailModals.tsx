@@ -65,7 +65,6 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
             ? `Cập nhật hộp thư ${editingAccount.emailAddress}`
             : 'Kết nối hộp thư doanh nghiệp (IMAP)'
         }
-        subtitle="Bỏ trống Email/Mật khẩu để dùng cấu hình mặc định của máy chủ, hoặc bỏ trống mật khẩu khi cập nhật để giữ mật khẩu cũ."
       >
         <form onSubmit={onSubmitAccount} className="eml-modal-form">
           <div className="eml-form-group">
@@ -170,7 +169,6 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
         isOpen={!!syncTargetAccount}
         onClose={onCloseSyncModal}
         title={`Đồng bộ hộp thư ${syncTargetAccount?.emailAddress || ''}`}
-        subtitle="Hệ thống tự động kéo thư mới, lưu tệp đính kèm và phân loại hóa đơn / khách hàng / hợp đồng."
       >
         <form onSubmit={onSubmitSync} className="eml-modal-form">
           <div className="eml-form-row">

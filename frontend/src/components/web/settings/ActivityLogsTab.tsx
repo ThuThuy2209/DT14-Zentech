@@ -72,10 +72,7 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
             <History />
           </div>
           <div>
-            <h3 className="logs-title">Nhật ký hoạt động hệ thống</h3>
-            <p className="logs-subtitle">
-              Theo dõi lịch sử thao tác duyệt hóa đơn, tờ khai thuế, nghĩa vụ pháp lý và giao dịch ({total} bản ghi)
-            </p>
+            <h3 className="logs-title">Nhật ký hoạt động hệ thống ({total})</h3>
           </div>
         </div>
 

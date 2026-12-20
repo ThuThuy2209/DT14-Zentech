@@ -1,10 +1,24 @@
 // src/components/web/auth/LoginForm.tsx
 import React from 'react';
-import { User, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import {
+  User,
+  Lock,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  ShieldCheck,
+  Building2,
+  ArrowRight,
+  ArrowLeft,
+} from 'lucide-react';
 import { BrandMark } from '../../common';
 import './LoginForm.css';
 
+export type LoginPortalMode = 'company' | 'admin';
+
 interface LoginFormProps {
+  portalMode: LoginPortalMode;
+  onSwitchPortal: (mode: LoginPortalMode) => void;
   email: string;
   onChangeEmail: (value: string) => void;
   password: string;
@@ -20,6 +34,8 @@ interface LoginFormProps {
 }
 
 export const LoginForm: React.FC<LoginFormProps> = ({
+  portalMode,
+  onSwitchPortal,
   email,
   onChangeEmail,
   password,
@@ -33,6 +49,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({
   onSubmit,
   onForgotPassword,
 }) => {
+  const isAdminPortal = portalMode === 'admin';
+
   return (
     <div className="login-portal">
       <main className="login-portal-main">
@@ -43,13 +61,44 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           </div>
           <h1 className="login-masthead-title">OPC SMARTOFFICE</h1>
           <p className="login-masthead-subtitle">
-            Văn phòng số thông minh cho doanh nghiệp một người — Công ty TNHH MTV Minh Software
+            Nền tảng quản trị doanh nghiệp một người (OPC)
           </p>
         </header>
 
         {/* Centered Formal Login Card */}
-        <section className="login-card" aria-label="Biểu mẫu đăng nhập">
-          <h2 className="login-card-heading">Đăng nhập</h2>
+        <section
+          className={`login-card ${isAdminPortal ? 'login-card--admin' : ''}`}
+          aria-label="Biểu mẫu đăng nhập"
+        >
+          <div className="login-card-top">
+            <span
+              className={`login-portal-eyebrow ${
+                isAdminPortal ? 'login-portal-eyebrow--admin' : ''
+              }`}
+            >
+              {isAdminPortal ? (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>CỔNG QUẢN TRỊ HỆ THỐNG (SUPER ADMIN)</span>
+                </>
+              ) : (
+                <>
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>CỔNG DOANH NGHIỆP MỘT THÀNH VIÊN</span>
+                </>
+              )}
+            </span>
+
+            <h2 className="login-card-heading">
+              {isAdminPortal ? 'Đăng nhập Quản trị viên' : 'Đăng nhập OPC SmartOffice'}
+            </h2>
+
+            <p className="login-card-desc">
+              {isAdminPortal
+                ? 'Chỉ dành cho tài khoản quản trị hệ thống (SUPER_ADMIN) quản lý doanh nghiệp'
+                : 'Nhập Mã số thuế doanh nghiệp (MST) hoặc tên đăng nhập để truy cập sổ sách riêng'}
+            </p>
+          </div>
 
           {errorMessage && (
             <div className="login-error-banner" role="alert">
@@ -61,7 +110,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           <form onSubmit={onSubmit} autoComplete="off" className="login-form">
             <div className="login-field">
               <label htmlFor="login-username" className="login-label">
-                TÊN ĐĂNG NHẬP HOẶC EMAIL
+                {isAdminPortal
+                  ? 'TÊN ĐĂNG NHẬP ADMIN'
+                  : 'MÃ SỐ THUẾ DOANH NGHIỆP (MST) / TÊN ĐĂNG NHẬP'}
               </label>
               <div className="login-input-wrap">
                 <User className="login-input-icon" />
@@ -72,7 +123,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   autoComplete="off"
                   value={email}
                   onChange={(e) => onChangeEmail(e.target.value)}
-                  placeholder="Nhập tên đăng nhập hoặc email"
+                  placeholder={
+                    isAdminPortal
+                      ? 'Nhập tên đăng nhập admin'
+                      : 'Nhập MST (VD: 0319002001) hoặc tên đăng nhập'
+                  }
                   className="login-input"
                 />
               </div>
@@ -88,7 +143,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   required
-                  autoComplete="off"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => onChangePassword(e.target.value)}
                   placeholder="••••••••••••"
@@ -126,20 +181,45 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             </div>
 
             <div className="login-action-row">
-              <button type="submit" disabled={isLoading} className="login-submit-btn">
-                {isLoading ? <span className="login-spinner" /> : 'Tiếp tục'}
+              <button
+                type="submit"
+                disabled={isLoading}
+                className={`login-submit-btn ${isAdminPortal ? 'login-submit-btn--admin' : ''}`}
+              >
+                {isLoading ? (
+                  <span className="login-spinner" />
+                ) : isAdminPortal ? (
+                  'Vào Trang Quản trị Công ty'
+                ) : (
+                  'Đăng nhập vào doanh nghiệp'
+                )}
               </button>
             </div>
           </form>
 
-          {/* System Notice Box */}
-          <div className="login-system-notice">
-            <p className="login-system-notice-title">THÔNG BÁO TỪ HỆ THỐNG:</p>
-            <p className="login-system-notice-text">
-              Khi đăng nhập, toàn bộ dữ liệu hóa đơn, hợp đồng, công nợ và tờ khai thuế của Công ty
-              TNHH Một thành viên Minh Software được bảo mật và đồng bộ tự động theo Nghị định
-              123/2020/NĐ-CP &amp; Thông tư 133/2016/TT-BTC.
-            </p>
+          <div className="login-portal-switch">
+            {isAdminPortal ? (
+              <button
+                type="button"
+                onClick={() => onSwitchPortal('company')}
+                className="login-switch-link"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Quay lại Đăng nhập Doanh nghiệp (/login)</span>
+              </button>
+            ) : (
+              <div className="login-switch-row">
+                <span className="login-switch-hint">Bạn là Quản trị hệ thống (OPC Admin)?</span>
+                <button
+                  type="button"
+                  onClick={() => onSwitchPortal('admin')}
+                  className="login-switch-link"
+                >
+                  <span>Đi tới Cổng Quản trị (/admin/login)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -148,11 +228,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
       <footer className="login-portal-footer">
         <div className="login-portal-footer-inner">
           <span className="login-footer-item">
-            Đơn vị vận hành: Công ty TNHH MTV Minh Software
+            Nền tảng quản trị doanh nghiệp một người (OPC SmartOffice)
           </span>
-          <span className="login-footer-item">opc.minhsoftware.vn</span>
-          <span className="login-footer-item">Tổng đài hỗ trợ: 028 3512 2001</span>
-          <span className="login-footer-item">Email: ketoan@minhsoftware.example</span>
+          <span className="login-footer-item">Hỗ trợ đa doanh nghiệp độc lập</span>
+          <span className="login-footer-item">Chuẩn Thông tư 133 &amp; Nghị định 123/2020/NĐ-CP</span>
         </div>
       </footer>
     </div>

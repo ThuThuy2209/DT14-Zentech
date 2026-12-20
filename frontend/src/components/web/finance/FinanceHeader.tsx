@@ -31,29 +31,22 @@ interface FinanceHeaderProps {
   formatVND: (num: number) => string;
 }
 
-const TAB_META: Record<
-  MainTabType,
-  { group: string; title: string; subtitle: string }
-> = {
+const TAB_META: Record<MainTabType, { group: string; title: string }> = {
   bank: {
     group: 'TÀI CHÍNH',
     title: 'Tài khoản ngân hàng',
-    subtitle: 'Số dư & quản lý tài khoản doanh nghiệp',
   },
   reconcile: {
     group: 'TÀI CHÍNH',
     title: 'Đối chiếu sao kê',
-    subtitle: 'Tự động khớp giao dịch ngân hàng với hóa đơn',
   },
   debt: {
     group: 'TÀI CHÍNH',
     title: 'Công nợ & Nhắc nợ',
-    subtitle: 'Theo dõi khoản phải thu & duyệt email AI nhắc nợ',
   },
   expenses: {
     group: 'KẾ TOÁN',
     title: 'Quản lý Chi phí',
-    subtitle: 'Sổ phiếu chi & phân loại tài khoản TT 133',
   },
 };
 
@@ -83,7 +76,6 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             {meta.group} / <span className="text-slate-700">{meta.title}</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900">{meta.title}</h1>
-          <p className="text-xs text-slate-500 mt-1">{meta.subtitle}</p>
         </div>
 
         <div className="flex items-center gap-3">

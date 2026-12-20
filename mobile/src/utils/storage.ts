@@ -21,6 +21,16 @@ const KEYS = {
 
 export const STORAGE_KEYS = KEYS;
 
+export const getScopedStorageKey = (
+  baseKey: string,
+  companyId?: number | null,
+  userId?: number | null
+): string => {
+  if (companyId != null) return `${baseKey}_c${companyId}`;
+  if (userId != null) return `${baseKey}_u${userId}`;
+  return `${baseKey}_guest`;
+};
+
 export const getJsonStorage = async <T>(key: string, fallback: T): Promise<T> => {
   const raw = await AsyncStorage.getItem(key);
   if (!raw) return fallback;

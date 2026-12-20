@@ -1,6 +1,12 @@
 // src/screens/copilot/chatSessionUtils.ts
 import type { AiInteractionItem } from '../../services/aiAssistantService';
-import { getJsonStorage, removeStorageKey, setJsonStorage, STORAGE_KEYS } from '../../utils/storage';
+import {
+  getJsonStorage,
+  getScopedStorageKey,
+  removeStorageKey,
+  setJsonStorage,
+  STORAGE_KEYS,
+} from '../../utils/storage';
 
 export interface MobileChatMessage {
   id: string;
@@ -41,16 +47,26 @@ export const formatTimeLabel = (iso?: string): string => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export const loadStoredMobileSessions = async (): Promise<MobileChatSession[]> => {
-  return getJsonStorage<MobileChatSession[]>(STORAGE_KEYS.GEMINI_CHAT_SESSIONS, []);
+export const getChatSessionsKey = (companyId?: number | null, userId?: number | null): string =>
+  getScopedStorageKey(STORAGE_KEYS.GEMINI_CHAT_SESSIONS, companyId, userId);
+
+export const loadStoredMobileSessions = async (
+  storageKey: string = STORAGE_KEYS.GEMINI_CHAT_SESSIONS
+): Promise<MobileChatSession[]> => {
+  return getJsonStorage<MobileChatSession[]>(storageKey, []);
 };
 
-export const saveStoredMobileSessions = async (sessions: MobileChatSession[]): Promise<void> => {
-  await setJsonStorage(STORAGE_KEYS.GEMINI_CHAT_SESSIONS, sessions.slice(0, 40));
+export const saveStoredMobileSessions = async (
+  sessions: MobileChatSession[],
+  storageKey: string = STORAGE_KEYS.GEMINI_CHAT_SESSIONS
+): Promise<void> => {
+  await setJsonStorage(storageKey, sessions.slice(0, 40));
 };
 
-export const clearStoredMobileSessions = async (): Promise<void> => {
-  await removeStorageKey(STORAGE_KEYS.GEMINI_CHAT_SESSIONS);
+export const clearStoredMobileSessions = async (
+  storageKey: string = STORAGE_KEYS.GEMINI_CHAT_SESSIONS
+): Promise<void> => {
+  await removeStorageKey(storageKey);
 };
 
 export const mergeMobileSessions = (

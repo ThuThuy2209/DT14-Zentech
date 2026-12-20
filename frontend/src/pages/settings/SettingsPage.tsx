@@ -22,6 +22,7 @@ import {
 } from '../../services/authService';
 import { getBankAccounts } from '../../services/financeService';
 import { setStoredCompany } from '../../utils/authStorage';
+import { notifyTenantUpdated } from '../../utils/tenantContext';
 import type {
   ServiceFormState,
   ServiceStatusFilter,
@@ -126,6 +127,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ initialTab = 'rules'
       });
       if (res.success && res.data) {
         setStoredCompany(res.data);
+        notifyTenantUpdated();
         showToast('Đã lưu hồ sơ doanh nghiệp thành công!');
       } else {
         void notifyError(res.message || 'Không thể lưu hồ sơ doanh nghiệp!');

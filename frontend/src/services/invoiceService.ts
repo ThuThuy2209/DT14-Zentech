@@ -20,12 +20,14 @@ export interface PurchaseInvoiceItem {
   buyerTaxCode: string | null;
   invoiceDate: string;
   dueDate: string | null;
+  subtotal?: number | null;
+  taxAmount?: number | null;
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;
   duplicateStatus: 'VALID' | 'DUPLICATE' | string;
   buyerTaxStatus: 'MATCHED' | 'MISMATCHED' | string;
-  ocrStatus: 'PENDING' | 'SUCCESS' | 'FAILED' | string;
+  ocrStatus: 'PENDING' | 'COMPLETED' | 'SUCCESS' | 'FAILED' | string;
   paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERDUE' | 'REJECTED' | string;
   documentId: number | null;
   document?: PurchaseInvoiceDocument | null;
@@ -63,6 +65,8 @@ export interface UpdatePurchaseInvoicePayload {
   buyerTaxCode?: string;
   invoiceDate?: string;
   dueDate?: string;
+  subtotal?: number;
+  taxAmount?: number;
   totalAmount?: number;
   duplicateStatus?: string;
   buyerTaxStatus?: string;

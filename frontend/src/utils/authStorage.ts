@@ -9,12 +9,23 @@ export interface AuthSessionData {
   company?: unknown;
 }
 
+function getReadOrder(): Storage[] {
+  if (typeof window === 'undefined') return [];
+  return sessionStorage.getItem(ACCESS_TOKEN_KEY) && !localStorage.getItem(ACCESS_TOKEN_KEY)
+    ? [sessionStorage, localStorage]
+    : [localStorage, sessionStorage];
+}
+
 /**
  * Lấy token xác thực hiện tại từ localStorage (ghi nhớ) hoặc sessionStorage (phiên hiện tại).
  */
 export function getAccessToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem(ACCESS_TOKEN_KEY) || sessionStorage.getItem(ACCESS_TOKEN_KEY);
+  for (const storage of getReadOrder()) {
+    const token = storage.getItem(ACCESS_TOKEN_KEY);
+    if (token) return token;
+  }
+  return null;
 }
 
 /**
@@ -49,8 +60,11 @@ export function clearAuthSession(): void {
 export function getStoredCompany<T = Record<string, unknown>>(): Partial<T> {
   if (typeof window === 'undefined') return {};
   try {
-    const raw = localStorage.getItem(COMPANY_KEY) || sessionStorage.getItem(COMPANY_KEY);
-    return raw ? (JSON.parse(raw) as Partial<T>) : {};
+    for (const storage of getReadOrder()) {
+      const raw = storage.getItem(COMPANY_KEY);
+      if (raw) return JSON.parse(raw) as Partial<T>;
+    }
+    return {};
   } catch {
     return {};
   }
@@ -62,8 +76,11 @@ export function getStoredCompany<T = Record<string, unknown>>(): Partial<T> {
 export function getStoredUser<T = Record<string, unknown>>(): Partial<T> {
   if (typeof window === 'undefined') return {};
   try {
-    const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as Partial<T>) : {};
+    for (const storage of getReadOrder()) {
+      const raw = storage.getItem(USER_KEY);
+      if (raw) return JSON.parse(raw) as Partial<T>;
+    }
+    return {};
   } catch {
     return {};
   }

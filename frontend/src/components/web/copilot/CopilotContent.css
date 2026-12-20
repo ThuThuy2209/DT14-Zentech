@@ -129,15 +129,15 @@
   background-color: #e2e8f0;
 }
 
-.cp-header-btn--danger {
-  font-weight: 500;
-  color: #e11d48;
-  background-color: #fff1f2;
-  border-color: #fecdd3;
+.cp-header-btn--primary {
+  color: #ffffff;
+  background-color: #197a42;
+  border-color: #197a42;
 }
 
-.cp-header-btn--danger:hover {
-  background-color: #ffe4e6;
+.cp-header-btn--primary:hover {
+  background-color: #145a32;
+  border-color: #145a32;
 }
 
 .cp-history-count {

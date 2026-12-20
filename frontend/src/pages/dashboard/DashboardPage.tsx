@@ -18,6 +18,7 @@ import { getReceivableSummary } from '../../services/receivableService';
 import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import { getCompany } from '../../services/authService';
 import { getStoredCompany, setStoredCompany } from '../../utils/authStorage';
+import { getActiveTenantInfo, notifyTenantUpdated } from '../../utils/tenantContext';
 import {
   exportReportExcel,
   getOverviewReport,
@@ -80,11 +81,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [overviewReport, setOverviewReport] = useState<OverviewReportData | null>(null);
 
   const cachedCompany = readCachedCompany();
+  const initialTenant = getActiveTenantInfo();
   const [representativeName, setRepresentativeName] = useState<string>(
-    cachedCompany.representative || 'Nguyễn Văn Minh'
+    cachedCompany.representative || initialTenant.representative
   );
   const [companyName, setCompanyName] = useState<string>(
-    cachedCompany.companyName || 'Doanh nghiệp OPC'
+    cachedCompany.companyName || initialTenant.companyName
   );
 
   // Tải đồng thời các khối chỉ số tổng quan của doanh nghiệp
@@ -164,6 +166,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           if (comp.representative) setRepresentativeName(comp.representative);
           if (comp.companyName) setCompanyName(comp.companyName);
           setStoredCompany(comp);
+          notifyTenantUpdated();
         }
 
         if (overviewRes.status === 'fulfilled' && overviewRes.value.success && overviewRes.value.data) {

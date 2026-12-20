@@ -19,6 +19,9 @@ import { getReceivableSummary } from '../../services/receivableService';
 import { getPurchaseInvoices, uploadPurchaseInvoice } from '../../services/invoiceService';
 import { getLegalObligationPeriods } from '../../services/legalService';
 import { getApprovals } from '../../services/approvalService';
+import { getCompany } from '../../services/authService';
+import { setStoredCompany } from '../../utils/authStorage';
+import { notifyTenantUpdated } from '../../utils/tenantContext';
 import { Toast } from '../../components/common';
 import { useToast } from '../../hooks';
 import { notifyError, notifySuccess } from '../../utils/notify';
@@ -176,6 +179,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   useEffect(() => {
     void loadNotifications();
     void loadSidebarBadges();
+    void getCompany().then((res) => {
+      if (res.success && res.data) {
+        setStoredCompany(res.data);
+        notifyTenantUpdated();
+      }
+    });
   }, [loadNotifications, loadSidebarBadges]);
 
   useEffect(() => {

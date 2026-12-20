@@ -4,10 +4,13 @@ import { HeartPulse, Settings, CreditCard, QrCode, Check, History } from 'lucide
 import type { FilingHistoryItem, InsuranceConfig, InsuranceHistoryItem } from '../../../pages/tax-calendar/tax.types';
 import { formatVND } from '../../../utils/format';
 import { notifySuccess } from '../../../utils/notify';
+import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import './TaxCalendarModals.css';
 
 interface TaxCalendarModalsProps {
   companyName?: string;
+  taxCode?: string;
+  periodLabel?: string;
   showInsuranceModal: boolean;
   onCloseInsuranceModal: () => void;
   insuranceConfig: InsuranceConfig;
@@ -26,6 +29,8 @@ interface TaxCalendarModalsProps {
 
 export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
   companyName,
+  taxCode,
+  periodLabel,
   showInsuranceModal,
   onCloseInsuranceModal,
   insuranceConfig,
@@ -51,7 +56,6 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 </span>
                 <div>
                   <h3 className="tcm-title">Quản lý &amp; Cài đặt Nhắc đóng Bảo hiểm (BHXH)</h3>
-                  <p className="tcm-subtitle">Thiết lập tự động cảnh báo trước hạn từ 3 ngày cho Minh Software</p>
                 </div>
               </div>
               <button type="button" onClick={onCloseInsuranceModal} className="tcm-close-btn">
@@ -205,7 +209,6 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 </span>
                 <div>
                   <h3 className="tcm-title">Lệnh chuyển khoản đóng tiền BHXH</h3>
-                  <p className="tcm-subtitle">Ủy nhiệm chi ngân hàng về Kho bạc Nhà nước / BHXH TP.HCM</p>
                 </div>
               </div>
               <button type="button" onClick={onClosePaymentModal} className="tcm-close-btn">
@@ -214,32 +217,46 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
             </div>
 
             <div className="tcm-kv-list">
-              <div className="tcm-kv-row">
-                <span className="tcm-kv-label">Đơn vị nộp:</span>
-                <span className="tcm-kv-value tcm-kv-value--bold">Công ty TNHH MTV Minh Software</span>
-              </div>
-              <div className="tcm-kv-row">
-                <span className="tcm-kv-label">Mã số thuế &amp; Mã đơn vị BHXH:</span>
-                <span className="tcm-kv-value tcm-kv-value--bold">0319002001 - {insuranceConfig.unitCode}</span>
-              </div>
-              <div className="tcm-kv-row">
-                <span className="tcm-kv-label">Đơn vị nhận:</span>
-                <span className="tcm-kv-value">{insuranceConfig.agencyName}</span>
-              </div>
-              <div className="tcm-kv-row">
-                <span className="tcm-kv-label">Số tài khoản thụ hưởng:</span>
-                <span className="tcm-kv-value tcm-kv-value--blue-mono">0071000998877</span>
-              </div>
-              <div className="tcm-kv-row">
-                <span className="tcm-kv-label">Ngân hàng:</span>
-                <span className="tcm-kv-value">Vietcombank - CN TP. Hồ Chí Minh</span>
-              </div>
-              <div className="tcm-kv-row tcm-kv-row--divided">
-                <span className="tcm-kv-label">Nội dung chuyển khoản (Cú pháp chuẩn BHXH):</span>
-                <span className="tcm-kv-value tcm-kv-value--amber-mono">
-                  NOP BHXH 11/2026 - MST 0319002001 - MADV {insuranceConfig.unitCode}
-                </span>
-              </div>
+              {(() => {
+                const tenant = getActiveTenantInfo();
+                const displayCompany = companyName || tenant.companyName;
+                const displayTaxCode = taxCode || tenant.taxCode || 'CHUA_CAP_MST';
+                const displayPeriod =
+                  periodLabel ||
+                  `${String(new Date().getMonth() + 1).padStart(2, '0')}/${new Date().getFullYear()}`;
+                return (
+                  <>
+                    <div className="tcm-kv-row">
+                      <span className="tcm-kv-label">Đơn vị nộp:</span>
+                      <span className="tcm-kv-value tcm-kv-value--bold">{displayCompany}</span>
+                    </div>
+                    <div className="tcm-kv-row">
+                      <span className="tcm-kv-label">Mã số thuế &amp; Mã đơn vị BHXH:</span>
+                      <span className="tcm-kv-value tcm-kv-value--bold">
+                        {displayTaxCode} - {insuranceConfig.unitCode}
+                      </span>
+                    </div>
+                    <div className="tcm-kv-row">
+                      <span className="tcm-kv-label">Đơn vị nhận:</span>
+                      <span className="tcm-kv-value">{insuranceConfig.agencyName}</span>
+                    </div>
+                    <div className="tcm-kv-row">
+                      <span className="tcm-kv-label">Số tài khoản thụ hưởng:</span>
+                      <span className="tcm-kv-value tcm-kv-value--blue-mono">0071000998877</span>
+                    </div>
+                    <div className="tcm-kv-row">
+                      <span className="tcm-kv-label">Ngân hàng:</span>
+                      <span className="tcm-kv-value">Vietcombank - CN TP. Hồ Chí Minh</span>
+                    </div>
+                    <div className="tcm-kv-row tcm-kv-row--divided">
+                      <span className="tcm-kv-label">Nội dung chuyển khoản (Cú pháp chuẩn BHXH):</span>
+                      <span className="tcm-kv-value tcm-kv-value--amber-mono">
+                        NOP BHXH {displayPeriod} - MST {displayTaxCode} - MADV {insuranceConfig.unitCode}
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
               <div className="tcm-kv-row tcm-kv-row--divided">
                 <span className="tcm-kv-value tcm-kv-value--bold">Tổng số tiền thanh toán:</span>
                 <span className="tcm-total-amount">{formatVND(totalInsuranceAmount)}</span>
@@ -274,9 +291,6 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                 </span>
                 <div>
                   <h3 className="tcm-title">Lịch sử tờ khai thuế GTGT</h3>
-                  <p className="tcm-subtitle">
-                    Tra cứu các kỳ khai thuế đã lập và phê duyệt của {companyName || 'doanh nghiệp'}
-                  </p>
                 </div>
               </div>
               <button type="button" onClick={onCloseHistoryModal} className="tcm-close-btn">

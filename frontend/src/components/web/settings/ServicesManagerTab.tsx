@@ -109,9 +109,6 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
               <h3 className="svc-mgr-title">Danh mục Dịch vụ &amp; Đơn giá</h3>
               <span className="svc-mgr-count-badge">{total} dịch vụ</span>
             </div>
-            <p className="svc-mgr-subtitle">
-              Quản lý các loại dịch vụ, đơn vị tính và đơn giá chuẩn để dùng trong báo giá, hợp đồng &amp; hóa đơn
-            </p>
           </div>
         </div>
 

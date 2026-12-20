@@ -16,6 +16,7 @@ import {
   saveStoredChatSessions,
 } from '../../utils/chatSessionUtils';
 import { getCompany } from '../../services/authService';
+import { getActiveTenantInfo } from '../../utils/tenantContext';
 import { getContracts } from '../../services/contractService';
 import { getBankAccounts, getExpenseStatistics } from '../../services/financeService';
 import { getPurchaseInvoices } from '../../services/invoiceService';
@@ -44,7 +45,7 @@ const CURRENT_PERIOD_LABEL = `Quý ${CURRENT_QUARTER}/${CURRENT_YEAR}`;
 
 const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   companyName: 'Doanh nghiệp OPC',
-  representativeName: 'Nguyễn Văn Minh',
+  representativeName: 'Chủ doanh nghiệp',
   totalBankBalance: 0,
   totalRevenue: 0,
   totalExpenses: 0,
@@ -155,7 +156,12 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       }),
     ])
       .then(([compRes, bankRes, expRes, recSumRes, recListRes, invRes, ctrRes, taxRes]) => {
-        const next: CopilotLiveSnapshot = { ...EMPTY_SNAPSHOT };
+        const activeTenant = getActiveTenantInfo();
+        const next: CopilotLiveSnapshot = {
+          ...EMPTY_SNAPSHOT,
+          companyName: activeTenant.companyName,
+          representativeName: activeTenant.representative,
+        };
 
         if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
           next.companyName = compRes.value.data.companyName || next.companyName;
@@ -339,19 +345,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     }
   };
 
-  const handleClearChat = async () => {
-    const ok = await confirmAction({
-      title: 'Xóa lịch sử đoạn chat?',
-      text: 'Bạn có chắc muốn xóa lịch sử đoạn chat phiên làm việc hiện tại?',
-      confirmText: 'Xóa lịch sử',
-      isDanger: true,
-    });
-    if (ok) {
-      setMessages([]);
-      void notifySuccess('Đã xóa lịch sử đoạn chat hiện tại!');
-    }
-  };
-
   const handleLoadSession = (session: HistorySession) => {
     setActiveSessionId(session.id === 'h1' ? `sess-${Date.now()}` : session.id);
     setMessages(session.messages);
@@ -430,7 +423,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       onChangeInputValue={setInputValue}
       onSendMessage={(text) => void handleSendMessage(text)}
       onCopyMessage={handleCopyMessage}
-      onClearChat={() => void handleClearChat()}
+      onStartNewChat={handleStartNewChat}
       chatBottomRef={chatBottomRef}
       quickPrompts={QUICK_PROMPTS}
       emailStatus={emailStatus}
@@ -452,7 +445,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         onChangeHistorySearch: setHistorySearch,
         filteredHistory,
         totalHistoryCount: chatHistory.length,
-        onStartNewChat: handleStartNewChat,
         onLoadSession: handleLoadSession,
         onDeleteHistorySession: (id, e) => void handleDeleteHistorySession(id, e),
         onClearAllHistory: async () => {

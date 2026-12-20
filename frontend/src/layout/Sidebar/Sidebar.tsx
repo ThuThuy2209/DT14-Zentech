@@ -6,7 +6,6 @@ import {
   Sparkles,
   Receipt,
   Users,
-  Tag,
   FileSpreadsheet,
   FileSignature,
   Landmark,
@@ -16,7 +15,6 @@ import {
   FileCheck2,
   CalendarDays,
   Settings,
-  History,
   FolderOpen,
   Mail,
   CheckSquare,
@@ -27,6 +25,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo, UserAvatar } from '../../components/common';
 import { logout } from '../../services/authService';
+import { getActiveTenantInfo, TENANT_UPDATED_EVENT } from '../../utils/tenantContext';
 import { confirmAction, notifySuccess } from '../../utils/notify';
 import './Sidebar.css';
 
@@ -60,7 +59,7 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     title: 'TỔNG QUAN',
     items: [
       { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-      { id: 'reports', label: 'Báo cáo & Xuất Excel', icon: BarChart3 },
+      { id: 'reports', label: 'Báo cáo', icon: BarChart3 },
     ],
   },
   {
@@ -68,9 +67,8 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     title: 'KINH DOANH',
     items: [
       { id: 'customers', label: 'Khách hàng', icon: Users },
-      { id: 'services', label: 'Dịch vụ & Đơn giá', icon: Tag },
-      { id: 'quotes', label: 'Báo giá', icon: FileSpreadsheet, badgeVariant: 'blue' },
-      { id: 'contracts', label: 'Hợp đồng & Nghiệm thu', icon: FileSignature, badgeVariant: 'amber' },
+      { id: 'quotes', label: 'Báo giá & Dịch vụ', icon: FileSpreadsheet, badgeVariant: 'blue' },
+      { id: 'contracts', label: 'Hợp đồng', icon: FileSignature, badgeVariant: 'amber' },
     ],
   },
   {
@@ -79,15 +77,15 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     items: [
       { id: 'bank-accounts', label: 'Tài khoản ngân hàng', icon: Landmark },
       { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
-      { id: 'debt-reminders', label: 'Công nợ & Nhắc nợ', icon: Clock, badgeVariant: 'red' },
+      { id: 'debt-reminders', label: 'Công nợ', icon: Clock, badgeVariant: 'red' },
     ],
   },
   {
     key: 'accounting',
     title: 'KẾ TOÁN',
     items: [
-      { id: 'invoices', label: 'Hóa đơn & Chứng từ', icon: Receipt, badgeVariant: 'red' },
-      { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
+      { id: 'invoices', label: 'Hóa đơn', icon: Receipt, badgeVariant: 'red' },
+      { id: 'expenses', label: 'Chi phí', icon: Wallet },
       { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
       { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
       { id: 'emails', label: 'Hộp thư Email', icon: Mail },
@@ -97,7 +95,7 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'legal',
     title: 'PHÁP LÝ',
     items: [
-      { id: 'tax-calendar', label: 'Lịch nghĩa vụ pháp lý', icon: CalendarDays, badgeVariant: 'amber' },
+      { id: 'tax-calendar', label: 'Lịch pháp lý', icon: CalendarDays, badgeVariant: 'amber' },
       { id: 'gemini', label: 'Trợ lý Gemini', icon: Sparkles },
     ],
   },
@@ -105,9 +103,8 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'system',
     title: 'HỆ THỐNG',
     items: [
-      { id: 'approvals', label: 'Phê duyệt & Nhật ký Email', icon: CheckSquare, badgeVariant: 'amber' },
-      { id: 'settings', label: 'Cài đặt doanh nghiệp', icon: Settings },
-      { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
+      { id: 'approvals', label: 'Phê duyệt', icon: CheckSquare, badgeVariant: 'amber' },
+      { id: 'settings', label: 'Cài đặt', icon: Settings },
     ],
   },
 ];
@@ -128,7 +125,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const [showLogoutMenu, setShowLogoutMenu] = useState<boolean>(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [tenant, setTenant] = useState(() => getActiveTenantInfo());
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const syncTenant = () => setTenant(getActiveTenantInfo());
+    window.addEventListener(TENANT_UPDATED_EVENT, syncTenant);
+    window.addEventListener('storage', syncTenant);
+    return () => {
+      window.removeEventListener(TENANT_UPDATED_EVENT, syncTenant);
+      window.removeEventListener('storage', syncTenant);
+    };
+  }, []);
 
   useEffect(() => {
     if (!showLogoutMenu) return;
@@ -185,7 +193,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="flex flex-col flex-1 min-h-0">
         {/* Logo thương hiệu & nút thu gọn nhóm */}
         <div className="sidebar-header flex items-center justify-between gap-1.5 border-b border-white/10">
-          <BrandLogo size="md" theme="dark" subtitle="Minh Software (OPC)" />
+          <BrandLogo size="md" theme="dark" subtitle={tenant.shortCompanyLabel} />
 
           <button
             type="button"
@@ -220,7 +228,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="space-y-0.5">
                     {group.items.map((item) => {
                       const Icon = item.icon;
-                      const isActive = activeTab === item.id;
+                      const isActive =
+                        activeTab === item.id ||
+                        (item.id === 'quotes' && activeTab === 'services');
                       const badgeValue = badgeCounts?.[item.id] ?? 0;
 
                       return (
@@ -267,8 +277,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {showLogoutMenu && (
           <div className="absolute bottom-full left-3 right-3 mb-2 bg-[#104929] rounded-lg shadow-xl border border-white/15 p-2 z-50">
             <div className="p-2 border-b border-white/10 mb-1">
-              <p className="text-xs font-bold text-white">Nguyễn Văn Minh</p>
-              <p className="text-[11px] text-emerald-100/70 truncate">Giám đốc • Minh Software (OPC)</p>
+              <p className="text-xs font-bold text-white">{tenant.representative}</p>
+              <p className="text-[11px] text-emerald-100/70 truncate">
+                Giám đốc • {tenant.shortCompanyLabel}
+              </p>
             </div>
 
             <button
@@ -312,15 +324,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div
             onClick={onOpenProfile}
             className="flex items-center gap-3 cursor-pointer flex-1 min-w-0"
-            title="Xem hồ sơ cá nhân Nguyễn Văn Minh"
+            title={`Xem hồ sơ cá nhân ${tenant.representative}`}
           >
-            <UserAvatar size="md" showOnlineDot title="Nguyễn Văn Minh" />
+            <UserAvatar
+              size="md"
+              showOnlineDot
+              initials={tenant.initials}
+              title={tenant.representative}
+            />
             <div className="text-left truncate">
               <p className="text-xs font-bold text-white group-hover:text-green-200 transition-colors truncate">
-                Nguyễn Văn Minh
+                {tenant.representative}
               </p>
               <p className="text-[11px] text-emerald-100/70 truncate max-w-[110px]">
-                Minh Software (OPC)
+                {tenant.shortCompanyLabel}
               </p>
             </div>
           </div>

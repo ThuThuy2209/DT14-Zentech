@@ -24,6 +24,7 @@ import { useAuth } from '../../context/AuthContext';
 import { changePassword, updateCompany } from '../../services/authService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
+import { getNameInitials } from '../../utils/format';
 
 export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -123,12 +124,21 @@ export const ProfileScreen: React.FC = () => {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <AppCard style={styles.bannerWrapCard}>
             <View style={styles.bannerCard}>
-              <UserAvatar size="lg" showOnlineDot />
+              <UserAvatar
+                size="lg"
+                showOnlineDot
+                initials={getNameInitials(representative || user?.username, 'DN')}
+              />
               <View style={styles.flex}>
-                <Text style={styles.name}>{representative || user?.username || 'Nguyễn Văn Minh'}</Text>
+                <Text style={styles.name}>
+                  {representative || user?.username || 'Chủ doanh nghiệp'}
+                </Text>
                 <Text style={styles.role}>Chủ sở hữu &amp; Giám đốc (OPC)</Text>
                 <View style={{ marginTop: 6 }}>
-                  <StatusBadge label={`MST: ${company?.taxCode || '0319002001'}`} tone="primary" />
+                  <StatusBadge
+                    label={`MST: ${company?.taxCode || 'Chưa cập nhật'}`}
+                    tone="primary"
+                  />
                 </View>
               </View>
             </View>
@@ -246,8 +256,8 @@ export const ProfileScreen: React.FC = () => {
             </View>
             <Text style={styles.hitlDesc}>
               100% quyết định pháp lý và giao dịch tài chính đều qua bước duyệt của chủ doanh
-              nghiệp ({representative || 'Nguyễn Văn Minh'}), bảo đảm an toàn pháp lý cao nhất cho
-              doanh nghiệp một thành viên.
+              nghiệp ({representative || user?.username || 'Chủ doanh nghiệp'}), bảo đảm an toàn
+              pháp lý cao nhất cho doanh nghiệp một thành viên.
             </Text>
           </AppCard>
         </ScrollView>
@@ -271,31 +281,31 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.licRow}>
             <Text style={styles.licKey}>Mã số doanh nghiệp</Text>
             <Text style={styles.licVal}>
-              {company?.taxCode || '0319002001'} (Sở KH&amp;ĐT TP.HCM cấp)
+              {company?.taxCode || 'Chưa cập nhật'} (Cấp theo ĐKKD)
             </Text>
           </View>
           <View style={styles.licRow}>
             <Text style={styles.licKey}>Tên công ty</Text>
             <Text style={styles.licVal}>
-              {companyName || 'Công ty TNHH Một thành viên Minh Software'}
+              {companyName || 'Doanh nghiệp OPC'}
             </Text>
           </View>
           <View style={styles.licRow}>
             <Text style={styles.licKey}>Địa chỉ trụ sở</Text>
             <Text style={styles.licVal}>
-              {address || 'Số 2 Võ Oanh, Phường Thạnh Mỹ Tây, Thành phố Hồ Chí Minh'}
+              {address || 'Đang cập nhật địa chỉ trụ sở'}
             </Text>
           </View>
           <View style={styles.licRow}>
             <Text style={styles.licKey}>Người đại diện pháp luật</Text>
             <Text style={styles.licVal}>
-              {representative || 'Nguyễn Văn Minh'} (Giám đốc)
+              {representative || user?.username || 'Chủ doanh nghiệp'} (Giám đốc)
             </Text>
           </View>
           <View style={styles.licRow}>
-            <Text style={styles.licKey}>Ngành nghề chính</Text>
+            <Text style={styles.licKey}>Tư cách pháp nhân</Text>
             <Text style={styles.licVal}>
-              Lập trình máy vi tính, dịch vụ tư vấn CNTT (Mã ngành: 6201)
+              Doanh nghiệp một thành viên hoạt động hợp pháp tại Việt Nam
             </Text>
           </View>
         </View>

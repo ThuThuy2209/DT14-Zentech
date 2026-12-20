@@ -45,7 +45,7 @@ interface MobileDashboardViewProps {
 
 export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
   onNavigate,
-  representativeName = 'Nguyễn Văn Minh',
+  representativeName = 'Chủ doanh nghiệp',
   isLoading = false,
   onRefresh,
   onUploadInvoiceFile,
@@ -98,7 +98,7 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.png,.jpg,.jpeg,.xml"
+        accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"
         className="hidden"
         onChange={handleFileUpload}
       />

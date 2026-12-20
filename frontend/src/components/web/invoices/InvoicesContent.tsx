@@ -144,7 +144,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.png,.jpg,.jpeg,.xml"
+        accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"
         className="inv-hidden-input"
         onChange={onFileChange}
       />
@@ -186,7 +186,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
             Kéo thả file ảnh hoặc PDF hóa đơn GTGT vào đây để tự động bóc tách (OCR)
           </h3>
           <p className="inv-upload-sub">
-            Hỗ trợ định dạng PDF, JPG, PNG, XML hóa đơn điện tử theo chuẩn Tổng cục Thuế Việt Nam (Nghị định 123/2020/NĐ-CP)
+            Hỗ trợ định dạng PDF, JPG, PNG, WEBP, XML hóa đơn điện tử theo chuẩn Tổng cục Thuế Việt Nam (Nghị định 123/2020/NĐ-CP)
           </p>
         </div>
         <div className="inv-upload-actions">

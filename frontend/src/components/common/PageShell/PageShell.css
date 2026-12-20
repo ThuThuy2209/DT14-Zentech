@@ -41,6 +41,39 @@
   gap: 8px;
 }
 
+.page-shell-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.page-shell-mode-tab {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.page-shell-mode-tab:hover {
+  color: #0f172a;
+}
+
+.page-shell-mode-tab--active {
+  background: #ffffff;
+  color: #145a32;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
 .page-shell-kpi-grid {
   display: grid;
   grid-template-columns: 1fr;

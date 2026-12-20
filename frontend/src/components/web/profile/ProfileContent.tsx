@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { SkeletonProfile, UserAvatar } from '../../common';
+import { getNameInitials } from '../../../utils/format';
 import './ProfileContent.css';
 
 interface ProfileContentProps {
@@ -90,7 +91,12 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
       {/* 1. Header Banner Thông Tin Cá Nhân */}
       <div className="profile-card profile-banner">
         <div className="profile-identity">
-          <UserAvatar size="lg" showVerifiedBadge title={fullName} />
+          <UserAvatar
+            size="lg"
+            showVerifiedBadge
+            initials={getNameInitials(fullName, 'DN')}
+            title={fullName}
+          />
 
           <div>
             <div className="profile-name-row">
@@ -147,10 +153,12 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
 
             <div className="profile-field-box profile-field-box--row">
               <div>
-                <label className="profile-field-label">SỐ CCCD / MÃ ĐỊNH DANH CÁ NHÂN</label>
-                <div className="profile-field-value profile-field-value--mono">07909500****</div>
+                <label className="profile-field-label">ĐỊNH DANH PHÁP LÝ &amp; XÁC THỰC</label>
+                <div className="profile-field-value profile-field-value--mono">
+                  {taxCode ? `MST-${taxCode}` : 'Đã xác thực định danh'}
+                </div>
               </div>
-              <span className="profile-badge-emerald">Đã xác thực điện tử qua VNeID</span>
+              <span className="profile-badge-emerald">Đã xác thực điện tử</span>
             </div>
 
             <div className="profile-fields-2col">
@@ -216,7 +224,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                     <h4 className="profile-security-title">Phiên làm việc hiện tại</h4>
                     <span className="profile-badge-emerald">Đang hoạt động</span>
                   </div>
-                  <p className="profile-security-sub">Phiên đăng nhập bảo mật • TP. Hồ Chí Minh</p>
+                  <p className="profile-security-sub">Phiên đăng nhập bảo mật • OPC SmartOffice</p>
                 </div>
               </div>
               <button type="button" onClick={onLogout} className="profile-btn profile-btn--danger">
@@ -254,14 +262,11 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
                 <span>Hiện tại: 4.5 giờ / tháng</span>
               </div>
             </div>
-            <div className="pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+            <div className="pt-3 border-t border-slate-100 text-xs">
               <div className="flex items-center space-x-1.5 text-emerald-700 font-bold text-[11px]">
                 <Check className="w-3.5 h-3.5" />
                 <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
               </div>
-              <p className="profile-hitl-desc">
-                Hệ thống tự động bóc tách hóa đơn GTGT, tính nháp bảng kê thuế tạm tính và soạn thảo email nhắc nợ định kỳ.
-              </p>
             </div>
           </div>
 
@@ -270,9 +275,6 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#197a42]" />
               <span>Quy trình kiểm soát &amp; phê duyệt bắt buộc</span>
             </div>
-            <p className="profile-hitl-desc">
-              100% quyết định pháp lý và giao dịch tài chính đều qua bước duyệt của chủ doanh nghiệp ({fullName}), bảo đảm an toàn pháp lý cao nhất cho doanh nghiệp một thành viên.
-            </p>
           </div>
         </div>
       </div>
@@ -400,11 +402,11 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <p className="profile-modal-sub">CÔNG TY TRÁCH NHIỆM HỮU HẠN MỘT THÀNH VIÊN</p>
             </div>
             <div className="profile-license-body">
-              <p><strong>Mã số doanh nghiệp:</strong> {taxCode} do Sở KH&amp;ĐT TP.HCM cấp</p>
+              <p><strong>Mã số doanh nghiệp:</strong> {taxCode || 'Đang cập nhật'} (Cơ quan ĐKKD cấp)</p>
               <p><strong>Tên công ty:</strong> {companyName}</p>
-              <p><strong>Địa chỉ trụ sở:</strong> {address}</p>
+              <p><strong>Địa chỉ trụ sở:</strong> {address || 'Đang cập nhật'}</p>
               <p><strong>Người đại diện theo pháp luật:</strong> {fullName} (Giám đốc)</p>
-              <p><strong>Ngành nghề chính:</strong> Lập trình máy vi tính, dịch vụ tư vấn CNTT (Mã ngành: 6201)</p>
+              <p><strong>Tư cách pháp nhân:</strong> Doanh nghiệp một thành viên hoạt động hợp pháp tại Việt Nam</p>
             </div>
             <div className="profile-modal-footer profile-modal-footer--between">
               <span className="profile-valid-note">Bản sao điện tử hợp lệ từ Cổng Dịch vụ công Quốc gia</span>

@@ -299,16 +299,17 @@ export const getInvoiceItemInfo = (inv: PurchaseInvoiceItem) => {
   }
 
   const total = Number(inv.totalAmount) || 0;
-  const beforeTax = Math.round(total / 1.1);
+  const beforeTax = inv.subtotal != null ? Number(inv.subtotal) : Math.round(total / 1.1);
+  const tax = inv.taxAmount != null ? Number(inv.taxAmount) : total - beforeTax;
   return {
-    name: 'Dịch vụ phát triển phần mềm',
+    name: 'Dịch vụ / Hàng hóa theo hóa đơn',
     unit: 'Gói',
     qty: 1,
     unitPrice: beforeTax,
     subtotal: beforeTax,
-    taxAmount: total - beforeTax,
+    taxAmount: tax,
     totalAmount: total,
     sellerAddress: 'TP. Hồ Chí Minh',
-    bankAccount: '190099000001 – BIDV (giả lập)',
+    bankAccount: 'Theo thông tin hóa đơn GTGT',
   };
 };

@@ -115,10 +115,6 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             TỔNG QUAN / <span className="rep-breadcrumb-curr">Báo cáo &amp; Thống kê</span>
           </div>
           <h1 className="rep-title">Báo cáo Tài chính &amp; Vận hành</h1>
-          <p className="rep-subtitle">
-            Tổng hợp số liệu doanh thu, hóa đơn, công nợ, hợp đồng, nghĩa vụ pháp lý và xuất Excel
-            nhiều sheet
-          </p>
         </div>
 
         <div className="rep-header-actions">

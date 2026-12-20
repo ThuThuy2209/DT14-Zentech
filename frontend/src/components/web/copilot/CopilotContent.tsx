@@ -4,8 +4,7 @@ import {
   Sparkles,
   History,
   Settings,
-  Trash2,
-  Lock,
+  Plus,
   Landmark,
   TrendingUp,
   AlertTriangle,
@@ -43,7 +42,7 @@ interface CopilotContentProps {
   onChangeInputValue: (val: string) => void;
   onSendMessage: (textToSend?: string) => void;
   onCopyMessage: (text?: string) => void;
-  onClearChat: () => void;
+  onStartNewChat: () => void;
   chatBottomRef: React.RefObject<HTMLDivElement | null>;
   quickPrompts: { label: string }[];
   emailStatus: 'draft' | 'sent';
@@ -60,7 +59,6 @@ interface CopilotContentProps {
     onChangeHistorySearch: (val: string) => void;
     filteredHistory: HistorySession[];
     totalHistoryCount: number;
-    onStartNewChat: () => void;
     onLoadSession: (session: HistorySession) => void;
     onDeleteHistorySession: (id: string, e: React.MouseEvent) => void;
     onClearAllHistory: () => void;
@@ -89,7 +87,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
   onChangeInputValue,
   onSendMessage,
   onCopyMessage,
-  onClearChat,
+  onStartNewChat,
   chatBottomRef,
   quickPrompts,
   emailStatus,
@@ -107,23 +105,25 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
           <div className="cp-brand-icon">
             <Sparkles className="w-5 h-5" />
           </div>
-          <div>
-            <div className="cp-title-row">
-              <h2 className="cp-title">Trợ lý AI Gemini</h2>
-              <span className="cp-version-badge">Sổ sách thời gian thực</span>
-            </div>
-            <div className="cp-status-row">
-              <span className="cp-online-dot animate-pulse" />
-              <span className="cp-online-text">
-                {isLoadingSnapshot
-                  ? 'Đang đồng bộ số liệu sổ sách...'
-                  : 'Trực tuyến & Đã đồng bộ dữ liệu sổ sách'}
-              </span>
-            </div>
+          <div className="cp-title-row">
+            <h2 className="cp-title">Trợ lý AI Gemini</h2>
+            <span
+              className="cp-online-dot animate-pulse"
+              title={isLoadingSnapshot ? 'Đang đồng bộ số liệu...' : 'Trực tuyến'}
+            />
           </div>
         </div>
 
         <div className="cp-header-actions">
+          <button
+            type="button"
+            onClick={onStartNewChat}
+            className="cp-header-btn cp-header-btn--primary"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Cuộc trò chuyện mới</span>
+          </button>
+
           <button type="button" onClick={onOpenHistoryModal} className="cp-header-btn">
             <History className="w-4 h-4 text-slate-500" />
             <span>Lịch sử câu hỏi</span>
@@ -133,15 +133,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
           <button type="button" onClick={onOpenSettingsModal} className="cp-header-btn">
             <Settings className="w-4 h-4 text-slate-500" />
             <span>Cài đặt Gemini</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onClearChat}
-            className="cp-header-btn cp-header-btn--danger"
-          >
-            <Trash2 className="w-4 h-4 text-rose-500" />
-            <span>Xóa đoạn chat</span>
           </button>
         </div>
       </div>
@@ -438,7 +429,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
 
       <div className="cp-composer">
         <div className="cp-prompts-bar">
-          <span className="cp-prompts-label">Gợi ý nhanh:</span>
           {quickPrompts.map((p, idx) => (
             <button
               key={idx}
@@ -481,16 +471,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
               <Sparkles className="w-4 h-4" />
             )}
           </button>
-        </div>
-
-        <div className="cp-composer-foot">
-          <span>Nhấn Enter để gửi câu hỏi</span>
-          <span className="cp-security-note">
-            <Lock className="w-3 h-3 text-emerald-600" />
-            <span className="cp-security-text">
-              Dữ liệu tài chính mã hóa bảo mật chuẩn OPC SmartOffice
-            </span>
-          </span>
         </div>
       </div>
 

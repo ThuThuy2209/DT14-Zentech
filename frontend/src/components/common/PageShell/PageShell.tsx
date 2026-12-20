@@ -19,7 +19,10 @@ export interface PageFilterOption {
 interface PageShellProps {
   groupLabel: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
+  headerTabs?: PageFilterOption[];
+  activeHeaderTab?: string;
+  onHeaderTabChange?: (key: string) => void;
   onBackToDashboard?: () => void;
   primaryAction?: React.ReactNode;
   kpis?: PageKpiItem[];
@@ -37,6 +40,9 @@ export const PageShell: React.FC<PageShellProps> = ({
   groupLabel,
   title,
   subtitle,
+  headerTabs = [],
+  activeHeaderTab,
+  onHeaderTabChange,
   onBackToDashboard,
   primaryAction,
   kpis = [],
@@ -58,10 +64,26 @@ export const PageShell: React.FC<PageShellProps> = ({
             {groupLabel} / <span className="text-slate-800">{title}</span>
           </div>
           <h1 className="page-shell-title">{title}</h1>
-          <p className="page-shell-subtitle">{subtitle}</p>
+          {subtitle && <p className="page-shell-subtitle">{subtitle}</p>}
         </div>
 
         <div className="page-shell-actions">
+          {headerTabs.length > 0 && onHeaderTabChange && (
+            <div className="page-shell-mode-tabs">
+              {headerTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => onHeaderTabChange(tab.key)}
+                  className={`page-shell-mode-tab ${
+                    activeHeaderTab === tab.key ? 'page-shell-mode-tab--active' : ''
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
           {onBackToDashboard && (
             <Button variant="secondary" onClick={onBackToDashboard}>
               <ArrowLeft className="w-4 h-4 mr-1.5" />
