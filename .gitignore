@@ -74,3 +74,9 @@ backend/uploads/emails/*
 
 dist
 *.tsbuildinfo
+
+
+# Database backups (chứa dữ liệu tài chính 20 doanh nghiệp, không commit lên Git)
+backups/
+*.dump
+*.sql.gz
