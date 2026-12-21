@@ -1,9 +1,9 @@
 // src/services/quoteService.ts
 import { get, post, patch, del, upload } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
-import type { AcceptanceResultType } from '../constants/status.constant';
+import type { AcceptanceResultType, QuoteStatusType } from '../constants/status.constant';
 
-export type QuoteStatus = 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CONVERTED';
+export type QuoteStatus = QuoteStatusType;
 
 // ==========================================
 // 1. Interfaces Báo giá (Quotes)
@@ -11,36 +11,49 @@ export type QuoteStatus = 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED'
 export interface QuotationLineItem {
   id?: number;
   serviceId?: number | null;
-  description?: string;
+  description?: string | null;
   serviceName?: string;
-  quantity: number;
-  unitPrice: number;
-  discountAmount?: number;
-  taxRate?: number;
-  totalPrice: number;
+  quantity: number | string;
+  unitPrice: number | string;
+  discountAmount?: number | string;
+  taxRate?: number | string | null;
+  lineTotal: number | string;
+  service?: {
+    id: number;
+    serviceName: string;
+    unit?: string | null;
+    unitPrice?: number | string;
+  } | null;
 }
 
 export interface QuotationItem {
   id: number;
   quotationCode: string;
   customerId: number;
+  createdDate?: string | null;
   note?: string | null;
+  subtotal?: number | string;
+  discountAmount?: number | string;
+  taxAmount?: number | string;
   customer?: {
     id: number;
     customerName: string;
     taxCode?: string | null;
+    address?: string | null;
+    contactPerson?: string | null;
     email: string | null;
     phone: string | null;
   } | null;
   contract?: {
     id: number;
     contractCode: string;
+    contractName?: string | null;
     status: string;
   } | null;
-  totalAmount: number;
+  totalAmount: number | string;
   status: QuoteStatus | string;
   validUntil: string | null;
-  createdAt: string;
+  createdAt?: string;
   _count?: {
     items: number;
   };
@@ -69,8 +82,10 @@ export interface QuoteHistoryEntry {
 
 export interface CreateQuotePayload {
   customerId: number;
+  createdDate?: string;
   validUntil?: string;
   note?: string;
+  status?: QuoteStatus;
   items: {
     serviceId?: number;
     description: string;
@@ -179,7 +194,7 @@ export async function updateQuote(
 
 export async function updateQuoteStatus(
   id: number,
-  status: Exclude<QuoteStatus, 'CONVERTED'>
+  status: QuoteStatus
 ): Promise<ApiResponse<QuotationItem>> {
   return patch<QuotationItem>(`/quotes/${id}/status`, { status });
 }
