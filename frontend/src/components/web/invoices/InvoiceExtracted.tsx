@@ -3,7 +3,6 @@ import React from 'react';
 import {
   RefreshCw,
   AlertTriangle,
-  CheckCircle2,
   Sparkles,
   X,
   Edit3,
@@ -40,10 +39,6 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
   const beforeTax = inv.subtotal != null ? Number(inv.subtotal) : Math.round(total / 1.1);
   const vat = inv.taxAmount != null ? Number(inv.taxAmount) : Math.max(0, total - beforeTax);
   const vatRatePercent = beforeTax > 0 && vat >= 0 ? Math.round((vat / beforeTax) * 100) : 10;
-  const serialYear = inv.invoiceDate
-    ? String(new Date(inv.invoiceDate).getFullYear()).slice(-2)
-    : String(new Date().getFullYear()).slice(-2);
-  const serialCode = `1C${serialYear}TMM`;
 
   return (
     <div className="inv-ext-wrap">
@@ -94,11 +89,9 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <div>
             <div className="inv-ext-field-head">
               <label className="inv-ext-label">Ký hiệu hóa đơn</label>
-              <span className="inv-ext-tag inv-ext-tag--emerald">NĐ 123/TT78</span>
             </div>
             <div className="inv-ext-box inv-ext-box--row inv-ext-box--lg">
-              <span>{serialCode}</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              <span className="text-slate-500">Chưa trích xuất</span>
             </div>
           </div>
         </div>
@@ -147,7 +140,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <div>
             <label className="inv-ext-label inv-ext-label--spaced">MST người mua</label>
             <div className={`inv-ext-box inv-ext-box--row inv-ext-box--mono ${isTaxMismatched ? 'inv-ext-box--error' : ''}`}>
-              <span>{inv.buyerTaxCode || tenant.taxCode || 'Chưa cập nhật'}</span>
+              <span>{inv.buyerTaxCode || 'Chưa trích xuất'}</span>
               {isTaxMismatched && <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />}
             </div>
           </div>

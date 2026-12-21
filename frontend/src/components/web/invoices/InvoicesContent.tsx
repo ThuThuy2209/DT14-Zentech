@@ -1,5 +1,5 @@
 // src/components/web/invoices/InvoicesContent.tsx
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Upload,
   ChevronLeft,
@@ -9,9 +9,11 @@ import {
   RefreshCw,
   Download,
   CheckCircle2,
+  AlertTriangle,
   ScanLine,
 } from 'lucide-react';
 import { SkeletonSplitView } from '../../common';
+import { downloadDocument } from '../../../services/documentService';
 import type {
   PurchaseInvoiceItem,
   UpdatePurchaseInvoicePayload,
@@ -25,7 +27,7 @@ import { InvoiceDocument } from './InvoiceDocument';
 import { InvoiceExtracted } from './InvoiceExtracted';
 import { InvoiceEditModal } from './InvoiceEditModal';
 import { SalesInvoicesTab, type SalesInvoicesTabProps } from './SalesInvoicesTab';
-import { notifyInfo } from '../../../utils/notify';
+import { notifyError, notifyInfo } from '../../../utils/notify';
 import './InvoicesContent.css';
 
 interface InvoicesContentProps {
@@ -97,6 +99,26 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   onSaveEdit,
   salesTabProps,
 }) => {
+  const [preferOriginalFile, setPreferOriginalFile] = useState<boolean>(true);
+  const currentHasIssue =
+    currentInvoice?.duplicateStatus === 'DUPLICATE' ||
+    currentInvoice?.buyerTaxStatus === 'MISMATCHED';
+
+  const handleDownloadOriginal = async () => {
+    if (!currentInvoice) return;
+    if (currentInvoice.document?.id) {
+      const res = await downloadDocument(
+        currentInvoice.document.id,
+        currentInvoice.document.documentName || `HD_${currentInvoice.invoiceNumber}.pdf`
+      );
+      if (!res.success) {
+        void notifyError(res.message || 'Không tìm thấy tệp gốc để tải xuống.');
+      }
+      return;
+    }
+    void notifyInfo(`Hóa đơn ${currentInvoice.invoiceNumber} chưa có tệp đính kèm gốc.`);
+  };
+
   const tabsConfig = [
     { key: 'ALL' as const, label: 'Tất cả', count: tabCounts.all },
     { key: 'NEEDS_REVIEW' as const, label: 'Cần duyệt', count: tabCounts.needsReview, urgent: true },
@@ -291,15 +313,37 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                 <span className="text-[11px] text-slate-500 font-medium ml-1">Trang 1/1</span>
               </div>
               <div className="inv-viewer-tools">
-                <span className="inv-valid-pill">
-                  <CheckCircle2 className="w-3 h-3" />
-                  Bản gốc điện tử hợp lệ
+                {currentInvoice.document?.id && (
+                  <button
+                    type="button"
+                    onClick={() => setPreferOriginalFile((prev) => !prev)}
+                    className="inv-tool-btn text-[10px]"
+                  >
+                    {preferOriginalFile ? 'Xem bản tóm tắt' : 'Xem file gốc'}
+                  </button>
+                )}
+                <span
+                  className={
+                    currentHasIssue
+                      ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200'
+                      : 'inv-valid-pill'
+                  }
+                >
+                  {currentHasIssue ? (
+                    <>
+                      <AlertTriangle className="w-3 h-3" />
+                      Cần kiểm tra đối chiếu
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3 h-3" />
+                      Chứng từ hợp lệ
+                    </>
+                  )}
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    void notifyInfo(`Đang tải xuống hóa đơn: HD_${currentInvoice.invoiceNumber}.pdf`)
-                  }
+                  onClick={() => void handleDownloadOriginal()}
                   className="inv-tool-btn flex items-center gap-1 text-[10px]"
                 >
                   <Download className="w-3 h-3" />
@@ -309,7 +353,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
             </div>
 
             <div className="inv-viewer-body">
-              <InvoiceDocument inv={currentInvoice} />
+              <InvoiceDocument inv={currentInvoice} preferOriginalFile={preferOriginalFile} />
             </div>
           </div>
 

@@ -1,6 +1,6 @@
 // src/components/web/documents/DocumentsContent.tsx
 import React from 'react';
-import { Download, FileText, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Download, FileText, Trash2, Upload } from 'lucide-react';
 import { Button, Modal, PageShell, SkeletonTableRows } from '../../common';
 import type { DocumentItem } from '../../../services/documentService';
 import type {
@@ -23,7 +23,7 @@ interface DocumentsContentProps {
   total: number;
   totalPages: number;
   onChangePage: (page: number) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   isUploadOpen: boolean;
   uploadForm: DocumentUploadForm;
   isUploading: boolean;
@@ -72,7 +72,6 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
   total,
   totalPages,
   onChangePage,
-  onRefresh,
   isUploadOpen,
   uploadForm,
   isUploading,
@@ -99,16 +98,10 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
         groupLabel="KẾ TOÁN"
         title="Kho tài liệu"
         primaryAction={
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
-            </Button>
-            <Button variant="primary" onClick={onOpenUpload}>
-              <Upload className="w-3.5 h-3.5" />
-              <span>Tải lên tài liệu</span>
-            </Button>
-          </div>
+          <Button variant="primary" onClick={onOpenUpload}>
+            <Upload className="w-3.5 h-3.5" />
+            <span>Tải lên tài liệu</span>
+          </Button>
         }
         kpis={[
           { label: 'Tổng tài liệu lưu trữ', value: `${total} tệp`, accent: 'blue' },

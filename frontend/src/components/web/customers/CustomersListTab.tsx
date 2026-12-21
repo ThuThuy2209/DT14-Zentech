@@ -4,12 +4,10 @@ import {
   Users,
   Search,
   Edit,
-  Building2,
   Phone,
   Mail,
   MapPin,
   Trash2,
-  RefreshCw,
 } from 'lucide-react';
 import type { CustomerItem } from '../../../services/customerService';
 import type { CustomerStatusFilter } from '../../../pages/customers/customers.types';
@@ -27,7 +25,7 @@ interface CustomersListTabProps {
   totalCustomers: number;
   totalPages: number;
   onChangePage: (page: number) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   onOpenEdit: (customer: CustomerItem) => void;
   onOpenDelete: (customer: CustomerItem) => void;
 }
@@ -43,7 +41,6 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
   totalCustomers,
   totalPages,
   onChangePage,
-  onRefresh,
   onOpenEdit,
   onOpenDelete,
 }) => {
@@ -76,13 +73,6 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="clt-toolbar-right">
-          <button type="button" onClick={onRefresh} disabled={isLoading} className="clt-btn clt-btn--secondary">
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </button>
         </div>
       </div>
 
@@ -119,10 +109,7 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
                     <td className="clt-id-cell">#{c.id}</td>
                     <td>
                       <div className="clt-company-cell">
-                        <div className="clt-company-icon">
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="clt-company-name">{c.customerName}</p>
                           <p className="clt-company-mst">MST: {c.taxCode || 'Chưa cập nhật'}</p>
                         </div>

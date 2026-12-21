@@ -5,7 +5,6 @@ import {
   Eye,
   Mail,
   Pencil,
-  RefreshCw,
   Search,
   Send,
   ShieldCheck,
@@ -43,7 +42,7 @@ interface ApprovalsContentProps {
   typeFilter: ApprovalTypeFilter;
   onChangeTypeFilter: (value: ApprovalTypeFilter) => void;
   onChangeApprovalPage: (page: number) => void;
-  onRefreshApprovals: () => void;
+  onRefreshApprovals?: () => void;
   processingId: number | null;
   onApprove: (item: ApprovalRequestItem) => void;
   detailTarget: ApprovalRequestItem | null;
@@ -88,7 +87,7 @@ interface ApprovalsContentProps {
   onChangeFromDate: (value: string) => void;
   onChangeToDate: (value: string) => void;
   onChangeEmailLogPage: (page: number) => void;
-  onRefreshLogs: () => void;
+  onRefreshLogs?: () => void;
   selectedLog: ApprovalEmailLogItem | null;
   onSelectLog: (item: ApprovalEmailLogItem) => void;
   onCloseLogDetail: () => void;
@@ -147,7 +146,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   typeFilter,
   onChangeTypeFilter,
   onChangeApprovalPage,
-  onRefreshApprovals,
   processingId,
   onApprove,
   detailTarget,
@@ -188,7 +186,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   onChangeFromDate,
   onChangeToDate,
   onChangeEmailLogPage,
-  onRefreshLogs,
   selectedLog,
   onSelectLog,
   onCloseLogDetail,
@@ -203,21 +200,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             HỆ THỐNG / <span className="apr-breadcrumb-curr">Phê duyệt &amp; Nhật ký Email</span>
           </div>
           <h1 className="apr-title">Trung tâm Phê duyệt &amp; Nhật ký Email</h1>
-        </div>
-
-        <div className="apr-actions">
-          <Button
-            variant="secondary"
-            onClick={mainTab === 'requests' ? onRefreshApprovals : onRefreshLogs}
-            disabled={mainTab === 'requests' ? isLoadingApprovals : isLoadingLogs}
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${
-                (mainTab === 'requests' ? isLoadingApprovals : isLoadingLogs) ? 'animate-spin' : ''
-              }`}
-            />
-            <span>Làm mới</span>
-          </Button>
         </div>
       </div>
 

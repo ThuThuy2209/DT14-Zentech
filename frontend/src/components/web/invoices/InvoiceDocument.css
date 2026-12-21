@@ -236,3 +236,46 @@
   font-size: 11px;
   color: #047857;
 }
+
+.inv-doc-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.inv-doc-fallback-note {
+  margin-bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 11px;
+}
+
+.inv-doc-raw-wrap {
+  width: 100%;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+
+.inv-doc-raw-img {
+  width: 100%;
+  max-height: 680px;
+  object-fit: contain;
+  display: block;
+}
+
+.inv-doc-raw-pdf {
+  width: 100%;
+  min-height: 620px;
+  border: none;
+  display: block;
+}

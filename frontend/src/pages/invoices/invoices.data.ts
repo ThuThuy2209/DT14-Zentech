@@ -302,14 +302,14 @@ export const getInvoiceItemInfo = (inv: PurchaseInvoiceItem) => {
   const beforeTax = inv.subtotal != null ? Number(inv.subtotal) : Math.round(total / 1.1);
   const tax = inv.taxAmount != null ? Number(inv.taxAmount) : total - beforeTax;
   return {
-    name: 'Dịch vụ / Hàng hóa theo hóa đơn',
-    unit: 'Gói',
+    name: 'Chưa trích xuất từ OCR',
+    unit: '—',
     qty: 1,
     unitPrice: beforeTax,
     subtotal: beforeTax,
     taxAmount: tax,
     totalAmount: total,
-    sellerAddress: 'TP. Hồ Chí Minh',
-    bankAccount: 'Theo thông tin hóa đơn GTGT',
+    sellerAddress: '—',
+    bankAccount: '—',
   };
 };

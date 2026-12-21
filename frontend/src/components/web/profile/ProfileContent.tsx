@@ -290,13 +290,6 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             </div>
           </div>
 
-          <div className="profile-hitl-box">
-            <div className="profile-hitl-title">
-              <ShieldCheck className="w-4 h-4 text-[#197a42]" />
-              <span>Quy trình kiểm soát &amp; phê duyệt bắt buộc</span>
-            </div>
-          </div>
-
           <div className="profile-card profile-card--stack">
             <div className="profile-section-head">
               <div className="profile-section-title-group">
