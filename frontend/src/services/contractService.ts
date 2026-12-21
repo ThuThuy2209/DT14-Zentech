@@ -20,14 +20,27 @@ export interface ContractItem {
   contractCode: string;
   contractName: string;
   customerId: number;
+  quotationId?: number | null;
+  templateVersionId?: number | null;
   customer?: {
     id: number;
     customerName: string;
     phone?: string | null;
     email?: string | null;
     taxCode?: string | null;
+    address?: string | null;
+    contactPerson?: string | null;
   } | null;
-  contractValue: number;
+  templateVersion?: {
+    id: number;
+    templateId: number;
+    versionNumber: number;
+    template?: {
+      id: number;
+      templateName: string;
+    } | null;
+  } | null;
+  contractValue: number | string;
   startDate?: string | null;
   endDate?: string | null;
   contractContent?: string | null;
@@ -35,6 +48,9 @@ export interface ContractItem {
   createdAt: string;
   updatedAt: string;
   signers?: ContractSigner[];
+  signatureRequests?: ContractSignatureRequestItem[];
+  acceptanceRecords?: { id: number; acceptanceCode: string; result: string }[];
+  salesInvoices?: { id: number; invoiceNumber: string }[];
   _count?: {
     signers: number;
     signatureRequests: number;
@@ -73,17 +89,25 @@ export interface CreateContractPayload {
 
 export interface UpdateContractPayload extends Partial<CreateContractPayload> {}
 
-export interface SigningStatusResponse {
-  contractId: number;
-  status: string;
-  transactionId?: string;
-  events?: {
-    eventType: string;
-    eventStatus: string;
-    eventMessage: string;
-    eventTime: string;
-  }[];
+export interface ContractSignEventItem {
+  id: number;
+  eventType: string;
+  eventStatus: string;
+  eventMessage: string;
+  eventTime: string;
 }
+
+export interface ContractSignatureRequestItem {
+  id: number;
+  contractId: number;
+  transactionId?: string | null;
+  requestStatus: string;
+  sentAt?: string | null;
+  completedAt?: string | null;
+  events?: ContractSignEventItem[];
+}
+
+export type SigningStatusResponse = ContractSignatureRequestItem[];
 
 // ==========================================
 // 2. API FUNCTIONS: Hợp đồng (Contracts)
