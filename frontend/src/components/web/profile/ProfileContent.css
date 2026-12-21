@@ -584,3 +584,52 @@
   color: #334155;
   line-height: 1.6;
 }
+
+.profile-btn--xs {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.profile-sys-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-sys-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid #f1f5f9;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.profile-sys-meta-row strong {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+.profile-sys-modules {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.profile-sys-module-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e293b;
+}

@@ -120,26 +120,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
 
   return (
     <div className="space-y-5 md:space-y-6">
-      <div
-        onClick={() => onNavigate?.('gemini')}
-        className="dashboard-hero-banner"
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onNavigate?.('gemini');
-          }
-        }}
-        title="Mở Trợ lý AI Gemini"
-      >
-        <img
-          src="/opc-hero-banner.jpg"
-          alt="OPC - Giải pháp cho doanh nghiệp 1 người"
-          className="dashboard-hero-img"
-        />
-      </div>
-
       <div className="block md:hidden">
         <MobileDashboardView
           onNavigate={onNavigate}

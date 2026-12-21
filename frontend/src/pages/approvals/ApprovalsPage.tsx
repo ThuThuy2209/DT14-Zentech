@@ -24,7 +24,7 @@ interface ApprovalsPageProps {
   onNavigate?: (tab: string) => void;
 }
 
-export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
+export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
   const [mainTab, setMainTab] = useState<ApprovalsMainTab>('requests');
 
   // Tab 1: Yêu cầu phê duyệt
@@ -264,7 +264,6 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = ({ onNavigate }) => {
 
   return (
     <ApprovalsContent
-      onNavigate={onNavigate}
       mainTab={mainTab}
       onChangeMainTab={setMainTab}
       approvals={approvals}

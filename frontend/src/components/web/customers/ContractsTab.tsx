@@ -21,6 +21,7 @@ import { SkeletonCardList, SkeletonTableRows } from '../../common';
 import './ContractsTab.css';
 
 interface ContractsTabProps {
+  section?: 'contracts' | 'acceptances' | 'both';
   contracts: ContractItem[];
   isLoadingContracts?: boolean;
   filteredContracts: ContractItem[];
@@ -38,6 +39,7 @@ interface ContractsTabProps {
 }
 
 export const ContractsTab: React.FC<ContractsTabProps> = ({
+  section = 'both',
   contracts,
   isLoadingContracts = false,
   filteredContracts,
@@ -62,8 +64,13 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
     { key: 'cho_nghiem_thu', label: 'Chờ nghiệm thu', count: contracts.filter((c) => c.status === 'cho_nghiem_thu').length },
   ];
 
+  const showContracts = section !== 'acceptances';
+  const showAcceptances = section !== 'contracts';
+
   return (
     <div className="ct-wrap">
+      {showContracts && (
+        <>
       <div className="ct-pending-box">
         <div className="ct-pending-head">
           <div className="ct-pending-head-left">
@@ -305,8 +312,11 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* Danh sách Hồ sơ Nghiệm thu từ Backend */}
+      {showAcceptances && (
       <div className="ct-acc-card">
         <div className="ct-acc-head">
           <div>
@@ -315,7 +325,7 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
               Tổng {acceptances.length} biên bản nghiệm thu
             </p>
           </div>
-          {contracts[0] && (
+          {section === 'both' && contracts[0] && (
             <button
               type="button"
               onClick={() => onOpenAcceptanceModal(contracts[0]!)}
@@ -427,6 +437,7 @@ export const ContractsTab: React.FC<ContractsTabProps> = ({
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 };

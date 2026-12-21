@@ -1,7 +1,7 @@
 
 import type { CatalogServiceStatus } from '../../services/serviceCatalogService';
 
-export type SettingsTab = 'profile' | 'rules' | 'services' | 'sandbox' | 'logs';
+export type SettingsTab = 'logs';
 export type ServiceStatusFilter = 'ALL' | CatalogServiceStatus;
 
 export interface ServiceFormState {

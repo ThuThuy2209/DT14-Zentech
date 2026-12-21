@@ -9,9 +9,7 @@ import {
   RefreshCw,
   Download,
   CheckCircle2,
-  X,
   ScanLine,
-  AlertCircle,
 } from 'lucide-react';
 import { SkeletonSplitView } from '../../common';
 import type {
@@ -19,7 +17,6 @@ import type {
   UpdatePurchaseInvoicePayload,
 } from '../../../services/invoiceService';
 import type {
-  InvoiceApiNotice,
   InvoiceTabCounts,
   InvoiceTabKey,
   InvoiceViewMode,
@@ -36,11 +33,8 @@ interface InvoicesContentProps {
   onChangeViewMode: (mode: InvoiceViewMode) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  apiNotice: InvoiceApiNotice | null;
-  onDismissNotice: () => void;
   newlyUploadedId: string | null;
   newlyUploadedIndex: number | null;
-  onJumpToNewlyUploaded: () => void;
   isUploading: boolean;
   isSyncing: boolean;
   onSyncDemo: () => void;
@@ -74,11 +68,8 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   onChangeViewMode,
   fileInputRef,
   onFileChange,
-  apiNotice,
-  onDismissNotice,
   newlyUploadedId,
   newlyUploadedIndex,
-  onJumpToNewlyUploaded,
   isUploading,
   isSyncing,
   onSyncDemo,
@@ -148,28 +139,6 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
         className="inv-hidden-input"
         onChange={onFileChange}
       />
-
-      {apiNotice && (
-        <div className={`inv-notice ${apiNotice.type === 'success' ? 'inv-notice--success' : 'inv-notice--error'}`}>
-          <div className="inv-notice-left">
-            {apiNotice.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            )}
-            <span>{apiNotice.message}</span>
-            {newlyUploadedIndex !== null && totalInvoices > 0 && (
-              <button type="button" onClick={onJumpToNewlyUploaded} className="inv-jump-btn">
-                <span>Xem ngay hóa đơn vừa tải ({newlyUploadedIndex + 1}/{totalInvoices})</span>
-                <span>→</span>
-              </button>
-            )}
-          </div>
-          <button type="button" onClick={onDismissNotice} className="inv-notice-close">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       {viewMode === 'sales' ? (
         <SalesInvoicesTab {...salesTabProps} />

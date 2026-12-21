@@ -68,7 +68,6 @@ interface QuotesContentProps {
   headerTabs?: PageFilterOption[];
   activeHeaderTab?: string;
   onHeaderTabChange?: (key: string) => void;
-  onBackToDashboard?: () => void;
 }
 
 const QUOTE_FILTER_OPTIONS: PageFilterOption[] = [
@@ -117,7 +116,6 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
   headerTabs,
   activeHeaderTab,
   onHeaderTabChange,
-  onBackToDashboard,
 }) => {
   const openCount = quotes.filter((q) => q.status === 'DRAFT' || q.status === 'SENT').length;
   const wonCount = quotes.filter((q) => q.status === 'ACCEPTED' || Boolean(q.contract)).length;
@@ -130,7 +128,6 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
         headerTabs={headerTabs}
         activeHeaderTab={activeHeaderTab}
         onHeaderTabChange={onHeaderTabChange}
-        onBackToDashboard={onBackToDashboard}
         primaryAction={
           <Button variant="primary" onClick={onOpenCreate}>
             <Plus className="w-4 h-4" />

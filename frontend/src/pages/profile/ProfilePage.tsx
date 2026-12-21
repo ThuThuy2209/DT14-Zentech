@@ -1,6 +1,14 @@
 // src/pages/profile/ProfilePage.tsx
-import React, { useState, useEffect } from 'react';
-import { logout, getCompany, updateCompany, changePassword, getProfile } from '../../services/authService';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  logout,
+  getCompany,
+  updateCompany,
+  changePassword,
+  getProfile,
+  getSystemConfig,
+  type SystemConfigData,
+} from '../../services/authService';
 import { ProfileContent } from '../../components/web/profile/ProfileContent';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import { setStoredCompany } from '../../utils/authStorage';
@@ -29,17 +37,52 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
+  const [systemConfig, setSystemConfig] = useState<SystemConfigData | null>(null);
+  const [isLoadingSystemConfig, setIsLoadingSystemConfig] = useState(false);
+
+  const loadSystemConfig = useCallback(async (notifyResult = false) => {
+    setIsLoadingSystemConfig(true);
+    try {
+      const res = await getSystemConfig();
+      if (res.success && res.data) {
+        setSystemConfig(res.data);
+        if (notifyResult) {
+          void notifySuccess(
+            `Hệ thống ${res.data.systemName} v${res.data.version} (Năm tài chính ${res.data.fiscalYear}) đang hoạt động ổn định!`
+          );
+        }
+      } else if (notifyResult) {
+        void notifyError(res.message || 'Không thể kiểm tra cấu hình hệ thống.');
+      }
+    } catch {
+      if (notifyResult) {
+        void notifyError('Không thể kết nối máy chủ để kiểm tra cấu hình.');
+      }
+    } finally {
+      setIsLoadingSystemConfig(false);
+    }
+  }, []);
+
   useEffect(() => {
     async function loadData() {
       setIsInitialLoading(true);
       try {
-        const [profileRes, compRes] = await Promise.all([getProfile(), getCompany()]);
-        if (profileRes.success && profileRes.data) {
-          const userFullName = profileRes.data.user?.fullName || profileRes.data.fullName;
+        const [profileRes, compRes, sysRes] = await Promise.allSettled([
+          getProfile(),
+          getCompany(),
+          getSystemConfig(),
+        ]);
+        if (
+          profileRes.status === 'fulfilled' &&
+          profileRes.value.success &&
+          profileRes.value.data
+        ) {
+          const userFullName =
+            profileRes.value.data.user?.fullName || profileRes.value.data.fullName;
           if (userFullName) setFullName(userFullName);
         }
-        if (compRes.success && compRes.data) {
-          const comp = compRes.data;
+        if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
+          const comp = compRes.value.data;
           if (comp.companyName) setCompanyName(comp.companyName);
           if (comp.taxCode) setTaxCode(comp.taxCode);
           if (comp.address) setAddress(comp.address);
@@ -48,6 +91,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
           if (comp.representative) setFullName(comp.representative);
           setStoredCompany(comp);
           notifyTenantUpdated();
+        }
+        if (sysRes.status === 'fulfilled' && sysRes.value.success && sysRes.value.data) {
+          setSystemConfig(sysRes.value.data);
         }
       } catch (err) {
         console.error('Lỗi khi tải dữ liệu hồ sơ:', err);
@@ -151,6 +197,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
       onUpdateCompany={handleUpdateCompany}
       onChangePassword={handleChangePassword}
       onLogout={handleLogout}
+      systemConfig={systemConfig}
+      isLoadingSystemConfig={isLoadingSystemConfig}
+      onReloadSystemConfig={() => void loadSystemConfig(true)}
     />
   );
 };

@@ -7,13 +7,25 @@ import {
   KeyRound,
   Monitor,
   Pencil,
+  Plug,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   X,
 } from 'lucide-react';
-import { SkeletonProfile, UserAvatar } from '../../common';
+import { SkeletonCardList, SkeletonProfile, UserAvatar } from '../../common';
+import type { SystemConfigData } from '../../../services/authService';
 import { getNameInitials } from '../../../utils/format';
 import './ProfileContent.css';
+
+const MODULE_LABELS: Record<string, string> = {
+  customers: 'Khách hàng',
+  quotes: 'Báo giá',
+  contracts: 'Hợp đồng',
+  salesInvoices: 'Hóa đơn bán ra',
+  receivables: 'Công nợ phải thu',
+  digitalSigningSandbox: 'Ký số Sandbox',
+};
 
 interface ProfileContentProps {
   fullName: string;
@@ -45,6 +57,9 @@ interface ProfileContentProps {
   onUpdateCompany: () => void;
   onChangePassword: () => void;
   onLogout: () => void;
+  systemConfig: SystemConfigData | null;
+  isLoadingSystemConfig: boolean;
+  onReloadSystemConfig: () => void;
 }
 
 export const ProfileContent: React.FC<ProfileContentProps> = ({
@@ -77,7 +92,12 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
   onUpdateCompany,
   onChangePassword,
   onLogout,
+  systemConfig,
+  isLoadingSystemConfig,
+  onReloadSystemConfig,
 }) => {
+  const systemModules = systemConfig?.modules ? Object.entries(systemConfig.modules) : [];
+
   if (isInitialLoading) {
     return (
       <div className="profile-page">
@@ -275,6 +295,64 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#197a42]" />
               <span>Quy trình kiểm soát &amp; phê duyệt bắt buộc</span>
             </div>
+          </div>
+
+          <div className="profile-card profile-card--stack">
+            <div className="profile-section-head">
+              <div className="profile-section-title-group">
+                <Plug className="w-4 h-4 text-[#197a42]" />
+                <h2 className="profile-section-title">Cấu hình hệ thống</h2>
+              </div>
+              <button
+                type="button"
+                disabled={isLoadingSystemConfig}
+                onClick={onReloadSystemConfig}
+                className="profile-btn profile-btn--secondary profile-btn--xs"
+              >
+                <RefreshCw className={`w-3 h-3 ${isLoadingSystemConfig ? 'animate-spin' : ''}`} />
+                <span>{isLoadingSystemConfig ? 'Đang kiểm tra...' : 'Làm mới'}</span>
+              </button>
+            </div>
+
+            {isLoadingSystemConfig && !systemConfig ? (
+              <SkeletonCardList count={2} cols={1} />
+            ) : systemConfig ? (
+              <>
+                <div className="profile-sys-meta">
+                  <div className="profile-sys-meta-row">
+                    <span>Hệ thống</span>
+                    <strong>{systemConfig.systemName}</strong>
+                  </div>
+                  <div className="profile-sys-meta-row">
+                    <span>Phiên bản</span>
+                    <strong className="profile-field-value--mono">v{systemConfig.version}</strong>
+                  </div>
+                  <div className="profile-sys-meta-row">
+                    <span>Năm tài chính / Tiền tệ</span>
+                    <strong>
+                      {systemConfig.fiscalYear} • {systemConfig.currency}
+                    </strong>
+                  </div>
+                </div>
+
+                {systemModules.length > 0 && (
+                  <div className="profile-sys-modules">
+                    {systemModules.map(([key, status]) => (
+                      <div key={key} className="profile-sys-module-item">
+                        <span>{MODULE_LABELS[key] || key}</span>
+                        <span className="profile-badge-emerald">
+                          {status === 'ENABLED' ? 'Đang bật' : 'Hoạt động'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="profile-security-sub">
+                Chưa lấy được thông tin cấu hình từ máy chủ. Bấm &quot;Làm mới&quot; để thử lại.
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -32,7 +32,6 @@ const INITIAL_SERVICE_FORM: ServiceFormValues = {
 };
 
 export const ServicesPage: React.FC<ServicesPageProps> = ({
-  onNavigate,
   pageTitle,
   headerTabs,
   activeHeaderTab,
@@ -210,7 +209,6 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
       headerTabs={headerTabs}
       activeHeaderTab={activeHeaderTab}
       onHeaderTabChange={onHeaderTabChange}
-      onBackToDashboard={() => onNavigate?.('dashboard')}
     />
   );
 };

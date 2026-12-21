@@ -180,7 +180,6 @@ function mapReceivableToReconcile(item: ReceivableItem): ReconcileRecord {
 
 export const FinancePage: React.FC<FinancePageProps> = ({
   initialTab = 'debt',
-  onNavigate,
 }) => {
   const [mainTab, setMainTab] = useState<MainTabType>(initialTab);
   const [apiNotice, setApiNotice] = useState<ApiNoticeState | null>(null);
@@ -970,7 +969,6 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
       <FinanceHeader
         mainTab={mainTab}
         onChangeTab={setMainTab}
-        onNavigate={onNavigate}
         isLoading={
           mainTab === 'expenses'
             ? isLoadingExpenses
@@ -983,8 +981,6 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         expenseStats={expenseStats}
         expensesCount={expenses.length}
         receivableSummary={receivableSummary}
-        apiNotice={apiNotice}
-        onDismissNotice={() => setApiNotice(null)}
         onOpenCreateExpense={() => setIsExpenseModalOpen(true)}
         onOpenCreateBankAccount={handleOpenCreateBankAccount}
         onOpenUploadModal={() => {

@@ -1,5 +1,5 @@
 // src/pages/customers/customers.types.ts
-export type CustomersMainMode = 'customers' | 'contracts';
+export type CustomersMainMode = 'customers' | 'contracts' | 'acceptances';
 export type CustomerStatusFilter = 'ALL' | 'ACTIVE' | 'INACTIVE';
 
 export interface CustomerApiNotice {

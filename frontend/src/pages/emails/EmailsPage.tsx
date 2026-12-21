@@ -428,7 +428,6 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
 
   return (
     <EmailsContent
-      onBackToDashboard={() => onNavigate?.('dashboard')}
       onNavigate={onNavigate}
       accounts={accounts}
       isLoadingAccounts={isLoadingAccounts}

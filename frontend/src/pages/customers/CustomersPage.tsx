@@ -64,7 +64,6 @@ interface CustomersPageProps {
 
 export const CustomersPage: React.FC<CustomersPageProps> = ({
   initialMode = 'customers',
-  onNavigate,
 }) => {
   const [mainViewMode, setMainViewMode] = useState<CustomersMainMode>(initialMode);
 
@@ -642,12 +641,17 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     }
   };
 
+  const handleOpenCreateAcceptanceFromHeader = () => {
+    if (!contracts[0]) {
+      void notifyError('Chưa có hợp đồng để lập biên bản nghiệm thu.');
+      return;
+    }
+    handleOpenAcceptanceModal(contracts[0]);
+  };
+
   return (
     <CustomersContent
-      onNavigate={onNavigate}
       mainViewMode={mainViewMode}
-      apiNotice={apiNotice}
-      onDismissNotice={() => setApiNotice(null)}
       customers={customers}
       isLoadingCustomers={isLoadingCustomers}
       customerSearch={customerSearch}
@@ -669,6 +673,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
       onOpenEditCustomer={handleOpenEditCustomer}
       onOpenDeleteCustomer={setDeletingCustomer}
       onOpenCreateContract={handleOpenCreateContract}
+      onOpenCreateAcceptance={handleOpenCreateAcceptanceFromHeader}
       contracts={contracts}
       isLoadingContracts={isLoadingContracts}
       filteredContracts={filteredContracts}
