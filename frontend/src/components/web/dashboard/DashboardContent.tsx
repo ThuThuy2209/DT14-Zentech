@@ -147,7 +147,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         <div className="dashboard-header">
           <div className="min-w-0">
             <div className="text-xs font-semibold text-slate-400 mb-1">
-              Tổng quan / <span className="text-slate-600">Bảng điều khiển</span>
+              TỔNG QUAN / <span className="text-slate-600">Bảng điều khiển</span>
             </div>
             <h1 className="text-2xl font-bold text-slate-900">
               Xin chào, {representativeName}!
