@@ -27,25 +27,25 @@ class ReminderEmailRequest(BaseModel):
         default="", description="Mô tả tình trạng công nợ (ví dụ: Đã quá hạn 30 ngày)"
     )
     bank_account_holder: Optional[str] = Field(
-        default="CÔNG TY TNHH MỘT THÀNH VIÊN MINH SOFTWARE",
-        description="Tên chủ tài khoản ngân hàng nhận thanh toán",
+        default=None,
+        description="Tên chủ tài khoản ngân hàng nhận thanh toán (nếu đã cấu hình)",
     )
     bank_account_number: Optional[str] = Field(
-        default="102099000001",
-        description="Số tài khoản ngân hàng nhận thanh toán",
+        default=None,
+        description="Số tài khoản ngân hàng nhận thanh toán (nếu đã cấu hình)",
     )
     bank_name: Optional[str] = Field(
-        default="Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)",
-        description="Tên ngân hàng nhận thanh toán",
+        default=None,
+        description="Tên ngân hàng nhận thanh toán (nếu đã cấu hình)",
     )
     company_phone: Optional[str] = Field(
-        default="02835122001", description="Hotline liên hệ công ty"
+        default=None, description="Hotline liên hệ công ty (nếu có)"
     )
     company_email: Optional[str] = Field(
-        default="ketoan@minhsoftware.example", description="Email liên hệ bộ phận kế toán"
+        default=None, description="Email liên hệ bộ phận kế toán (nếu có)"
     )
     representative: Optional[str] = Field(
-        default="Nguyễn Minh Tuấn", description="Người đại diện ký tên cuối thư"
+        default=None, description="Người đại diện ký tên cuối thư (nếu có)"
     )
     company_name: Optional[str] = Field(
         default=None, description="Tên doanh nghiệp gửi email nhắc nợ (multi-tenant)"
