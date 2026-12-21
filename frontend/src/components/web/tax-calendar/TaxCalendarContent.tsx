@@ -264,11 +264,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
         </div>
 
         <div className="tax-header-actions">
-          {onNavigate && (
-            <Button variant="secondary" onClick={() => onNavigate('dashboard')}>
-              ← Về Tổng quan
-            </Button>
-          )}
           {mode === 'calendar' ? (
             <button type="button" onClick={onOpenInsuranceModal} className="tax-btn-amber-outline">
               <HeartPulse className="w-3.5 h-3.5 text-amber-600" />

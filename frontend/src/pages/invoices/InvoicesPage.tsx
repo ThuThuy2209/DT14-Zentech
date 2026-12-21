@@ -518,13 +518,8 @@ export const InvoicesPage: React.FC = () => {
       onChangeViewMode={setViewMode}
       fileInputRef={fileInputRef}
       onFileChange={handleFileChange}
-      apiNotice={apiNotice}
-      onDismissNotice={() => setApiNotice(null)}
       newlyUploadedId={newlyUploadedId}
       newlyUploadedIndex={newlyUploadedIndex}
-      onJumpToNewlyUploaded={() => {
-        if (newlyUploadedIndex !== null) setCurrentIndex(newlyUploadedIndex);
-      }}
       isUploading={isUploading}
       isSyncing={isSyncing}
       onSyncDemo={handleSyncDemo}

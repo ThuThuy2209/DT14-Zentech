@@ -4,7 +4,8 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { ReportsPage } from '../pages/reports/ReportsPage';
 import { InvoicesPage } from '../pages/invoices/InvoicesPage';
 import { CustomersPage } from '../pages/customers/CustomersPage';
-import { QuotesServicesPage } from '../pages/quotes/QuotesServicesPage';
+import { QuotesPage } from '../pages/quotes/QuotesPage';
+import { ServicesPage } from '../pages/services/ServicesPage';
 import { FinancePage } from '../pages/finance/FinancePage';
 import { TaxCalendarPage } from '../pages/tax-calendar/TaxCalendarPage';
 import { CopilotPage } from '../pages/copilot/CopilotPage';
@@ -32,14 +33,16 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
       return <ReportsPage onNavigate={onNavigate} />;
 
     // KINH DOANH
+    case 'services':
+      return <ServicesPage onNavigate={onNavigate} />;
     case 'customers':
       return <CustomersPage initialMode="customers" onNavigate={onNavigate} />;
-    case 'services':
-      return <QuotesServicesPage initialMode="services" onNavigate={onNavigate} />;
     case 'quotes':
-      return <QuotesServicesPage initialMode="quotes" onNavigate={onNavigate} />;
+      return <QuotesPage onNavigate={onNavigate} />;
     case 'contracts':
       return <CustomersPage initialMode="contracts" onNavigate={onNavigate} />;
+    case 'acceptances':
+      return <CustomersPage initialMode="acceptances" onNavigate={onNavigate} />;
 
     // TÀI CHÍNH
     case 'bank-accounts':
@@ -71,7 +74,6 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
 
     // HỆ THỐNG
     case 'settings':
-      return <SettingsPage initialTab="rules" />;
     case 'audit-logs':
       return <SettingsPage initialTab="logs" />;
     case 'approvals':

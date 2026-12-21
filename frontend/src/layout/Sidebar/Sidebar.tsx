@@ -6,15 +6,17 @@ import {
   Sparkles,
   Receipt,
   Users,
+  Tag,
   FileSpreadsheet,
   FileSignature,
+  ClipboardCheck,
   Landmark,
   ArrowLeftRight,
   Clock,
   Wallet,
   FileCheck2,
   CalendarDays,
-  Settings,
+  History,
   FolderOpen,
   Mail,
   CheckSquare,
@@ -66,9 +68,11 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'business',
     title: 'KINH DOANH',
     items: [
+      { id: 'services', label: 'Dịch vụ', icon: Tag },
       { id: 'customers', label: 'Khách hàng', icon: Users },
-      { id: 'quotes', label: 'Báo giá & Dịch vụ', icon: FileSpreadsheet, badgeVariant: 'blue' },
+      { id: 'quotes', label: 'Báo giá', icon: FileSpreadsheet, badgeVariant: 'blue' },
       { id: 'contracts', label: 'Hợp đồng', icon: FileSignature, badgeVariant: 'amber' },
+      { id: 'acceptances', label: 'Nghiệm thu', icon: ClipboardCheck },
     ],
   },
   {
@@ -104,7 +108,7 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     title: 'HỆ THỐNG',
     items: [
       { id: 'approvals', label: 'Phê duyệt', icon: CheckSquare, badgeVariant: 'amber' },
-      { id: 'settings', label: 'Cài đặt', icon: Settings },
+      { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
     ],
   },
 ];
@@ -230,7 +234,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       const Icon = item.icon;
                       const isActive =
                         activeTab === item.id ||
-                        (item.id === 'quotes' && activeTab === 'services');
+                        (item.id === 'audit-logs' && activeTab === 'settings');
                       const badgeValue = badgeCounts?.[item.id] ?? 0;
 
                       return (
@@ -299,12 +303,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               type="button"
               onClick={() => {
                 setShowLogoutMenu(false);
-                setActiveTab('settings');
+                setActiveTab('audit-logs');
               }}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
             >
-              <Settings className="w-4 h-4 text-emerald-200/75" />
-              <span>Cài đặt hệ thống</span>
+              <History className="w-4 h-4 text-emerald-200/75" />
+              <span>Nhật ký hoạt động</span>
             </button>
 
             <div className="my-1 border-t border-white/10" />

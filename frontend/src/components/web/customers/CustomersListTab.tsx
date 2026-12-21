@@ -3,7 +3,6 @@ import React from 'react';
 import {
   Users,
   Search,
-  Plus,
   Edit,
   Building2,
   Phone,
@@ -29,7 +28,6 @@ interface CustomersListTabProps {
   totalPages: number;
   onChangePage: (page: number) => void;
   onRefresh: () => void;
-  onOpenCreate: () => void;
   onOpenEdit: (customer: CustomerItem) => void;
   onOpenDelete: (customer: CustomerItem) => void;
 }
@@ -46,7 +44,6 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
   totalPages,
   onChangePage,
   onRefresh,
-  onOpenCreate,
   onOpenEdit,
   onOpenDelete,
 }) => {
@@ -85,11 +82,6 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
           <button type="button" onClick={onRefresh} disabled={isLoading} className="clt-btn clt-btn--secondary">
             <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Làm mới</span>
-          </button>
-
-          <button type="button" onClick={onOpenCreate} className="clt-btn clt-btn--primary">
-            <Plus className="w-4 h-4" />
-            <span>Thêm khách hàng</span>
           </button>
         </div>
       </div>

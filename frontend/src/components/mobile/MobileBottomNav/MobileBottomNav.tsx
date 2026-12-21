@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Camera,
   CheckSquare,
+  ClipboardCheck,
   Clock,
   FileCheck2,
   FileSignature,
@@ -17,7 +18,6 @@ import {
   Menu,
   Receipt,
   RefreshCw,
-  Settings,
   Sparkles,
   Tag,
   User,
@@ -55,10 +55,11 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
   {
     title: 'Kinh doanh',
     items: [
+      { id: 'services', label: 'Dịch vụ', icon: Tag },
       { id: 'customers', label: 'Khách hàng', icon: Users },
-      { id: 'services', label: 'Dịch vụ & Đơn giá', icon: Tag },
       { id: 'quotes', label: 'Báo giá', icon: FileSpreadsheet },
       { id: 'contracts', label: 'Hợp đồng', icon: FileSignature },
+      { id: 'acceptances', label: 'Nghiệm thu', icon: ClipboardCheck },
     ],
   },
   {
@@ -79,8 +80,7 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
       { id: 'tax-calendar', label: 'Lịch pháp lý', icon: CalendarDays },
       { id: 'gemini', label: 'Trợ lý Gemini', icon: Sparkles },
       { id: 'approvals', label: 'Phê duyệt & Email', icon: CheckSquare },
-      { id: 'settings', label: 'Cài đặt', icon: Settings },
-      { id: 'audit-logs', label: 'Nhật ký HĐ', icon: History },
+      { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
       { id: 'profile', label: 'Hồ sơ cá nhân', icon: User },
     ],
   },

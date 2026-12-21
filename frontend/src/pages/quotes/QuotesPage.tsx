@@ -506,7 +506,6 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       headerTabs={headerTabs}
       activeHeaderTab={activeHeaderTab}
       onHeaderTabChange={onHeaderTabChange}
-      onBackToDashboard={() => onNavigate?.('dashboard')}
     />
   );
 };

@@ -1,6 +1,7 @@
 // src/components/web/customers/CustomersContent.tsx
 import React from 'react';
-import { CheckCircle2, Plus, X, AlertCircle } from 'lucide-react';
+import { ClipboardCheck, Plus } from 'lucide-react';
+import { AcceptanceResult } from '../../../constants/status.constant';
 import type { CreateCustomerPayload, CustomerItem } from '../../../services/customerService';
 import type { ContractTemplateItem } from '../../../services/contractService';
 import type { AcceptanceRecordItem } from '../../../services/quoteService';
@@ -9,7 +10,6 @@ import type {
   ContractCreateForm,
   ContractEditForm,
   ContractItem,
-  CustomerApiNotice,
   CustomerStatusFilter,
   CustomersMainMode,
 } from '../../../pages/customers/customers.types';
@@ -21,10 +21,7 @@ import { CustomerModals } from './CustomerModals';
 import './CustomersContent.css';
 
 interface CustomersContentProps {
-  onNavigate?: (tab: string) => void;
   mainViewMode: CustomersMainMode;
-  apiNotice: CustomerApiNotice | null;
-  onDismissNotice: () => void;
 
   customers: CustomerItem[];
   isLoadingCustomers: boolean;
@@ -41,6 +38,7 @@ interface CustomersContentProps {
   onOpenEditCustomer: (c: CustomerItem) => void;
   onOpenDeleteCustomer: (c: CustomerItem) => void;
   onOpenCreateContract: () => void;
+  onOpenCreateAcceptance: () => void;
 
   contracts: ContractItem[];
   isLoadingContracts: boolean;
@@ -102,10 +100,7 @@ interface CustomersContentProps {
 }
 
 export const CustomersContent: React.FC<CustomersContentProps> = ({
-  onNavigate,
   mainViewMode,
-  apiNotice,
-  onDismissNotice,
   customers,
   isLoadingCustomers,
   customerSearch,
@@ -121,6 +116,7 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   onOpenEditCustomer,
   onOpenDeleteCustomer,
   onOpenCreateContract,
+  onOpenCreateAcceptance,
   contracts,
   isLoadingContracts,
   filteredContracts,
@@ -138,33 +134,43 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   modalProps,
 }) => {
   const isCustomersMode = mainViewMode === 'customers';
+  const isAcceptancesMode = mainViewMode === 'acceptances';
+  const modeTitle = isCustomersMode
+    ? 'Khách hàng'
+    : isAcceptancesMode
+      ? 'Nghiệm thu'
+      : 'Hợp đồng';
+  const passedAcceptancesCount = acceptances.filter(
+    (a) => a.result === AcceptanceResult.PASSED
+  ).length;
+  const invoicedAcceptancesCount = acceptances.filter(
+    (a) => (a.salesInvoices?.length ?? 0) > 0
+  ).length;
 
   return (
     <div className="cust-page">
       <div className="cust-header">
         <div>
           <div className="cust-breadcrumb">
-            KINH DOANH /{' '}
-            <span className="cust-breadcrumb-current">
-              {isCustomersMode ? 'Khách hàng' : 'Hợp đồng & Nghiệm thu'}
-            </span>
+            KINH DOANH / <span className="cust-breadcrumb-current">{modeTitle}</span>
           </div>
-          <h1 className="cust-title">
-            {isCustomersMode ? 'Khách hàng' : 'Hợp đồng & Nghiệm thu'}
-          </h1>
+          <h1 className="cust-title">{modeTitle}</h1>
         </div>
 
         <div className="cust-header-actions">
-          {onNavigate && (
-            <button type="button" onClick={() => onNavigate('dashboard')} className="cust-btn cust-btn--secondary">
-              ← Về Tổng quan
-            </button>
-          )}
-
           {isCustomersMode ? (
             <button type="button" onClick={onOpenCreateCustomer} className="cust-btn cust-btn--primary">
               <Plus className="w-4 h-4" />
               <span>Thêm khách hàng</span>
+            </button>
+          ) : isAcceptancesMode ? (
+            <button
+              type="button"
+              onClick={onOpenCreateAcceptance}
+              className="cust-btn cust-btn--primary"
+            >
+              <ClipboardCheck className="w-4 h-4" />
+              <span>Lập biên bản nghiệm thu</span>
             </button>
           ) : (
             <button
@@ -178,22 +184,6 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
           )}
         </div>
       </div>
-
-      {apiNotice && (
-        <div className={`cust-notice ${apiNotice.type === 'success' ? 'cust-notice--success' : 'cust-notice--error'}`}>
-          <div className="cust-notice-left">
-            {apiNotice.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600" />
-            )}
-            <span>{apiNotice.message}</span>
-          </div>
-          <button type="button" onClick={onDismissNotice} className="cust-notice-close">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       {isCustomersMode ? (
         <div className="cust-kpi-grid">
@@ -224,6 +214,39 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
                 <Skeleton width="60%" height={24} />
               ) : (
                 `${customers.filter((c) => c.status !== 'ACTIVE').length} đối tác`
+              )}
+            </p>
+          </div>
+        </div>
+      ) : isAcceptancesMode ? (
+        <div className="cust-kpi-grid">
+          <div className="cust-kpi-card cust-kpi-card--blue">
+            <p className="cust-kpi-label">Tổng biên bản nghiệm thu</p>
+            <p className="cust-kpi-value">
+              {isLoadingAcceptances && acceptances.length === 0 ? (
+                <Skeleton width="55%" height={24} />
+              ) : (
+                `${acceptances.length} biên bản`
+              )}
+            </p>
+          </div>
+          <div className="cust-kpi-card cust-kpi-card--emerald">
+            <p className="cust-kpi-label">Đã đạt (PASSED)</p>
+            <p className="cust-kpi-value">
+              {isLoadingAcceptances && acceptances.length === 0 ? (
+                <Skeleton width="55%" height={24} />
+              ) : (
+                `${passedAcceptancesCount} biên bản`
+              )}
+            </p>
+          </div>
+          <div className="cust-kpi-card cust-kpi-card--amber">
+            <p className="cust-kpi-label">Đã xuất hóa đơn</p>
+            <p className="cust-kpi-value">
+              {isLoadingAcceptances && acceptances.length === 0 ? (
+                <Skeleton width="55%" height={24} />
+              ) : (
+                `${invoicedAcceptancesCount} biên bản`
               )}
             </p>
           </div>
@@ -276,12 +299,12 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
           totalPages={totalPages}
           onChangePage={onChangeCustomerPage}
           onRefresh={onRefreshCustomers}
-          onOpenCreate={onOpenCreateCustomer}
           onOpenEdit={onOpenEditCustomer}
           onOpenDelete={onOpenDeleteCustomer}
         />
       ) : (
         <ContractsTab
+          section={isAcceptancesMode ? 'acceptances' : 'contracts'}
           contracts={contracts}
           isLoadingContracts={isLoadingContracts}
           filteredContracts={filteredContracts}

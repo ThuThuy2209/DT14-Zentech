@@ -1,7 +1,6 @@
 // src/components/web/approvals/ApprovalsContent.tsx
 import React from 'react';
 import {
-  ArrowLeft,
   CheckCircle2,
   Eye,
   Mail,
@@ -28,7 +27,6 @@ import { formatVnDate } from '../../../utils/dateVn';
 import './ApprovalsContent.css';
 
 interface ApprovalsContentProps {
-  onNavigate?: (tab: string) => void;
   mainTab: ApprovalsMainTab;
   onChangeMainTab: (tab: ApprovalsMainTab) => void;
 
@@ -134,7 +132,6 @@ const getEmailStatusMeta = (status?: string) => {
 };
 
 export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
-  onNavigate,
   mainTab,
   onChangeMainTab,
   approvals,
@@ -209,12 +206,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
         </div>
 
         <div className="apr-actions">
-          {onNavigate && (
-            <Button variant="secondary" onClick={() => onNavigate('dashboard')}>
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              Về Tổng quan
-            </Button>
-          )}
           <Button
             variant="secondary"
             onClick={mainTab === 'requests' ? onRefreshApprovals : onRefreshLogs}

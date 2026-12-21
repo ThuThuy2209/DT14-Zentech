@@ -3,27 +3,21 @@ import React from 'react';
 import {
   Download,
   Plus,
-  CheckCircle2,
-  AlertCircle,
-  X,
   Upload,
 } from 'lucide-react';
 import type { ExpenseStatistics } from '../../../services/financeService';
 import type { ReceivableSummary } from '../../../services/receivableService';
-import type { ApiNoticeState, MainTabType } from '../../../pages/finance/finance.types';
+import type { MainTabType } from '../../../pages/finance/finance.types';
 import { Skeleton } from '../../common';
 import './FinanceHeader.css';
 
 interface FinanceHeaderProps {
   mainTab: MainTabType;
   onChangeTab: (tab: MainTabType) => void;
-  onNavigate?: (tab: string) => void;
   isLoading?: boolean;
   expenseStats: ExpenseStatistics | null;
   expensesCount: number;
   receivableSummary?: ReceivableSummary | null;
-  apiNotice: ApiNoticeState | null;
-  onDismissNotice: () => void;
   onOpenCreateExpense: () => void;
   onOpenCreateBankAccount?: () => void;
   onOpenUploadModal?: () => void;
@@ -52,13 +46,10 @@ const TAB_META: Record<MainTabType, { group: string; title: string }> = {
 
 export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
   mainTab,
-  onNavigate,
   isLoading = false,
   expenseStats,
   expensesCount,
   receivableSummary = null,
-  apiNotice,
-  onDismissNotice,
   onOpenCreateExpense,
   onOpenCreateBankAccount,
   onOpenUploadModal,
@@ -79,16 +70,6 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('dashboard')}
-              className="px-3.5 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition-colors cursor-pointer"
-            >
-              ← Về Tổng quan
-            </button>
-          )}
-
           {mainTab === 'expenses' && (
             <>
               <button
@@ -145,33 +126,6 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
           )}
         </div>
       </div>
-
-      {/* Thông báo API Toast */}
-      {apiNotice && (
-        <div
-          className={`p-3.5 rounded-md text-xs flex items-center justify-between shadow-sm animate-in fade-in duration-200 ${
-            apiNotice.type === 'success'
-              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-              : 'bg-rose-50 text-rose-800 border border-rose-200'
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {apiNotice.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600" />
-            )}
-            <span className="font-semibold">{apiNotice.message}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onDismissNotice}
-            className="text-slate-400 hover:text-slate-600 p-0.5 rounded cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       {/* 2. Hàng 3 Thẻ chỉ số riêng theo từng màn hình */}
       {mainTab === 'expenses' ? (

@@ -62,7 +62,6 @@ const getDocumentTypeMeta = (type?: string | null) => {
 };
 
 export const DocumentsContent: React.FC<DocumentsContentProps> = ({
-  onNavigate,
   documents,
   isLoading,
   search,
@@ -99,7 +98,6 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
       <PageShell
         groupLabel="KẾ TOÁN"
         title="Kho tài liệu"
-        onBackToDashboard={() => onNavigate?.('dashboard')}
         primaryAction={
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>

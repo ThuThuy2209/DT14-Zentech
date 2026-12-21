@@ -37,7 +37,6 @@ interface ServicesContentProps {
   headerTabs?: PageFilterOption[];
   activeHeaderTab?: string;
   onHeaderTabChange?: (key: string) => void;
-  onBackToDashboard?: () => void;
 }
 
 export const ServicesContent: React.FC<ServicesContentProps> = ({
@@ -60,11 +59,10 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
   onQuickPrice,
   onToggleStatus,
   onDelete,
-  pageTitle = 'Dịch vụ & Đơn giá',
+  pageTitle = 'Dịch vụ',
   headerTabs,
   activeHeaderTab,
   onHeaderTabChange,
-  onBackToDashboard,
 }) => {
   const activeCount = services.filter((s) => s.status === 'ACTIVE').length;
   const usedInQuotes = services.reduce((acc, s) => acc + (s._count?.quotationItems || 0), 0);
@@ -77,7 +75,6 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
         headerTabs={headerTabs}
         activeHeaderTab={activeHeaderTab}
         onHeaderTabChange={onHeaderTabChange}
-        onBackToDashboard={onBackToDashboard}
         primaryAction={
           <Button variant="primary" onClick={onOpenCreate}>
             <Plus className="w-4 h-4" />

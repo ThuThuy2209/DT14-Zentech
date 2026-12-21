@@ -1,7 +1,6 @@
 // src/components/common/PageShell/PageShell.tsx
 import React from 'react';
-import { ArrowLeft, Search } from 'lucide-react';
-import { Button } from '../Button/Button';
+import { Search } from 'lucide-react';
 import { Skeleton } from '../Skeleton/Skeleton';
 import './PageShell.css';
 
@@ -23,7 +22,6 @@ interface PageShellProps {
   headerTabs?: PageFilterOption[];
   activeHeaderTab?: string;
   onHeaderTabChange?: (key: string) => void;
-  onBackToDashboard?: () => void;
   primaryAction?: React.ReactNode;
   kpis?: PageKpiItem[];
   isLoadingKpis?: boolean;
@@ -43,7 +41,6 @@ export const PageShell: React.FC<PageShellProps> = ({
   headerTabs = [],
   activeHeaderTab,
   onHeaderTabChange,
-  onBackToDashboard,
   primaryAction,
   kpis = [],
   isLoadingKpis = false,
@@ -83,12 +80,6 @@ export const PageShell: React.FC<PageShellProps> = ({
                 </button>
               ))}
             </div>
-          )}
-          {onBackToDashboard && (
-            <Button variant="secondary" onClick={onBackToDashboard}>
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Về Tổng quan
-            </Button>
           )}
           {primaryAction}
         </div>
