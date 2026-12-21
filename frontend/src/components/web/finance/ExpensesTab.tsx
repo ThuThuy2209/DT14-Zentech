@@ -9,7 +9,7 @@ import './ExpensesTab.css';
 interface ExpensesTabProps {
   expenses: ExpenseItem[];
   isLoading: boolean;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   onDeleteExpense: (id: number) => void;
   isModalOpen: boolean;
   onCloseModal: () => void;
@@ -23,7 +23,6 @@ interface ExpensesTabProps {
 export const ExpensesTab: React.FC<ExpensesTabProps> = ({
   expenses,
   isLoading,
-  onRefresh,
   onDeleteExpense,
   isModalOpen,
   onCloseModal,
@@ -41,14 +40,6 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
             <div>
               <h3 className="text-sm font-bold text-slate-900">Sổ theo dõi khoản chi phí phát sinh</h3>
             </div>
-            <button
-              onClick={onRefresh}
-              disabled={isLoading}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
-            </button>
           </div>
 
           <div className="overflow-x-auto">

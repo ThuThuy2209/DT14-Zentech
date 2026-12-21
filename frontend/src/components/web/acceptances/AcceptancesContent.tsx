@@ -1,6 +1,6 @@
 // src/components/web/acceptances/AcceptancesContent.tsx
 import React from 'react';
-import { Plus, Receipt, RefreshCw, Upload } from 'lucide-react';
+import { Plus, Receipt, Upload } from 'lucide-react';
 import {
   Button,
   Modal,
@@ -40,7 +40,7 @@ interface AcceptancesContentProps {
   onChangeSearch: (v: string) => void;
   resultFilter: string;
   onChangeResultFilter: (v: string) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   onOpenCreate: () => void;
   onUploadEvidence: (acceptanceId: number, file: File) => void;
   onCreateInvoice: (acceptance: AcceptanceRecordItem) => void;
@@ -62,7 +62,6 @@ export const AcceptancesContent: React.FC<AcceptancesContentProps> = ({
   onChangeSearch,
   resultFilter,
   onChangeResultFilter,
-  onRefresh,
   onOpenCreate,
   onUploadEvidence,
   onCreateInvoice,
@@ -82,16 +81,10 @@ export const AcceptancesContent: React.FC<AcceptancesContentProps> = ({
         groupLabel="KINH DOANH"
         title="Nghiệm thu"
         primaryAction={
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
-            </Button>
-            <Button variant="primary" onClick={onOpenCreate}>
-              <Plus className="w-4 h-4" />
-              <span>Lập biên bản</span>
-            </Button>
-          </div>
+          <Button variant="primary" onClick={onOpenCreate}>
+            <Plus className="w-4 h-4" />
+            <span>Lập biên bản</span>
+          </Button>
         }
         kpis={[
           { label: 'Tổng biên bản', value: `${acceptances.length} biên bản`, accent: 'blue' },

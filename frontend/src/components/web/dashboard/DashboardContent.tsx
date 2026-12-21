@@ -4,7 +4,6 @@ import {
   ShieldCheck,
   Calendar,
   Download,
-  AlertTriangle,
   FileText,
   Mail,
   ArrowRight,
@@ -370,31 +369,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           </div>
         </div>
 
-        {/* Banner cảnh báo việc cần phê duyệt & hạn pháp lý */}
-        {(pendingAiCount > 0 || upcomingLegal.length > 0) && (
-          <div className="dashboard-alert-banner">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="dashboard-alert-icon">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900">
-                  Có {pendingAiCount} việc cần phê duyệt &amp; {upcomingLegal.length} hạn pháp lý
-                  đang mở
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onNavigate?.(pendingAiCount > 0 ? 'invoices' : 'tax-calendar')}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors cursor-pointer shrink-0"
-            >
-              Xử lý ngay ({pendingAiCount > 0 ? pendingAiCount : upcomingLegal.length})
-            </button>
-          </div>
-        )}
-
         {/* 4 KPI Cards */}
         {isLoading && totalRevenue === 0 && totalBankBalance === 0 && totalContractsCount === 0 ? (
           <SkeletonKpiGrid count={4} />
@@ -655,12 +629,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                 )}
               </div>
 
-              <div className="p-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500 text-[11px] flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#197a42]" />
-                  Đã đồng bộ {totalCustomersCount} khách hàng &amp; {totalContractsCount} hợp đồng
-                  hiện hành.
-                </span>
+              <div className="p-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end text-xs">
                 <button
                   type="button"
                   onClick={() => onNavigate?.('gemini')}

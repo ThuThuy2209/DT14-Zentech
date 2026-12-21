@@ -11,8 +11,15 @@
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
-  padding: 24px;
+  padding: 16px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .profile-card {
+    padding: 20px 24px;
+  }
 }
 
 .profile-card--stack {
@@ -165,23 +172,26 @@
 .profile-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 24px;
+  gap: 20px;
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1024px) {
   .profile-grid {
-    grid-template-columns: 8fr 4fr;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 24px;
   }
 }
 
 .profile-col {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
+  min-width: 0;
 }
 
 .profile-section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding-bottom: 12px;

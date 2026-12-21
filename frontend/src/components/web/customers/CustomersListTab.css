@@ -151,10 +151,12 @@
 
 .clt-table-scroll {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .clt-table {
   width: 100%;
+  min-width: 760px;
   border-collapse: collapse;
   text-align: left;
   font-size: 12px;
@@ -211,26 +213,16 @@
 
 .clt-company-cell {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-}
-
-.clt-company-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  background-color: #e8f5ee;
-  color: #197a42;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  min-width: 180px;
 }
 
 .clt-company-name {
   margin: 0;
   font-weight: 700;
   color: #0f172a;
+  line-height: 1.4;
 }
 
 .clt-company-mst {
@@ -242,8 +234,9 @@
 
 .clt-contact-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   font-size: 11px;
   color: #64748b;
   margin-top: 2px;
