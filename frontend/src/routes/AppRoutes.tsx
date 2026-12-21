@@ -4,6 +4,8 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { ReportsPage } from '../pages/reports/ReportsPage';
 import { InvoicesPage } from '../pages/invoices/InvoicesPage';
 import { CustomersPage } from '../pages/customers/CustomersPage';
+import { ContractsPage } from '../pages/contracts/ContractsPage';
+import { AcceptancesPage } from '../pages/acceptances/AcceptancesPage';
 import { QuotesPage } from '../pages/quotes/QuotesPage';
 import { ServicesPage } from '../pages/services/ServicesPage';
 import { FinancePage } from '../pages/finance/FinancePage';
@@ -36,13 +38,13 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
     case 'services':
       return <ServicesPage onNavigate={onNavigate} />;
     case 'customers':
-      return <CustomersPage initialMode="customers" onNavigate={onNavigate} />;
+      return <CustomersPage />;
     case 'quotes':
       return <QuotesPage onNavigate={onNavigate} />;
     case 'contracts':
-      return <CustomersPage initialMode="contracts" onNavigate={onNavigate} />;
+      return <ContractsPage onNavigate={onNavigate} />;
     case 'acceptances':
-      return <CustomersPage initialMode="acceptances" onNavigate={onNavigate} />;
+      return <AcceptancesPage />;
 
     // TÀI CHÍNH
     case 'bank-accounts':
