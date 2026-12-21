@@ -167,3 +167,23 @@ def test_extract_invoice_accepts_webp_image():
     assert res.status_code == 200
     assert res.json()["success"] is True
     assert res.json()["data"]["invoice_number"] == "INV-WEBP-01"
+
+
+def test_draft_reminder_email_without_bank_info_does_not_leak_minh_software(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    payload = {
+        "customer_name": "Công ty Khách Hàng ABC",
+        "invoice_no": "HD-2026-888",
+        "overdue_days": 20,
+        "amount": 12000000,
+        "company_name": "Công ty TNHH MTV Lan Creative Studio",
+    }
+    response = client.post("/api/v1/ai/agent/draft-reminder-email", json=payload)
+    assert response.status_code == 200
+    body = response.json()["data"]["email_body"]
+    assert "Lan Creative Studio" in body
+    assert "TT HD-2026-888" in body
+    assert "102099000001" not in body
+    assert "Nguyễn Minh Tuấn" not in body
+    assert "ketoan@minhsoftware.example" not in body
+    assert "02835122001" not in body

@@ -392,13 +392,13 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
     """
     formatted_amount = f"{request.amount:,.0f}".replace(",", ".")
     recipient = request.recipient_email or "accounting@customer.com"
-    company_name = (request.company_name or "").strip() or settings.COMPANY_NAME
-    account_holder = request.bank_account_holder or company_name.upper()
-    account_number = request.bank_account_number or "102099000001"
-    bank_name = request.bank_name or "Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)"
-    company_phone = request.company_phone or "02835122001"
-    company_email = request.company_email or "ketoan@minhsoftware.example"
-    representative = request.representative or "Nguyễn Minh Tuấn"
+    company_name = (request.company_name or "").strip() or "Doanh nghiệp"
+    account_number = (request.bank_account_number or "").strip()
+    bank_name = (request.bank_name or "").strip()
+    account_holder = (request.bank_account_holder or "").strip() or company_name.upper()
+    company_phone = (request.company_phone or "").strip()
+    company_email = (request.company_email or "").strip()
+    representative = (request.representative or "").strip()
     status_text = request.status_text or (
         f"Đã quá hạn {request.overdue_days} ngày"
         if request.overdue_days > 0
@@ -414,6 +414,44 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
     invoice_meta_lines.append(f"• Số tiền còn phải thanh toán: {formatted_amount} VND")
     invoice_meta_block = "\n".join(invoice_meta_lines)
 
+    if account_number and bank_name:
+        payment_block = (
+            f"Quý khách vui lòng thu xếp thanh toán khoản công nợ trên vào tài khoản ngân hàng chính thức của chúng tôi:\n"
+            f"- Tên chủ tài khoản: {account_holder}\n"
+            f"- Số tài khoản: {account_number}\n"
+            f"- Ngân hàng: {bank_name}\n"
+            f"- Nội dung chuyển khoản: TT {request.invoice_no}\n\n"
+        )
+        prompt_bank_section = (
+            f"        THÔNG TIN TÀI KHOẢN NGÂN HÀNG NHẬN THANH TOÁN (BẮT BUỘC ĐƯA VÀO EMAIL):\n"
+            f"        - Tên chủ tài khoản: {account_holder}\n"
+            f"        - Số tài khoản: {account_number}\n"
+            f"        - Ngân hàng: {bank_name}\n"
+            f"        - Nội dung chuyển khoản: TT {request.invoice_no}"
+        )
+    else:
+        payment_block = (
+            f"Quý khách vui lòng thu xếp thanh toán theo thông tin chuyển khoản trên hợp đồng/hóa đơn hoặc liên hệ bộ phận kế toán để xác nhận số tài khoản thụ hưởng.\n"
+            f"- Nội dung chuyển khoản: TT {request.invoice_no}\n\n"
+        )
+        prompt_bank_section = (
+            f"        THÔNG TIN THANH TOÁN:\n"
+            f"        - Chưa cấu hình số tài khoản ngân hàng riêng: KHÔNG tự bịa số tài khoản, chỉ nhắc nội dung chuyển khoản `TT {request.invoice_no}` và đề nghị khách hàng liên hệ bộ phận kế toán để xác nhận số tài khoản thụ hưởng."
+        )
+
+    contact_lines = []
+    if company_phone:
+        contact_lines.append(f"- Hotline: {company_phone}")
+    if company_email:
+        contact_lines.append(f"- Email: {company_email}")
+    contact_block = (
+        "Mọi thắc mắc xin vui lòng liên hệ:\n" + "\n".join(contact_lines) + "\n\n"
+        if contact_lines
+        else ""
+    )
+
+    signature_line = f"{representative} - Giám đốc điều hành\n" if representative else "Bộ phận Kế toán\n"
+
     fallback_subject = f"[Nhắc thanh toán] Hóa đơn {request.invoice_no} - {company_name}"
     fallback_body = (
         f"Kính gửi: Quý khách hàng {request.customer_name},\n\n"
@@ -422,18 +460,12 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
         f"--------------------------------------------------\n"
         f"{invoice_meta_block}\n"
         f"--------------------------------------------------\n\n"
-        f"Quý khách vui lòng thu xếp thanh toán khoản công nợ trên vào tài khoản ngân hàng chính thức của chúng tôi:\n"
-        f"- Tên chủ tài khoản: {account_holder}\n"
-        f"- Số tài khoản: {account_number}\n"
-        f"- Ngân hàng: {bank_name}\n"
-        f"- Nội dung chuyển khoản: TT {request.invoice_no}\n\n"
+        f"{payment_block}"
         f"Nếu Quý khách đã thực hiện chuyển khoản trong 24 giờ qua, xin vui lòng bỏ qua thông báo này hoặc gửi lại giấy báo có để chúng tôi đối soát.\n\n"
-        f"Mọi thắc mắc xin vui lòng liên hệ:\n"
-        f"- Hotline: {company_phone}\n"
-        f"- Email: {company_email}\n\n"
+        f"{contact_block}"
         f"Kính chúc Quý khách nhiều sức khỏe và kinh doanh thành đạt!\n\n"
         f"Trân trọng,\n"
-        f"{representative} - Giám đốc điều hành\n"
+        f"{signature_line}"
         f"{company_name}"
     )
     fallback_audit = (
@@ -456,22 +488,18 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
         - Số tiền cần thanh toán: {formatted_amount} VND
         - Email người nhận: {recipient}
 
-        THÔNG TIN TÀI KHOẢN NGÂN HÀNG NHẬN THANH TOÁN (BẮT BUỘC ĐƯA VÀO EMAIL):
-        - Tên chủ tài khoản: {account_holder}
-        - Số tài khoản: {account_number}
-        - Ngân hàng: {bank_name}
-        - Nội dung chuyển khoản: TT {request.invoice_no}
+{prompt_bank_section}
 
         THÔNG TIN LIÊN HỆ:
-        - Hotline: {company_phone}
-        - Email: {company_email}
-        - Người đại diện: {representative} - Giám đốc điều hành
+        - Hotline: {company_phone or 'Không cung cấp (không tự bịa)'}
+        - Email: {company_email or 'Không cung cấp (không tự bịa)'}
+        - Người đại diện: {representative or 'Bộ phận Kế toán'}
 
         YÊU CẦU NỘI DUNG:
         1. Giọng văn: Lịch sự, trang trọng, chuyên nghiệp nhưng rõ ràng và dứt khoát về nghĩa vụ thanh toán.
         2. Nêu rõ mã số hóa đơn, ngày đến hạn, số tiền cần thanh toán và tình trạng công nợ.
-        3. Bắt buộc ghi đầy đủ thông tin tài khoản ngân hàng (chủ tài khoản, số tài khoản, tên ngân hàng, nội dung chuyển khoản `TT {request.invoice_no}`).
-        4. Đề nghị khách hàng phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán, kèm thông tin liên hệ Hotline & Email.
+        3. Chỉ ghi thông tin tài khoản ngân hàng nếu được cung cấp ở trên; tuyệt đối không tự bịa số tài khoản hay tên công ty khác.
+        4. Đề nghị khách hàng phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán.
         5. Trạng thái hành động luôn là "DRAFT" (bản nháp).
         6. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
         """
