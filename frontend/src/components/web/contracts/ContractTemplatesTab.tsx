@@ -3,6 +3,7 @@ import React from 'react';
 import { Eye, FileText, Plus } from 'lucide-react';
 import { Button, SkeletonCardList } from '../../common';
 import type { ContractTemplateItem } from '../../../services/contractService';
+import { stripHtmlToPreviewText } from './contractDocumentHelpers';
 
 interface ContractTemplatesTabProps {
   templates: ContractTemplateItem[];
@@ -46,7 +47,7 @@ export const ContractTemplatesTab: React.FC<ContractTemplatesTabProps> = ({
     <div className="ctr-tpl-grid">
       {templates.map((tpl) => {
         const latestVer = tpl.versions?.[0];
-        const previewText = latestVer?.content || '';
+        const previewText = stripHtmlToPreviewText(latestVer?.content || '', 260);
         return (
           <div key={tpl.id} className="ctr-tpl-card">
             <div>
@@ -62,7 +63,7 @@ export const ContractTemplatesTab: React.FC<ContractTemplatesTabProps> = ({
             </div>
 
             {previewText && (
-              <pre className="ctr-tpl-snippet">{previewText.slice(0, 320)}...</pre>
+              <div className="ctr-tpl-snippet">{previewText}</div>
             )}
 
             <div className="ctr-tpl-foot">

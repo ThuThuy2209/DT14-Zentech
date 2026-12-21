@@ -18,14 +18,23 @@ import {
   type ContractTemplateItem,
 } from '../../services/contractService';
 import { getCustomers, type CustomerItem } from '../../services/customerService';
+import { getBankAccounts, type BankAccountItem } from '../../services/financeService';
+import { getQuoteById, type QuotationItem } from '../../services/quoteService';
 import { getTodayVnIso } from '../../utils/dateVn';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
-import { getActiveTenantInfo } from '../../utils/tenantContext';
 import {
   buildSoftwareContractTemplateContent,
   SOFTWARE_CONTRACT_TEMPLATE_DESC,
   SOFTWARE_CONTRACT_TEMPLATE_NAME,
 } from './softwareContractTemplate';
+import {
+  SAVED_CONTENT_SOURCE_KEY,
+  STANDARD_SOFTWARE_SOURCE_KEY,
+} from '../../components/web/contracts/ContractDocumentPreview';
+import {
+  extractUsedPlaceholders,
+  stripHtmlToPreviewText,
+} from '../../components/web/contracts/contractDocumentHelpers';
 import type {
   ContractCreateFormState,
   ContractEditFormState,
@@ -78,6 +87,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
   const [templates, setTemplates] = useState<ContractTemplateItem[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
+  const [bankAccount, setBankAccount] = useState<BankAccountItem | null>(null);
 
   // Template modals
   const [isCreateTemplateOpen, setIsCreateTemplateOpen] = useState(false);
@@ -85,6 +95,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
   const [templateForm, setTemplateForm] =
     useState<ContractTemplateFormState>(INITIAL_TEMPLATE_FORM);
   const [isSubmittingTemplate, setIsSubmittingTemplate] = useState(false);
+  const [templateEditorResetSignal, setTemplateEditorResetSignal] = useState(0);
   const [previewTemplate, setPreviewTemplate] = useState<ContractTemplateItem | null>(null);
 
   // Create contract modal
@@ -104,9 +115,13 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
     contractContent: '',
   });
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
+  const [editEditorResetSignal, setEditEditorResetSignal] = useState(0);
 
   // Detail modal
   const [detailContract, setDetailContract] = useState<ContractItem | null>(null);
+  const [detailQuotation, setDetailQuotation] = useState<QuotationItem | null>(null);
+  const [detailSourceKey, setDetailSourceKey] = useState<string>(STANDARD_SOFTWARE_SOURCE_KEY);
+  const [isApplyingTemplate, setIsApplyingTemplate] = useState(false);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [signingRequests, setSigningRequests] = useState<ContractSignatureRequestItem[]>([]);
 
@@ -168,14 +183,34 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
     }
   }, []);
 
+  const fetchBankAccount = useCallback(async () => {
+    try {
+      const res = await getBankAccounts();
+      if (res.success && res.data?.items) {
+        const list = res.data.items;
+        const primary = list.find((a) => a.status === 'ACTIVE') || list[0] || null;
+        setBankAccount(primary);
+      }
+    } catch {
+      // optional bank info for contract template
+    }
+  }, []);
+
   useEffect(() => {
-    void fetchContracts();
+    const timer = window.setTimeout(() => {
+      void fetchContracts();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchContracts]);
 
   useEffect(() => {
-    void fetchTemplates();
-    void fetchCustomers();
-  }, [fetchTemplates, fetchCustomers]);
+    const timer = window.setTimeout(() => {
+      void fetchTemplates();
+      void fetchCustomers();
+      void fetchBankAccount();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchTemplates, fetchCustomers, fetchBankAccount]);
 
   const handleOpenCreateContract = (presetTemplateVersionId?: string) => {
     setCreateForm({
@@ -188,12 +223,12 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
   };
 
   const handleLoadStandardSoftwareTemplate = () => {
-    const tenant = getActiveTenantInfo();
     setTemplateForm({
       templateName: SOFTWARE_CONTRACT_TEMPLATE_NAME,
       description: SOFTWARE_CONTRACT_TEMPLATE_DESC,
-      content: buildSoftwareContractTemplateContent(tenant),
+      content: buildSoftwareContractTemplateContent(),
     });
+    setTemplateEditorResetSignal((n) => n + 1);
   };
 
   const handleSubmitCreateTemplate = async (e: React.FormEvent) => {
@@ -202,17 +237,20 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       void notifyError('Tên mẫu hợp đồng phải có ít nhất 5 ký tự.');
       return;
     }
-    if (templateForm.content.trim().length < 10) {
+    const plainContentLen = stripHtmlToPreviewText(templateForm.content, 999999).length;
+    if (plainContentLen < 10) {
       void notifyError('Nội dung mẫu hợp đồng phải có ít nhất 10 ký tự.');
       return;
     }
 
+    const usedPlaceholders = extractUsedPlaceholders(templateForm.content);
     setIsSubmittingTemplate(true);
     try {
       const res = await createContractTemplate({
         templateName: templateForm.templateName.trim(),
         description: templateForm.description.trim() || undefined,
         content: templateForm.content.trim(),
+        placeholderConfig: usedPlaceholders.length > 0 ? { placeholders: usedPlaceholders } : undefined,
       });
       if (res.success && res.data) {
         const newVersionId = res.data.versions?.[0]?.id;
@@ -267,7 +305,8 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
         startDate: createForm.startDate || undefined,
         endDate: createForm.endDate || undefined,
         contractContent:
-          !createForm.templateVersionId && createForm.contractContent.trim().length >= 10
+          !createForm.templateVersionId &&
+          stripHtmlToPreviewText(createForm.contractContent, 999999).length >= 10
             ? createForm.contractContent.trim()
             : undefined,
       });
@@ -291,8 +330,30 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
     }
   };
 
+  const resolveDefaultDetailSource = useCallback(
+    (contract: ContractItem): string => {
+      const saved = (contract.contractContent || '').trim();
+      const hasRawPlaceholders = /\{\{\s*[a-z0-9_]+\s*\}\}/i.test(saved);
+      if (saved.length >= 250 && !hasRawPlaceholders) {
+        return SAVED_CONTENT_SOURCE_KEY;
+      }
+      if (contract.templateVersionId) {
+        const existsInTemplates = templates.some((tpl) =>
+          tpl.versions?.some((v) => v.id === contract.templateVersionId)
+        );
+        if (existsInTemplates || contract.templateVersion?.content) {
+          return `tpl:${contract.templateVersionId}`;
+        }
+      }
+      return STANDARD_SOFTWARE_SOURCE_KEY;
+    },
+    [templates]
+  );
+
   const handleOpenDetail = async (contract: ContractItem) => {
     setDetailContract(contract);
+    setDetailQuotation(null);
+    setDetailSourceKey(resolveDefaultDetailSource(contract));
     setSigningRequests([]);
     setIsLoadingDetail(true);
     try {
@@ -300,12 +361,15 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
         getContractById(contract.id),
         getContractSigningStatus(contract.id),
       ]);
+      let resolved = contract;
       if (
         detailRes.status === 'fulfilled' &&
         detailRes.value.success &&
         detailRes.value.data
       ) {
-        setDetailContract(detailRes.value.data);
+        resolved = detailRes.value.data;
+        setDetailContract(resolved);
+        setDetailSourceKey(resolveDefaultDetailSource(resolved));
       }
       if (
         signStatusRes.status === 'fulfilled' &&
@@ -314,10 +378,52 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       ) {
         setSigningRequests(signStatusRes.value.data);
       }
+
+      if (resolved.quotationId) {
+        try {
+          const quoteRes = await getQuoteById(resolved.quotationId);
+          if (quoteRes.success && quoteRes.data) {
+            setDetailQuotation(quoteRes.data);
+          }
+        } catch {
+          // fallback to single-row contract summary if quote cannot be loaded
+        }
+      }
     } catch {
       void notifyError('Không thể tải chi tiết hợp đồng.');
     } finally {
       setIsLoadingDetail(false);
+    }
+  };
+
+  const handleApplyTemplateToDetail = async (filledPlainText: string) => {
+    if (!detailContract) return;
+    const ok = await confirmAction({
+      title: `Áp dụng nội dung mẫu vào ${detailContract.contractCode}?`,
+      text: 'Nội dung văn bản hiện tại của hợp đồng nháp sẽ được thay bằng bản mẫu đã điền đầy đủ dữ liệu.',
+      confirmText: 'Áp dụng & lưu',
+    });
+    if (!ok) return;
+
+    setIsApplyingTemplate(true);
+    try {
+      const res = await updateContract(detailContract.id, {
+        contractContent: filledPlainText,
+      });
+      if (res.success) {
+        void notifySuccess('Đã lưu nội dung hợp đồng từ mẫu!');
+        setDetailContract((prev) =>
+          prev ? { ...prev, contractContent: filledPlainText } : prev
+        );
+        setDetailSourceKey(SAVED_CONTENT_SOURCE_KEY);
+        await fetchContracts();
+      } else {
+        void notifyError(res.message || 'Không thể lưu nội dung hợp đồng.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi lưu nội dung hợp đồng.');
+    } finally {
+      setIsApplyingTemplate(false);
     }
   };
 
@@ -339,6 +445,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       endDate: target.endDate ? target.endDate.slice(0, 10) : '',
       contractContent: target.contractContent || '',
     });
+    setEditEditorResetSignal((n) => n + 1);
   };
 
   const handleSubmitEditContract = async (e: React.FormEvent) => {
@@ -362,7 +469,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
         startDate: editForm.startDate || undefined,
         endDate: editForm.endDate || undefined,
         contractContent:
-          editForm.contractContent.trim().length >= 10
+          stripHtmlToPreviewText(editForm.contractContent, 999999).length >= 10
             ? editForm.contractContent.trim()
             : undefined,
       });
@@ -522,6 +629,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       onOpenCreateTemplate={() => {
         setReopenContractAfterTemplate(false);
         setTemplateForm(INITIAL_TEMPLATE_FORM);
+        setTemplateEditorResetSignal((n) => n + 1);
         setIsCreateTemplateOpen(true);
       }}
       onPreviewTemplate={setPreviewTemplate}
@@ -538,8 +646,10 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       modalProps={{
         customers,
         templates,
+        bankAccount,
         isCreateTemplateOpen,
         templateForm,
+        templateEditorResetSignal,
         isSubmittingTemplate,
         onChangeTemplateForm: setTemplateForm,
         onLoadStandardSoftwareTemplate: handleLoadStandardSoftwareTemplate,
@@ -566,20 +676,30 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
           setIsCreateContractOpen(false);
           setReopenContractAfterTemplate(true);
           setTemplateForm(INITIAL_TEMPLATE_FORM);
+          setTemplateEditorResetSignal((n) => n + 1);
           setIsCreateTemplateOpen(true);
         },
         onCloseCreateContract: () => setIsCreateContractOpen(false),
         onSubmitCreateContract: (e) => void handleSubmitCreateContract(e),
         editingContract,
         editForm,
+        editEditorResetSignal,
         isSubmittingEdit,
         onChangeEditForm: setEditForm,
         onCloseEditContract: () => setEditingContract(null),
         onSubmitEditContract: (e) => void handleSubmitEditContract(e),
         detailContract,
+        detailQuotation,
+        detailSourceKey,
+        onChangeDetailSourceKey: setDetailSourceKey,
+        isApplyingTemplate,
+        onApplyTemplateToDetail: (text) => void handleApplyTemplateToDetail(text),
         isLoadingDetail,
         signingRequests,
-        onCloseDetail: () => setDetailContract(null),
+        onCloseDetail: () => {
+          setDetailContract(null);
+          setDetailQuotation(null);
+        },
         onOpenEditFromDetail: (c) => {
           setDetailContract(null);
           void handleOpenEdit(c);
