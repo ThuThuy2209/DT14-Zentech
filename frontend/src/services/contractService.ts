@@ -1,5 +1,6 @@
 import { get, post, patch, del } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
+import type { QuotationItem } from './quoteService';
 
 // ==========================================
 // 1. Interfaces Hợp đồng kinh tế (Contracts)
@@ -22,6 +23,7 @@ export interface ContractItem {
   customerId: number;
   quotationId?: number | null;
   templateVersionId?: number | null;
+  documentId?: number | null;
   customer?: {
     id: number;
     customerName: string;
@@ -35,11 +37,13 @@ export interface ContractItem {
     id: number;
     templateId: number;
     versionNumber: number;
+    content?: string;
     template?: {
       id: number;
       templateName: string;
     } | null;
   } | null;
+  quotation?: QuotationItem | null;
   contractValue: number | string;
   startDate?: string | null;
   endDate?: string | null;
@@ -79,6 +83,7 @@ export interface CreateContractPayload {
   customerId: number;
   contractName: string;
   contractCode?: string;
+  quotationId?: number;
   contractValue: number;
   startDate?: string;
   endDate?: string;
@@ -87,7 +92,7 @@ export interface CreateContractPayload {
   templateVersionId?: number;
 }
 
-export interface UpdateContractPayload extends Partial<CreateContractPayload> {}
+export type UpdateContractPayload = Partial<CreateContractPayload>;
 
 export interface ContractSignEventItem {
   id: number;
@@ -194,13 +199,21 @@ export interface ContractTemplateVersionItem {
   templateId: number;
   versionNumber: number;
   content: string;
+  placeholderConfig?: {
+    placeholders?: string[];
+    fields?: string[];
+    [key: string]: unknown;
+  } | null;
+  createdAt?: string;
 }
 
 export interface ContractTemplateItem {
   id: number;
+  companyId?: number | null;
   templateName: string;
   description?: string | null;
   status: string;
+  createdAt?: string;
   versions?: ContractTemplateVersionItem[];
 }
 

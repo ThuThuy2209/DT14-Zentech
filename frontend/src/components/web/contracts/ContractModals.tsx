@@ -1,10 +1,11 @@
 // src/components/web/contracts/ContractModals.tsx
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ClipboardCheck,
+  Eye,
+  EyeOff,
   FilePlus2,
   Pencil,
-  Printer,
   RefreshCw,
   ShieldCheck,
   UserPlus,
@@ -17,6 +18,8 @@ import type {
   ContractSigner,
   ContractTemplateItem,
 } from '../../../services/contractService';
+import type { QuotationItem } from '../../../services/quoteService';
+import type { BankAccountItem } from '../../../services/financeService';
 import type { CustomerItem } from '../../../services/customerService';
 import {
   CONTRACT_STATUS_META,
@@ -26,40 +29,26 @@ import {
   type ContractSignerFormState,
   type ContractTemplateFormState,
 } from '../../../pages/contracts/contracts.types';
+import { buildSoftwareContractTemplateContent } from '../../../pages/contracts/softwareContractTemplate';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
-
-const printContractContent = (contract: ContractItem) => {
-  const win = window.open('', '_blank', 'width=900,height=720');
-  if (!win) return;
-  const escaped = (contract.contractContent || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  win.document.write(`<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8" />
-  <title>${contract.contractCode} - ${contract.contractName}</title>
-  <style>
-    body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.55; margin: 24mm 20mm; color: #111; }
-    pre { white-space: pre-wrap; word-wrap: break-word; font-family: inherit; margin: 0; }
-  </style>
-</head>
-<body><pre>${escaped}</pre></body>
-</html>`);
-  win.document.close();
-  win.focus();
-  win.print();
-};
+import { getActiveTenantInfo } from '../../../utils/tenantContext';
+import {
+  ContractDocumentPreview,
+  SAVED_CONTENT_SOURCE_KEY,
+  STANDARD_SOFTWARE_SOURCE_KEY,
+} from './ContractDocumentPreview';
+import { ContractRichEditor } from './ContractRichEditor';
 
 export interface ContractModalsProps {
   customers: CustomerItem[];
   templates: ContractTemplateItem[];
+  bankAccount: BankAccountItem | null;
 
   // Create template
   isCreateTemplateOpen: boolean;
   templateForm: ContractTemplateFormState;
+  templateEditorResetSignal: number;
   isSubmittingTemplate: boolean;
   onChangeTemplateForm: (next: ContractTemplateFormState) => void;
   onLoadStandardSoftwareTemplate: () => void;
@@ -83,6 +72,7 @@ export interface ContractModalsProps {
   // Edit contract
   editingContract: ContractItem | null;
   editForm: ContractEditFormState;
+  editEditorResetSignal: number;
   isSubmittingEdit: boolean;
   onChangeEditForm: (next: ContractEditFormState) => void;
   onCloseEditContract: () => void;
@@ -90,6 +80,11 @@ export interface ContractModalsProps {
 
   // Detail modal
   detailContract: ContractItem | null;
+  detailQuotation: QuotationItem | null;
+  detailSourceKey: string;
+  onChangeDetailSourceKey: (key: string) => void;
+  isApplyingTemplate: boolean;
+  onApplyTemplateToDetail: (filledPlainText: string, templateVersionId?: number) => void;
   isLoadingDetail: boolean;
   signingRequests: ContractSignatureRequestItem[];
   onCloseDetail: () => void;
@@ -114,8 +109,10 @@ export interface ContractModalsProps {
 export const ContractModals: React.FC<ContractModalsProps> = ({
   customers,
   templates,
+  bankAccount,
   isCreateTemplateOpen,
   templateForm,
+  templateEditorResetSignal,
   isSubmittingTemplate,
   onChangeTemplateForm,
   onLoadStandardSoftwareTemplate,
@@ -133,11 +130,17 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
   onSubmitCreateContract,
   editingContract,
   editForm,
+  editEditorResetSignal,
   isSubmittingEdit,
   onChangeEditForm,
   onCloseEditContract,
   onSubmitEditContract,
   detailContract,
+  detailQuotation,
+  detailSourceKey,
+  onChangeDetailSourceKey,
+  isApplyingTemplate,
+  onApplyTemplateToDetail,
   isLoadingDetail,
   signingRequests,
   onCloseDetail,
@@ -156,9 +159,74 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
   onSubmitAddSigner,
   onSignSandbox,
 }) => {
+  const [showCreatePreview, setShowCreatePreview] = useState(false);
+  const company = useMemo(() => getActiveTenantInfo(), []);
+
   const isDetailLocked =
     detailContract?.status === 'SIGNED' || detailContract?.status === 'SIGNING';
   const isSignersLocked = signersContract?.status === 'SIGNED';
+
+  const standardTemplateContent = useMemo(
+    () =>
+      buildSoftwareContractTemplateContent({
+        companyName: company.companyName,
+        address: company.address,
+        taxCode: company.taxCode,
+        representative: company.representative,
+        phone: company.phone,
+        email: company.email,
+        bankAccount: bankAccount?.accountNumber,
+        bankName: bankAccount
+          ? `${bankAccount.bankName}${bankAccount.branch ? ` - CN ${bankAccount.branch}` : ''}`
+          : undefined,
+      }),
+    [company, bankAccount]
+  );
+
+  const selectedCreateTemplateContent = useMemo(() => {
+    if (!createForm.templateVersionId) return '';
+    for (const tpl of templates) {
+      const match = tpl.versions?.find(
+        (v) => String(v.id) === createForm.templateVersionId
+      );
+      if (match?.content) return match.content;
+    }
+    return '';
+  }, [createForm.templateVersionId, templates]);
+
+  const selectedCreateCustomer = useMemo(
+    () => customers.find((c) => String(c.id) === createForm.customerId) || null,
+    [customers, createForm.customerId]
+  );
+
+  const detailTemplateContent = useMemo(() => {
+    if (!detailContract) return '';
+    if (detailSourceKey === SAVED_CONTENT_SOURCE_KEY) {
+      return detailContract.contractContent || 'Chưa có nội dung hợp đồng.';
+    }
+    if (detailSourceKey === STANDARD_SOFTWARE_SOURCE_KEY) {
+      return standardTemplateContent;
+    }
+    if (detailSourceKey.startsWith('tpl:')) {
+      const versionId = detailSourceKey.slice(4);
+      for (const tpl of templates) {
+        const match = tpl.versions?.find((v) => String(v.id) === versionId);
+        if (match?.content) return match.content;
+      }
+      if (
+        detailContract.templateVersion &&
+        String(detailContract.templateVersion.id) === versionId &&
+        detailContract.templateVersion.content
+      ) {
+        return detailContract.templateVersion.content;
+      }
+    }
+    return standardTemplateContent;
+  }, [detailContract, detailSourceKey, standardTemplateContent, templates]);
+
+  const hasSavedDetailContent = Boolean(
+    detailContract?.contractContent && detailContract.contractContent.trim().length > 0
+  );
 
   return (
     <>
@@ -167,16 +235,13 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
         isOpen={isCreateTemplateOpen}
         onClose={onCloseCreateTemplate}
         title="Tạo mẫu hợp đồng mới"
-        subtitle="Lưu mẫu hợp đồng dùng lại nhiều lần khi tạo hợp đồng từ báo giá hoặc khách hàng."
-        maxWidthClass="max-w-3xl"
+        subtitle="Soạn như Word — bấm nút màu xanh để chèn thông tin tự động, không cần nhớ mã."
+        maxWidthClass="max-w-4xl"
       >
         <form onSubmit={onSubmitCreateTemplate} className="ctr-form">
           <div className="ctr-note-banner flex flex-wrap items-center justify-between gap-2">
             <span>
-              Hỗ trợ các biến tự động: <code>{'{{contract_code}}'}</code>,{' '}
-              <code>{'{{customer_name}}'}</code>, <code>{'{{tax_code}}'}</code>,{' '}
-              <code>{'{{representative}}'}</code>, <code>{'{{contract_value}}'}</code>,{' '}
-              <code>{'{{date}}'}</code>.
+              Tự tạo mẫu bất kỳ hoặc dùng mẫu hợp đồng phần mềm có sẵn rồi chỉnh sửa trực tiếp.
             </span>
             <Button
               type="button"
@@ -184,55 +249,54 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               onClick={onLoadStandardSoftwareTemplate}
             >
               <FilePlus2 className="w-3.5 h-3.5" />
-              <span>Nạp mẫu chuẩn HĐ Phần mềm</span>
+              <span>Nạp mẫu chuẩn HĐ Phần mềm (Điều 1–18)</span>
             </Button>
           </div>
 
-          <div>
-            <label className="ctr-label">
-              Tên mẫu hợp đồng <span className="ctr-req">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              minLength={5}
-              maxLength={255}
-              value={templateForm.templateName}
-              onChange={(e) =>
-                onChangeTemplateForm({ ...templateForm, templateName: e.target.value })
-              }
-              placeholder="Ví dụ: Hợp đồng Cung cấp Phần mềm"
-              className="ctr-input"
-            />
-          </div>
+          <div className="ctr-grid-2">
+            <div>
+              <label className="ctr-label">
+                Tên mẫu hợp đồng <span className="ctr-req">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                minLength={5}
+                maxLength={255}
+                value={templateForm.templateName}
+                onChange={(e) =>
+                  onChangeTemplateForm({ ...templateForm, templateName: e.target.value })
+                }
+                placeholder="Ví dụ: Hợp đồng Cung cấp Phần mềm"
+                className="ctr-input"
+              />
+            </div>
 
-          <div>
-            <label className="ctr-label">Mô tả ngắn</label>
-            <input
-              type="text"
-              value={templateForm.description}
-              onChange={(e) =>
-                onChangeTemplateForm({ ...templateForm, description: e.target.value })
-              }
-              placeholder="Ghi chú phạm vi áp dụng của mẫu..."
-              className="ctr-input"
-            />
+            <div>
+              <label className="ctr-label">Mô tả ngắn</label>
+              <input
+                type="text"
+                value={templateForm.description}
+                onChange={(e) =>
+                  onChangeTemplateForm({ ...templateForm, description: e.target.value })
+                }
+                placeholder="Ghi chú phạm vi áp dụng của mẫu..."
+                className="ctr-input"
+              />
+            </div>
           </div>
 
           <div>
             <label className="ctr-label">
               Nội dung &amp; điều khoản mẫu <span className="ctr-req">*</span>
             </label>
-            <textarea
-              required
-              minLength={10}
-              rows={13}
+            <ContractRichEditor
               value={templateForm.content}
-              onChange={(e) =>
-                onChangeTemplateForm({ ...templateForm, content: e.target.value })
+              resetSignal={templateEditorResetSignal}
+              onChange={(html) =>
+                onChangeTemplateForm({ ...templateForm, content: html })
               }
-              placeholder="Nhập hoặc dán nội dung mẫu hợp đồng (tối thiểu 10 ký tự)..."
-              className="ctr-input ctr-textarea"
+              minHeight={340}
             />
           </div>
 
@@ -247,23 +311,32 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
         </form>
       </Modal>
 
-      {/* 2. Xem trước mẫu hợp đồng */}
+      {/* 2. Xem trước mẫu hợp đồng (khung A4 không bo góc) */}
       <Modal
         isOpen={!!previewTemplate}
         onClose={onClosePreviewTemplate}
         title={previewTemplate?.templateName || 'Xem mẫu hợp đồng'}
         subtitle={
           previewTemplate?.versions?.[0]
-            ? `Phiên bản v${previewTemplate.versions[0].versionNumber}`
+            ? `Phiên bản v${previewTemplate.versions[0].versionNumber} — Xem trước khổ A4`
             : undefined
         }
-        maxWidthClass="max-w-3xl"
+        maxWidthClass="max-w-4xl"
       >
         {previewTemplate && (
           <div className="ctr-form">
-            <div className="ctr-doc-box">
-              {previewTemplate.versions?.[0]?.content || 'Mẫu này chưa có nội dung.'}
-            </div>
+            <ContractDocumentPreview
+              rawTemplate={previewTemplate.versions?.[0]?.content || 'Mẫu này chưa có nội dung.'}
+              renderContext={{
+                contract: {
+                  contractCode: 'HD-MAU-0001',
+                  contractName: previewTemplate.templateName,
+                  contractValue: 50000000,
+                },
+                company,
+                bankAccount,
+              }}
+            />
             <div className="ctr-modal-footer">
               <Button type="button" variant="secondary" onClick={onClosePreviewTemplate}>
                 Đóng
@@ -288,10 +361,13 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
       {/* 3. Tạo hợp đồng mới (DRAFT) */}
       <Modal
         isOpen={isCreateContractOpen}
-        onClose={onCloseCreateContract}
+        onClose={() => {
+          setShowCreatePreview(false);
+          onCloseCreateContract();
+        }}
         title="Tạo hợp đồng mới"
         subtitle="Hợp đồng được tạo ở trạng thái Bản nháp (DRAFT) và tự thêm 2 bên ký mặc định."
-        maxWidthClass="max-w-2xl"
+        maxWidthClass={showCreatePreview ? 'max-w-4xl' : 'max-w-2xl'}
       >
         <form onSubmit={onSubmitCreateContract} className="ctr-form">
           <div>
@@ -345,11 +421,48 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               })}
             </select>
             {createForm.templateVersionId && (
-              <p className="ctr-hint">
-                Hệ thống sẽ tự động điền mã hợp đồng, tên khách hàng, MST, địa chỉ, người đại diện
-                và giá trị hợp đồng vào mẫu đã chọn. Bạn có thể bấm <strong>Sửa</strong> sau khi
-                tạo để điều chỉnh chi tiết các điều khoản / phụ lục.
-              </p>
+              <div className="mt-1.5 flex flex-col gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="ctr-hint flex-1">
+                    Hệ thống tự động điền thông tin doanh nghiệp, khách hàng, giá trị hợp đồng và
+                    các điều khoản mặc định vào mẫu đã chọn. Khi xem chi tiết hợp đồng có thể tải
+                    file <strong>.html</strong> hoặc <strong>In / Lưu PDF</strong> khổ A4.
+                  </p>
+                  {selectedCreateTemplateContent && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setShowCreatePreview((prev) => !prev)}
+                    >
+                      {showCreatePreview ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )}
+                      <span>{showCreatePreview ? 'Ẩn xem trước' : 'Xem trước mẫu A4'}</span>
+                    </Button>
+                  )}
+                </div>
+
+                {showCreatePreview && selectedCreateTemplateContent && (
+                  <ContractDocumentPreview
+                    rawTemplate={selectedCreateTemplateContent}
+                    hideExportActions
+                    maxStageHeightClass="ctd-stage--compact"
+                    renderContext={{
+                      contract: {
+                        contractCode: createForm.contractCode.trim() || 'HD-DU-KIEN',
+                        contractName: createForm.contractName.trim() || 'Hợp đồng cung cấp phần mềm',
+                        contractValue: Number(createForm.contractValue) || 0,
+                        startDate: createForm.startDate || null,
+                        customer: selectedCreateCustomer || undefined,
+                      },
+                      company,
+                      bankAccount,
+                    }}
+                  />
+                )}
+              </div>
             )}
           </div>
 
@@ -430,14 +543,13 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
           {!createForm.templateVersionId && (
             <div>
               <label className="ctr-label">Nội dung / Điều khoản hợp đồng</label>
-              <textarea
-                rows={7}
+              <ContractRichEditor
                 value={createForm.contractContent}
-                onChange={(e) =>
-                  onChangeCreateForm({ ...createForm, contractContent: e.target.value })
+                onChange={(html) =>
+                  onChangeCreateForm({ ...createForm, contractContent: html })
                 }
-                placeholder="Nhập điều khoản hợp đồng (tối thiểu 10 ký tự nếu nhập)..."
-                className="ctr-input ctr-textarea"
+                placeholder="Tự soạn điều khoản hợp đồng hoặc bấm nút màu xanh phía trên để chèn thông tin..."
+                minHeight={240}
               />
             </div>
           )}
@@ -463,7 +575,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
             : 'Chỉnh sửa hợp đồng'
         }
         subtitle="Chỉ áp dụng khi hợp đồng chưa gửi ký hoặc chưa hoàn tất ký."
-        maxWidthClass="max-w-3xl"
+        maxWidthClass="max-w-4xl"
       >
         <form onSubmit={onSubmitEditContract} className="ctr-form">
           <div className="ctr-grid-2">
@@ -526,13 +638,13 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
 
           <div>
             <label className="ctr-label">Nội dung &amp; điều khoản hợp đồng</label>
-            <textarea
-              rows={14}
+            <ContractRichEditor
               value={editForm.contractContent}
-              onChange={(e) =>
-                onChangeEditForm({ ...editForm, contractContent: e.target.value })
+              resetSignal={editEditorResetSignal}
+              onChange={(html) =>
+                onChangeEditForm({ ...editForm, contractContent: html })
               }
-              className="ctr-input ctr-textarea"
+              minHeight={340}
             />
           </div>
 
@@ -600,14 +712,39 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
 
                 {detailContract.templateVersion?.template && (
                   <p className="ctr-hint mb-2">
-                    Mẫu áp dụng: <strong>{detailContract.templateVersion.template.templateName}</strong>{' '}
-                    (v{detailContract.templateVersion.versionNumber})
+                    Mẫu gắn với HĐ:{' '}
+                    <strong>{detailContract.templateVersion.template.templateName}</strong> (v
+                    {detailContract.templateVersion.versionNumber})
+                    {detailQuotation?.quotationCode && (
+                      <>
+                        {' '}
+                        • Báo giá liên kết: <strong>{detailQuotation.quotationCode}</strong>
+                      </>
+                    )}
+                  </p>
+                )}
+                {!detailContract.templateVersion?.template && detailQuotation?.quotationCode && (
+                  <p className="ctr-hint mb-2">
+                    Báo giá liên kết: <strong>{detailQuotation.quotationCode}</strong>
                   </p>
                 )}
 
-                <div className="ctr-doc-box">
-                  {detailContract.contractContent || 'Chưa có nội dung hợp đồng.'}
-                </div>
+                <ContractDocumentPreview
+                  rawTemplate={detailTemplateContent}
+                  renderContext={{
+                    contract: detailContract,
+                    company,
+                    quotation: detailQuotation,
+                    bankAccount,
+                  }}
+                  templates={templates}
+                  selectedSourceKey={detailSourceKey}
+                  onChangeSourceKey={onChangeDetailSourceKey}
+                  showSavedOption={hasSavedDetailContent}
+                  canApplyToDraft={!isDetailLocked}
+                  isApplyingTemplate={isApplyingTemplate}
+                  onApplyToDraft={onApplyTemplateToDetail}
+                />
 
                 {detailContract.signers && detailContract.signers.length > 0 && (
                   <div className="ctr-section-box">
@@ -659,15 +796,7 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                   </div>
                 )}
 
-                <div className="ctr-modal-footer ctr-modal-footer--between mt-4">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => printContractContent(detailContract)}
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>In / Lưu PDF</span>
-                  </Button>
+                <div className="ctr-modal-footer mt-4">
                   <div className="flex flex-wrap items-center gap-2">
                     {!isDetailLocked && (
                       <Button
@@ -700,6 +829,9 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                         <span>Sang trang Nghiệm thu</span>
                       </Button>
                     )}
+                    <Button type="button" variant="ghost" onClick={onCloseDetail}>
+                      Đóng
+                    </Button>
                   </div>
                 </div>
               </>

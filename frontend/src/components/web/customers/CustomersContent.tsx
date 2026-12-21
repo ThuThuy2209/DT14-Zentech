@@ -3,10 +3,15 @@ import React from 'react';
 import { Plus } from 'lucide-react';
 import type { CreateCustomerPayload, CustomerItem } from '../../../services/customerService';
 import type { CustomerStatusFilter } from '../../../pages/customers/customers.types';
-import { Skeleton } from '../../common';
+import { Button, PageShell, type PageFilterOption } from '../../common';
 import { CustomersListTab } from './CustomersListTab';
 import { CustomerModals } from './CustomerModals';
-import './CustomersContent.css';
+
+const CUSTOMER_FILTER_OPTIONS: PageFilterOption[] = [
+  { key: 'ALL', label: 'Tất cả' },
+  { key: 'ACTIVE', label: 'Hoạt động' },
+  { key: 'INACTIVE', label: 'Ngừng' },
+];
 
 interface CustomersContentProps {
   customers: CustomerItem[];
@@ -55,78 +60,58 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   totalCustomers,
   totalPages,
   onChangeCustomerPage,
-  onRefreshCustomers,
   onOpenCreateCustomer,
   onOpenEditCustomer,
   onOpenDeleteCustomer,
   modalProps,
 }) => (
-  <div className="cust-page">
-    <div className="cust-header">
-      <div>
-        <div className="cust-breadcrumb">
-          KINH DOANH / <span className="cust-breadcrumb-current">Khách hàng</span>
-        </div>
-        <h1 className="cust-title">Khách hàng</h1>
-      </div>
-
-      <div className="cust-header-actions">
-        <button type="button" onClick={onOpenCreateCustomer} className="cust-btn cust-btn--primary">
+  <>
+    <PageShell
+      groupLabel="KINH DOANH"
+      title="Khách hàng"
+      primaryAction={
+        <Button variant="primary" onClick={onOpenCreateCustomer}>
           <Plus className="w-4 h-4" />
           <span>Thêm khách hàng</span>
-        </button>
-      </div>
-    </div>
-
-    <div className="cust-kpi-grid">
-      <div className="cust-kpi-card cust-kpi-card--blue">
-        <p className="cust-kpi-label">Tổng khách hàng</p>
-        <p className="cust-kpi-value">
-          {isLoadingCustomers && customers.length === 0 ? (
-            <Skeleton width="60%" height={24} />
-          ) : (
-            `${totalCustomers || customers.length} doanh nghiệp`
-          )}
-        </p>
-      </div>
-      <div className="cust-kpi-card cust-kpi-card--emerald">
-        <p className="cust-kpi-label">Đang hợp tác</p>
-        <p className="cust-kpi-value">
-          {isLoadingCustomers && customers.length === 0 ? (
-            <Skeleton width="60%" height={24} />
-          ) : (
-            `${customers.filter((c) => c.status === 'ACTIVE').length} hoạt động`
-          )}
-        </p>
-      </div>
-      <div className="cust-kpi-card cust-kpi-card--amber">
-        <p className="cust-kpi-label">Ngừng hoạt động</p>
-        <p className="cust-kpi-value">
-          {isLoadingCustomers && customers.length === 0 ? (
-            <Skeleton width="60%" height={24} />
-          ) : (
-            `${customers.filter((c) => c.status !== 'ACTIVE').length} đối tác`
-          )}
-        </p>
-      </div>
-    </div>
-
-    <CustomersListTab
-      customers={customers}
-      isLoading={isLoadingCustomers}
-      search={customerSearch}
-      onChangeSearch={onChangeCustomerSearch}
-      statusFilter={customerStatusFilter}
-      onChangeStatusFilter={onChangeCustomerStatusFilter}
-      page={customerPage}
-      totalCustomers={totalCustomers}
-      totalPages={totalPages}
-      onChangePage={onChangeCustomerPage}
-      onRefresh={onRefreshCustomers}
-      onOpenEdit={onOpenEditCustomer}
-      onOpenDelete={onOpenDeleteCustomer}
-    />
+        </Button>
+      }
+      kpis={[
+        {
+          label: 'Tổng khách hàng',
+          value: `${totalCustomers || customers.length} doanh nghiệp`,
+          accent: 'blue',
+        },
+        {
+          label: 'Đang hợp tác',
+          value: `${customers.filter((c) => c.status === 'ACTIVE').length} hoạt động`,
+          accent: 'green',
+        },
+        {
+          label: 'Ngừng hoạt động',
+          value: `${customers.filter((c) => c.status !== 'ACTIVE').length} đối tác`,
+          accent: 'amber',
+        },
+      ]}
+      isLoadingKpis={isLoadingCustomers && customers.length === 0}
+      searchValue={customerSearch}
+      onSearchChange={onChangeCustomerSearch}
+      searchPlaceholder="Tìm theo tên, MST, SĐT, Email..."
+      filters={CUSTOMER_FILTER_OPTIONS}
+      activeFilter={customerStatusFilter}
+      onFilterChange={(key) => onChangeCustomerStatusFilter(key as CustomerStatusFilter)}
+    >
+      <CustomersListTab
+        customers={customers}
+        isLoading={isLoadingCustomers}
+        page={customerPage}
+        totalCustomers={totalCustomers}
+        totalPages={totalPages}
+        onChangePage={onChangeCustomerPage}
+        onOpenEdit={onOpenEditCustomer}
+        onOpenDelete={onOpenDeleteCustomer}
+      />
+    </PageShell>
 
     <CustomerModals {...modalProps} />
-  </div>
+  </>
 );
