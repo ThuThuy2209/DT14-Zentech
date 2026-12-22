@@ -73,7 +73,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     void notifyInfo(
       portalMode === 'admin'
         ? 'Tài khoản Quản trị hệ thống được cấp trực tiếp bởi bộ phận vận hành kỹ thuật.'
-        : 'Vui lòng liên hệ Quản trị viên hệ thống tại /admin/login để đặt lại mật khẩu doanh nghiệp.'
+        : 'Vui lòng liên hệ Quản trị viên hệ thống để đặt lại mật khẩu doanh nghiệp.'
     );
   };
 

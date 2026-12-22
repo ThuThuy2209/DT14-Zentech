@@ -8,7 +8,6 @@ import {
   AlertCircle,
   ShieldCheck,
   Building2,
-  ArrowRight,
   ArrowLeft,
 } from 'lucide-react';
 import { BrandMark } from '../../common';
@@ -197,8 +196,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             </div>
           </form>
 
-          <div className="login-portal-switch">
-            {isAdminPortal ? (
+          {isAdminPortal && (
+            <div className="login-portal-switch">
               <button
                 type="button"
                 onClick={() => onSwitchPortal('company')}
@@ -207,20 +206,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Quay lại Đăng nhập Doanh nghiệp (/login)</span>
               </button>
-            ) : (
-              <div className="login-switch-row">
-                <span className="login-switch-hint">Bạn là Quản trị hệ thống (OPC Admin)?</span>
-                <button
-                  type="button"
-                  onClick={() => onSwitchPortal('admin')}
-                  className="login-switch-link"
-                >
-                  <span>Đi tới Cổng Quản trị (/admin/login)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </section>
       </main>
 
