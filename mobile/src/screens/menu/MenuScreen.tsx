@@ -52,16 +52,21 @@ const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
     title: 'Tài chính',
     items: [
       {
-        label: 'Chi phí & Công nợ',
+        label: 'Công nợ',
         subtitle: 'Khoản quá hạn và nhắc nợ',
         route: 'DebtReminders',
         icon: 'time-outline',
       },
+    ],
+  },
+  {
+    title: 'Ngân hàng và quỹ',
+    items: [
       {
-        label: 'Tài chính & Chi phí',
-        subtitle: 'Sổ chi phí và dòng tiền',
+        label: 'Thu/Chi & Sao kê',
+        subtitle: 'Sổ thu–chi, chi khác & đối chiếu sao kê',
         route: 'Finance',
-        icon: 'wallet-outline',
+        icon: 'swap-horizontal-outline',
       },
     ],
   },

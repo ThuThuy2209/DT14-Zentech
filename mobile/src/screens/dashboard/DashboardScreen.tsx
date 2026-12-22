@@ -372,7 +372,7 @@ export const DashboardScreen: React.FC = () => {
               slices={expenseSlices}
               emptyMessage={`Chưa có chi phí năm ${currentYear}.`}
               footerLink={{
-                label: 'Sổ chi phí',
+                label: 'Sổ Thu–Chi & Sao kê',
                 onPress: () => navigation.navigate('Finance'),
               }}
             />

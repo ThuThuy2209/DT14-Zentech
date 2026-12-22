@@ -412,10 +412,10 @@ export const DebtRemindersScreen: React.FC = () => {
                       <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => handleOpenPayment(item)}
-                        style={[styles.miniBtn, styles.miniBtnPrimary]}
+                        style={[styles.miniBtn, styles.miniBtnSoft]}
                       >
-                        <Ionicons name="cash-outline" size={14} color={COLORS.textInverse} />
-                        <Text style={styles.miniBtnTextLight} numberOfLines={1}>
+                        <Ionicons name="cash-outline" size={14} color={COLORS.primary} />
+                        <Text style={[styles.miniBtnText, { color: COLORS.primary }]} numberOfLines={1}>
                           Thu tiền
                         </Text>
                       </TouchableOpacity>
@@ -780,7 +780,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   miniBtnPrimary: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  miniBtnSoft: { backgroundColor: COLORS.primarySoft, borderColor: COLORS.primaryBorder },
+  miniBtnSoft: { backgroundColor: COLORS.surface, borderColor: COLORS.primaryBorder },
   miniBtnOutline: { backgroundColor: COLORS.surfaceMuted, borderColor: COLORS.borderStrong },
   miniBtnText: { fontSize: FONT_SIZE.xs, fontWeight: '700' },
   miniBtnTextLight: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
