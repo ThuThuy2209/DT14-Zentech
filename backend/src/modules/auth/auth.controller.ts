@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service.js';
@@ -13,7 +14,10 @@ import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateCompanyDto } from './dto/update-company.dto.js';
 import { Public } from '../../common/decorators/public.decorator.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import { UserRole } from '../../common/constants/status.constant.js';
+import { LoginRateLimitGuard } from '../../common/guards/login-rate-limit.guard.js';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -25,6 +29,7 @@ export class AuthController {
    */
   @ApiOperation({ summary: 'Đăng nhập' })
   @Public()
+  @UseGuards(LoginRateLimitGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() loginDto: LoginDto) {
@@ -40,9 +45,13 @@ export class AuthController {
    * 2. Đăng xuất
    */
   @ApiOperation({ summary: 'Đăng xuất' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout() {
+  async logout(
+    @CurrentUser() user?: { id?: number; companyId?: number | null },
+  ) {
+    await this.authService.logout(user?.id, user?.companyId);
     return {
       success: true,
       message: 'Đăng xuất thành công',
@@ -54,6 +63,7 @@ export class AuthController {
    * 3. Lấy thông tin tài khoản hiện tại
    */
   @ApiOperation({ summary: 'Lấy thông tin tài khoản hiện tại' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Get('me')
   async getProfile(@CurrentUser() user: { id: number }) {
     const data = await this.authService.getProfile(user.id);
@@ -68,6 +78,7 @@ export class AuthController {
    * 4. Đổi mật khẩu
    */
   @ApiOperation({ summary: 'Đổi mật khẩu' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   async changePassword(
@@ -87,8 +98,8 @@ export class AuthController {
    */
   @ApiOperation({ summary: 'Xem thông tin doanh nghiệp' })
   @Get('company')
-  async getCompany() {
-    const data = await this.authService.getCompany();
+  async getCompany(@CurrentUser() user: { companyId?: number | null }) {
+    const data = await this.authService.getCompany(user?.companyId);
     return {
       success: true,
       message: 'Lấy thông tin doanh nghiệp thành công',
@@ -101,8 +112,15 @@ export class AuthController {
    */
   @ApiOperation({ summary: 'Cập nhật thông tin doanh nghiệp' })
   @Patch('company')
-  async updateCompany(@Body() updateCompanyDto: UpdateCompanyDto) {
-    const data = await this.authService.updateCompany(updateCompanyDto);
+  async updateCompany(
+    @CurrentUser() user: { id?: number; companyId?: number | null },
+    @Body() updateCompanyDto: UpdateCompanyDto,
+  ) {
+    const data = await this.authService.updateCompany(
+      user?.companyId,
+      updateCompanyDto,
+      user?.id,
+    );
     return {
       success: true,
       message: 'Cập nhật thông tin doanh nghiệp thành công',
@@ -114,6 +132,7 @@ export class AuthController {
    * 7. Cấu hình hệ thống
    */
   @ApiOperation({ summary: 'Xem cấu hình hệ thống' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Get('system-config')
   async getSystemConfig() {
     const data = await this.authService.getSystemConfig();

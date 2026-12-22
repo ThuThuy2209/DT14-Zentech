@@ -5,11 +5,20 @@ import {
   clearAiChatHistory,
   deleteAiInteraction,
   getAiInteractions,
-  type AiChatContextType,
-  type AiInteractionItem,
   type ChatHistoryItem,
 } from '../../services/aiAssistantService';
+import {
+  buildSessionListWithRemote,
+  clearPendingChatHandoff,
+  clearStoredChatSessions,
+  formatChatTimeShort,
+  INTERACTION_META_MAP,
+  loadStoredChatSessions,
+  readPendingChatHandoff,
+  saveStoredChatSessions,
+} from '../../utils/chatSessionUtils';
 import { getCompany } from '../../services/authService';
+import { getActiveTenantInfo } from '../../utils/tenantContext';
 import { getContracts } from '../../services/contractService';
 import { getBankAccounts, getExpenseStatistics } from '../../services/financeService';
 import { getPurchaseInvoices } from '../../services/invoiceService';
@@ -19,10 +28,8 @@ import { getQuarter } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
-  AiCopilotSettings,
   CopilotLiveSnapshot,
   CopilotMessage,
-  CopilotSettingsTab,
   HistorySession,
 } from './copilot.types';
 import { CopilotContent } from '../../components/web/copilot/CopilotContent';
@@ -38,7 +45,7 @@ const CURRENT_PERIOD_LABEL = `Quý ${CURRENT_QUARTER}/${CURRENT_YEAR}`;
 
 const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   companyName: 'Doanh nghiệp OPC',
-  representativeName: 'Nguyễn Văn Minh',
+  representativeName: 'Chủ doanh nghiệp',
   totalBankBalance: 0,
   totalRevenue: 0,
   totalExpenses: 0,
@@ -58,20 +65,6 @@ const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   vatPayable: 0,
   vatCarriedForward: 0,
   validInputInvoicesCount: 0,
-};
-
-const DEFAULT_AI_SETTINGS: AiCopilotSettings = {
-  sourceInvoices: true,
-  sourceBanking: true,
-  sourceCustomers: true,
-  sourceTaxReports: true,
-  selectedModel: 'gemini-1.5-pro',
-  temperature: 0.2,
-  accountingStandard: 'TT133',
-  maxTokens: 2048,
-  anonymizePII: true,
-  requireHITL: true,
-  auditLogging: true,
 };
 
 const DEFAULT_MESSAGES: CopilotMessage[] = [
@@ -101,112 +94,40 @@ const QUICK_PROMPTS = [
   { label: 'Tổng hợp chi phí trong năm' },
 ];
 
-const INTERACTION_META_MAP: Record<string, { label: string; badgeColor: string }> = {
-  LEGAL_TAX: {
-    label: 'Pháp lý & Thuế',
-    badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
-  },
-  ACCOUNTING: {
-    label: 'Kế toán TT133',
-    badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  },
-  DEBT: {
-    label: 'Công nợ',
-    badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-  },
-  INVOICE: {
-    label: 'Hóa đơn',
-    badgeColor: 'bg-sky-50 text-sky-700 border-sky-200',
-  },
-  GENERAL: {
-    label: 'Tổng quát',
-    badgeColor: 'bg-slate-100 text-slate-700 border-slate-200',
-  },
-};
-
-function formatTimeShort(isoOrDate: string | Date): string {
-  const date = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
-  if (Number.isNaN(date.getTime())) {
-    return new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  }
-  return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-}
-
-function mapInteractionToHistorySession(item: AiInteractionItem): HistorySession {
-  const meta = INTERACTION_META_MAP[item.interactionType] ?? INTERACTION_META_MAP.GENERAL;
-  const timeStr = formatTimeShort(item.createdAt);
-  const dateObj = new Date(item.createdAt);
-  const dateLabel = Number.isNaN(dateObj.getTime())
-    ? 'Vừa xong'
-    : dateObj.toLocaleString('vi-VN', {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-  const compactOutput = item.outputContent.replace(/\s+/g, ' ').trim();
-
-  return {
-    id: String(item.id),
-    title:
-      item.inputContent.length > 72
-        ? `${item.inputContent.slice(0, 72)}...`
-        : item.inputContent,
-    date: dateLabel,
-    category: meta.label,
-    badgeColor: meta.badgeColor,
-    messageCount: 2,
-    preview:
-      compactOutput.length > 96 ? `${compactOutput.slice(0, 96)}...` : compactOutput,
-    messages: [
-      {
-        id: `hist-u-${item.id}`,
-        sender: 'user',
-        time: timeStr,
-        text: item.inputContent,
-      },
-      {
-        id: `hist-a-${item.id}`,
-        sender: 'ai',
-        time: timeStr,
-        text: item.outputContent,
-        sourceReference: item.sourceReference,
-        interactionType: item.interactionType,
-      },
-    ],
-  };
-}
-
 export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
-  const [inputValue, setInputValue] = useState('');
+  const [initialHandoff] = useState(() => readPendingChatHandoff());
+  const [inputValue, setInputValue] = useState(() => initialHandoff?.draftInput ?? '');
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [emailStatus, setEmailStatus] = useState<'draft' | 'sent'>('draft');
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   const [showHistoryModal, setShowHistoryModal] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
-  const [activeSettingsTab, setActiveSettingsTab] = useState<CopilotSettingsTab>('sources');
 
-  const [aiSettings, setAiSettings] = useState<AiCopilotSettings>(DEFAULT_AI_SETTINGS);
-  const [contextType, setContextType] = useState<AiChatContextType>('GENERAL');
   const [isSendingMessage, setIsSendingMessage] = useState<boolean>(false);
-  const [messages, setMessages] = useState<CopilotMessage[]>(DEFAULT_MESSAGES);
-  const [chatHistory, setChatHistory] = useState<HistorySession[]>(INITIAL_HISTORY);
+  const [activeSessionId, setActiveSessionId] = useState<string>(
+    () => initialHandoff?.sessionId || `sess-${Date.now()}`
+  );
+  const [messages, setMessages] = useState<CopilotMessage[]>(
+    () => initialHandoff?.messages ?? DEFAULT_MESSAGES
+  );
+  const [chatHistory, setChatHistory] = useState<HistorySession[]>(() => {
+    const stored = loadStoredChatSessions();
+    return stored.length > 0 ? [...stored, ...INITIAL_HISTORY] : INITIAL_HISTORY;
+  });
   const [snapshot, setSnapshot] = useState<CopilotLiveSnapshot>(EMPTY_SNAPSHOT);
   const [isLoadingSnapshot, setIsLoadingSnapshot] = useState<boolean>(true);
 
   const loadInteractions = async () => {
-    const res = await getAiInteractions({ page: 1, limit: 50 });
+    const res = await getAiInteractions({ page: 1, limit: 60 });
     if (res.success && res.data?.items) {
-      const dbSessions = res.data.items
-        .filter((item) => item.interactionType !== 'WEEKLY_SUMMARY')
-        .map(mapInteractionToHistorySession);
-      setChatHistory([...dbSessions, ...INITIAL_HISTORY]);
+      const stored = loadStoredChatSessions();
+      setChatHistory(buildSessionListWithRemote(stored, res.data.items, INITIAL_HISTORY));
     }
   };
 
   useEffect(() => {
+    clearPendingChatHandoff();
     void loadInteractions();
     setIsLoadingSnapshot(true);
     void Promise.allSettled([
@@ -224,7 +145,12 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       }),
     ])
       .then(([compRes, bankRes, expRes, recSumRes, recListRes, invRes, ctrRes, taxRes]) => {
-        const next: CopilotLiveSnapshot = { ...EMPTY_SNAPSHOT };
+        const activeTenant = getActiveTenantInfo();
+        const next: CopilotLiveSnapshot = {
+          ...EMPTY_SNAPSHOT,
+          companyName: activeTenant.companyName,
+          representativeName: activeTenant.representative,
+        };
 
         if (compRes.status === 'fulfilled' && compRes.value.success && compRes.value.data) {
           next.companyName = compRes.value.data.companyName || next.companyName;
@@ -296,7 +222,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       return;
     }
 
-    const currentTime = formatTimeShort(new Date());
+    const currentTime = formatChatTimeShort(new Date());
     const userMessage: CopilotMessage = {
       id: `user-${Date.now()}`,
       sender: 'user',
@@ -320,11 +246,12 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       const res = await chatWithAiAssistant({
         message: text,
         history: historyPayload,
-        contextType,
+        contextType: 'GENERAL',
       });
 
       if (res.success && res.data) {
-        const replyTime = formatTimeShort(res.data.createdAt);
+        const replyIso = res.data.createdAt || new Date().toISOString();
+        const replyTime = formatChatTimeShort(replyIso);
         const aiResponse: CopilotMessage = {
           id: `ai-${res.data.interactionId || Date.now()}`,
           sender: 'ai',
@@ -337,31 +264,56 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         };
         setMessages((prev) => [...prev, aiResponse]);
 
-        if (res.data.interactionId) {
-          const newSession = mapInteractionToHistorySession({
-            id: res.data.interactionId,
-            userId: 0,
-            interactionType: res.data.interactionType || contextType,
-            inputContent: text,
-            outputContent: res.data.reply,
-            sourceReference: res.data.sourceReference,
-            status: 'COMPLETED',
-            createdAt: res.data.createdAt || new Date().toISOString(),
-          });
-          setChatHistory((prev) => [
-            newSession,
-            ...prev.filter((s) => s.id !== newSession.id),
-          ]);
-        }
+        const meta =
+          INTERACTION_META_MAP[res.data.interactionType || 'GENERAL'] ??
+          INTERACTION_META_MAP.GENERAL;
+        const compactOut = res.data.reply.replace(/\s+/g, ' ').trim();
+        const dateLabel = new Date(replyIso).toLocaleString('vi-VN', {
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+        setChatHistory((prev) => {
+          const existing = prev.find((s) => s.id === activeSessionId);
+          const nextMsgs = existing
+            ? [...existing.messages, userMessage, aiResponse]
+            : [userMessage, aiResponse];
+          const nextIds = existing ? [...(existing.interactionIds ?? [])] : [];
+          if (res.data?.interactionId && !nextIds.includes(res.data.interactionId)) {
+            nextIds.push(res.data.interactionId);
+          }
+
+          const updatedSession: HistorySession = {
+            id: activeSessionId,
+            title:
+              existing?.title ||
+              (text.length > 72 ? `${text.slice(0, 72)}...` : text),
+            date: dateLabel,
+            updatedAt: replyIso,
+            category: meta.label,
+            badgeColor: meta.badgeColor,
+            messageCount: nextMsgs.length,
+            preview: compactOut.length > 96 ? `${compactOut.slice(0, 96)}...` : compactOut,
+            interactionIds: nextIds,
+            messages: nextMsgs,
+          };
+
+          const rest = prev.filter((s) => s.id !== activeSessionId);
+          const nextList = [updatedSession, ...rest];
+          saveStoredChatSessions(nextList.filter((s) => s.id !== 'h1'));
+          return nextList;
+        });
       } else {
-        const errMsg = res.message || 'Không thể kết nối Trợ lý AI lúc này.';
+        const errMsg = res.message || 'Không thể kết nối Trợ lý Gemini lúc này.';
         void notifyError(errMsg);
         setMessages((prev) => [
           ...prev,
           {
             id: `ai-err-${Date.now()}`,
             sender: 'ai',
-            time: formatTimeShort(new Date()),
+            time: formatChatTimeShort(new Date()),
             text: `Xin lỗi, hệ thống chưa xử lý được câu hỏi này (${errMsg}). Vui lòng thử lại sau.`,
           },
         ]);
@@ -382,31 +334,20 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     }
   };
 
-  const handleClearChat = async () => {
-    const ok = await confirmAction({
-      title: 'Xóa lịch sử đoạn chat?',
-      text: 'Bạn có chắc muốn xóa lịch sử đoạn chat phiên làm việc hiện tại?',
-      confirmText: 'Xóa lịch sử',
-      isDanger: true,
-    });
-    if (ok) {
-      setMessages([]);
-      void notifySuccess('Đã xóa lịch sử đoạn chat hiện tại!');
-    }
-  };
-
   const handleLoadSession = (session: HistorySession) => {
+    setActiveSessionId(session.id === 'h1' ? `sess-${Date.now()}` : session.id);
     setMessages(session.messages);
     setShowHistoryModal(false);
   };
 
   const handleStartNewChat = () => {
+    setActiveSessionId(`sess-${Date.now()}`);
     setMessages([
       {
         id: 'new-welcome',
         sender: 'ai',
         time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-        text: `Chào ${snapshot.representativeName}! Em là Trợ lý OPC SmartOffice. Phiên làm việc mới đã sẵn sàng, anh muốn em hỗ trợ đối soát sổ sách, dòng tiền hay rà soát thuế?`,
+        text: `Chào ${snapshot.representativeName}! Em là Trợ lý Gemini của OPC SmartOffice. Phiên làm việc mới đã sẵn sàng, anh muốn em hỗ trợ đối soát sổ sách, dòng tiền hay rà soát thuế?`,
       },
     ]);
     setShowHistoryModal(false);
@@ -416,28 +357,36 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     e.stopPropagation();
     const ok = await confirmAction({
       title: 'Xóa phiên hội thoại này?',
-      text: 'Phiên hội thoại sẽ bị xóa khỏi danh sách lịch sử đã lưu.',
+      text: 'Toàn bộ cuộc trò chuyện trong phiên này sẽ bị xóa khỏi lịch sử.',
       confirmText: 'Xóa phiên',
       isDanger: true,
     });
     if (!ok) return;
 
-    const numericId = Number(id);
-    if (id !== 'h1' && Number.isFinite(numericId)) {
-      const res = await deleteAiInteraction(numericId);
-      if (!res.success) {
-        void notifyError(res.message || 'Không thể xóa phiên hội thoại này.');
-        return;
+    const target = chatHistory.find((item) => item.id === id);
+    const idsToDelete = target?.interactionIds ?? [];
+    if (idsToDelete.length > 0) {
+      await Promise.allSettled(idsToDelete.map((itemId) => deleteAiInteraction(itemId)));
+    } else {
+      const numericId = Number(id);
+      if (id !== 'h1' && Number.isFinite(numericId)) {
+        const res = await deleteAiInteraction(numericId);
+        if (!res.success) {
+          void notifyError(res.message || 'Không thể xóa phiên hội thoại này.');
+          return;
+        }
       }
     }
 
-    setChatHistory((prev) => prev.filter((item) => item.id !== id));
+    setChatHistory((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      saveStoredChatSessions(next.filter((s) => s.id !== 'h1'));
+      return next;
+    });
+    if (activeSessionId === id) {
+      handleStartNewChat();
+    }
     void notifySuccess('Đã xóa phiên hội thoại!');
-  };
-
-  const handleSaveSettings = () => {
-    void notifySuccess('Đã lưu cấu hình trợ lý thành công!');
-    setShowSettingsModal(false);
   };
 
   const filteredHistory = chatHistory.filter(
@@ -452,15 +401,13 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       snapshot={snapshot}
       isLoadingSnapshot={isLoadingSnapshot}
       isSendingMessage={isSendingMessage}
-      contextType={contextType}
-      onChangeContextType={setContextType}
       sessionLabel={`Hôm nay • Phiên làm việc ${CURRENT_PERIOD_LABEL}`}
       messages={messages}
       inputValue={inputValue}
       onChangeInputValue={setInputValue}
       onSendMessage={(text) => void handleSendMessage(text)}
       onCopyMessage={handleCopyMessage}
-      onClearChat={() => void handleClearChat()}
+      onStartNewChat={handleStartNewChat}
       chatBottomRef={chatBottomRef}
       quickPrompts={QUICK_PROMPTS}
       emailStatus={emailStatus}
@@ -473,7 +420,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       onOpenEmailModal={() => setShowEmailModal(true)}
       historyCount={chatHistory.length}
       onOpenHistoryModal={() => setShowHistoryModal(true)}
-      onOpenSettingsModal={() => setShowSettingsModal(true)}
       modalProps={{
         snapshot,
         showHistoryModal,
@@ -482,7 +428,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
         onChangeHistorySearch: setHistorySearch,
         filteredHistory,
         totalHistoryCount: chatHistory.length,
-        onStartNewChat: handleStartNewChat,
         onLoadSession: handleLoadSession,
         onDeleteHistorySession: (id, e) => void handleDeleteHistorySession(id, e),
         onClearAllHistory: async () => {
@@ -498,20 +443,11 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
             void notifyError(res.message || 'Không thể xóa toàn bộ lịch sử.');
             return;
           }
+          clearStoredChatSessions();
           setChatHistory(INITIAL_HISTORY);
+          handleStartNewChat();
           void notifySuccess('Đã xóa toàn bộ lịch sử câu hỏi!');
         },
-        showSettingsModal,
-        onCloseSettingsModal: () => setShowSettingsModal(false),
-        activeSettingsTab,
-        onChangeSettingsTab: setActiveSettingsTab,
-        aiSettings,
-        onChangeAiSettings: setAiSettings,
-        onResetAiSettings: () => {
-          setAiSettings(DEFAULT_AI_SETTINGS);
-          void notifySuccess('Đã khôi phục cấu hình mặc định!');
-        },
-        onSaveAiSettings: handleSaveSettings,
         showEmailModal,
         onCloseEmailModal: () => setShowEmailModal(false),
         onConfirmSendEmail: () => {

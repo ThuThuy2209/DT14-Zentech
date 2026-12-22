@@ -233,12 +233,13 @@
 }
 
 .debt-action-btn--remind {
-  background-color: #197a42;
-  color: #ffffff;
+  background-color: #ffffff;
+  color: #047857;
+  border: 1px solid #a7f3d0;
 }
 
 .debt-action-btn--remind:hover {
-  background-color: #4338ca;
+  background-color: #ecfdf5;
 }
 
 .debt-action-btn--pay {

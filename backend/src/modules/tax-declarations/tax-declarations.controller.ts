@@ -17,6 +17,10 @@ import { GenerateTaxDeclarationDto } from './dto/generate-tax-declaration.dto.js
 import { FilterTaxDeclarationDto } from './dto/filter-tax-declaration.dto.js';
 import { ApproveTaxDeclarationDto } from './dto/approve-tax-declaration.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Tax Declarations')
 @Controller('tax-declarations')
@@ -32,8 +36,11 @@ export class TaxDeclarationsController {
   @ApiResponse({ status: 200, description: 'Tính toán thành công' })
   @Post('preview')
   @HttpCode(HttpStatus.OK)
-  async preview(@Body() dto: GenerateTaxDeclarationDto) {
-    const data = await this.service.preview(dto);
+  async preview(
+    @Body() dto: GenerateTaxDeclarationDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.preview(dto, requireCompanyId(user));
     return {
       success: true,
       message: 'Xem trước số liệu tính toán Tờ khai thuế thành công',
@@ -51,9 +58,13 @@ export class TaxDeclarationsController {
   @HttpCode(HttpStatus.CREATED)
   async generate(
     @Body() dto: GenerateTaxDeclarationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.generate(dto, user?.id);
+    const data = await this.service.generate(
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lập bản nháp Tờ khai thuế GTGT thành công',
@@ -67,8 +78,11 @@ export class TaxDeclarationsController {
       'Hỗ trợ lọc theo năm và trạng thái phê duyệt (PENDING, APPROVED, REJECTED).',
   })
   @Get()
-  async findAll(@Query() query: FilterTaxDeclarationDto) {
-    const data = await this.service.findAll(query);
+  async findAll(
+    @Query() query: FilterTaxDeclarationDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findAll(query, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh sách bản nháp tờ khai thuế thành công',
@@ -82,8 +96,11 @@ export class TaxDeclarationsController {
       'Trả về đầy đủ các chỉ tiêu thuế ([21] đến [43]), bảng kê 23 hóa đơn mua vào hợp lệ, bảng kê hóa đơn bán ra và danh sách cảnh báo hóa đơn bị loại trừ.',
   })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.service.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findOne(id, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy chi tiết bản nháp tờ khai thuế thành công',
@@ -102,9 +119,14 @@ export class TaxDeclarationsController {
   async approve(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ApproveTaxDeclarationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.approve(id, dto, user?.id);
+    const data = await this.service.approve(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,
@@ -129,9 +151,10 @@ export class TaxDeclarationsController {
   @Get(':id/export')
   async exportExcel(
     @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
     @Res() res: Response,
   ) {
-    const buffer = await this.service.exportExcel(id);
+    const buffer = await this.service.exportExcel(id, requireCompanyId(user));
     const filename = `ToKhai_GTGT_01_${id}_${Date.now()}.xlsx`;
 
     res.setHeader(

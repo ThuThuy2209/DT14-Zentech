@@ -138,7 +138,7 @@ export const InvoicesScreen: React.FC = () => {
           tab: purchaseTab,
           search: purchaseSearch.trim() || undefined,
           page: 1,
-          limit: 50,
+          limit: 100,
         });
         if (res.success && res.data) {
           setPurchaseItems(res.data.items || []);
@@ -814,6 +814,12 @@ export const InvoicesScreen: React.FC = () => {
         <DetailRow label="MST người mua" value={detailPurchase?.buyerTaxCode || '—'} />
         <DetailRow label="Ngày lập" value={formatVnDate(detailPurchase?.invoiceDate)} />
         <DetailRow label="Hạn thanh toán" value={formatVnDate(detailPurchase?.dueDate)} />
+        {detailPurchase?.subtotal != null && (
+          <DetailRow label="Tiền trước thuế" value={formatVND(detailPurchase.subtotal)} />
+        )}
+        {detailPurchase?.taxAmount != null && (
+          <DetailRow label="Thuế GTGT" value={formatVND(detailPurchase.taxAmount)} />
+        )}
         <DetailRow label="Tổng tiền" value={formatVND(detailPurchase?.totalAmount)} strong />
         <DetailRow label="Trạng thái OCR" value={detailPurchase?.ocrStatus || '—'} />
         <DetailRow label="Kiểm tra trùng" value={detailPurchase?.duplicateStatus || '—'} />

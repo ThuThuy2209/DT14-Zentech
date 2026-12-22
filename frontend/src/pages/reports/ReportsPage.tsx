@@ -26,7 +26,7 @@ const REPORT_ERROR_LABELS: Record<ReportTabKey, string> = {
   LEGAL_OBLIGATIONS: 'Không thể tải báo cáo nghĩa vụ pháp lý.',
 };
 
-export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
+export const ReportsPage: React.FC<ReportsPageProps> = () => {
   const [activeTab, setActiveTab] = useState<ReportTabKey>('OVERVIEW');
   const [filters, setFilters] = useState<ReportsFilterState>({
     fromDate: '',
@@ -231,7 +231,6 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({ onNavigate }) => {
       isExporting={isExporting}
       errorMessage={errorMessage}
       data={data}
-      onBackToDashboard={() => onNavigate?.('dashboard')}
     />
   );
 };

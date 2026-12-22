@@ -1,13 +1,12 @@
 // src/components/web/dashboard/DashboardContent.tsx
 import React from 'react';
 import {
-  ShieldCheck,
   Calendar,
   Download,
-  AlertTriangle,
   FileText,
   Mail,
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -119,11 +118,14 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   const nearestLegal = upcomingLegal[0];
 
   return (
-    <>
+    <div className="space-y-5 md:space-y-6">
       <div className="block md:hidden">
         <MobileDashboardView
           onNavigate={onNavigate}
           representativeName={representativeName}
+          companyName={companyName}
+          currentYear={currentYear}
+          selectedPeriod={selectedPeriod}
           isLoading={isLoading}
           onRefresh={onRefresh}
           onUploadInvoiceFile={onUploadInvoiceFile}
@@ -140,6 +142,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           totalCustomersCount={totalCustomersCount}
           expenseStats={expenseStats}
           legalPeriods={legalPeriods}
+          overviewReport={overviewReport}
         />
       </div>
 
@@ -148,16 +151,12 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         <div className="dashboard-header">
           <div className="min-w-0">
             <div className="text-xs font-semibold text-slate-400 mb-1">
-              Tổng quan / <span className="text-slate-600">Bảng điều khiển</span>
+              TỔNG QUAN / <span className="text-slate-600">Bảng điều khiển</span>
             </div>
             <h1 className="text-2xl font-bold text-slate-900">
               Xin chào, {representativeName}!
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Tình hình vận hành{' '}
-              <span className="font-semibold text-slate-700">{companyName}</span> • Dữ liệu
-              đồng bộ hôm nay
-            </p>
+            {companyName && <p className="text-xs text-slate-500 mt-0.5">{companyName}</p>}
           </div>
 
           <div className="dashboard-header-actions">
@@ -374,35 +373,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           </div>
         </div>
 
-        {/* Banner cảnh báo việc cần phê duyệt & hạn pháp lý */}
-        {(pendingAiCount > 0 || upcomingLegal.length > 0) && (
-          <div className="dashboard-alert-banner">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="dashboard-alert-icon">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900">
-                  Có {pendingAiCount} việc cần phê duyệt &amp; {upcomingLegal.length} hạn pháp lý
-                  đang mở
-                </p>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Hóa đơn đầu vào có bất thường và các khoản công nợ/nghĩa vụ pháp lý đang chờ bạn phê
-                  duyệt.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onNavigate?.(pendingAiCount > 0 ? 'invoices' : 'tax-calendar')}
-              className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-md shadow-sm transition-colors cursor-pointer shrink-0"
-            >
-              Xử lý ngay ({pendingAiCount > 0 ? pendingAiCount : upcomingLegal.length})
-            </button>
-          </div>
-        )}
-
         {/* 4 KPI Cards */}
         {isLoading && totalRevenue === 0 && totalBankBalance === 0 && totalContractsCount === 0 ? (
           <SkeletonKpiGrid count={4} />
@@ -526,9 +496,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   <h2 className="text-sm font-bold text-slate-900">
                     Đề xuất chờ phê duyệt
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Chứng từ bất thường và bản nháp tự động chỉ được thực thi sau khi bạn xác nhận.
-                  </p>
                 </div>
                 <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded text-[11px] font-bold bg-[#e8f5ee] text-[#145a32] border border-[#d1ecdc] shrink-0">
                   {pendingAiCount} chờ duyệt
@@ -660,33 +627,25 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   <div className="p-8 text-center">
                     <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto mb-2" />
                     <p className="text-xs font-semibold text-slate-700">
-                      Hiện không có hóa đơn bất thường hay yêu cầu phê duyệt nào đang chờ.
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Mọi hóa đơn mua vào và đề xuất công nợ đều đã được xử lý.
+                      Không có yêu cầu phê duyệt nào đang chờ.
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="p-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500 text-[11px] flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#197a42]" />
-                  Đã đồng bộ {totalCustomersCount} khách hàng &amp; {totalContractsCount} hợp đồng
-                  hiện hành.
-                </span>
+              <div className="p-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end text-xs">
                 <button
                   type="button"
-                  onClick={() => onNavigate?.('copilot')}
+                  onClick={() => onNavigate?.('gemini')}
                   className="text-[#197a42] hover:text-[#145a32] font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
                 >
-                  Mở Trợ lý tra cứu <ArrowRight className="w-3 h-3" />
+                  Mở Trợ lý Gemini <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Cột phải: Lịch nghĩa vụ pháp lý + Tuân thủ thuế OPC */}
+          {/* Cột phải: Lịch nghĩa vụ pháp lý + Chỉ số năng suất OPC */}
           <div className="dashboard-bottom-side space-y-6">
             <div className="bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
               <div className="flex items-center justify-between">
@@ -737,26 +696,42 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               </div>
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200/80 p-4 shadow-sm flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-md bg-[#e8f5ee] text-[#197a42] flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900">Tuân thủ thuế &amp; Pháp lý OPC</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Hóa đơn &amp; hợp đồng ký số chuẩn hóa theo quy định.
-                  </p>
+            <div className="dashboard-opc-card bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
+              <div className="dashboard-opc-head">
+                <span className="dashboard-opc-label">CHỈ SỐ NĂNG SUẤT OPC</span>
+                <span className="dashboard-opc-tag">Hiệu quả vận hành</span>
+              </div>
+              <div>
+                <p className="dashboard-opc-sub">Thời gian tiết kiệm nhờ tự động hóa</p>
+                <div className="dashboard-opc-number-row">
+                  <span className="dashboard-opc-big">2.8</span>
+                  <span className="dashboard-opc-unit">Ngày</span>
+                  <span className="dashboard-opc-sub">tiết kiệm / tháng</span>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Đồng bộ CQT
-              </span>
+              <div>
+                <div className="dashboard-opc-progress-row">
+                  <span>Làm thủ tục hành chính</span>
+                  <span className="text-[#197a42]">Giảm 88%</span>
+                </div>
+                <div className="dashboard-opc-progress-track">
+                  <div className="dashboard-opc-progress-fill" />
+                </div>
+                <div className="dashboard-opc-progress-meta">
+                  <span>Trước đây: 3.5 ngày</span>
+                  <span>Hiện tại: 4.5 giờ / tháng</span>
+                </div>
+              </div>
+              <div className="pt-3 border-t border-slate-100 text-xs">
+                <div className="flex items-center space-x-1.5 text-emerald-700 font-bold text-[11px]">
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 };

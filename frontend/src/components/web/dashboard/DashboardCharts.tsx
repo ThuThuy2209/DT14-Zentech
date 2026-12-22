@@ -107,9 +107,6 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
           <div className="dash-chart-head">
             <div>
               <h2 className="dash-chart-title">Toàn cảnh Tài chính &amp; Dòng tiền</h2>
-              <p className="dash-chart-sub">
-                Đối chiếu doanh thu, tiền đã thu, chi phí, lợi nhuận ước tính và công nợ phải thu
-              </p>
             </div>
             <button
               type="button"
@@ -190,7 +187,6 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
           <div className="dash-chart-head">
             <div>
               <h2 className="dash-chart-title">Cơ cấu chi phí năm {currentYear}</h2>
-              <p className="dash-chart-sub">Tỷ trọng chi phí theo từng danh mục</p>
             </div>
             <span className="dash-chart-total">{formatVND(totalExp)}</span>
           </div>
@@ -249,10 +245,10 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
           <div className="dash-chart-footer">
             <button
               type="button"
-              onClick={() => onNavigate?.('expenses')}
+              onClick={() => onNavigate?.('bank-reconcile')}
               className="dash-chart-link"
             >
-              <span>Xem chi tiết sổ chi phí</span>
+              <span>Xem Sổ Thu–Chi &amp; Sao kê</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

@@ -19,7 +19,10 @@ import { getReceivableSummary } from '../../services/receivableService';
 import { getPurchaseInvoices, uploadPurchaseInvoice } from '../../services/invoiceService';
 import { getLegalObligationPeriods } from '../../services/legalService';
 import { getApprovals } from '../../services/approvalService';
-import { Toast } from '../../components/common';
+import { getCompany } from '../../services/authService';
+import { setStoredCompany } from '../../utils/authStorage';
+import { notifyTenantUpdated } from '../../utils/tenantContext';
+import { OpcAssistantWidget, Toast } from '../../components/common';
 import { useToast } from '../../hooks';
 import { notifyError, notifySuccess } from '../../utils/notify';
 import './AppLayout.css';
@@ -33,9 +36,11 @@ const NOTIFICATION_TAB_MAP: Record<string, string> = {
   CONTRACT_SIGN: 'contracts',
 };
 
+const normalizeRouteTab = (tab: string): string => (tab === 'copilot' ? 'gemini' : tab);
+
 const getInitialTab = (): string => {
   if (typeof window === 'undefined') return 'dashboard';
-  const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  const path = normalizeRouteTab(window.location.pathname.replace(/^\/+|\/+$/g, ''));
   if ((VALID_TABS as readonly string[]).includes(path)) {
     return path;
   }
@@ -149,13 +154,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
 
   const setActiveTab = useCallback(
     (tab: string) => {
-      if (tab === activeTab) {
+      const nextTab = normalizeRouteTab(tab);
+      if (nextTab === activeTab) {
         handleReloadPage();
         return;
       }
-      setActiveTabState(tab);
-      if (typeof window !== 'undefined' && window.location.pathname !== `/${tab}`) {
-        window.history.pushState({ tab }, '', `/${tab}`);
+      setActiveTabState(nextTab);
+      if (typeof window !== 'undefined' && window.location.pathname !== `/${nextTab}`) {
+        window.history.pushState({ tab: nextTab }, '', `/${nextTab}`);
       }
       scrollToTop('smooth');
     },
@@ -173,6 +179,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
   useEffect(() => {
     void loadNotifications();
     void loadSidebarBadges();
+    void getCompany().then((res) => {
+      if (res.success && res.data) {
+        setStoredCompany(res.data);
+        notifyTenantUpdated();
+      }
+    });
   }, [loadNotifications, loadSidebarBadges]);
 
   useEffect(() => {
@@ -309,20 +321,22 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           />
         </div>
 
-        <Header
-          onUploadInvoiceClick={() => setActiveTab('invoices')}
-          onNavigate={setActiveTab}
-          onReloadPage={handleReloadPage}
-          isPageReloading={isPageReloading}
-          notifications={notifications}
-          unreadCount={unreadCount}
-          notifLoading={notifLoading}
-          notifSyncing={notifSyncing}
-          onSyncNotifications={handleSyncNotifications}
-          onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-          onMarkNotificationRead={handleMarkNotificationRead}
-          onDeleteNotification={handleDeleteNotification}
-        />
+        {activeTab !== 'profile' && (
+          <Header
+            onUploadInvoiceClick={() => setActiveTab('invoices')}
+            onNavigate={setActiveTab}
+            onReloadPage={handleReloadPage}
+            isPageReloading={isPageReloading}
+            notifications={notifications}
+            unreadCount={unreadCount}
+            notifLoading={notifLoading}
+            notifSyncing={notifSyncing}
+            onSyncNotifications={handleSyncNotifications}
+            onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+            onMarkNotificationRead={handleMarkNotificationRead}
+            onDeleteNotification={handleDeleteNotification}
+          />
+        )}
 
         <main ref={mainRef} className="app-main-content flex-1 overflow-y-auto">
           <div key={`${activeTab}-${pageRefreshKey}`} className="app-main-inner">
@@ -340,6 +354,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           />
         </div>
       </div>
+
+      {activeTab !== 'gemini' && (
+        <OpcAssistantWidget onOpenFullPage={() => setActiveTab('gemini')} />
+      )}
     </div>
   );
 };

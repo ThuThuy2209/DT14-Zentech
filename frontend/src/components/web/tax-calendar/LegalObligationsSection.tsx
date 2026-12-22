@@ -120,9 +120,6 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
             <h2 className="legal-title">
               Nghĩa vụ pháp lý &amp; Kỳ hạn thực hiện Tháng {viewMonth}/{viewYear}
             </h2>
-            <p className="legal-subtitle">
-              Dữ liệu đồng bộ từ hệ thống quản lý nghĩa vụ pháp lý (Thuế, BHXH, Báo cáo định kỳ)
-            </p>
           </div>
         </div>
 
@@ -214,7 +211,6 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
         isOpen={showCreateModal}
         onClose={onCloseCreateModal}
         title="Thêm nghĩa vụ pháp lý mới"
-        subtitle="Tạo nghĩa vụ theo dõi định kỳ kèm kỳ hạn đầu tiên"
       >
         <form onSubmit={onSubmitCreate} className="legal-form">
           <div className="legal-field">

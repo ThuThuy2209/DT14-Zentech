@@ -11,5 +11,5 @@ export class CreateFromAcceptanceDto {
   @IsNumber({}, { message: 'Thuế suất VAT (%) phải là số' })
   @Min(0, { message: 'Thuế suất VAT tối thiểu 0%' })
   @Max(100, { message: 'Thuế suất VAT tối đa 100%' })
-  taxRate?: number = 10;
+  taxRate?: number;
 }

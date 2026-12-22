@@ -178,7 +178,7 @@
   background-color: #b45309;
 }
 
-.tax-btn-copilot {
+.tax-btn-gemini {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -193,7 +193,7 @@
   transition: background-color 0.15s ease;
 }
 
-.tax-btn-copilot:hover {
+.tax-btn-gemini:hover {
   background-color: #d1ecdc;
 }
 

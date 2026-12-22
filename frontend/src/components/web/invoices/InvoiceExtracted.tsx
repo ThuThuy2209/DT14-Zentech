@@ -3,7 +3,6 @@ import React from 'react';
 import {
   RefreshCw,
   AlertTriangle,
-  CheckCircle2,
   Sparkles,
   X,
   Edit3,
@@ -13,6 +12,7 @@ import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import { getInvoiceItemInfo } from '../../../pages/invoices/invoices.data';
 import { formatVnDate } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
+import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import './InvoiceExtracted.css';
 
 interface InvoiceExtractedProps {
@@ -33,10 +33,12 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
   const isDuplicate = inv.duplicateStatus === 'DUPLICATE';
   const isTaxMismatched = inv.buyerTaxStatus === 'MISMATCHED';
   const hasError = isDuplicate || isTaxMismatched;
+  const tenant = getActiveTenantInfo();
 
   const total = Number(inv.totalAmount) || 0;
-  const beforeTax = Math.round(total / 1.1);
-  const vat = total - beforeTax;
+  const beforeTax = inv.subtotal != null ? Number(inv.subtotal) : Math.round(total / 1.1);
+  const vat = inv.taxAmount != null ? Number(inv.taxAmount) : Math.max(0, total - beforeTax);
+  const vatRatePercent = beforeTax > 0 && vat >= 0 ? Math.round((vat / beforeTax) * 100) : 10;
 
   return (
     <div className="inv-ext-wrap">
@@ -52,7 +54,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
             <p className="inv-ext-alert-desc">
               {isDuplicate
                 ? `Hóa đơn số ${inv.invoiceNumber} từ nhà cung cấp "${inv.supplierName}" trùng với chứng từ đã có trong hệ thống. Vui lòng đối chiếu kỹ trước khi ghi sổ!`
-                : `MST người mua trên hóa đơn (${inv.buyerTaxCode}) không khớp với MST chính thức của Minh Software (0319002001). Cần chỉnh sửa hoặc liên hệ bên bán xuất lại!`}
+                : `MST người mua trên hóa đơn (${inv.buyerTaxCode || 'Trống'}) không khớp với MST chính thức của ${tenant.companyName}${tenant.taxCode ? ` (${tenant.taxCode})` : ''}. Cần chỉnh sửa hoặc liên hệ bên bán xuất lại!`}
             </p>
           </div>
         </div>
@@ -63,7 +65,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <Sparkles className="w-3.5 h-3.5 text-[#197a42]" />
           <span>AI trích xuất tự động: Độ chính xác</span>
           <span className={hasError ? 'inv-ext-accuracy--err' : 'inv-ext-accuracy--ok'}>
-            {hasError ? '72.0%' : '99.4%'}
+            {inv.ocrStatus === 'FAILED' ? 'Thất bại' : hasError ? '72.0%' : '99.4%'}
           </span>
         </div>
         <span className="inv-ext-engine">OCR Engine • Tự động trích xuất</span>
@@ -87,11 +89,9 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <div>
             <div className="inv-ext-field-head">
               <label className="inv-ext-label">Ký hiệu hóa đơn</label>
-              <span className="inv-ext-tag inv-ext-tag--emerald">Khớp 100%</span>
             </div>
             <div className="inv-ext-box inv-ext-box--row inv-ext-box--lg">
-              <span>1C26TMS</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              <span className="text-slate-500">Chưa trích xuất</span>
             </div>
           </div>
         </div>
@@ -140,7 +140,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <div>
             <label className="inv-ext-label inv-ext-label--spaced">MST người mua</label>
             <div className={`inv-ext-box inv-ext-box--row inv-ext-box--mono ${isTaxMismatched ? 'inv-ext-box--error' : ''}`}>
-              <span>{inv.buyerTaxCode || '0319002001'}</span>
+              <span>{inv.buyerTaxCode || 'Chưa trích xuất'}</span>
               {isTaxMismatched && <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />}
             </div>
           </div>
@@ -153,7 +153,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           </div>
           <div>
             <label className="inv-ext-label inv-ext-label--spaced">Thuế suất GTGT</label>
-            <div className="inv-ext-box">10%</div>
+            <div className="inv-ext-box">{vatRatePercent}%</div>
           </div>
         </div>
 
@@ -166,7 +166,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
             <label className="inv-ext-label inv-ext-label--spaced">Tổng tiền thanh toán</label>
             <div className="inv-ext-box inv-ext-box--total">
               {formatVND(total)}
-              <span className="inv-ext-vat-sub">Đã bao gồm 10% VAT</span>
+              <span className="inv-ext-vat-sub">Đã bao gồm {vatRatePercent}% VAT</span>
             </div>
           </div>
         </div>
@@ -185,9 +185,6 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
             <option>Chi phí hạ tầng máy chủ &amp; Internet (TK 6427)</option>
             <option>Chi phí bản quyền phần mềm (TK 6428)</option>
           </select>
-          <p className="inv-ext-footnote">
-            * Tự động hạch toán vào Sổ Nhật ký Chung và Tờ khai thuế GTGT Quý 4/2026.
-          </p>
         </div>
       </div>
 

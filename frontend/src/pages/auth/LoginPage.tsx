@@ -1,33 +1,53 @@
 // src/pages/auth/LoginPage.tsx
-import React, { useState } from 'react';
-import { login } from '../../services/authService';
-import { LoginForm } from '../../components/web/auth/LoginForm';
+import React, { useEffect, useState } from 'react';
+import { adminLogin, login } from '../../services/authService';
+import { LoginForm, type LoginPortalMode } from '../../components/web/auth/LoginForm';
 import { notifyError, notifyInfo, notifySuccess } from '../../utils/notify';
 
 interface LoginPageProps {
-  onLoginSuccess?: () => void;
+  onLoginSuccess?: (isAdmin: boolean) => void;
+}
+
+function getInitialPortalMode(): LoginPortalMode {
+  if (typeof window === 'undefined') return 'company';
+  return window.location.pathname.startsWith('/admin') ? 'admin' : 'company';
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
-  const [email, setEmail] = useState('admin');
-  const [password, setPassword] = useState('Admin@123');
+  const [portalMode, setPortalMode] = useState<LoginPortalMode>(getInitialPortalMode);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncPortalFromPath = () => {
+      setPortalMode(getInitialPortalMode());
+      setErrorMessage(null);
+    };
+    window.addEventListener('popstate', syncPortalFromPath);
+    return () => window.removeEventListener('popstate', syncPortalFromPath);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setErrorMessage(null);
 
-    const res = await login({ email, password });
+    const isAdmin = portalMode === 'admin';
+    const res = isAdmin
+      ? await adminLogin({ usernameOrEmail: email, password, rememberMe })
+      : await login({ usernameOrEmail: email, password, rememberMe });
 
     setIsLoading(false);
 
     if (res.success) {
-      void notifySuccess('Đăng nhập thành công!');
-      if (onLoginSuccess) onLoginSuccess();
+      void notifySuccess(
+        isAdmin ? 'Đăng nhập Cổng Quản trị thành công!' : 'Đăng nhập doanh nghiệp thành công!'
+      );
+      if (onLoginSuccess) onLoginSuccess(isAdmin);
     } else {
       const msg = res.message || 'Đăng nhập không thành công';
       setErrorMessage(msg);
@@ -36,11 +56,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   };
 
   const handleForgotPassword = () => {
-    void notifyInfo('Vui lòng liên hệ quản trị viên nội bộ để cấp lại mật khẩu.');
+    void notifyInfo(
+      portalMode === 'admin'
+        ? 'Tài khoản Quản trị hệ thống được cấp trực tiếp bởi bộ phận vận hành kỹ thuật.'
+        : 'Vui lòng liên hệ Quản trị viên hệ thống để đặt lại mật khẩu doanh nghiệp.'
+    );
   };
 
   return (
     <LoginForm
+      portalMode={portalMode}
       email={email}
       onChangeEmail={setEmail}
       password={password}

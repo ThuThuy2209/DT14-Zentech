@@ -35,8 +35,9 @@ import { getExpenseStatistics, type ExpenseStatistics } from '../../services/fin
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { getCurrentQuarter } from '../../utils/dateVn';
-import { formatCompactVND, formatVND } from '../../utils/format';
+import { formatCompactVND, formatVND, getNameInitials, getShortCompanyLabel } from '../../utils/format';
 import { setApiBaseUrlOverride } from '../../utils/storage';
+import { DashboardCalendarModal } from './DashboardCalendarModal';
 
 type DashboardNav = CompositeNavigationProp<
   BottomTabNavigationProp<MainTabParamList, 'Dashboard'>,
@@ -61,8 +62,12 @@ export const DashboardScreen: React.FC = () => {
   const now = new Date();
   const currentYear = now.getFullYear();
   const periodLabel = `Quý ${getCurrentQuarter(now)}/${currentYear}`;
+  const [calendarOpen, setCalendarOpen] = useState<boolean>(false);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(periodLabel);
   const displayName =
-    company?.representative || user?.fullName || user?.username || 'Nguyễn Văn Minh';
+    company?.representative || user?.fullName || user?.username || 'Chủ doanh nghiệp';
+  const avatarInitials = getNameInitials(displayName, 'DN');
+  const shortCompany = getShortCompanyLabel(company?.companyName, 'Doanh nghiệp OPC');
 
   const loadDashboard = useCallback(
     async (isPullRefresh = false) => {
@@ -192,7 +197,8 @@ export const DashboardScreen: React.FC = () => {
     <View style={styles.root}>
       <ScreenHeader
         showBrand
-        subtitle={company?.companyName || 'Minh Software (OPC)'}
+        subtitle={shortCompany}
+        avatarInitials={avatarInitials}
         onPressAvatar={() => navigation.navigate('Menu')}
         rightSlot={
           <TouchableOpacity
@@ -230,15 +236,23 @@ export const DashboardScreen: React.FC = () => {
             <View style={styles.flexShrinkBox}>
               <Text style={styles.greeting}>Xin chào, {displayName}</Text>
               <Text style={styles.companyName} numberOfLines={2}>
-                {company?.companyName || 'Công ty TNHH Một thành viên Minh Software'}
+                {company?.companyName || 'Doanh nghiệp OPC'}
               </Text>
             </View>
-            <StatusBadge label={periodLabel} tone="primary" />
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setCalendarOpen(true)}
+              style={styles.calendarPillBtn}
+            >
+              <Ionicons name="calendar-outline" size={14} color={COLORS.primary} />
+              <Text style={styles.calendarPillText}>{selectedPeriod}</Text>
+              <Ionicons name="chevron-down" size={13} color={COLORS.primary} />
+            </TouchableOpacity>
           </View>
           <View style={styles.metaRow}>
             <Ionicons name="business-outline" size={14} color={COLORS.primary} />
             <Text style={styles.metaText} numberOfLines={1}>
-              MST: {company?.taxCode || '0319002001'}
+              MST: {company?.taxCode || 'Chưa cập nhật'}
             </Text>
           </View>
         </AppCard>
@@ -358,7 +372,7 @@ export const DashboardScreen: React.FC = () => {
               slices={expenseSlices}
               emptyMessage={`Chưa có chi phí năm ${currentYear}.`}
               footerLink={{
-                label: 'Sổ chi phí',
+                label: 'Sổ Thu–Chi & Sao kê',
                 onPress: () => navigation.navigate('Finance'),
               }}
             />
@@ -414,6 +428,39 @@ export const DashboardScreen: React.FC = () => {
           )}
         </AppCard>
 
+        {/* Chỉ số năng suất OPC */}
+        <AppCard style={styles.opcCard}>
+          <View style={styles.opcHead}>
+            <Text style={styles.opcLabel}>CHỈ SỐ NĂNG SUẤT OPC</Text>
+            <StatusBadge label="Hiệu quả vận hành" tone="success" />
+          </View>
+          <View>
+            <Text style={styles.opcSub}>Thời gian tiết kiệm nhờ tự động hóa</Text>
+            <View style={styles.opcNumRow}>
+              <Text style={styles.opcBig}>2.8</Text>
+              <Text style={styles.opcUnit}>Ngày</Text>
+              <Text style={styles.opcSub}>tiết kiệm / tháng</Text>
+            </View>
+          </View>
+          <View style={styles.opcProgressWrap}>
+            <View style={styles.opcProgressRow}>
+              <Text style={styles.opcProgressLabel}>Làm thủ tục hành chính</Text>
+              <Text style={styles.opcProgressPct}>Giảm 88%</Text>
+            </View>
+            <View style={styles.opcProgressTrack}>
+              <View style={styles.opcProgressFill} />
+            </View>
+            <View style={styles.opcProgressMeta}>
+              <Text style={styles.opcMetaText}>Trước đây: 3.5 ngày</Text>
+              <Text style={styles.opcMetaText}>Hiện tại: 4.5 giờ / tháng</Text>
+            </View>
+          </View>
+          <View style={styles.opcFoot}>
+            <Ionicons name="checkmark-circle" size={14} color={COLORS.primary} />
+            <Text style={styles.opcFootText}>Đạt chuẩn quy trình vận hành OPC SmartOffice</Text>
+          </View>
+        </AppCard>
+
         {/* Truy cập nhanh */}
         <Text style={styles.sectionTitle}>Truy cập nhanh</Text>
         <View style={styles.actionsGrid}>
@@ -463,6 +510,14 @@ export const DashboardScreen: React.FC = () => {
           ))}
         </View>
       </ScrollView>
+
+      <DashboardCalendarModal
+        visible={calendarOpen}
+        selectedPeriod={selectedPeriod}
+        onSelectPeriod={setSelectedPeriod}
+        onClose={() => setCalendarOpen(false)}
+        onOpenTaxCalendar={() => navigation.navigate('TaxCalendar')}
+      />
     </View>
   );
 };
@@ -667,5 +722,111 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZE.xs,
     fontWeight: '700',
     color: COLORS.textPrimary,
+  },
+  calendarPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: COLORS.primaryBorder,
+    flexShrink: 0,
+  },
+  calendarPillText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  opcCard: {
+    gap: 12,
+  },
+  opcHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  opcLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.textMuted,
+    letterSpacing: 0.4,
+  },
+  opcSub: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textSecondary,
+  },
+  opcNumRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    marginTop: 4,
+  },
+  opcBig: {
+    fontSize: 32,
+    fontWeight: '900',
+    color: COLORS.primary,
+  },
+  opcUnit: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  opcProgressWrap: {
+    gap: 5,
+  },
+  opcProgressRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  opcProgressLabel: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  opcProgressPct: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  opcProgressTrack: {
+    width: '100%',
+    height: 9,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surfaceMuted,
+    overflow: 'hidden',
+  },
+  opcProgressFill: {
+    height: '100%',
+    width: '88%',
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+  },
+  opcProgressMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  opcMetaText: {
+    fontSize: 10,
+    color: COLORS.textMuted,
+  },
+  opcFoot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  opcFootText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.primary,
+    flexShrink: 1,
   },
 });

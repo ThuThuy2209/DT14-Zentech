@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ArrowLeft,
   Inbox,
   Mail,
   Paperclip,
@@ -30,7 +29,6 @@ import { EmailModals } from './EmailModals';
 import './EmailsContent.css';
 
 interface EmailsContentProps {
-  onBackToDashboard?: () => void;
   onNavigate?: (tab: string) => void;
   accounts: EmailAccountItem[];
   isLoadingAccounts: boolean;
@@ -103,7 +101,6 @@ const CATEGORY_META: Record<string, { label: string; cls: string }> = {
 };
 
 export const EmailsContent: React.FC<EmailsContentProps> = ({
-  onBackToDashboard,
   onNavigate,
   accounts,
   isLoadingAccounts,
@@ -159,18 +156,9 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
             KẾ TOÁN / <span className="text-slate-800">Hộp thư Email (IMAP)</span>
           </div>
           <h1 className="eml-title">Hộp thư Email Doanh nghiệp</h1>
-          <p className="eml-subtitle">
-            Đồng bộ thư đến qua IMAP, phân loại hóa đơn/hợp đồng và đẩy chứng từ sang OCR tự động
-          </p>
         </div>
 
         <div className="eml-header-actions">
-          {onBackToDashboard && (
-            <Button variant="secondary" onClick={onBackToDashboard}>
-              <ArrowLeft className="w-4 h-4" />
-              <span>Về Tổng quan</span>
-            </Button>
-          )}
           <Button
             variant="primary"
             onClick={onRefreshAll}

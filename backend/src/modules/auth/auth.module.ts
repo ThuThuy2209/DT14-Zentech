@@ -6,6 +6,7 @@ import type { AppConfig } from '../../config/configuration.js';
 import { AuthService } from './auth.service.js';
 import { AuthController } from './auth.controller.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
+import { LoginRateLimitGuard } from '../../common/guards/login-rate-limit.guard.js';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
-  exports: [AuthService, JwtModule, PassportModule],
+  providers: [AuthService, JwtStrategy, LoginRateLimitGuard],
+  exports: [AuthService, JwtModule, PassportModule, LoginRateLimitGuard],
 })
 export class AuthModule {}

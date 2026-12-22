@@ -31,7 +31,7 @@ interface DebtTabProps {
   summary: ReceivableSummary | null;
   debtTab: DebtTabType;
   onChangeDebtTab: (tab: DebtTabType) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   selectedDebt: DebtRecord | null;
   showEmailModal: boolean;
   isCreatingDraft: boolean;
@@ -60,7 +60,6 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   summary,
   debtTab,
   onChangeDebtTab,
-  onRefresh,
   selectedDebt,
   showEmailModal,
   isCreatingDraft,
@@ -88,15 +87,6 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           <div className="debt-card-title-row">
             <h2 className="debt-card-title">Danh sách theo dõi công nợ khách hàng</h2>
             <span className="debt-count-chip">{allCount} khoản</span>
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={isLoading}
-              className="p-1.5 text-slate-400 hover:text-[#197a42] rounded-md transition-colors cursor-pointer"
-              title="Làm mới danh sách công nợ"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            </button>
           </div>
 
           <div className="debt-filter-group">
@@ -272,7 +262,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   <div className="flex items-center gap-2">
                     <h3 className="font-bold text-base text-slate-900">Duyệt Email Nhắc Nợ</h3>
                     <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                      Soạn bởi Trợ lý AI OPC SmartOffice
+                      Soạn bởi Trợ lý AI Gemini
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">

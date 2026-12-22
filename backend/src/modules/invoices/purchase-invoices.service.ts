@@ -41,9 +41,34 @@ export class PurchaseInvoicesService {
   ) {}
 
   /**
+   * Xác định công ty đang thao tác theo companyId của tài khoản đăng nhập
+   */
+  private async resolveCompanyInfo(companyId?: number) {
+    if (companyId) {
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (company) {
+        return {
+          companyId: company.id,
+          companyName: company.companyName,
+          taxCode: company.taxCode,
+        };
+      }
+    }
+
+    const fallback = await getPrimaryCompanyInfo(this.prisma);
+    return {
+      companyId: companyId ?? null,
+      companyName: fallback.companyName,
+      taxCode: fallback.taxCode,
+    };
+  }
+
+  /**
    * ĐỒNG BỘ 25 HÓA ĐƠN MẪU (CHUẨN KỊCH BẢN SRS)
    */
-  async syncDemoInvoices(userId?: number) {
+  async syncDemoInvoices(userId?: number, companyId?: number) {
     const jsonPath = path.resolve(
       process.cwd(),
       'src/modules/invoices/data/mock-invoices-25.json',
@@ -56,14 +81,17 @@ export class PurchaseInvoicesService {
     const raw = fs.readFileSync(jsonPath, 'utf-8');
     const invoices = JSON.parse(raw);
     const createdInvoices = [];
-    const { taxCode: companyTaxCode } = await getPrimaryCompanyInfo(
-      this.prisma,
-    );
+    const {
+      companyId: resolvedCompanyId,
+      companyName,
+      taxCode: companyTaxCode,
+    } = await this.resolveCompanyInfo(companyId);
 
     // Tự động dọn dẹp các hóa đơn upload test tạm thời ngoài bộ 25 mẫu gốc (nếu có)
     const demoNumbers = invoices.map((inv: any) => inv.invoiceNumber);
     const testInvoices = await this.prisma.purchaseInvoice.findMany({
       where: {
+        ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
         OR: [
           { invoiceNumber: { notIn: demoNumbers } },
           { document: { filePath: { contains: 'uploads/documents' } } },
@@ -88,12 +116,16 @@ export class PurchaseInvoicesService {
 
       // 1. Tạo hoặc lấy bản ghi Document
       let doc = await this.prisma.document.findFirst({
-        where: { filePath: pdfRelPath },
+        where: {
+          filePath: pdfRelPath,
+          ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+        },
       });
 
       if (!doc) {
         doc = await this.prisma.document.create({
           data: {
+            companyId: resolvedCompanyId,
             documentName: `Hóa đơn GTGT ${inv.invoiceNumber} - ${inv.sellerName}.pdf`,
             filePath: pdfRelPath,
             fileType: 'application/pdf',
@@ -108,6 +140,7 @@ export class PurchaseInvoicesService {
         where: {
           invoiceNumber: inv.invoiceNumber,
           sellerTaxCode: inv.sellerTaxCode,
+          ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
         },
       });
 
@@ -137,6 +170,7 @@ export class PurchaseInvoicesService {
       if (!purchaseInv) {
         purchaseInv = await this.prisma.purchaseInvoice.create({
           data: {
+            companyId: resolvedCompanyId,
             supplierName: inv.sellerName,
             invoiceNumber: inv.invoiceNumber,
             sellerTaxCode: inv.sellerTaxCode,
@@ -160,6 +194,7 @@ export class PurchaseInvoicesService {
         purchaseInv = await this.prisma.purchaseInvoice.update({
           where: { id: purchaseInv.id },
           data: {
+            companyId: resolvedCompanyId ?? purchaseInv.companyId,
             subtotal: inv.subtotal != null ? Number(inv.subtotal) : undefined,
             taxAmount:
               inv.taxAmount != null ? Number(inv.taxAmount) : undefined,
@@ -177,16 +212,19 @@ export class PurchaseInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId,
         userId: userId || null,
         action: 'SYNC_DEMO_PURCHASE_INVOICES',
         entityType: 'PURCHASE_INVOICE',
-        description: `Đồng bộ thành công 25 hóa đơn đầu vào mẫu theo chuẩn tài liệu SRS`,
+        description: `Đồng bộ thành công 25 hóa đơn đầu vào mẫu cho ${companyName} (MST: ${companyTaxCode})`,
       },
     });
 
     return {
       success: true,
       count: createdInvoices.length,
+      companyName,
+      companyTaxCode,
       message: 'Đồng bộ thành công 25 hóa đơn mua vào mẫu kèm tệp PDF!',
       items: createdInvoices,
     };
@@ -195,7 +233,11 @@ export class PurchaseInvoicesService {
   /**
    * TẢI LÊN FILE HÓA ĐƠN (PDF / ẢNH) VÀ AI TỰ ĐỘNG BÓC TÁCH (OCR)
    */
-  async uploadInvoice(file: Express.Multer.File, userId?: number) {
+  async uploadInvoice(
+    file: Express.Multer.File,
+    userId?: number,
+    companyId?: number,
+  ) {
     if (!file) {
       throw new BadRequestException(
         'Vui lòng chọn tệp hóa đơn (PDF hoặc hình ảnh) để tải lên',
@@ -224,10 +266,16 @@ export class PurchaseInvoicesService {
 
     // 1. Chuẩn hóa đường dẫn tương đối để phục vụ qua /uploads/documents/... nhất quán mọi môi trường
     const relFilePath = getDocRelPath(file.filename);
+    const {
+      companyId: resolvedCompanyId,
+      companyName,
+      taxCode: companyTaxCode,
+    } = await this.resolveCompanyInfo(companyId);
 
     // 2. Tạo bản ghi Document lưu thông tin file
     const document = await this.prisma.document.create({
       data: {
+        companyId: resolvedCompanyId,
         documentName: originalName,
         filePath: relFilePath,
         fileType: file.mimetype,
@@ -241,26 +289,36 @@ export class PurchaseInvoicesService {
     const extracted = await this.aiExtractionService.extractInvoice(
       file.path,
       originalName,
+      {
+        companyId: resolvedCompanyId,
+        companyTaxId: companyTaxCode,
+        companyName,
+      },
     );
 
     // 4. Kiểm tra quy tắc nghiệp vụ:
-    // a. Kiểm tra trùng lặp số hóa đơn
-    const existing = await this.prisma.purchaseInvoice.findFirst({
-      where: {
-        invoiceNumber: extracted.invoiceNumber,
-        sellerTaxCode: extracted.sellerTaxCode,
-      },
-    });
+    const normalizedInvoiceNumber = extracted.invoiceNumber?.trim() || null;
+    const normalizedSellerTaxCode = extracted.sellerTaxCode?.trim() || null;
+    const normalizedBuyerTaxCode = extracted.buyerTaxCode?.trim() || null;
+
+    // a. Chỉ kiểm tra trùng lặp khi OCR đọc được đủ số hóa đơn và MST người bán
+    const existing =
+      normalizedInvoiceNumber && normalizedSellerTaxCode
+        ? await this.prisma.purchaseInvoice.findFirst({
+            where: {
+              invoiceNumber: normalizedInvoiceNumber,
+              sellerTaxCode: normalizedSellerTaxCode,
+              ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+            },
+          })
+        : null;
     const duplicateStatus = existing
       ? PurchaseDuplicateStatus.DUPLICATE
       : PurchaseDuplicateStatus.VALID;
 
-    // b. Kiểm tra MST người mua đối chiếu với MST doanh nghiệp trong DB
-    const { taxCode: companyTaxCode } = await getPrimaryCompanyInfo(
-      this.prisma,
-    );
+    // b. Kiểm tra MST người mua đối chiếu với MST doanh nghiệp đang thao tác (thiếu MST -> MISMATCHED)
     const buyerTaxStatus =
-      extracted.buyerTaxCode === companyTaxCode
+      normalizedBuyerTaxCode && normalizedBuyerTaxCode === companyTaxCode
         ? BuyerTaxStatus.MATCHED
         : BuyerTaxStatus.MISMATCHED;
 
@@ -272,10 +330,11 @@ export class PurchaseInvoicesService {
     // 5. Lưu vào bảng purchase_invoices
     const purchaseInvoice = await this.prisma.purchaseInvoice.create({
       data: {
+        companyId: resolvedCompanyId,
         supplierName: extracted.supplierName,
-        invoiceNumber: extracted.invoiceNumber,
-        sellerTaxCode: extracted.sellerTaxCode,
-        buyerTaxCode: extracted.buyerTaxCode,
+        invoiceNumber: normalizedInvoiceNumber,
+        sellerTaxCode: normalizedSellerTaxCode,
+        buyerTaxCode: normalizedBuyerTaxCode,
         invoiceDate,
         dueDate,
         subtotal: extracted.subtotal ?? null,
@@ -297,11 +356,12 @@ export class PurchaseInvoicesService {
     // 6. Ghi nhật ký hoạt động
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId,
         userId: userId || null,
         action: 'UPLOAD_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',
         entityId: purchaseInvoice.id,
-        description: `Tải lên và bóc tách hóa đơn đầu vào: ${purchaseInvoice.invoiceNumber} (${purchaseInvoice.supplierName}) - Độ tin cậy AI: ${Math.round((extracted.confidenceScore || 0.9) * 100)}%`,
+        description: `Tải lên và bóc tách hóa đơn đầu vào: ${purchaseInvoice.invoiceNumber || '(Chưa có số HĐ)'} (${purchaseInvoice.supplierName}) - Trạng thái OCR: ${extracted.ocrStatus} (${Math.round((extracted.confidenceScore ?? 0) * 100)}%)`,
       },
     });
 
@@ -325,6 +385,7 @@ export class PurchaseInvoicesService {
       alerts: {
         isDuplicate: duplicateStatus === PurchaseDuplicateStatus.DUPLICATE,
         isTaxMismatched: buyerTaxStatus === BuyerTaxStatus.MISMATCHED,
+        isOcrFailed: extracted.ocrStatus === 'FAILED',
       },
     };
   }
@@ -332,13 +393,16 @@ export class PurchaseInvoicesService {
   /**
    * DANH SÁCH HÓA ĐƠN MUA VÀO (THEO TAB GIAO DIỆN)
    */
-  async findAll(query: FilterPurchaseInvoiceDto) {
+  async findAll(query: FilterPurchaseInvoiceDto, companyId?: number) {
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
+    const tenantScope = companyId ? { companyId } : {};
+
     // Điều kiện lọc chuẩn cho từng tab
     const needsReviewWhere = {
+      ...tenantScope,
       OR: [
         { duplicateStatus: PurchaseDuplicateStatus.DUPLICATE },
         { buyerTaxStatus: BuyerTaxStatus.MISMATCHED },
@@ -346,15 +410,20 @@ export class PurchaseInvoicesService {
       paymentStatus: { not: PurchasePaymentStatus.REJECTED },
     };
     const validWhere = {
+      ...tenantScope,
       duplicateStatus: PurchaseDuplicateStatus.VALID,
       buyerTaxStatus: BuyerTaxStatus.MATCHED,
       paymentStatus: { not: PurchasePaymentStatus.REJECTED },
     };
     const rejectedWhere = {
+      ...tenantScope,
       paymentStatus: PurchasePaymentStatus.REJECTED,
     };
 
     const andConditions: any[] = [];
+    if (companyId) {
+      andConditions.push({ companyId });
+    }
     if (query.tab === 'NEEDS_REVIEW') {
       andConditions.push(needsReviewWhere);
     } else if (query.tab === 'VALID') {
@@ -394,7 +463,7 @@ export class PurchaseInvoicesService {
         },
       }),
       this.prisma.purchaseInvoice.count({ where }),
-      this.prisma.purchaseInvoice.count(),
+      this.prisma.purchaseInvoice.count({ where: tenantScope }),
       this.prisma.purchaseInvoice.count({ where: needsReviewWhere }),
       this.prisma.purchaseInvoice.count({ where: validWhere }),
       this.prisma.purchaseInvoice.count({ where: rejectedWhere }),
@@ -418,14 +487,22 @@ export class PurchaseInvoicesService {
   /**
    * XEM CHI TIẾT 1 HÓA ĐƠN MUA VÀO (CHO GIAO DIỆN SPLIT-VIEW)
    */
-  async findOne(id: number) {
-    const invoice = await this.prisma.purchaseInvoice.findUnique({
-      where: { id },
-      include: {
-        document: true,
-        emailMessage: true,
-      },
-    });
+  async findOne(id: number, companyId?: number) {
+    const invoice = companyId
+      ? await this.prisma.purchaseInvoice.findFirst({
+          where: { id, companyId },
+          include: {
+            document: true,
+            emailMessage: true,
+          },
+        })
+      : await this.prisma.purchaseInvoice.findUnique({
+          where: { id },
+          include: {
+            document: true,
+            emailMessage: true,
+          },
+        });
 
     if (!invoice) {
       throw new NotFoundException(
@@ -439,8 +516,15 @@ export class PurchaseInvoicesService {
   /**
    * CẬP NHẬT THÔNG TIN HÓA ĐƠN (KHI CHỦ DOANH NGHIỆP SỬA Ô INPUT)
    */
-  async update(id: number, dto: UpdatePurchaseInvoiceDto, userId?: number) {
-    const existingInvoice = await this.findOne(id);
+  async update(
+    id: number,
+    dto: UpdatePurchaseInvoiceDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const existingInvoice = await this.findOne(id, companyId);
+    const resolvedCompanyId =
+      companyId ?? existingInvoice.companyId ?? undefined;
 
     const nextInvoiceDate = dto.invoiceDate
       ? toVnDate(dto.invoiceDate)
@@ -519,6 +603,7 @@ export class PurchaseInvoicesService {
         where: {
           invoiceNumber: nextInvoiceNumber,
           sellerTaxCode: nextSellerTaxCode,
+          ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
           NOT: { id },
         },
       });
@@ -529,9 +614,8 @@ export class PurchaseInvoicesService {
 
     let nextBuyerTaxStatus = dto.buyerTaxStatus;
     if (nextBuyerTaxStatus === undefined && dto.buyerTaxCode !== undefined) {
-      const { taxCode: companyTaxCode } = await getPrimaryCompanyInfo(
-        this.prisma,
-      );
+      const { taxCode: companyTaxCode } =
+        await this.resolveCompanyInfo(resolvedCompanyId);
       nextBuyerTaxStatus =
         nextBuyerTaxCode === companyTaxCode
           ? BuyerTaxStatus.MATCHED
@@ -569,6 +653,7 @@ export class PurchaseInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'UPDATE_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',
@@ -583,8 +668,8 @@ export class PurchaseInvoicesService {
   /**
    * PHÊ DUYỆT / XÁC NHẬN GHI SỔ HÓA ĐƠN HỢP LỆ
    */
-  async confirm(id: number, userId?: number) {
-    const invoice = await this.findOne(id);
+  async confirm(id: number, userId?: number, companyId?: number) {
+    const invoice = await this.findOne(id, companyId);
 
     if (invoice.duplicateStatus === PurchaseDuplicateStatus.DUPLICATE) {
       throw new BadRequestException(
@@ -617,6 +702,7 @@ export class PurchaseInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: companyId ?? invoice.companyId ?? null,
         userId: userId || null,
         action: 'CONFIRM_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',
@@ -631,8 +717,8 @@ export class PurchaseInvoicesService {
   /**
    * TỪ CHỐI HÓA ĐƠN TRÙNG LẶP HOẶC KHÔNG HỢP LỆ
    */
-  async reject(id: number, reason?: string, userId?: number) {
-    const invoice = await this.findOne(id);
+  async reject(id: number, reason?: string, userId?: number, companyId?: number) {
+    const invoice = await this.findOne(id, companyId);
 
     if (Number(invoice.paidAmount) > 0) {
       throw new BadRequestException(
@@ -652,6 +738,7 @@ export class PurchaseInvoicesService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: companyId ?? invoice.companyId ?? null,
         userId: userId || null,
         action: 'REJECT_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',

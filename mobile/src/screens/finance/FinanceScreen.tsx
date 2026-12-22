@@ -1,5 +1,5 @@
 // src/screens/finance/FinanceScreen.tsx
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   RefreshControl,
@@ -13,7 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useNavigation } from '@react-navigation/native';
-import { DonutChartCard } from '../../components/charts/MobileCharts';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AppButton,
   AppCard,
@@ -23,6 +23,8 @@ import {
   SkeletonBox,
   StatusBadge,
 } from '../../components/common';
+import { useAuth } from '../../context/AuthContext';
+import type { MainStackParamList } from '../../navigation/RootNavigator';
 import {
   confirmReconciliation,
   createBankAccount,
@@ -36,7 +38,6 @@ import {
   getBankStatements,
   getBankTransactions,
   getExpenses,
-  getExpenseStatistics,
   getReconciliationHistory,
   rejectReconciliation,
   updateBankAccount,
@@ -48,39 +49,108 @@ import {
   type BankStatementItem,
   type BankTransactionItem,
   type ExpenseItem,
-  type ExpenseStatistics,
   type ReconciliationItem,
 } from '../../services/financeService';
+import { getReceivables, type ReceivableItem } from '../../services/receivableService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
+import {
+  EXPENSE_CATEGORIES,
+  loadCashLedgerExtras,
+  saveCashLedgerExtras,
+  type CashChannel,
+  type CashLedgerExtrasState,
+} from '../../utils/cashLedgerExtras';
 import { formatVnDate, getTodayIso } from '../../utils/dateVn';
-import { formatVND } from '../../utils/format';
+import { formatCompactVND, formatVND } from '../../utils/format';
 import { ReconcileSection } from './ReconcileSection';
 
-type FinanceTab = 'bank' | 'reconcile' | 'expenses';
-const EXPENSE_CATEGORIES = [
-  'Văn phòng',
-  'Cộng tác viên',
-  'Tiếp khách',
-  'Tiện ích',
-  'Phần mềm & Cloud',
-  'Khác',
-];
-const CHART_PALETTE = ['#197A42', '#B45309', '#145A32', '#229954', '#64748B', '#BE123C'];
+type FinanceTab = 'ledger' | 'bank';
+type LedgerFilter = 'all' | 'bank' | 'cash' | 'pending';
+
+interface UnifiedLedgerEntry {
+  key: string;
+  source: 'RECEIVABLE' | 'EXPENSE';
+  numericId: number;
+  direction: 'INCOME' | 'EXPENSE';
+  title: string;
+  description: string;
+  dateIso: string;
+  dateDisplay: string;
+  channel: CashChannel;
+  amount: number;
+  reconcileStatus: 'MATCHED' | 'PENDING' | 'NOT_NEEDED';
+  expenseItem?: ExpenseItem;
+}
+
+type FinanceNav = NativeStackNavigationProp<MainStackParamList>;
+
+function normalizeAutoMatches(raw: unknown): AutoMatchItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => {
+      const item = entry as Record<string, unknown>;
+      const tx = item.transaction as BankTransactionItem | undefined;
+      if (!tx?.id) return null;
+
+      if (item.bestMatch && typeof item.bestMatch === 'object') {
+        return item as unknown as AutoMatchItem;
+      }
+
+      const suggestions = Array.isArray(item.suggestions) ? item.suggestions : [];
+      if (suggestions.length === 0) return null;
+      const first = suggestions[0] as Record<string, unknown>;
+      const doc = (first.document as AutoMatchItem['bestMatch']['document']) || { id: 0 };
+
+      return {
+        transaction: tx,
+        bestMatch: {
+          type: (first.type as AutoMatchItem['bestMatch']['type']) || 'SALES_INVOICE',
+          document: doc,
+          suggestedAmount: Number(first.suggestedAmount ?? 0),
+          confidence: String(first.confidence || 'LOW'),
+          reasons: Array.isArray(first.reasons) ? (first.reasons as string[]) : [],
+        },
+        otherMatchesCount: Math.max(suggestions.length - 1, 0),
+      } satisfies AutoMatchItem;
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+}
+
+function getTxAmountInfo(tx: BankTransactionItem): { isMoneyIn: boolean; amount: number } {
+  const credit = Number(tx.creditAmount ?? 0);
+  const debit = Number(tx.debitAmount ?? 0);
+  if (credit > 0 || debit > 0) {
+    return credit >= debit
+      ? { isMoneyIn: true, amount: credit }
+      : { isMoneyIn: false, amount: debit };
+  }
+  const fallback = Math.abs(Number(tx.amount ?? 0));
+  return {
+    isMoneyIn: String(tx.type || '').toUpperCase() === 'CREDIT',
+    amount: fallback,
+  };
+}
 
 export const FinanceScreen: React.FC = () => {
-  const navigation = useNavigation();
-  const currentYear = new Date().getFullYear();
+  const navigation = useNavigation<FinanceNav>();
+  const { user, company } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<FinanceTab>('bank');
+  const [activeTab, setActiveTab] = useState<FinanceTab>('ledger');
+  const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('all');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isAutoMatching, setIsAutoMatching] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
   const [accounts, setAccounts] = useState<BankAccountItem[]>([]);
   const [statements, setStatements] = useState<BankStatementItem[]>([]);
   const [transactions, setTransactions] = useState<BankTransactionItem[]>([]);
+  const [receivables, setReceivables] = useState<ReceivableItem[]>([]);
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
-  const [stats, setStats] = useState<ExpenseStatistics | null>(null);
+  const [ledgerExtras, setLedgerExtras] = useState<CashLedgerExtrasState>({
+    expenseChannels: {},
+    linkedBankTxLabels: {},
+  });
 
   // Reconcile state
   const [autoMatches, setAutoMatches] = useState<AutoMatchItem[]>([]);
@@ -100,44 +170,69 @@ export const FinanceScreen: React.FC = () => {
   // Statement Upload Modal
   const [showStmtModal, setShowStmtModal] = useState<boolean>(false);
   const [stmtAccountId, setStmtAccountId] = useState<number | null>(null);
-  const [stmtFile, setStmtFile] = useState<{ uri: string; name: string; mimeType: string } | null>(null);
+  const [stmtFile, setStmtFile] = useState<{ uri: string; name: string; mimeType: string } | null>(
+    null
+  );
   const [isUploadingStmt, setIsUploadingStmt] = useState<boolean>(false);
 
-  // Add / Edit Expense Modal
+  // Add / Edit Chi khác Modal (expense-only)
   const [showExpenseModal, setShowExpenseModal] = useState<boolean>(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseItem | null>(null);
+  const [expChannel, setExpChannel] = useState<CashChannel>('CASH');
   const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[0]!);
   const [description, setDescription] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
   const [status, setStatus] = useState<'PAID' | 'UNPAID'>('PAID');
+  const [linkedBankTxId, setLinkedBankTxId] = useState<number | null>(null);
+  const [linkedBankTxLabel, setLinkedBankTxLabel] = useState<string | null>(null);
   const [isSubmittingExp, setIsSubmittingExp] = useState<boolean>(false);
 
   const loadData = useCallback(
     async (isPull = false) => {
       if (!isPull) setIsLoading(true);
       try {
-        const [accRes, stmtRes, txRes, expRes, statRes, autoRes, histRes] = await Promise.all([
-          getBankAccounts(),
-          getBankStatements(),
-          getBankTransactions({ page: 1, limit: 20 }),
-          getExpenses({ page: 1, limit: 50 }),
-          getExpenseStatistics(currentYear),
-          getAutoMatch(),
-          getReconciliationHistory({ page: 1, limit: 30 }),
-        ]);
-        if (accRes.success && accRes.data) setAccounts(accRes.data.items || []);
-        if (stmtRes.success && stmtRes.data) setStatements(stmtRes.data.items || []);
-        if (txRes.success && txRes.data) setTransactions(txRes.data.items || []);
-        if (expRes.success && expRes.data) setExpenses(expRes.data.items || []);
-        if (statRes.success && statRes.data) setStats(statRes.data);
-        if (autoRes.success && Array.isArray(autoRes.data)) setAutoMatches(autoRes.data);
-        if (histRes.success && histRes.data) setReconcileHistory(histRes.data.items || []);
+        const [accRes, stmtRes, txRes, expRes, recRes, autoRes, histRes, extras] =
+          await Promise.allSettled([
+            getBankAccounts(),
+            getBankStatements(),
+            getBankTransactions({ page: 1, limit: 50 }),
+            getExpenses({ page: 1, limit: 50 }),
+            getReceivables({ page: 1, limit: 50 }),
+            getAutoMatch(),
+            getReconciliationHistory({ page: 1, limit: 50 }),
+            loadCashLedgerExtras(company?.id, user?.id),
+          ]);
+
+        if (accRes.status === 'fulfilled' && accRes.value.success && accRes.value.data) {
+          setAccounts(accRes.value.data.items || []);
+        }
+        if (stmtRes.status === 'fulfilled' && stmtRes.value.success && stmtRes.value.data) {
+          setStatements(stmtRes.value.data.items || []);
+        }
+        if (txRes.status === 'fulfilled' && txRes.value.success && txRes.value.data) {
+          setTransactions(txRes.value.data.items || []);
+        }
+        if (expRes.status === 'fulfilled' && expRes.value.success && expRes.value.data) {
+          setExpenses(expRes.value.data.items || []);
+        }
+        if (recRes.status === 'fulfilled' && recRes.value.success && recRes.value.data) {
+          setReceivables(recRes.value.data.items || []);
+        }
+        if (autoRes.status === 'fulfilled' && autoRes.value.success) {
+          setAutoMatches(normalizeAutoMatches(autoRes.value.data));
+        }
+        if (histRes.status === 'fulfilled' && histRes.value.success && histRes.value.data) {
+          setReconcileHistory(histRes.value.data.items || []);
+        }
+        if (extras.status === 'fulfilled') {
+          setLedgerExtras(extras.value);
+        }
       } finally {
         setIsLoading(false);
         setRefreshing(false);
       }
     },
-    [currentYear]
+    [company?.id, user?.id]
   );
 
   useEffect(() => {
@@ -146,13 +241,112 @@ export const FinanceScreen: React.FC = () => {
 
   const totalBalance = accounts.reduce((sum, a) => sum + (Number(a.currentBalance) || 0), 0);
 
-  const expenseSlices = (stats?.categoryBreakdown || [])
-    .filter((c) => Number(c.amount) > 0)
-    .map((cat, idx) => ({
-      name: cat.category,
-      value: Number(cat.amount) || 0,
-      color: CHART_PALETTE[idx % CHART_PALETTE.length]!,
-    }));
+  // Unified Thu–Chi Ledger
+  const { unifiedEntries, ledgerSummary } = useMemo(() => {
+    const matchedSalesInvoiceIds = new Set<number>();
+    const matchedExpenseIds = new Set<number>();
+    reconcileHistory.forEach((rec) => {
+      if (rec.matchStatus !== 'CONFIRMED') return;
+      if (rec.salesInvoiceId) matchedSalesInvoiceIds.add(Number(rec.salesInvoiceId));
+      if (rec.expenseId) matchedExpenseIds.add(Number(rec.expenseId));
+    });
+
+    const entries: UnifiedLedgerEntry[] = [];
+
+    receivables.forEach((item) => {
+      const labelCode = item.contract?.contractCode || item.invoiceNumber;
+      const customerName = item.customer?.customerName || `Khách hàng #${item.id}`;
+      const isSalesMatched = matchedSalesInvoiceIds.has(item.id);
+      const validPayments = (item.payments || []).filter(
+        (p) => p.status !== 'CANCELLED' && p.status !== 'REJECTED'
+      );
+
+      if (validPayments.length > 0) {
+        validPayments.forEach((p) => {
+          const channel: CashChannel = p.paymentMethod === 'CASH' ? 'CASH' : 'BANK';
+          entries.push({
+            key: `REC-${item.id}-PAY-${p.id}`,
+            source: 'RECEIVABLE',
+            numericId: p.id,
+            direction: 'INCOME',
+            title: `Thu nợ ${labelCode}`,
+            description: [customerName, p.note].filter(Boolean).join(' • '),
+            dateIso: p.paymentDate || item.invoiceDate || '',
+            dateDisplay: formatVnDate(p.paymentDate || item.invoiceDate),
+            channel,
+            amount: Number(p.amount) || 0,
+            reconcileStatus:
+              channel === 'CASH' ? 'NOT_NEEDED' : isSalesMatched ? 'MATCHED' : 'PENDING',
+          });
+        });
+      } else if (Number(item.paidAmount) > 0) {
+        entries.push({
+          key: `REC-${item.id}-SUM`,
+          source: 'RECEIVABLE',
+          numericId: item.id,
+          direction: 'INCOME',
+          title: `Thu nợ ${labelCode}`,
+          description: customerName,
+          dateIso: item.invoiceDate || '',
+          dateDisplay: formatVnDate(item.invoiceDate),
+          channel: 'BANK',
+          amount: Number(item.paidAmount) || 0,
+          reconcileStatus: isSalesMatched ? 'MATCHED' : 'PENDING',
+        });
+      }
+    });
+
+    expenses.forEach((exp) => {
+      if (exp.status === 'CANCELLED') return;
+      const channel: CashChannel = ledgerExtras.expenseChannels[String(exp.id)] || 'BANK';
+      const isMatched = matchedExpenseIds.has(exp.id);
+      entries.push({
+        key: `EXP-${exp.id}`,
+        source: 'EXPENSE',
+        numericId: exp.id,
+        direction: 'EXPENSE',
+        title: `Chi phí #${exp.id} (${exp.category})`,
+        description: exp.description || exp.category,
+        dateIso: exp.expenseDate || exp.createdAt || '',
+        dateDisplay: formatVnDate(exp.expenseDate || exp.createdAt),
+        channel,
+        amount: Number(exp.amount) || 0,
+        reconcileStatus: channel === 'CASH' ? 'NOT_NEEDED' : isMatched ? 'MATCHED' : 'PENDING',
+        expenseItem: exp,
+      });
+    });
+
+    entries.sort((a, b) => {
+      const ta = new Date(a.dateIso).getTime() || 0;
+      const tb = new Date(b.dateIso).getTime() || 0;
+      if (tb !== ta) return tb - ta;
+      return b.key.localeCompare(a.key);
+    });
+
+    const summary = { totalIn: 0, totalOut: 0, bankNet: 0, cashNet: 0 };
+    entries.forEach((e) => {
+      if (e.direction === 'INCOME') {
+        summary.totalIn += e.amount;
+        if (e.channel === 'BANK') summary.bankNet += e.amount;
+        else summary.cashNet += e.amount;
+      } else {
+        summary.totalOut += e.amount;
+        if (e.channel === 'BANK') summary.bankNet -= e.amount;
+        else summary.cashNet -= e.amount;
+      }
+    });
+
+    return { unifiedEntries: entries, ledgerSummary: summary };
+  }, [receivables, expenses, reconcileHistory, ledgerExtras]);
+
+  const filteredEntries = useMemo(() => {
+    return unifiedEntries.filter((e) => {
+      if (ledgerFilter === 'bank') return e.channel === 'BANK';
+      if (ledgerFilter === 'cash') return e.channel === 'CASH';
+      if (ledgerFilter === 'pending') return e.reconcileStatus === 'PENDING';
+      return true;
+    });
+  }, [unifiedEntries, ledgerFilter]);
 
   // Bank Account CRUD
   const openCreateBank = () => {
@@ -174,7 +368,11 @@ export const FinanceScreen: React.FC = () => {
   };
 
   const handleSaveBank = async () => {
-    if (bankName.trim().length < 3 || !/^\d{6,20}$/.test(accountNumber.trim()) || accountHolder.trim().length < 2) {
+    if (
+      bankName.trim().length < 3 ||
+      !/^\d{6,20}$/.test(accountNumber.trim()) ||
+      accountHolder.trim().length < 2
+    ) {
       Alert.alert(
         'Thông tin chưa hợp lệ',
         'Tên ngân hàng (>=3 ký tự), số TK (6-20 số) và chủ tài khoản (>=2 ký tự) là bắt buộc.'
@@ -188,7 +386,9 @@ export const FinanceScreen: React.FC = () => {
         accountNumber: accountNumber.trim(),
         accountHolder: accountHolder.trim(),
         currency: currency.trim().toUpperCase() || 'VND',
-        status: (editingBank?.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') as 'ACTIVE' | 'INACTIVE',
+        status: (editingBank?.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE') as
+          | 'ACTIVE'
+          | 'INACTIVE',
       };
       const res = editingBank
         ? await updateBankAccount(editingBank.id, payload)
@@ -312,6 +512,29 @@ export const FinanceScreen: React.FC = () => {
   };
 
   // Reconciliations
+  const handleScanAutoMatch = async () => {
+    setIsAutoMatching(true);
+    try {
+      const res = await getAutoMatch();
+      if (res.success) {
+        const normalized = normalizeAutoMatches(res.data);
+        setAutoMatches(normalized);
+        if (normalized.length > 0) {
+          Alert.alert(
+            'Đã đối chiếu tự động',
+            `Tìm thấy ${normalized.length} dòng sao kê có đề xuất khớp.`
+          );
+        } else {
+          Alert.alert('Thông báo', 'Chưa tìm thấy đề xuất khớp mới cho các dòng sao kê hiện tại.');
+        }
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể quét khớp tự động.');
+      }
+    } finally {
+      setIsAutoMatching(false);
+    }
+  };
+
   const handleConfirmMatch = async (item: AutoMatchItem) => {
     const txId = item.transaction.id;
     const best = item.bestMatch;
@@ -359,20 +582,20 @@ export const FinanceScreen: React.FC = () => {
   };
 
   const handleRollback = (reconciliationId: number) => {
-    Alert.alert('Hoàn tác đối chiếu?', 'Hủy gạch nợ và đưa giao dịch về trạng thái chờ đối chiếu?', [
+    Alert.alert('Hủy kết quả đối chiếu?', 'Hoàn tác gạch nợ cho giao dịch này?', [
       { text: 'Hủy', style: 'cancel' },
       {
-        text: 'Hoàn tác',
+        text: 'Hủy khớp',
         style: 'destructive',
         onPress: async () => {
           setRollingBackId(reconciliationId);
           try {
             const res = await deleteReconciliation(reconciliationId);
             if (res.success) {
-              Alert.alert('Hoàn tất', 'Đã hoàn tác kết quả đối chiếu.');
+              Alert.alert('Hoàn tất', 'Đã hủy kết quả đối chiếu.');
               await loadData(true);
             } else {
-              Alert.alert('Lỗi', res.message || 'Không thể hoàn tác đối chiếu.');
+              Alert.alert('Lỗi', res.message || 'Không thể hủy đối chiếu.');
             }
           } finally {
             setRollingBackId(null);
@@ -382,9 +605,12 @@ export const FinanceScreen: React.FC = () => {
     ]);
   };
 
-  // Expenses CRUD
+  // Expenses / Chi khác CRUD
   const openCreateExpense = () => {
     setEditingExpense(null);
+    setLinkedBankTxId(null);
+    setLinkedBankTxLabel(null);
+    setExpChannel('CASH');
     setCategory(EXPENSE_CATEGORIES[0]!);
     setDescription('');
     setAmount('');
@@ -392,8 +618,25 @@ export const FinanceScreen: React.FC = () => {
     setShowExpenseModal(true);
   };
 
+  const openCompensatingExpense = (tx: BankTransactionItem) => {
+    const { isMoneyIn, amount: txAmt } = getTxAmountInfo(tx);
+    if (isMoneyIn) return;
+    setEditingExpense(null);
+    setLinkedBankTxId(tx.id);
+    setLinkedBankTxLabel(`${tx.description || `GD #${tx.id}`} (-${formatVND(txAmt)})`);
+    setExpChannel('BANK');
+    setCategory(EXPENSE_CATEGORIES[0]!);
+    setDescription(tx.description || '');
+    setAmount(txAmt > 0 ? String(Math.round(txAmt)) : '');
+    setStatus('PAID');
+    setShowExpenseModal(true);
+  };
+
   const openEditExpense = (exp: ExpenseItem) => {
     setEditingExpense(exp);
+    setLinkedBankTxId(null);
+    setLinkedBankTxLabel(null);
+    setExpChannel(ledgerExtras.expenseChannels[String(exp.id)] || 'BANK');
     setCategory(exp.category || EXPENSE_CATEGORIES[0]!);
     setDescription(exp.description || '');
     setAmount(String(Math.round(Number(exp.amount) || 0)));
@@ -403,15 +646,20 @@ export const FinanceScreen: React.FC = () => {
 
   const handleSaveExpense = async () => {
     const numAmount = Number(amount);
+    const trimmedDesc = description.trim();
     if (!Number.isFinite(numAmount) || numAmount <= 0) {
-      Alert.alert('Số tiền chưa hợp lệ', 'Vui lòng nhập số tiền chi phí lớn hơn 0.');
+      Alert.alert('Số tiền chưa hợp lệ', 'Vui lòng nhập số tiền chi lớn hơn 0.');
+      return;
+    }
+    if (!trimmedDesc) {
+      Alert.alert('Thiếu diễn giải', 'Vui lòng nhập diễn giải cho khoản chi.');
       return;
     }
     setIsSubmittingExp(true);
     try {
       const payload = {
         category,
-        description: description.trim() || `Chi phí ${category}`,
+        description: trimmedDesc,
         amount: numAmount,
         expenseDate: editingExpense?.expenseDate?.slice(0, 10) || getTodayIso(),
         status,
@@ -420,31 +668,68 @@ export const FinanceScreen: React.FC = () => {
         ? await updateExpense(editingExpense.id, payload)
         : await createExpense(payload);
 
-      if (res.success) {
+      if (res.success && res.data) {
+        const nextExtras: CashLedgerExtrasState = {
+          expenseChannels: {
+            ...ledgerExtras.expenseChannels,
+            [String(res.data.id)]: expChannel,
+          },
+          linkedBankTxLabels: linkedBankTxId
+            ? {
+                ...ledgerExtras.linkedBankTxLabels,
+                [String(linkedBankTxId)]: `Chi phí #${res.data.id}`,
+              }
+            : ledgerExtras.linkedBankTxLabels,
+        };
+        await saveCashLedgerExtras(nextExtras, company?.id, user?.id);
+        setLedgerExtras(nextExtras);
         setShowExpenseModal(false);
+        setLinkedBankTxId(null);
+        setLinkedBankTxLabel(null);
         Alert.alert(
           'Thành công',
-          editingExpense ? 'Đã cập nhật khoản chi phí!' : 'Đã ghi nhận khoản chi phí mới!'
+          editingExpense ? 'Đã cập nhật khoản chi!' : 'Đã ghi nhận khoản chi vào Sổ Thu–Chi!'
         );
         await loadData(true);
       } else {
-        Alert.alert('Lỗi', res.message || 'Không thể lưu chi phí.');
+        Alert.alert('Lỗi', res.message || 'Không thể lưu khoản chi.');
       }
     } finally {
       setIsSubmittingExp(false);
     }
   };
 
+  const handleMarkExpensePaid = async (exp: ExpenseItem) => {
+    const res = await updateExpense(exp.id, { status: 'PAID' });
+    if (res.success) {
+      Alert.alert('Hoàn tất', `Đã đánh dấu Đã thanh toán cho Chi phí #${exp.id}.`);
+      await loadData(true);
+    } else {
+      Alert.alert('Lỗi', res.message || 'Không thể cập nhật trạng thái chi phí.');
+    }
+  };
+
   const handleDeleteExpense = (item: ExpenseItem) => {
-    Alert.alert('Xóa khoản chi phí?', `${item.category} • ${formatVND(item.amount)}`, [
+    Alert.alert('Xóa khoản chi?', `${item.category} • ${formatVND(item.amount)}`, [
       { text: 'Hủy', style: 'cancel' },
       {
         text: 'Xóa',
         style: 'destructive',
         onPress: async () => {
           const res = await deleteExpense(item.id);
-          if (res.success) await loadData(true);
-          else Alert.alert('Lỗi', res.message || 'Không thể xóa khoản chi phí.');
+          if (res.success) {
+            const nextChannels = { ...ledgerExtras.expenseChannels };
+            delete nextChannels[String(item.id)];
+            const nextExtras: CashLedgerExtrasState = {
+              ...ledgerExtras,
+              expenseChannels: nextChannels,
+            };
+            await saveCashLedgerExtras(nextExtras, company?.id, user?.id);
+            setLedgerExtras(nextExtras);
+            await loadData(true);
+          } else {
+            Alert.alert('Lỗi', res.message || 'Không thể xóa khoản chi.');
+          }
         },
       },
     ]);
@@ -453,20 +738,20 @@ export const FinanceScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Tài chính & Chi phí"
-        subtitle={`Năm tài chính ${currentYear}`}
+        title="Thu/Chi & Sao kê"
+        subtitle="Ngân hàng và quỹ"
         onPressBack={() => navigation.goBack()}
         rightSlot={
-          activeTab === 'expenses' ? (
+          activeTab === 'ledger' ? (
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={openCreateExpense}
               style={styles.addHeaderBtn}
             >
               <Ionicons name="add" size={16} color={COLORS.textInverse} />
-              <Text style={styles.addHeaderText}>Thêm chi</Text>
+              <Text style={styles.addHeaderText}>Chi khác</Text>
             </TouchableOpacity>
-          ) : activeTab === 'bank' ? (
+          ) : (
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={openCreateBank}
@@ -475,16 +760,15 @@ export const FinanceScreen: React.FC = () => {
               <Ionicons name="add" size={16} color={COLORS.textInverse} />
               <Text style={styles.addHeaderText}>Thêm TK</Text>
             </TouchableOpacity>
-          ) : undefined
+          )
         }
       />
 
       <View style={styles.tabSwitch}>
         {(
           [
-            { key: 'bank', label: `Ngân hàng (${accounts.length})` },
-            { key: 'reconcile', label: `Đối chiếu (${autoMatches.length})` },
-            { key: 'expenses', label: `Chi phí (${expenses.length})` },
+            { key: 'ledger', label: 'Thu/Chi & Sao kê' },
+            { key: 'bank', label: `Tài khoản NH (${accounts.length})` },
           ] as { key: FinanceTab; label: string }[]
         ).map((t) => {
           const active = activeTab === t.key;
@@ -517,7 +801,226 @@ export const FinanceScreen: React.FC = () => {
           />
         }
       >
-        {activeTab === 'bank' ? (
+        {activeTab === 'ledger' ? (
+          <>
+            {/* 4 thẻ KPI (2x2) */}
+            <View style={styles.kpiGrid}>
+              <AppCard style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Tổng Thu (Sổ chung)</Text>
+                {isLoading && unifiedEntries.length === 0 ? (
+                  <SkeletonBox height={18} style={{ marginTop: 4 }} />
+                ) : (
+                  <Text style={[styles.kpiVal, { color: COLORS.success }]} numberOfLines={1}>
+                    +{formatCompactVND(ledgerSummary.totalIn)}
+                  </Text>
+                )}
+              </AppCard>
+              <AppCard style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Tổng Chi (Sổ chung)</Text>
+                {isLoading && unifiedEntries.length === 0 ? (
+                  <SkeletonBox height={18} style={{ marginTop: 4 }} />
+                ) : (
+                  <Text style={[styles.kpiVal, { color: COLORS.danger }]} numberOfLines={1}>
+                    -{formatCompactVND(ledgerSummary.totalOut)}
+                  </Text>
+                )}
+              </AppCard>
+              <AppCard style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Dòng tiền Ngân hàng</Text>
+                {isLoading && unifiedEntries.length === 0 ? (
+                  <SkeletonBox height={18} style={{ marginTop: 4 }} />
+                ) : (
+                  <Text style={styles.kpiVal} numberOfLines={1}>
+                    {formatCompactVND(ledgerSummary.bankNet)}
+                  </Text>
+                )}
+              </AppCard>
+              <AppCard style={styles.kpiBox}>
+                <Text style={styles.kpiLabel}>Dòng tiền Tiền mặt</Text>
+                {isLoading && unifiedEntries.length === 0 ? (
+                  <SkeletonBox height={18} style={{ marginTop: 4 }} />
+                ) : (
+                  <Text style={styles.kpiVal} numberOfLines={1}>
+                    {formatCompactVND(ledgerSummary.cashNet)}
+                  </Text>
+                )}
+              </AppCard>
+            </View>
+
+            {/* Nút thao tác nhanh */}
+            <View style={styles.quickActionRow}>
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={openCreateExpense}
+                style={styles.quickBtnOutline}
+              >
+                <Ionicons name="add" size={16} color={COLORS.textPrimary} />
+                <Text style={styles.quickBtnOutlineText}>Ghi nhận chi khác</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={openUploadStmt}
+                style={styles.quickBtnPrimary}
+              >
+                <Ionicons name="cloud-upload-outline" size={15} color={COLORS.textInverse} />
+                <Text style={styles.quickBtnPrimaryText}>Nạp sao kê</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Sổ giao dịch Thu – Chi */}
+            <View style={styles.sectionHeaderBlock}>
+              <Text style={styles.sectionTitle}>Sổ giao dịch Thu – Chi (Tự động tổng hợp)</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
+              >
+                {(
+                  [
+                    { key: 'all', label: 'Tất cả' },
+                    { key: 'bank', label: 'Ngân hàng' },
+                    { key: 'cash', label: 'Tiền mặt' },
+                    { key: 'pending', label: 'Chờ đối chiếu' },
+                  ] as const
+                ).map((pill) => {
+                  const active = ledgerFilter === pill.key;
+                  return (
+                    <TouchableOpacity
+                      key={pill.key}
+                      onPress={() => setLedgerFilter(pill.key)}
+                      style={[styles.filterPill, active && styles.filterPillActive]}
+                    >
+                      <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                        {pill.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {isLoading && filteredEntries.length === 0 ? (
+              <AppCard>
+                <SkeletonBox height={64} />
+              </AppCard>
+            ) : filteredEntries.length === 0 ? (
+              <EmptyState
+                icon="swap-horizontal-outline"
+                title="Chưa có giao dịch phù hợp"
+                description='Chạm "Ghi nhận chi khác" hoặc thu công nợ để thêm giao dịch.'
+              />
+            ) : (
+              filteredEntries.map((entry) => {
+                const isIncome = entry.direction === 'INCOME';
+                const isUnpaid =
+                  entry.source === 'EXPENSE' && entry.expenseItem?.status === 'UNPAID';
+                return (
+                  <AppCard key={entry.key} style={styles.ledgerCard}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.ledgerTitle} numberOfLines={2}>
+                        {entry.title}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.ledgerAmt,
+                          { color: isIncome ? COLORS.success : COLORS.danger },
+                        ]}
+                      >
+                        {isIncome ? '+' : '-'}
+                        {formatVND(entry.amount)}
+                      </Text>
+                    </View>
+                    <Text style={styles.mutedSub} numberOfLines={2}>
+                      {entry.dateDisplay}
+                      {entry.description ? ` • ${entry.description}` : ''}
+                    </Text>
+                    <View style={styles.ledgerMetaRow}>
+                      <View style={styles.badgeGroup}>
+                        <View
+                          style={[
+                            styles.channelBadge,
+                            entry.channel === 'BANK'
+                              ? styles.channelBadgeBank
+                              : styles.channelBadgeCash,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.channelText,
+                              entry.channel === 'BANK'
+                                ? styles.channelTextBank
+                                : styles.channelTextCash,
+                            ]}
+                          >
+                            {entry.channel === 'BANK' ? 'Ngân hàng' : 'Tiền mặt'}
+                          </Text>
+                        </View>
+                        {entry.reconcileStatus === 'MATCHED' ? (
+                          <StatusBadge label="Đã khớp" tone="success" />
+                        ) : entry.reconcileStatus === 'PENDING' ? (
+                          <StatusBadge label="Chờ sao kê" tone="warning" />
+                        ) : (
+                          <Text style={styles.noNeedText}>Không cần</Text>
+                        )}
+                        {isUnpaid && <StatusBadge label="Chưa chi" tone="warning" />}
+                      </View>
+
+                      {entry.source === 'EXPENSE' && entry.expenseItem && (
+                        <View style={styles.expRight}>
+                          {isUnpaid && (
+                            <TouchableOpacity
+                              onPress={() => void handleMarkExpensePaid(entry.expenseItem!)}
+                              hitSlop={8}
+                            >
+                              <Ionicons
+                                name="checkmark-circle-outline"
+                                size={18}
+                                color={COLORS.success}
+                              />
+                            </TouchableOpacity>
+                          )}
+                          <TouchableOpacity
+                            onPress={() => openEditExpense(entry.expenseItem!)}
+                            hitSlop={8}
+                          >
+                            <Ionicons name="create-outline" size={16} color={COLORS.primary} />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            onPress={() => handleDeleteExpense(entry.expenseItem!)}
+                            hitSlop={8}
+                          >
+                            <Ionicons name="trash-outline" size={16} color={COLORS.textMuted} />
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
+                  </AppCard>
+                );
+              })
+            )}
+
+            {/* Dữ liệu Sao kê Ngân hàng */}
+            <ReconcileSection
+              transactions={transactions}
+              statements={statements}
+              autoMatches={autoMatches}
+              history={reconcileHistory}
+              linkedBankTxLabels={ledgerExtras.linkedBankTxLabels}
+              isLoading={isLoading}
+              isAutoMatching={isAutoMatching}
+              processingTxId={processingTxId}
+              rollingBackId={rollingBackId}
+              onScanAutoMatch={() => void handleScanAutoMatch()}
+              onConfirmMatch={(item) => void handleConfirmMatch(item)}
+              onRejectMatch={(item) => void handleRejectMatch(item)}
+              onRollback={handleRollback}
+              onOpenCompensatingExpense={openCompensatingExpense}
+              onGoToDebt={() => navigation.navigate('DebtReminders')}
+              onDeleteStatement={handleDeleteStatement}
+              onOpenUploadStmt={openUploadStmt}
+            />
+          </>
+        ) : (
           <>
             <AppCard style={styles.heroCard}>
               <Text style={styles.heroLabel}>Số dư ngân hàng khả dụng</Text>
@@ -588,143 +1091,6 @@ export const FinanceScreen: React.FC = () => {
                 </AppCard>
               ))
             )}
-
-            <Text style={styles.sectionTitle}>Lịch sử sao kê ({statements.length})</Text>
-            {statements.length === 0 ? (
-              <EmptyState
-                icon="document-text-outline"
-                title="Chưa có đợt sao kê nào"
-                actionLabel="Tải lên sao kê"
-                onAction={openUploadStmt}
-              />
-            ) : (
-              statements.map((st) => (
-                <AppCard key={st.id} style={styles.txCard}>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.txDesc} numberOfLines={1}>
-                      {st.fileName}
-                    </Text>
-                    <TouchableOpacity onPress={() => handleDeleteStatement(st)} hitSlop={8}>
-                      <Ionicons name="trash-outline" size={16} color={COLORS.danger} />
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={styles.mutedSub}>
-                    {st.totalTransactions ?? 0} giao dịch • {formatVnDate(st.uploadedAt)} • {st.status}
-                  </Text>
-                </AppCard>
-              ))
-            )}
-
-            <Text style={styles.sectionTitle}>Giao dịch gần nhất</Text>
-            {transactions.length === 0 ? (
-              <EmptyState icon="swap-horizontal-outline" title="Chưa có giao dịch sao kê" />
-            ) : (
-              transactions.slice(0, 10).map((tx) => {
-                const credit = Number(tx.creditAmount || 0);
-                const debit = Number(tx.debitAmount || 0);
-                const isCredit = credit > 0 || tx.type === 'CREDIT';
-                const displayAmt = Math.max(credit, debit, Math.abs(Number(tx.amount) || 0));
-                return (
-                  <AppCard key={tx.id} style={styles.txCard}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.mutedSubFlex}>{formatVnDate(tx.transactionDate)}</Text>
-                      <Text
-                        style={[
-                          styles.txAmount,
-                          { color: isCredit ? COLORS.success : COLORS.danger },
-                        ]}
-                      >
-                        {isCredit ? '+' : '-'}
-                        {formatVND(displayAmt)}
-                      </Text>
-                    </View>
-                    <Text style={styles.txDesc} numberOfLines={2}>
-                      {tx.description || 'Giao dịch ngân hàng'}
-                    </Text>
-                  </AppCard>
-                );
-              })
-            )}
-          </>
-        ) : activeTab === 'reconcile' ? (
-          <ReconcileSection
-            autoMatches={autoMatches}
-            history={reconcileHistory}
-            isLoading={isLoading}
-            processingTxId={processingTxId}
-            rollingBackId={rollingBackId}
-            onScanAutoMatch={() => void loadData(true)}
-            onConfirmMatch={(item) => void handleConfirmMatch(item)}
-            onRejectMatch={(item) => void handleRejectMatch(item)}
-            onRollback={handleRollback}
-          />
-        ) : (
-          <>
-            <AppCard style={styles.heroCard}>
-              <Text style={styles.heroLabel}>Tổng chi năm {currentYear}</Text>
-              {isLoading && !stats ? (
-                <SkeletonBox width="60%" height={26} style={{ marginTop: 6 }} />
-              ) : (
-                <Text style={styles.heroVal}>{formatVND(stats?.totalAmount)}</Text>
-              )}
-              <Text style={styles.heroSub}>
-                Đã chi: {formatVND(stats?.paidAmount)} • Chưa chi: {formatVND(stats?.unpaidAmount)}
-              </Text>
-            </AppCard>
-
-            {!isLoading && expenseSlices.length > 0 && (
-              <DonutChartCard
-                title={`Phân bổ chi phí ${currentYear}`}
-                subtitle="Chạm vào từng mục để xem tỷ trọng"
-                centerLabel="Tổng chi"
-                slices={expenseSlices}
-              />
-            )}
-
-            <AppButton
-              title="Thêm khoản chi"
-              onPress={openCreateExpense}
-              fullWidth
-              leftIcon={
-                <Ionicons name="add-circle-outline" size={18} color={COLORS.textInverse} />
-              }
-            />
-
-            <Text style={styles.sectionTitle}>Sổ chi phí ({expenses.length})</Text>
-            {isLoading ? (
-              <AppCard>
-                <SkeletonBox height={56} />
-              </AppCard>
-            ) : expenses.length === 0 ? (
-              <EmptyState icon="wallet-outline" title="Chưa có khoản chi phí nào" />
-            ) : (
-              expenses.map((exp) => (
-                <AppCard key={exp.id} style={styles.itemCard}>
-                  <View style={styles.rowBetween}>
-                    <View style={styles.flexShrinkBox}>
-                      <StatusBadge label={exp.category} tone="primary" />
-                    </View>
-                    <StatusBadge
-                      label={exp.status === 'PAID' ? 'Đã chi' : 'Chưa chi'}
-                      tone={exp.status === 'PAID' ? 'success' : 'warning'}
-                    />
-                  </View>
-                  <Text style={styles.itemTitle}>{exp.description || exp.category}</Text>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.mutedSubFlex}>{formatVnDate(exp.expenseDate)}</Text>
-                    <View style={styles.expRight}>
-                      <Text style={styles.balanceVal}>{formatVND(exp.amount)}</Text>
-                      <TouchableOpacity onPress={() => openEditExpense(exp)} hitSlop={8}>
-                        <Ionicons name="create-outline" size={16} color={COLORS.primary} />
-                      </TouchableOpacity>
-                      <TouchableOpacity onPress={() => handleDeleteExpense(exp)} hitSlop={8}>
-                        <Ionicons name="trash-outline" size={16} color={COLORS.textMuted} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </AppCard>
-              ))
-            )}
           </>
         )}
       </ScrollView>
@@ -770,7 +1136,7 @@ export const FinanceScreen: React.FC = () => {
         <TextInput
           value={accountHolder}
           onChangeText={setAccountHolder}
-          placeholder="CONG TY TNHH MTV MINH SOFTWARE"
+          placeholder="CONG TY TNHH MTV..."
           style={styles.modalInput}
         />
         <Text style={styles.modalLabel}>Loại tiền tệ</Text>
@@ -786,7 +1152,7 @@ export const FinanceScreen: React.FC = () => {
       {/* Modal Upload Sao kê Ngân hàng */}
       <AppModal
         visible={showStmtModal}
-        title="Tải tệp sao kê ngân hàng"
+        title="Nạp file sao kê ngân hàng"
         subtitle="Hỗ trợ tệp .csv, .xls, .xlsx"
         onClose={() => setShowStmtModal(false)}
         footer={
@@ -831,21 +1197,40 @@ export const FinanceScreen: React.FC = () => {
         </TouchableOpacity>
       </AppModal>
 
-      {/* Modal Thêm / Sửa Chi phí */}
+      {/* Modal Ghi nhận chi khác / Cập nhật khoản chi */}
       <AppModal
         visible={showExpenseModal}
-        title={editingExpense ? 'Cập nhật khoản chi' : 'Ghi nhận chi phí mới'}
-        onClose={() => setShowExpenseModal(false)}
+        title={
+          editingExpense
+            ? 'Cập nhật khoản chi'
+            : linkedBankTxLabel
+              ? 'Tạo phiếu Chi bù từ sao kê'
+              : 'Ghi nhận chi khác'
+        }
+        subtitle={
+          linkedBankTxLabel
+            ? `Từ sao kê: ${linkedBankTxLabel}`
+            : 'Dành cho các khoản mua sắm, chi tiêu phát sinh không có hóa đơn'
+        }
+        onClose={() => {
+          setShowExpenseModal(false);
+          setLinkedBankTxId(null);
+          setLinkedBankTxLabel(null);
+        }}
         footer={
           <View style={styles.modalFooter}>
             <AppButton
               title="Hủy"
               variant="secondary"
-              onPress={() => setShowExpenseModal(false)}
+              onPress={() => {
+                setShowExpenseModal(false);
+                setLinkedBankTxId(null);
+                setLinkedBankTxLabel(null);
+              }}
               style={styles.flex}
             />
             <AppButton
-              title="Lưu chi phí"
+              title="Lưu khoản chi"
               isLoading={isSubmittingExp}
               onPress={() => void handleSaveExpense()}
               style={styles.flex}
@@ -853,7 +1238,27 @@ export const FinanceScreen: React.FC = () => {
           </View>
         }
       >
-        <Text style={styles.modalLabel}>Danh mục chi phí</Text>
+        <Text style={styles.modalLabel}>Kênh thanh toán</Text>
+        <View style={styles.catWrap}>
+          {(
+            [
+              { key: 'CASH', label: 'Tiền mặt' },
+              { key: 'BANK', label: 'Ngân hàng' },
+            ] as const
+          ).map((ch) => (
+            <TouchableOpacity
+              key={ch.key}
+              onPress={() => setExpChannel(ch.key)}
+              style={[styles.chip, expChannel === ch.key && styles.chipActive]}
+            >
+              <Text style={[styles.chipText, expChannel === ch.key && styles.chipTextActive]}>
+                {ch.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={styles.modalLabel}>Hạng mục</Text>
         <View style={styles.catWrap}>
           {EXPENSE_CATEGORIES.map((cat) => (
             <TouchableOpacity
@@ -865,24 +1270,30 @@ export const FinanceScreen: React.FC = () => {
             </TouchableOpacity>
           ))}
         </View>
+
         <Text style={styles.modalLabel}>Số tiền (VNĐ) *</Text>
         <TextInput
           value={amount}
           onChangeText={setAmount}
           keyboardType="numeric"
-          placeholder="Ví dụ: 500000"
+          placeholder="Ví dụ: 150000"
           placeholderTextColor={COLORS.textMuted}
           style={styles.modalInput}
         />
-        <Text style={styles.modalLabel}>Diễn giải nội dung</Text>
+
+        <Text style={styles.modalLabel}>Diễn giải *</Text>
         <TextInput
           value={description}
           onChangeText={setDescription}
-          placeholder="Ví dụ: Cước internet văn phòng tháng này"
+          multiline
+          numberOfLines={3}
+          textAlignVertical="top"
+          placeholder="VD: Mua nước uống tiếp khách, đồ dùng lẻ không có hóa đơn..."
           placeholderTextColor={COLORS.textMuted}
-          style={styles.modalInput}
+          style={[styles.modalInput, { minHeight: 84 }]}
         />
-        <Text style={styles.modalLabel}>Trạng thái</Text>
+
+        <Text style={styles.modalLabel}>Trạng thái chi</Text>
         <View style={styles.catWrap}>
           {(['PAID', 'UNPAID'] as const).map((st) => (
             <TouchableOpacity
@@ -891,7 +1302,7 @@ export const FinanceScreen: React.FC = () => {
               style={[styles.chip, status === st && styles.chipActive]}
             >
               <Text style={[styles.chipText, status === st && styles.chipTextActive]}>
-                {st === 'PAID' ? 'Đã chi' : 'Chưa chi'}
+                {st === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'}
               </Text>
             </TouchableOpacity>
           ))}
@@ -904,7 +1315,6 @@ export const FinanceScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
-  flexShrinkBox: { flex: 1, flexShrink: 1 },
   addHeaderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -924,13 +1334,13 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    gap: 6,
+    gap: 8,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 8,
     borderRadius: RADIUS.md,
     borderWidth: 1,
@@ -940,6 +1350,96 @@ const styles = StyleSheet.create({
   tabText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textMuted },
   tabTextActive: { color: COLORS.primary },
   content: { padding: SPACING.lg, gap: SPACING.md, paddingBottom: 32 },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  kpiBox: { width: '48.5%', padding: 12, gap: 3 },
+  kpiLabel: { fontSize: 11, fontWeight: '600', color: COLORS.textMuted },
+  kpiVal: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
+  quickActionRow: { flexDirection: 'row', gap: 8 },
+  quickBtnOutline: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+  },
+  quickBtnOutlineText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textPrimary },
+  quickBtnPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  quickBtnPrimaryText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
+  sectionHeaderBlock: { gap: 8, marginTop: 2 },
+  sectionTitle: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '800',
+    color: COLORS.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  filterRow: { flexDirection: 'row', gap: 6 },
+  filterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  filterPillActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  filterPillText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
+  filterPillTextActive: { color: COLORS.textInverse },
+  ledgerCard: { padding: SPACING.md, gap: 6 },
+  ledgerTitle: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: FONT_SIZE.sm,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  ledgerAmt: { flexShrink: 0, fontSize: FONT_SIZE.sm, fontWeight: '800' },
+  ledgerMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  badgeGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, flex: 1 },
+  channelBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  channelBadgeBank: { backgroundColor: '#EFF6FF', borderColor: '#DBEAFE' },
+  channelBadgeCash: { backgroundColor: '#F1F5F9', borderColor: '#E2E8F0' },
+  channelText: { fontSize: 10.5, fontWeight: '700' },
+  channelTextBank: { color: '#1D4ED8' },
+  channelTextCash: { color: '#475569' },
+  noNeedText: { fontSize: 11, color: COLORS.textMuted, fontWeight: '500' },
   heroCard: {
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
@@ -948,17 +1448,8 @@ const styles = StyleSheet.create({
   heroLabel: { fontSize: FONT_SIZE.xs, color: 'rgba(255,255,255,0.8)', fontWeight: '600' },
   heroVal: { fontSize: FONT_SIZE.xxl, fontWeight: '800', color: COLORS.textInverse },
   heroSub: { fontSize: FONT_SIZE.xs, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  sectionTitle: {
-    fontSize: FONT_SIZE.xs,
-    fontWeight: '800',
-    color: COLORS.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginTop: 4,
-  },
   linkAction: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.primary },
   itemCard: { padding: SPACING.md, gap: 6 },
-  txCard: { padding: SPACING.md, gap: 4 },
   rowTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -971,7 +1462,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  itemTitle: { fontSize: FONT_SIZE.md, fontWeight: '700', color: COLORS.textPrimary },
   itemTitleFlex: {
     flex: 1,
     flexShrink: 1,
@@ -982,10 +1472,7 @@ const styles = StyleSheet.create({
   },
   monoSub: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textSecondary },
   mutedSub: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  mutedSubFlex: { flex: 1, flexShrink: 1, fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  balanceVal: { flexShrink: 0, fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
-  txAmount: { flexShrink: 0, fontSize: FONT_SIZE.sm, fontWeight: '800' },
-  txDesc: { flex: 1, fontSize: FONT_SIZE.sm, color: COLORS.textPrimary, fontWeight: '600' },
+  balanceVal: { fontSize: FONT_SIZE.md, fontWeight: '800', color: COLORS.primary },
   expRight: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
   actionsRow: {
     flexDirection: 'row',

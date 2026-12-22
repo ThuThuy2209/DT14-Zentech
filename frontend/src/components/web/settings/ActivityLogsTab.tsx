@@ -1,6 +1,5 @@
 // src/components/web/settings/ActivityLogsTab.tsx
 import React from 'react';
-import { History, RefreshCw } from 'lucide-react';
 import { Button, Modal, SkeletonTableRows } from '../../common';
 import type { ActivityLogItem } from '../../../services/activityLogService';
 import { formatVnDateTime } from '../../../utils/dateVn';
@@ -35,7 +34,7 @@ export interface ActivityLogsTabProps {
   total: number;
   totalPages: number;
   onChangePage: (p: number) => void;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   selectedLog: ActivityLogItem | null;
   onSelectLog: (id: number) => void;
   onCloseDetail: () => void;
@@ -57,7 +56,6 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
   total,
   totalPages,
   onChangePage,
-  onRefresh,
   selectedLog,
   onSelectLog,
   onCloseDetail,
@@ -68,21 +66,8 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
     <div className="logs-card">
       <div className="logs-header">
         <div className="logs-title-group">
-          <div className="logs-icon-box">
-            <History />
-          </div>
-          <div>
-            <h3 className="logs-title">Nhật ký hoạt động hệ thống</h3>
-            <p className="logs-subtitle">
-              Theo dõi lịch sử thao tác duyệt hóa đơn, tờ khai thuế, nghĩa vụ pháp lý và giao dịch ({total} bản ghi)
-            </p>
-          </div>
+          <h3 className="logs-title">Nhật ký hoạt động hệ thống ({total})</h3>
         </div>
-
-        <Button variant="secondary" isLoading={isLoading} onClick={onRefresh}>
-          <RefreshCw className={isLoading ? 'logs-spin' : ''} />
-          <span>Làm mới</span>
-        </Button>
       </div>
 
       <div className="logs-filters">

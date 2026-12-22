@@ -16,6 +16,10 @@ import { FilterReceivableDto } from './dto/filter-receivable.dto.js';
 import { CreateReminderDraftDto } from './dto/create-reminder-draft.dto.js';
 import { ApproveReminderDto } from './dto/approve-reminder.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Receivables')
 @Controller('receivables')
@@ -27,8 +31,10 @@ export class ReceivablesController {
    */
   @ApiOperation({ summary: 'Tổng hợp công nợ toàn doanh nghiệp' })
   @Get('summary')
-  async getSummary() {
-    const data = await this.receivablesService.getSummary();
+  async getSummary(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.receivablesService.getSummary(
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy báo cáo tổng hợp công nợ thành công',
@@ -44,11 +50,12 @@ export class ReceivablesController {
   @HttpCode(HttpStatus.CREATED)
   async recordPayment(
     @Body() recordPaymentDto: RecordPaymentDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.receivablesService.recordPayment(
       recordPaymentDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -62,8 +69,14 @@ export class ReceivablesController {
    */
   @ApiOperation({ summary: 'Danh sách & theo dõi công nợ chi tiết' })
   @Get()
-  async findAll(@Query() query: FilterReceivableDto) {
-    const data = await this.receivablesService.findAll(query);
+  async findAll(
+    @Query() query: FilterReceivableDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.receivablesService.findAll(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách công nợ thành công',
@@ -80,12 +93,13 @@ export class ReceivablesController {
   async createReminderDraft(
     @Param('invoiceId', ParseIntPipe) invoiceId: number,
     @Body() dto: CreateReminderDraftDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.receivablesService.createReminderDraft(
       invoiceId,
       dto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -102,12 +116,13 @@ export class ReceivablesController {
   async approveReminder(
     @Param('approvalId', ParseIntPipe) approvalId: number,
     @Body() dto: ApproveReminderDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.receivablesService.approveReminder(
       approvalId,
       dto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -121,8 +136,14 @@ export class ReceivablesController {
    */
   @ApiOperation({ summary: 'Xem lịch sử nhắc nợ của hóa đơn' })
   @Get(':invoiceId/reminder-history')
-  async getReminderHistory(@Param('invoiceId', ParseIntPipe) invoiceId: number) {
-    const data = await this.receivablesService.getReminderHistory(invoiceId);
+  async getReminderHistory(
+    @Param('invoiceId', ParseIntPipe) invoiceId: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.receivablesService.getReminderHistory(
+      invoiceId,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy lịch sử nhắc nợ thành công',
@@ -135,8 +156,14 @@ export class ReceivablesController {
    */
   @ApiOperation({ summary: 'Xem chi tiết công nợ 1 hóa đơn' })
   @Get(':invoiceId')
-  async findOne(@Param('invoiceId', ParseIntPipe) invoiceId: number) {
-    const data = await this.receivablesService.findOne(invoiceId);
+  async findOne(
+    @Param('invoiceId', ParseIntPipe) invoiceId: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.receivablesService.findOne(
+      invoiceId,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thông tin công nợ chi tiết thành công',

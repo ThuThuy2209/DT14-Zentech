@@ -13,7 +13,41 @@ const KEYS = {
   COMPANY: '@opc_company',
   API_BASE_URL: '@opc_api_base_url',
   REMEMBER_USERNAME: '@opc_remember_username',
+  INSURANCE_CONFIG: '@opc_insurance_config',
+  INSURANCE_HISTORY: '@opc_insurance_history',
+  SETTINGS_RULES: '@opc_settings_rules',
+  GEMINI_CHAT_SESSIONS: '@opc_gemini_chat_sessions_v1',
 } as const;
+
+export const STORAGE_KEYS = KEYS;
+
+export const getScopedStorageKey = (
+  baseKey: string,
+  companyId?: number | null,
+  userId?: number | null
+): string => {
+  if (companyId != null) return `${baseKey}_c${companyId}`;
+  if (userId != null) return `${baseKey}_u${userId}`;
+  return `${baseKey}_guest`;
+};
+
+export const getJsonStorage = async <T>(key: string, fallback: T): Promise<T> => {
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+};
+
+export const setJsonStorage = async (key: string, value: unknown): Promise<void> => {
+  await AsyncStorage.setItem(key, JSON.stringify(value));
+};
+
+export const removeStorageKey = async (key: string): Promise<void> => {
+  await AsyncStorage.removeItem(key);
+};
 
 export const getAccessToken = async (): Promise<string | null> => {
   return AsyncStorage.getItem(KEYS.ACCESS_TOKEN);

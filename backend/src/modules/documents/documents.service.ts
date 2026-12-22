@@ -35,6 +35,7 @@ export class DocumentsService {
     file: Express.Multer.File,
     dto: UploadDocumentDto,
     userId?: number,
+    companyId?: number,
   ) {
     if (!file) {
       throw new BadRequestException('Vui lòng chọn tệp tài liệu để tải lên');
@@ -53,8 +54,11 @@ export class DocumentsService {
 
     try {
       if (dto.emailMessageId) {
-        const emailMsg = await this.prisma.emailMessage.findUnique({
-          where: { id: dto.emailMessageId },
+        const emailMsg = await this.prisma.emailMessage.findFirst({
+          where: {
+            id: dto.emailMessageId,
+            ...(companyId ? { emailAccount: { companyId } } : {}),
+          },
         });
         if (!emailMsg) {
           throw new NotFoundException(
@@ -71,6 +75,7 @@ export class DocumentsService {
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.document.create({
           data: {
+            companyId: companyId ?? null,
             documentName,
             filePath: relFilePath,
             fileType: file.mimetype || null,
@@ -88,6 +93,7 @@ export class DocumentsService {
 
         await tx.activityLog.create({
           data: {
+            companyId: companyId ?? null,
             userId: userId ?? null,
             action: 'UPLOAD_DOCUMENT',
             entityType: 'DOCUMENT',
@@ -107,12 +113,14 @@ export class DocumentsService {
   /**
    * Lấy danh sách tài liệu có phân trang và lọc theo loại/từ khóa
    */
-  async findAll(query: FilterDocumentDto) {
+  async findAll(query: FilterDocumentDto, companyId?: number) {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.DocumentWhereInput = {};
+    const where: Prisma.DocumentWhereInput = companyId
+      ? { companyId }
+      : {};
     if (query.documentType) {
       where.documentType = {
         equals: query.documentType.trim(),
@@ -153,15 +161,22 @@ export class DocumentsService {
   /**
    * Xem thông tin chi tiết một tài liệu
    */
-  async findOne(id: number) {
-    const doc = await this.prisma.document.findUnique({
-      where: { id },
-      include: {
-        uploader: {
-          select: { id: true, username: true, fullName: true },
-        },
+  async findOne(id: number, companyId?: number) {
+    const includeRelations = {
+      uploader: {
+        select: { id: true, username: true, fullName: true },
       },
-    });
+    };
+
+    const doc = companyId
+      ? await this.prisma.document.findFirst({
+          where: { id, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.document.findUnique({
+          where: { id },
+          include: includeRelations,
+        });
 
     if (!doc) {
       throw new NotFoundException(`Không tìm thấy tài liệu ID #${id}`);
@@ -173,10 +188,14 @@ export class DocumentsService {
   /**
    * Lấy đường dẫn tệp hợp lệ trên đĩa để tải về hoặc xem trực tiếp
    */
-  async getFileForDownload(id: number) {
-    const doc = await this.prisma.document.findUnique({
-      where: { id },
-    });
+  async getFileForDownload(id: number, companyId?: number) {
+    const doc = companyId
+      ? await this.prisma.document.findFirst({
+          where: { id, companyId },
+        })
+      : await this.prisma.document.findUnique({
+          where: { id },
+        });
     if (!doc) {
       throw new NotFoundException(`Không tìm thấy tài liệu ID #${id}`);
     }
@@ -197,23 +216,30 @@ export class DocumentsService {
   /**
    * Xóa tài liệu nếu chưa bị gắn vào chứng từ hoặc kỳ nghĩa vụ nào
    */
-  async remove(id: number, userId?: number) {
-    const existing = await this.prisma.document.findUnique({
-      where: { id },
-      include: {
-        _count: {
-          select: {
-            purchaseInvoices: true,
-            contracts: true,
-            signedContractRequests: true,
-            acceptanceRecords: true,
-            salesInvoices: true,
-            expenses: true,
-            legalObligationPeriods: true,
-          },
+  async remove(id: number, userId?: number, companyId?: number) {
+    const includeRelations = {
+      _count: {
+        select: {
+          purchaseInvoices: true,
+          contracts: true,
+          signedContractRequests: true,
+          acceptanceRecords: true,
+          salesInvoices: true,
+          expenses: true,
+          legalObligationPeriods: true,
         },
       },
-    });
+    };
+
+    const existing = companyId
+      ? await this.prisma.document.findFirst({
+          where: { id, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.document.findUnique({
+          where: { id },
+          include: includeRelations,
+        });
 
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy tài liệu ID #${id}`);
@@ -233,6 +259,7 @@ export class DocumentsService {
       await tx.document.delete({ where: { id } });
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId ?? null,
           action: 'DELETE_DOCUMENT',
           entityType: 'DOCUMENT',

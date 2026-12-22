@@ -10,63 +10,6 @@
   display: none;
 }
 
-.inv-notice {
-  padding: 14px;
-  border-radius: 6px;
-  font-size: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.inv-notice--success {
-  background-color: #ecfdf5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-}
-
-.inv-notice--error {
-  background-color: #fff1f2;
-  color: #9f1239;
-  border: 1px solid #fecdd3;
-}
-
-.inv-notice-left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-weight: 600;
-}
-
-.inv-jump-btn {
-  margin-left: 8px;
-  padding: 4px 10px;
-  background-color: #059669;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 11px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.inv-jump-btn:hover {
-  background-color: #047857;
-}
-
-.inv-notice-close {
-  border: none;
-  background: transparent;
-  color: #94a3b8;
-  cursor: pointer;
-}
-
 .inv-upload-dropzone {
   background-color: #ffffff;
   border: 2px dashed #bce3cc;

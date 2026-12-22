@@ -18,6 +18,10 @@ import { UpdateBankAccountDto } from '../dto/update-bank-account.dto.js';
 import { FilterBankAccountDto } from '../dto/filter-bank-account.dto.js';
 import { UpdateBankAccountStatusDto } from '../dto/update-status.dto.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../../common/utils/tenant.util.js';
 
 @ApiTags('Bank Accounts')
 @Controller('bank-accounts')
@@ -30,9 +34,13 @@ export class BankAccountsController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createDto: CreateBankAccountDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.bankAccountsService.create(createDto, user?.id);
+    const data = await this.bankAccountsService.create(
+      createDto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Thêm tài khoản ngân hàng mới thành công',
@@ -43,8 +51,14 @@ export class BankAccountsController {
   // 2. Lấy danh sách tài khoản ngân hàng (hỗ trợ phân trang, tìm kiếm, lọc status)
   @ApiOperation({ summary: 'Lấy danh sách tài khoản ngân hàng' })
   @Get()
-  async findAll(@Query() query: FilterBankAccountDto) {
-    const data = await this.bankAccountsService.findAll(query);
+  async findAll(
+    @Query() query: FilterBankAccountDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.bankAccountsService.findAll(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách tài khoản ngân hàng thành công',
@@ -55,8 +69,14 @@ export class BankAccountsController {
   // 3. Lấy chi tiết tài khoản ngân hàng
   @ApiOperation({ summary: 'Lấy chi tiết tài khoản ngân hàng' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.bankAccountsService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.bankAccountsService.findOne(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thông tin tài khoản ngân hàng thành công',
@@ -70,9 +90,14 @@ export class BankAccountsController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateDto: UpdateBankAccountDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.bankAccountsService.update(id, updateDto, user?.id);
+    const data = await this.bankAccountsService.update(
+      id,
+      updateDto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Cập nhật tài khoản ngân hàng thành công',
@@ -86,12 +111,13 @@ export class BankAccountsController {
   async updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() statusDto: UpdateBankAccountStatusDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.bankAccountsService.updateStatus(
       id,
       statusDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -105,9 +131,13 @@ export class BankAccountsController {
   @Delete(':id')
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.bankAccountsService.remove(id, user?.id);
+    const data = await this.bankAccountsService.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,

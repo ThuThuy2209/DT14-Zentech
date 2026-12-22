@@ -1,4 +1,8 @@
-import { BadGatewayException, BadRequestException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { vi } from 'vitest';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -67,6 +71,7 @@ function createPrismaMock() {
       update: vi.fn(),
     },
     purchaseInvoice: {
+      findFirst: vi.fn().mockResolvedValue(null),
       update: vi.fn(),
     },
     activityLog: {
@@ -111,6 +116,7 @@ function createPrismaMock() {
       update: ReturnType<typeof vi.fn>;
     };
     purchaseInvoice: {
+      findFirst: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
     };
     activityLog: {
@@ -121,32 +127,21 @@ function createPrismaMock() {
 }
 
 describe('EmailCryptoUtil (NFR-03)', () => {
-  it('mã hóa và giải mã đúng thông tin IMAP, độ dài <= 255 ký tự', () => {
+  it('mã hóa và giải mã mật khẩu email dùng chung (IMAP & SMTP), <= 255 ký tự', () => {
     const util = new EmailCryptoUtil(createConfigMock());
-    const packed = util.encryptCredentials({
-      host: 'imap.gmail.com',
-      port: 993,
-      secure: true,
-      password: 'abcd efgh ijkl mnop',
-    });
+    const token = util.encryptPassword('abcd efgh ijkl mnop');
 
-    expect(packed.length).toBeLessThanOrEqual(255);
-    expect(packed).not.toContain('abcd efgh ijkl mnop');
+    expect(token.length).toBeLessThanOrEqual(255);
+    expect(token).not.toContain('abcd efgh ijkl mnop');
 
-    const decoded = util.decryptCredentials(packed);
-    expect(decoded).toEqual({
-      host: 'imap.gmail.com',
-      port: 993,
-      secure: true,
-      password: 'abcd efgh ijkl mnop',
-    });
+    expect(util.decryptPassword(token)).toBe('abcd efgh ijkl mnop');
   });
 
-  it('ném BadRequestException khi credentialReference trống hoặc sai định dạng', () => {
+  it('ném BadRequestException khi encryptedPassword trống hoặc sai định dạng', () => {
     const util = new EmailCryptoUtil(createConfigMock());
 
-    expect(() => util.decryptCredentials(null)).toThrow(BadRequestException);
-    expect(() => util.decryptCredentials('invalid-token')).toThrow(
+    expect(() => util.decryptPassword(null)).toThrow(BadRequestException);
+    expect(() => util.decryptPassword('invalid-token')).toThrow(
       BadRequestException,
     );
   });
@@ -217,8 +212,8 @@ describe('EmailsService', () => {
     vi.clearAllMocks();
     prismaMock = createPrismaMock();
     configMock = createConfigMock('zentech-email-test-secret-key', {
-      SMTP_USER: 'company.default@gmail.com',
-      SMTP_PASS: 'env-app-password-16ch',
+      MAIL_USER: 'company.default@gmail.com',
+      MAIL_PASSWORD: 'env-app-password-16ch',
     });
     emailCrypto = new EmailCryptoUtil(configMock);
     imapClientMock = {
@@ -234,12 +229,11 @@ describe('EmailsService', () => {
       emailCrypto,
       imapClientMock as unknown as ImapClientService,
       purchaseInvoicesServiceMock as unknown as PurchaseInvoicesService,
-      configMock,
     );
   });
 
   describe('connectAccount (FR-12, FR-13, BR-30)', () => {
-    it('lưu CONNECTED, ẩn credentialReference và trả mailboxStats khi IMAP hợp lệ', async () => {
+    it('lưu CONNECTED, ẩn encryptedPassword và trả mailboxStats khi IMAP hợp lệ', async () => {
       imapClientMock.testConnection.mockResolvedValue({
         totalMessages: 42,
         unseenMessages: 5,
@@ -271,7 +265,7 @@ describe('EmailsService', () => {
         EmailConnectionStatus.CONNECTED,
       );
       expect(result.account.hasCredentials).toBe(true);
-      expect('credentialReference' in result.account).toBe(false);
+      expect('encryptedPassword' in result.account).toBe(false);
       expect(prismaMock.activityLog.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -280,6 +274,48 @@ describe('EmailsService', () => {
           }),
         }),
       );
+    });
+
+    it('lưu chung encryptedPassword và tự điền cả imap_* lẫn smtp_* cho Gmail', async () => {
+      imapClientMock.testConnection.mockResolvedValue({
+        totalMessages: 0,
+        unseenMessages: 0,
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValue(null);
+      prismaMock.emailAccount.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 10,
+          ...data,
+          lastSyncAt: null,
+        }),
+      );
+
+      const result = await service.connectAccount(
+        {
+          emailAddress: 'ketoan@gmail.com',
+          provider: EmailProvider.GMAIL,
+          password: 'shared-app-password',
+        },
+        1,
+        2,
+      );
+
+      expect(prismaMock.emailAccount.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            companyId: 2,
+            encryptedPassword: expect.any(String),
+            imapHost: 'imap.gmail.com',
+            imapPort: 993,
+            imapSecure: true,
+            smtpHost: 'smtp.gmail.com',
+            smtpPort: 587,
+            smtpSecure: false,
+          }),
+        }),
+      );
+      expect(result.account.hasCredentials).toBe(true);
+      expect('encryptedPassword' in result.account).toBe(false);
     });
 
     it('ghi nhận trạng thái ERROR và không báo thành công giả nếu IMAP lỗi (BR-30)', async () => {
@@ -313,46 +349,30 @@ describe('EmailsService', () => {
       );
     });
 
-    it('tự lấy cấu hình mặc định từ .env khi bỏ trống emailAddress và password', async () => {
-      imapClientMock.testConnection.mockResolvedValue({
-        totalMessages: 12,
-        unseenMessages: 2,
-      });
-      prismaMock.emailAccount.findFirst.mockResolvedValue(null);
-      prismaMock.emailAccount.create.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => ({
-          id: 3,
-          ...data,
-          lastSyncAt: null,
-        }),
+    it('bắt buộc nhập emailAddress và password khi kết nối mới (không đọc từ .env)', async () => {
+      await expect(service.connectAccount({}, 2, 2)).rejects.toThrow(
+        BadRequestException,
       );
-
-      const result = await service.connectAccount({}, 1);
-
-      expect(imapClientMock.testConnection).toHaveBeenCalledWith({
-        emailAddress: 'company.default@gmail.com',
-        host: 'imap.gmail.com',
-        port: 993,
-        secure: true,
-        password: 'env-app-password-16ch',
-      });
-      expect(result.connected).toBe(true);
-      expect(result.account.provider).toBe(EmailProvider.GMAIL);
+      await expect(
+        service.connectAccount({ emailAddress: 'new@gmail.com' }, 2, 2),
+      ).rejects.toThrow(BadRequestException);
+      expect(imapClientMock.testConnection).not.toHaveBeenCalled();
     });
 
     it('giữ nguyên mật khẩu cũ trong DB khi cập nhật tài khoản mà không truyền password', async () => {
-      const oldPacked = emailCrypto.encryptCredentials({
-        host: 'imap.gmail.com',
-        port: 993,
-        secure: true,
-        password: 'saved-old-password',
-      });
+      const oldToken = emailCrypto.encryptPassword('saved-old-password');
       prismaMock.emailAccount.findFirst.mockResolvedValue({
         id: 4,
         emailAddress: 'other.box@gmail.com',
         provider: EmailProvider.GMAIL,
         connectionStatus: EmailConnectionStatus.CONNECTED,
-        credentialReference: oldPacked,
+        encryptedPassword: oldToken,
+        imapHost: 'imap.gmail.com',
+        imapPort: 993,
+        imapSecure: true,
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpSecure: false,
       });
       imapClientMock.testConnection.mockResolvedValue({
         totalMessages: 8,
@@ -377,39 +397,57 @@ describe('EmailsService', () => {
         secure: true,
         password: 'saved-old-password',
       });
+      expect(prismaMock.emailAccount.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            encryptedPassword: oldToken,
+          }),
+        }),
+      );
       expect(result.connected).toBe(true);
     });
 
-    it('ném BadRequestException nếu bỏ trống thông tin mà .env chưa có cấu hình', async () => {
-      const emptyConfig = createConfigMock('zentech-email-test-secret-key');
-      const localService = new EmailsService(
-        prismaMock as unknown as PrismaService,
-        new EmailCryptoUtil(emptyConfig),
-        imapClientMock as unknown as ImapClientService,
-        purchaseInvoicesServiceMock as unknown as PurchaseInvoicesService,
-        emptyConfig,
-      );
+    it('báo lỗi rõ ràng thay vì xóa mật khẩu cũ khi đổi khóa mã hóa và không nhập lại password', async () => {
+      prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
+        id: 11,
+        companyId: 2,
+        emailAddress: 'ketoan@lan.vn',
+        provider: EmailProvider.GMAIL,
+        encryptedPassword: 'encrypted-with-old-key',
+        imapHost: 'imap.gmail.com',
+        imapPort: 993,
+        imapSecure: true,
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpSecure: false,
+      });
 
-      await expect(localService.connectAccount({})).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.connectAccount(
+          {
+            emailAddress: 'ketoan@lan.vn',
+            provider: EmailProvider.GMAIL,
+          },
+          2,
+          2,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(prismaMock.emailAccount.update).not.toHaveBeenCalled();
     });
   });
 
   describe('testConnection (AC-05, BR-30)', () => {
     it('cập nhật trạng thái ERROR, ghi ActivityLog và ném BadGatewayException khi mất kết nối', async () => {
-      const packed = emailCrypto.encryptCredentials({
-        host: 'imap.gmail.com',
-        port: 993,
-        secure: true,
-        password: 'secret',
-      });
+      const token = emailCrypto.encryptPassword('secret');
       prismaMock.emailAccount.findUnique.mockResolvedValue({
         id: 5,
         emailAddress: 'ketoan@gmail.com',
         provider: EmailProvider.GMAIL,
         connectionStatus: EmailConnectionStatus.CONNECTED,
-        credentialReference: packed,
+        encryptedPassword: token,
+        imapHost: 'imap.gmail.com',
+        imapPort: 993,
+        imapSecure: true,
       });
       imapClientMock.testConnection.mockRejectedValue(new Error('ETIMEDOUT'));
 
@@ -432,16 +470,14 @@ describe('EmailsService', () => {
 
   describe('syncAccount (FR-14, FR-15, AC-06)', () => {
     it('chống trùng lặp externalMessageId, lưu tệp đính kèm, tự phân loại và cập nhật lastSyncAt', async () => {
-      const packed = emailCrypto.encryptCredentials({
-        host: 'imap.gmail.com',
-        port: 993,
-        secure: true,
-        password: 'secret',
-      });
+      const token = emailCrypto.encryptPassword('secret');
       prismaMock.emailAccount.findUnique.mockResolvedValue({
         id: 1,
         emailAddress: 'ketoan@gmail.com',
-        credentialReference: packed,
+        encryptedPassword: token,
+        imapHost: 'imap.gmail.com',
+        imapPort: 993,
+        imapSecure: true,
       });
       vi.mocked(emailStorageUtil.saveEmailAttachmentFile).mockReturnValue({
         fileName: '01GTKT0.xml',
@@ -589,6 +625,7 @@ describe('EmailsService', () => {
       expect(purchaseInvoicesServiceMock.uploadInvoice).toHaveBeenCalledWith(
         stagedMockFile,
         5,
+        undefined,
       );
       expect(result.invoice.emailMessageId).toBe(22);
       expect(result.document.emailMessageId).toBe(22);
@@ -638,6 +675,27 @@ describe('EmailsService', () => {
           }),
         }),
       );
+    });
+
+    it('chặn import lặp cùng tệp đính kèm từ cùng email với ConflictException (M-06)', async () => {
+      prismaMock.emailAttachment.findUnique.mockResolvedValueOnce({
+        id: 17,
+        emailId: 24,
+        fileName: 'hd-trung.pdf',
+        fileType: 'application/pdf',
+        filePath: 'uploads/emails/hd-trung.pdf',
+        fileSize: 100,
+        emailMessage: { id: 24, category: EmailCategory.INVOICE },
+      });
+      prismaMock.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 55,
+        invoiceNumber: '000055',
+      });
+
+      await expect(service.importAttachmentAsInvoice(17, 5)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(purchaseInvoicesServiceMock.uploadInvoice).not.toHaveBeenCalled();
     });
   });
 });

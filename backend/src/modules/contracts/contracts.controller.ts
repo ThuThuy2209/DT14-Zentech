@@ -19,6 +19,10 @@ import { FilterContractDto } from './dto/filter-contract.dto.js';
 import { CreateTemplateDto } from './dto/create-template.dto.js';
 import { AddSignerDto } from './dto/add-signer.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Contracts')
 @Controller('contracts')
@@ -32,8 +36,10 @@ export class ContractsController {
    */
   @ApiOperation({ summary: 'Lấy danh sách mẫu hợp đồng' })
   @Get('templates')
-  async getTemplates() {
-    const data = await this.contractsService.getTemplates();
+  async getTemplates(@CurrentUser() user: AuthenticatedTenantUser) {
+    const data = await this.contractsService.getTemplates(
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách mẫu hợp đồng thành công',
@@ -47,8 +53,14 @@ export class ContractsController {
   @ApiOperation({ summary: 'Tạo mới mẫu hợp đồng' })
   @Post('templates')
   @HttpCode(HttpStatus.CREATED)
-  async createTemplate(@Body() createTemplateDto: CreateTemplateDto) {
-    const data = await this.contractsService.createTemplate(createTemplateDto);
+  async createTemplate(
+    @Body() createTemplateDto: CreateTemplateDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.contractsService.createTemplate(
+      createTemplateDto,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Tạo mẫu hợp đồng mới thành công',
@@ -66,9 +78,13 @@ export class ContractsController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createContractDto: CreateContractDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.contractsService.create(createContractDto, user?.id);
+    const data = await this.contractsService.create(
+      createContractDto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Tạo hợp đồng mới thành công',
@@ -81,8 +97,14 @@ export class ContractsController {
    */
   @ApiOperation({ summary: 'Xem danh sách hợp đồng' })
   @Get()
-  async findAll(@Query() query: FilterContractDto) {
-    const data = await this.contractsService.findAll(query);
+  async findAll(
+    @Query() query: FilterContractDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.contractsService.findAll(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách hợp đồng thành công',
@@ -95,8 +117,14 @@ export class ContractsController {
    */
   @ApiOperation({ summary: 'Xem chi tiết 1 hợp đồng' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.contractsService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.contractsService.findOne(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thông tin chi tiết hợp đồng thành công',
@@ -112,12 +140,13 @@ export class ContractsController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateContractDto: UpdateContractDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.contractsService.update(
       id,
       updateContractDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -133,9 +162,13 @@ export class ContractsController {
   @Delete(':id')
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const result = await this.contractsService.remove(id, user?.id);
+    const result = await this.contractsService.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: result.message,
@@ -154,8 +187,13 @@ export class ContractsController {
   async addSigner(
     @Param('id', ParseIntPipe) id: number,
     @Body() addSignerDto: AddSignerDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.contractsService.addSigner(id, addSignerDto);
+    const data = await this.contractsService.addSigner(
+      id,
+      addSignerDto,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Thêm người ký vào hợp đồng thành công',
@@ -168,8 +206,14 @@ export class ContractsController {
    */
   @ApiOperation({ summary: 'Lấy danh sách người ký của hợp đồng' })
   @Get(':id/signers')
-  async getSigners(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.contractsService.getSigners(id);
+  async getSigners(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.contractsService.getSigners(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách người ký thành công',
@@ -186,9 +230,13 @@ export class ContractsController {
   @HttpCode(HttpStatus.OK)
   async sendToSandboxSign(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.contractsService.sendToSandboxSign(id, user?.id);
+    const data = await this.contractsService.sendToSandboxSign(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,
@@ -201,8 +249,14 @@ export class ContractsController {
    */
   @ApiOperation({ summary: 'Xem tiến trình ký số Sandbox' })
   @Get(':id/signing-status')
-  async getSigningStatus(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.contractsService.getSigningStatus(id);
+  async getSigningStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.contractsService.getSigningStatus(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy trạng thái ký số Sandbox thành công',

@@ -279,13 +279,13 @@ export const InvoicesPage: React.FC = () => {
     }
   };
 
-  const fetchInvoices = useCallback(async (targetInvoiceId?: string, selectLast?: boolean) => {
+  const fetchInvoices = useCallback(async (targetInvoiceId?: string, selectLast?: boolean, overrideTab?: InvoiceTabKey) => {
     setIsLoading(true);
     try {
       const res = await getPurchaseInvoices({
-        tab: activeTab,
+        tab: overrideTab ?? activeTab,
         page: 1,
-        limit: 50,
+        limit: 100,
       });
 
       if (res.success && res.data) {
@@ -356,15 +356,26 @@ export const InvoicesPage: React.FC = () => {
       const res = await uploadPurchaseInvoice(file);
       if (res.success) {
         const uploadedData = res.data;
-        const uploadedId = uploadedData?.id || uploadedData?.invoiceNumber;
+        const uploadedInvoice = uploadedData?.invoice ?? uploadedData;
+        const uploadedId = uploadedInvoice?.id || uploadedInvoice?.invoiceNumber;
         if (uploadedId) {
           setNewlyUploadedId(uploadedId);
         }
-        setActiveTab('ALL');
-        await fetchInvoices(uploadedId, true);
+        const alerts = uploadedData?.alerts;
+        const targetTab: InvoiceTabKey =
+          alerts?.isDuplicate || alerts?.isTaxMismatched ? 'NEEDS_REVIEW' : 'ALL';
+        setActiveTab(targetTab);
+        await fetchInvoices(uploadedId, true, targetTab);
+        const warningNotes: string[] = [];
+        if (alerts?.isDuplicate) warningNotes.push('cảnh báo trùng hóa đơn');
+        if (alerts?.isTaxMismatched) warningNotes.push('cảnh báo sai MST người mua');
+        if (alerts?.isOcrFailed) warningNotes.push('OCR chưa đọc đủ thông tin');
         setApiNotice({
           type: 'success',
-          message: `Tải lên hóa đơn "${file.name}" và bóc tách AI thành công! Hệ thống đã tự động chuyển đến hóa đơn mới vừa tải.`,
+          message:
+            warningNotes.length > 0
+              ? `Đã tải "${file.name}" (${warningNotes.join(', ')}). Vui lòng kiểm tra thông tin đối chiếu bên dưới.`
+              : `Tải lên hóa đơn "${file.name}" và bóc tách AI thành công!`,
         });
       } else {
         void notifyError(res.message || 'Tải file thất bại');
@@ -507,13 +518,8 @@ export const InvoicesPage: React.FC = () => {
       onChangeViewMode={setViewMode}
       fileInputRef={fileInputRef}
       onFileChange={handleFileChange}
-      apiNotice={apiNotice}
-      onDismissNotice={() => setApiNotice(null)}
       newlyUploadedId={newlyUploadedId}
       newlyUploadedIndex={newlyUploadedIndex}
-      onJumpToNewlyUploaded={() => {
-        if (newlyUploadedIndex !== null) setCurrentIndex(newlyUploadedIndex);
-      }}
       isUploading={isUploading}
       isSyncing={isSyncing}
       onSyncDemo={handleSyncDemo}

@@ -3,9 +3,7 @@ import React from 'react';
 import {
   Sparkles,
   History,
-  Settings,
-  Trash2,
-  Lock,
+  Plus,
   Landmark,
   TrendingUp,
   AlertTriangle,
@@ -22,39 +20,26 @@ import {
 } from 'lucide-react';
 import { SkeletonCardList, UserAvatar } from '../../common';
 import type {
-  AiChatContextType,
-  AiCopilotSettings,
   CopilotLiveSnapshot,
   CopilotMessage,
-  CopilotSettingsTab,
   HistorySession,
 } from '../../../pages/copilot/copilot.types';
 import { formatVND } from '../../../utils/format';
 import { CopilotModals } from './CopilotModals';
 import './CopilotContent.css';
 
-const CONTEXT_OPTIONS: { value: AiChatContextType; label: string }[] = [
-  { value: 'GENERAL', label: 'Tổng quát' },
-  { value: 'LEGAL_TAX', label: 'Pháp lý & Thuế' },
-  { value: 'ACCOUNTING', label: 'Kế toán TT133' },
-  { value: 'DEBT', label: 'Công nợ' },
-  { value: 'INVOICE', label: 'Hóa đơn' },
-];
-
 interface CopilotContentProps {
   onNavigate?: (tab: string) => void;
   snapshot: CopilotLiveSnapshot;
   isLoadingSnapshot: boolean;
   isSendingMessage: boolean;
-  contextType: AiChatContextType;
-  onChangeContextType: (val: AiChatContextType) => void;
   sessionLabel: string;
   messages: CopilotMessage[];
   inputValue: string;
   onChangeInputValue: (val: string) => void;
   onSendMessage: (textToSend?: string) => void;
   onCopyMessage: (text?: string) => void;
-  onClearChat: () => void;
+  onStartNewChat: () => void;
   chatBottomRef: React.RefObject<HTMLDivElement | null>;
   quickPrompts: { label: string }[];
   emailStatus: 'draft' | 'sent';
@@ -62,7 +47,6 @@ interface CopilotContentProps {
   onOpenEmailModal: () => void;
   historyCount: number;
   onOpenHistoryModal: () => void;
-  onOpenSettingsModal: () => void;
   modalProps: {
     snapshot: CopilotLiveSnapshot;
     showHistoryModal: boolean;
@@ -71,18 +55,9 @@ interface CopilotContentProps {
     onChangeHistorySearch: (val: string) => void;
     filteredHistory: HistorySession[];
     totalHistoryCount: number;
-    onStartNewChat: () => void;
     onLoadSession: (session: HistorySession) => void;
     onDeleteHistorySession: (id: string, e: React.MouseEvent) => void;
     onClearAllHistory: () => void;
-    showSettingsModal: boolean;
-    onCloseSettingsModal: () => void;
-    activeSettingsTab: CopilotSettingsTab;
-    onChangeSettingsTab: (tab: CopilotSettingsTab) => void;
-    aiSettings: AiCopilotSettings;
-    onChangeAiSettings: (settings: AiCopilotSettings) => void;
-    onResetAiSettings: () => void;
-    onSaveAiSettings: () => void;
     showEmailModal: boolean;
     onCloseEmailModal: () => void;
     onConfirmSendEmail: () => void;
@@ -94,15 +69,13 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
   snapshot,
   isLoadingSnapshot,
   isSendingMessage,
-  contextType,
-  onChangeContextType,
   sessionLabel,
   messages,
   inputValue,
   onChangeInputValue,
   onSendMessage,
   onCopyMessage,
-  onClearChat,
+  onStartNewChat,
   chatBottomRef,
   quickPrompts,
   emailStatus,
@@ -110,7 +83,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
   onOpenEmailModal,
   historyCount,
   onOpenHistoryModal,
-  onOpenSettingsModal,
   modalProps,
 }) => {
   return (
@@ -120,41 +92,29 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
           <div className="cp-brand-icon">
             <Sparkles className="w-5 h-5" />
           </div>
-          <div>
-            <div className="cp-title-row">
-              <h2 className="cp-title">Trợ lý OPC SmartOffice</h2>
-              <span className="cp-version-badge">Sổ sách thời gian thực</span>
-            </div>
-            <div className="cp-status-row">
-              <span className="cp-online-dot animate-pulse" />
-              <span className="cp-online-text">
-                {isLoadingSnapshot
-                  ? 'Đang đồng bộ số liệu sổ sách...'
-                  : 'Trực tuyến & Đã đồng bộ dữ liệu sổ sách'}
-              </span>
-            </div>
+          <div className="cp-title-row">
+            <h2 className="cp-title">Trợ lý AI Gemini</h2>
+            <span
+              className="cp-online-dot animate-pulse"
+              title={isLoadingSnapshot ? 'Đang đồng bộ số liệu...' : 'Trực tuyến'}
+            />
           </div>
         </div>
 
         <div className="cp-header-actions">
+          <button
+            type="button"
+            onClick={onStartNewChat}
+            className="cp-header-btn cp-header-btn--primary"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Cuộc trò chuyện mới</span>
+          </button>
+
           <button type="button" onClick={onOpenHistoryModal} className="cp-header-btn">
             <History className="w-4 h-4 text-slate-500" />
             <span>Lịch sử câu hỏi</span>
             <span className="cp-history-count">{historyCount}</span>
-          </button>
-
-          <button type="button" onClick={onOpenSettingsModal} className="cp-header-btn">
-            <Settings className="w-4 h-4 text-slate-500" />
-            <span>Cài đặt trợ lý</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onClearChat}
-            className="cp-header-btn cp-header-btn--danger"
-          >
-            <Trash2 className="w-4 h-4 text-rose-500" />
-            <span>Xóa đoạn chat</span>
           </button>
         </div>
       </div>
@@ -441,7 +401,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
             <div className="cp-ai-col">
               <div className="cp-text-bubble cp-typing-bubble">
                 <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                <span>Trợ lý OPC đang tra cứu sổ sách và tổng hợp câu trả lời...</span>
+                <span>Gemini đang tra cứu sổ sách và tổng hợp câu trả lời...</span>
               </div>
             </div>
           </div>
@@ -450,25 +410,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
       </div>
 
       <div className="cp-composer">
-        <div className="cp-context-bar">
-          <span className="cp-prompts-label">Chủ đề:</span>
-          {CONTEXT_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onChangeContextType(opt.value)}
-              disabled={isSendingMessage}
-              className={`cp-context-chip ${
-                contextType === opt.value ? 'cp-context-chip--active' : ''
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
         <div className="cp-prompts-bar">
-          <span className="cp-prompts-label">Gợi ý nhanh:</span>
           {quickPrompts.map((p, idx) => (
             <button
               key={idx}
@@ -493,7 +435,7 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
                 onSendMessage();
               }
             }}
-            placeholder="Hỏi trợ lý về thuế, hóa đơn, dòng tiền, công nợ..."
+            placeholder="Hỏi Gemini về thuế, hóa đơn, dòng tiền, công nợ..."
             className="cp-text-input"
             disabled={isSendingMessage}
           />
@@ -511,16 +453,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
               <Sparkles className="w-4 h-4" />
             )}
           </button>
-        </div>
-
-        <div className="cp-composer-foot">
-          <span>Nhấn Enter để gửi câu hỏi</span>
-          <span className="cp-security-note">
-            <Lock className="w-3 h-3 text-emerald-600" />
-            <span className="cp-security-text">
-              Dữ liệu tài chính mã hóa bảo mật chuẩn OPC SmartOffice
-            </span>
-          </span>
         </div>
       </div>
 

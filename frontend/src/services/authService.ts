@@ -1,11 +1,20 @@
 import { get, post, patch } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
+import {
+  clearAuthSession,
+  getAccessToken,
+  saveAuthSession,
+} from '../utils/authStorage';
+import { notifyTenantUpdated } from '../utils/tenantContext';
+
+export type UserRole = 'SUPER_ADMIN' | 'COMPANY_ADMIN';
 
 // Interface nhận từ form đăng nhập
 export interface LoginPayload {
   email?: string;
   usernameOrEmail?: string;
   password: string;
+  rememberMe?: boolean;
 }
 
 // Interface Backend trả về khi đăng nhập
@@ -16,9 +25,11 @@ export interface LoginData {
     username: string;
     email: string;
     fullName?: string;
+    role: UserRole;
+    companyId?: number | null;
     status: string;
   };
-  company?: any;
+  company?: CompanyData | null;
 }
 
 // Interface thông tin công ty
@@ -48,6 +59,8 @@ export interface AuthProfileResponse {
     username: string;
     email: string;
     fullName?: string;
+    role?: UserRole;
+    companyId?: number | null;
     status: string;
     createdAt?: string;
   };
@@ -68,9 +81,30 @@ export async function login(payload: LoginPayload): Promise<ApiResponse<LoginDat
 
   if (response.success && response.data) {
     const { accessToken, user, company } = response.data;
-    if (accessToken) localStorage.setItem('accessToken', accessToken);
-    if (user) localStorage.setItem('user', JSON.stringify(user));
-    if (company) localStorage.setItem('company', JSON.stringify(company));
+    saveAuthSession({ accessToken, user, company }, Boolean(payload.rememberMe));
+    notifyTenantUpdated();
+  }
+
+  return response;
+}
+
+/**
+ * 1B. Đăng nhập Super Admin (/api/v1/admin/auth/login)
+ */
+export async function adminLogin(
+  payload: LoginPayload
+): Promise<ApiResponse<LoginData>> {
+  const requestBody = {
+    username: payload.usernameOrEmail || payload.email,
+    password: payload.password,
+  };
+
+  const response = await post<LoginData>('/admin/auth/login', requestBody);
+
+  if (response.success && response.data) {
+    const { accessToken, user, company } = response.data;
+    saveAuthSession({ accessToken, user, company }, Boolean(payload.rememberMe));
+    notifyTenantUpdated();
   }
 
   return response;
@@ -85,9 +119,8 @@ export async function logout(): Promise<void> {
   } catch (e) {
     console.error('Logout error:', e);
   } finally {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('user');
-    localStorage.removeItem('company');
+    clearAuthSession();
+    notifyTenantUpdated();
   }
 }
 
@@ -130,5 +163,5 @@ export async function getSystemConfig(): Promise<ApiResponse<SystemConfigData>> 
  * 8. Kiểm tra trạng thái đăng nhập
  */
 export function isAuthenticated(): boolean {
-  return !!localStorage.getItem('accessToken');
+  return !!getAccessToken();
 }

@@ -21,6 +21,10 @@ import { CompleteObligationPeriodDto } from './dto/complete-obligation-period.dt
 import { UpdateLegalObligationDto } from './dto/update-legal-obligation.dto.js';
 import { UpdateObligationPeriodDto } from './dto/update-obligation-period.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Legal Obligations')
 @Controller('legal-obligations')
@@ -43,8 +47,11 @@ export class LegalsController {
       'Lấy lịch các kỳ thực hiện nghĩa vụ pháp lý (có tính quá hạn / sắp đến hạn)',
   })
   @Get('periods')
-  async getPeriods(@Query() query: FilterLegalObligationDto) {
-    const data = await this.service.getPeriods(query);
+  async getPeriods(
+    @Query() query: FilterLegalObligationDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getPeriods(query, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh sách kỳ nghĩa vụ pháp lý thành công',
@@ -54,8 +61,11 @@ export class LegalsController {
 
   @ApiOperation({ summary: 'Lấy danh sách nghĩa vụ pháp lý kèm các kỳ' })
   @Get()
-  async findAll(@Query() query: FilterLegalObligationDto) {
-    const data = await this.service.findAll(query);
+  async findAll(
+    @Query() query: FilterLegalObligationDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.findAll(query, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy danh sách nghĩa vụ pháp lý thành công',
@@ -70,9 +80,13 @@ export class LegalsController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateLegalObligationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.create(dto, user?.id);
+    const data = await this.service.create(
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Tạo nghĩa vụ pháp lý thành công',
@@ -81,15 +95,21 @@ export class LegalsController {
   }
 
   @ApiOperation({
-    summary: 'Cập nhật nghĩa vụ pháp lý (căn cứ pháp lý, tính áp dụng, trạng thái)',
+    summary:
+      'Cập nhật nghĩa vụ pháp lý (căn cứ pháp lý, tính áp dụng, trạng thái)',
   })
   @Patch(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateLegalObligationDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.update(id, dto, user?.id);
+    const data = await this.service.update(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Cập nhật nghĩa vụ pháp lý thành công',
@@ -103,9 +123,14 @@ export class LegalsController {
   async addPeriod(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: CreateObligationPeriodDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.addPeriod(id, dto, user?.id);
+    const data = await this.service.addPeriod(
+      id,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Thêm kỳ nghĩa vụ pháp lý thành công',
@@ -121,9 +146,14 @@ export class LegalsController {
   async updatePeriod(
     @Param('periodId', ParseIntPipe) periodId: number,
     @Body() dto: UpdateObligationPeriodDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.updatePeriod(periodId, dto, user?.id);
+    const data = await this.service.updatePeriod(
+      periodId,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Cập nhật kỳ nghĩa vụ pháp lý thành công',
@@ -139,9 +169,14 @@ export class LegalsController {
   async completePeriod(
     @Param('periodId', ParseIntPipe) periodId: number,
     @Body() dto: CompleteObligationPeriodDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.completePeriod(periodId, dto, user?.id);
+    const data = await this.service.completePeriod(
+      periodId,
+      dto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Cập nhật hoàn thành nghĩa vụ pháp lý thành công',

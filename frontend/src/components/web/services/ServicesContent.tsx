@@ -1,7 +1,7 @@
 // src/components/web/services/ServicesContent.tsx
 import React from 'react';
 import { Plus } from 'lucide-react';
-import { Button, Modal, PageShell, SkeletonTableRows } from '../../common';
+import { Button, Modal, PageShell, SkeletonTableRows, type PageFilterOption } from '../../common';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
 import { formatVND } from '../../../utils/format';
 import './ServicesContent.css';
@@ -33,7 +33,10 @@ interface ServicesContentProps {
   onQuickPrice: (item: CatalogServiceItem) => void;
   onToggleStatus: (item: CatalogServiceItem) => void;
   onDelete: (item: CatalogServiceItem) => void;
-  onBackToDashboard?: () => void;
+  pageTitle?: string;
+  headerTabs?: PageFilterOption[];
+  activeHeaderTab?: string;
+  onHeaderTabChange?: (key: string) => void;
 }
 
 export const ServicesContent: React.FC<ServicesContentProps> = ({
@@ -56,7 +59,10 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
   onQuickPrice,
   onToggleStatus,
   onDelete,
-  onBackToDashboard,
+  pageTitle = 'Dịch vụ',
+  headerTabs,
+  activeHeaderTab,
+  onHeaderTabChange,
 }) => {
   const activeCount = services.filter((s) => s.status === 'ACTIVE').length;
   const usedInQuotes = services.reduce((acc, s) => acc + (s._count?.quotationItems || 0), 0);
@@ -65,9 +71,10 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
     <>
       <PageShell
         groupLabel="KINH DOANH"
-        title="Dịch vụ & Đơn giá"
-        subtitle="Bảng giá dịch vụ chuẩn dùng cho báo giá & hợp đồng"
-        onBackToDashboard={onBackToDashboard}
+        title={pageTitle}
+        headerTabs={headerTabs}
+        activeHeaderTab={activeHeaderTab}
+        onHeaderTabChange={onHeaderTabChange}
         primaryAction={
           <Button variant="primary" onClick={onOpenCreate}>
             <Plus className="w-4 h-4" />

@@ -82,9 +82,9 @@ export class LegalsService {
   }
 
   // tìm kiếm minh chứng trong tài liệu
-  private async assertDocumentExists(documentId: number) {
-    const doc = await this.prisma.document.findUnique({
-      where: { id: documentId },
+  private async assertDocumentExists(documentId: number, companyId?: number) {
+    const doc = await this.prisma.document.findFirst({
+      where: { id: documentId, ...(companyId ? { companyId } : {}) },
     });
     if (!doc) {
       throw new NotFoundException(
@@ -106,8 +106,11 @@ export class LegalsService {
   /**
    * Lấy danh sách nghĩa vụ pháp lý kèm các kỳ thực hiện
    */
-  async findAll(query: FilterLegalObligationDto) {
+  async findAll(query: FilterLegalObligationDto, companyId?: number) {
     const where: Prisma.LegalObligationWhereInput = {};
+    if (companyId) {
+      where.companyId = companyId;
+    }
     if (query.obligationTypeId) {
       where.obligationTypeId = BigInt(query.obligationTypeId);
     }
@@ -154,12 +157,16 @@ export class LegalsService {
 
   async getPeriods(
     query: FilterLegalObligationDto,
+    companyId?: number,
   ): Promise<EnrichedLegalObligationPeriod[]> {
     // const where: any = {};
     const where: Prisma.LegalObligationPeriodWhereInput = {};
 
     // Lọc theo thông tin nghĩa vụ cha (loại nghĩa vụ, tính áp dụng, tần suất)
     const obligationWhere: Prisma.LegalObligationWhereInput = {};
+    if (companyId) {
+      obligationWhere.companyId = companyId;
+    }
     if (query.obligationTypeId) {
       obligationWhere.obligationTypeId = BigInt(query.obligationTypeId);
     }
@@ -224,7 +231,11 @@ export class LegalsService {
   /**
    * Tạo nghĩa vụ pháp lý mới (tùy chọn tạo luôn kỳ hạn đầu tiên)
    */
-  async create(dto: CreateLegalObligationDto, userId?: number) {
+  async create(
+    dto: CreateLegalObligationDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     if (dto.obligationTypeId) {
       await this.assertObligationTypeExists(dto.obligationTypeId);
     }
@@ -245,6 +256,7 @@ export class LegalsService {
     return this.prisma.$transaction(async (tx) => {
       const obligation = await tx.legalObligation.create({
         data: {
+          companyId: companyId ?? null,
           obligationName: dto.obligationName.trim(),
           obligationTypeId: dto.obligationTypeId
             ? BigInt(dto.obligationTypeId)
@@ -277,6 +289,7 @@ export class LegalsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'CREATE_LEGAL_OBLIGATION',
           entityType: 'LEGAL_OBLIGATION',
@@ -297,9 +310,14 @@ export class LegalsService {
   /**
    * Cập nhật thông tin nghĩa vụ pháp lý và trạng thái xác minh/áp dụng
    */
-  async update(id: number, dto: UpdateLegalObligationDto, userId?: number) {
-    const existing = await this.prisma.legalObligation.findUnique({
-      where: { id },
+  async update(
+    id: number,
+    dto: UpdateLegalObligationDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const existing = await this.prisma.legalObligation.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
     });
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy nghĩa vụ pháp lý ID #${id}`);
@@ -349,6 +367,7 @@ export class LegalsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'UPDATE_LEGAL_OBLIGATION',
           entityType: 'LEGAL_OBLIGATION',
@@ -373,9 +392,10 @@ export class LegalsService {
     obligationId: number,
     dto: CreateObligationPeriodDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const obligation = await this.prisma.legalObligation.findUnique({
-      where: { id: obligationId },
+    const obligation = await this.prisma.legalObligation.findFirst({
+      where: { id: obligationId, ...(companyId ? { companyId } : {}) },
     });
     if (!obligation) {
       throw new NotFoundException(
@@ -404,6 +424,7 @@ export class LegalsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'CREATE_LEGAL_OBLIGATION_PERIOD',
           entityType: 'LEGAL_OBLIGATION_PERIOD',
@@ -423,9 +444,13 @@ export class LegalsService {
     periodId: number,
     dto: UpdateObligationPeriodDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const existing = await this.prisma.legalObligationPeriod.findUnique({
-      where: { id: periodId },
+    const existing = await this.prisma.legalObligationPeriod.findFirst({
+      where: {
+        id: periodId,
+        ...(companyId ? { obligation: { companyId } } : {}),
+      },
       include: { obligation: true },
     });
     if (!existing) {
@@ -435,7 +460,7 @@ export class LegalsService {
     }
 
     if (dto.evidenceDocumentId) {
-      await this.assertDocumentExists(dto.evidenceDocumentId);
+      await this.assertDocumentExists(dto.evidenceDocumentId, companyId);
     }
 
     const nextStartDate =
@@ -488,6 +513,7 @@ export class LegalsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'UPDATE_LEGAL_OBLIGATION_PERIOD',
           entityType: 'LEGAL_OBLIGATION_PERIOD',
@@ -507,9 +533,13 @@ export class LegalsService {
     periodId: number,
     dto: CompleteObligationPeriodDto,
     userId?: number,
+    companyId?: number,
   ) {
-    const existing = await this.prisma.legalObligationPeriod.findUnique({
-      where: { id: periodId },
+    const existing = await this.prisma.legalObligationPeriod.findFirst({
+      where: {
+        id: periodId,
+        ...(companyId ? { obligation: { companyId } } : {}),
+      },
       include: { obligation: true },
     });
     if (!existing) {
@@ -519,7 +549,7 @@ export class LegalsService {
     }
 
     if (dto.evidenceDocumentId) {
-      await this.assertDocumentExists(dto.evidenceDocumentId);
+      await this.assertDocumentExists(dto.evidenceDocumentId, companyId);
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -550,6 +580,7 @@ export class LegalsService {
 
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: 'COMPLETE_LEGAL_OBLIGATION_PERIOD',
           entityType: 'LEGAL_OBLIGATION_PERIOD',

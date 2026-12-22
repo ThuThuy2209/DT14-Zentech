@@ -17,6 +17,8 @@ import { getLegalObligationPeriods, type LegalObligationPeriodData } from '../..
 import { getReceivableSummary } from '../../services/receivableService';
 import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import { getCompany } from '../../services/authService';
+import { getStoredCompany, setStoredCompany } from '../../utils/authStorage';
+import { getActiveTenantInfo, notifyTenantUpdated } from '../../utils/tenantContext';
 import {
   exportReportExcel,
   getOverviewReport,
@@ -37,12 +39,7 @@ interface DashboardPageProps {
 
 // Đọc an toàn thông tin doanh nghiệp lưu cục bộ để hiển thị ngay khi mở trang
 const readCachedCompany = (): { representative?: string; companyName?: string } => {
-  if (typeof window === 'undefined') return {};
-  try {
-    return JSON.parse(localStorage.getItem('company') || '{}');
-  } catch {
-    return {};
-  }
+  return getStoredCompany<{ representative?: string; companyName?: string }>();
 };
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
@@ -84,11 +81,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const [overviewReport, setOverviewReport] = useState<OverviewReportData | null>(null);
 
   const cachedCompany = readCachedCompany();
+  const initialTenant = getActiveTenantInfo();
   const [representativeName, setRepresentativeName] = useState<string>(
-    cachedCompany.representative || 'Nguyễn Văn Minh'
+    cachedCompany.representative || initialTenant.representative
   );
   const [companyName, setCompanyName] = useState<string>(
-    cachedCompany.companyName || 'Doanh nghiệp OPC'
+    cachedCompany.companyName || initialTenant.companyName
   );
 
   // Tải đồng thời các khối chỉ số tổng quan của doanh nghiệp
@@ -167,7 +165,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           const comp = companyRes.value.data;
           if (comp.representative) setRepresentativeName(comp.representative);
           if (comp.companyName) setCompanyName(comp.companyName);
-          localStorage.setItem('company', JSON.stringify(comp));
+          setStoredCompany(comp);
+          notifyTenantUpdated();
         }
 
         if (overviewRes.status === 'fulfilled' && overviewRes.value.success && overviewRes.value.data) {

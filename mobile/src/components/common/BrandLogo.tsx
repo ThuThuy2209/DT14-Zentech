@@ -16,7 +16,7 @@ interface BrandLogoProps {
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'light',
-  subtitle = 'Minh Software (OPC)',
+  subtitle = 'Văn phòng số OPC',
   compact = false,
 }) => {
   const isDark = variant === 'dark';

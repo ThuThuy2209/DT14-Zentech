@@ -32,6 +32,7 @@ export class TaxDeclarationsService {
    */
   async calculate(
     dto: GenerateTaxDeclarationDto,
+    companyId?: number,
   ): Promise<TaxDeclarationCalculationResult> {
     const periodType = dto.periodType || TaxPeriodType.QUARTER;
 
@@ -43,7 +44,7 @@ export class TaxDeclarationsService {
     );
 
     // 1. Lấy thông tin doanh nghiệp
-    const company = await getPrimaryCompanyInfo(this.prisma);
+    const company = await getPrimaryCompanyInfo(this.prisma, companyId);
     const companyInfo = {
       name: company.companyName,
       taxCode: company.taxCode,
@@ -61,6 +62,7 @@ export class TaxDeclarationsService {
         invoiceStatus: {
           notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
         },
+        ...(companyId ? { companyId } : {}),
       },
       include: {
         customer: true,
@@ -75,6 +77,7 @@ export class TaxDeclarationsService {
           gte: startDate,
           lte: endDate,
         },
+        ...(companyId ? { companyId } : {}),
       },
       orderBy: { invoiceDate: 'asc' },
     });
@@ -105,6 +108,7 @@ export class TaxDeclarationsService {
             approvalType: 'TAX_DECLARATION',
             title: this.buildDraftTitle(prevPeriodName),
             status: ApprovalStatus.APPROVED,
+            ...(companyId ? { companyId } : {}),
           },
         });
         // nếu có nội dung khai thuế
@@ -171,16 +175,20 @@ export class TaxDeclarationsService {
   /**
    * Xem trước số liệu tính toán tờ khai (Preview)
    */
-  async preview(dto: GenerateTaxDeclarationDto) {
-    return this.calculate(dto);
+  async preview(dto: GenerateTaxDeclarationDto, companyId?: number) {
+    return this.calculate(dto, companyId);
   }
 
   /**
    * Tạo và lưu Bản nháp Tờ khai thuế GTGT vào hệ thống phê duyệt (ApprovalRequest)
    */
-  async generate(dto: GenerateTaxDeclarationDto, userId?: number) {
+  async generate(
+    dto: GenerateTaxDeclarationDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // Tính toán số liệu tờ khai
-    const calculation = await this.calculate(dto);
+    const calculation = await this.calculate(dto, companyId);
     // tiêu đề bản nháp theo tên kỳ
     const title = this.buildDraftTitle(calculation.periodName);
 
@@ -190,6 +198,7 @@ export class TaxDeclarationsService {
         approvalType: 'TAX_DECLARATION',
         title,
         status: { in: [ApprovalStatus.PENDING, ApprovalStatus.APPROVED] },
+        ...(companyId ? { companyId } : {}),
       },
     });
 
@@ -205,6 +214,7 @@ export class TaxDeclarationsService {
         periodName: { contains: calculation.periodName, mode: 'insensitive' },
         obligation: {
           obligationName: { contains: 'GTGT', mode: 'insensitive' },
+          ...(companyId ? { companyId } : {}),
         },
       },
     });
@@ -224,6 +234,7 @@ export class TaxDeclarationsService {
           })
         : await tx.approvalRequest.create({
             data: {
+              companyId: companyId ?? null,
               approvalType: 'TAX_DECLARATION',
               referenceId,
               title,
@@ -235,6 +246,7 @@ export class TaxDeclarationsService {
       // Ghi nhật ký hoạt động
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action: existingDraft
             ? 'UPDATE_TAX_DECLARATION_DRAFT'
@@ -259,10 +271,14 @@ export class TaxDeclarationsService {
   /**
    * Lấy danh sách các bản nháp tờ khai thuế
    */
-  async findAll(query: FilterTaxDeclarationDto) {
+  async findAll(query: FilterTaxDeclarationDto, companyId?: number) {
     const where: any = {
       approvalType: 'TAX_DECLARATION',
     };
+
+    if (companyId) {
+      where.companyId = companyId;
+    }
 
     if (query.status) {
       where.status = query.status;
@@ -322,9 +338,9 @@ export class TaxDeclarationsService {
   /**
    * Xem chi tiết một bản nháp tờ khai kèm số liệu chỉ tiêu & bảng kê đối chiếu
    */
-  async findOne(id: number) {
-    const draft = await this.prisma.approvalRequest.findUnique({
-      where: { id },
+  async findOne(id: number, companyId?: number) {
+    const draft = await this.prisma.approvalRequest.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
       include: {
         reviewer: {
           select: { id: true, fullName: true, username: true },
@@ -366,9 +382,14 @@ export class TaxDeclarationsService {
   /**
    * Phê duyệt hoặc Từ chối bản nháp tờ khai (Đáp ứng RULE10, RULE15 & AC03)
    */
-  async approve(id: number, dto: ApproveTaxDeclarationDto, userId?: number) {
-    const draft = await this.prisma.approvalRequest.findUnique({
-      where: { id },
+  async approve(
+    id: number,
+    dto: ApproveTaxDeclarationDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const draft = await this.prisma.approvalRequest.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
     });
 
     if (!draft || draft.approvalType !== 'TAX_DECLARATION') {
@@ -396,9 +417,13 @@ export class TaxDeclarationsService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      // Cập nhật trạng thái phê duyệt bản nháp tờ khai
-      const approvedRecord = await tx.approvalRequest.update({
-        where: { id },
+      // Khóa điều kiện status = PENDING ngay trong transaction để tránh duyệt trùng/đua request
+      const claim = await tx.approvalRequest.updateMany({
+        where: {
+          id,
+          status: ApprovalStatus.PENDING,
+          ...(companyId ? { companyId } : {}),
+        },
         data: {
           status: dto.status,
           reviewedBy: userId || null,
@@ -409,11 +434,23 @@ export class TaxDeclarationsService {
               : null,
         },
       });
+      if (claim.count === 0) {
+        throw new BadRequestException(
+          'Bản nháp tờ khai này đã được xử lý trước đó, vui lòng tải lại!',
+        );
+      }
 
-      // Nếu phê duyệt thành công: Cập nhật kỳ nghĩa vụ pháp lý tương ứng sang COMPLETED (nếu có)
+      const approvedRecord = await tx.approvalRequest.findUnique({
+        where: { id },
+      });
+
+      // Nếu phê duyệt thành công: Cập nhật kỳ nghĩa vụ pháp lý tương ứng thuộc đúng doanh nghiệp
       if (dto.status === ApprovalStatus.APPROVED && draft.referenceId) {
         await tx.legalObligationPeriod.updateMany({
-          where: { id: draft.referenceId },
+          where: {
+            id: draft.referenceId,
+            ...(companyId ? { obligation: { companyId } } : {}),
+          },
           data: {
             status: LegalPeriodStatus.COMPLETED,
             completedDate: getTodayVnDate(),
@@ -425,6 +462,7 @@ export class TaxDeclarationsService {
       // Ghi nhật ký
       await tx.activityLog.create({
         data: {
+          companyId: companyId ?? null,
           userId: userId || null,
           action:
             dto.status === ApprovalStatus.APPROVED
@@ -454,8 +492,8 @@ export class TaxDeclarationsService {
   /**
    * Xuất tờ khai Mẫu 01/GTGT ra buffer file Excel (.xlsx) gồm 3 sheet
    */
-  async exportExcel(id: number): Promise<Buffer> {
-    const draft = await this.findOne(id);
+  async exportExcel(id: number, companyId?: number): Promise<Buffer> {
+    const draft = await this.findOne(id, companyId);
     return TaxExcelUtil.exportToBuffer(draft.calculation);
   }
 }

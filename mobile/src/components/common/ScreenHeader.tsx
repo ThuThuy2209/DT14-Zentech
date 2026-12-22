@@ -13,10 +13,11 @@ interface ScreenHeaderProps {
   title?: string;
   subtitle?: string;
   showBrand?: boolean;
-  /** Hiển thị biểu tượng Trợ lý OPC ở góc phải thanh Header (mặc định bật) */
+  /** Hiển thị biểu tượng Trợ lý OPC ở góc phải thanh Header (mặc định tắt vì đã có bong bóng nổi) */
   showAssistant?: boolean;
   onPressBack?: () => void;
   onPressAvatar?: () => void;
+  avatarInitials?: string;
   rightSlot?: React.ReactNode;
 }
 
@@ -24,9 +25,10 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   title,
   subtitle,
   showBrand = false,
-  showAssistant = true,
+  showAssistant = false,
   onPressBack,
   onPressAvatar,
+  avatarInitials,
   rightSlot,
 }) => {
   const insets = useSafeAreaInsets();
@@ -66,7 +68,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
         {rightSlot}
         {onPressAvatar && (
           <TouchableOpacity activeOpacity={0.8} onPress={onPressAvatar}>
-            <UserAvatar size="sm" showOnlineDot />
+            <UserAvatar size="sm" initials={avatarInitials} showOnlineDot />
           </TouchableOpacity>
         )}
       </View>

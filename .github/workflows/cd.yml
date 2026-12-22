@@ -1,0 +1,131 @@
+name: DT14 CD Pipeline (Build & Push Images)
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Version tag cho Docker images (vd: 1.0.0 — không dùng latest)"
+        required: true
+        default: "1.0.0"
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  prepare:
+    name: Prepare Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+      registry_namespace: ${{ steps.meta.outputs.registry_namespace }}
+    steps:
+      - name: Resolve image tag and lowercase GHCR namespace
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW_TAG="${{ inputs.image_tag }}"
+          else
+            RAW_TAG="${GITHUB_REF_NAME#v}"
+          fi
+
+          CLEAN_TAG="$(echo "${RAW_TAG}" | tr -d '[:space:]')"
+          if [ -z "${CLEAN_TAG}" ] || [ "${CLEAN_TAG}" = "latest" ]; then
+            echo "::error::IMAGE_TAG không hợp lệ ('${CLEAN_TAG}'). Phải dùng version cụ thể (vd: 1.0.0), không dùng latest."
+            exit 1
+          fi
+
+          if ! echo "${CLEAN_TAG}" | grep -Eq '^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$'; then
+            echo "::error::IMAGE_TAG chứa ký tự không hợp lệ: '${CLEAN_TAG}'"
+            exit 1
+          fi
+
+          OWNER_LOWER="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          echo "image_tag=${CLEAN_TAG}" >> "$GITHUB_OUTPUT"
+          echo "registry_namespace=${{ env.REGISTRY }}/${OWNER_LOWER}" >> "$GITHUB_OUTPUT"
+          echo "Prepared release: ${{ env.REGISTRY }}/${OWNER_LOWER}/opcsmartoffice:<service>-${CLEAN_TAG}"
+
+  build-and-push:
+    name: Build & Push ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    needs: [prepare]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: backend
+            context: ./backend
+            dockerfile: ./backend/Dockerfile
+            build_args: ""
+          - service: frontend
+            context: ./frontend
+            dockerfile: ./frontend/Dockerfile
+            build_args: "VITE_API_URL=/api/v1"
+          - service: ai-service
+            context: ./ai_service
+            dockerfile: ./ai_service/Dockerfile
+            build_args: ""
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.service }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ${{ needs.prepare.outputs.registry_namespace }}/opcsmartoffice:${{ matrix.service }}-${{ needs.prepare.outputs.image_tag }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=cd-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=cd-${{ matrix.service }}
+
+  release-summary:
+    name: Publish Deployment Summary
+    runs-on: ubuntu-latest
+    needs: [prepare, build-and-push]
+    steps:
+      - name: Write deployment instructions
+        run: |
+          {
+            echo "## DT14 - OPC SmartOffice Images Published"
+            echo ""
+            echo "| Service | Image URI |"
+            echo "| :--- | :--- |"
+            echo "| **Backend** | \`${{ needs.prepare.outputs.registry_namespace }}/opcsmartoffice:backend-${{ needs.prepare.outputs.image_tag }}\` |"
+            echo "| **Frontend** | \`${{ needs.prepare.outputs.registry_namespace }}/opcsmartoffice:frontend-${{ needs.prepare.outputs.image_tag }}\` |"
+            echo "| **AI Service** | \`${{ needs.prepare.outputs.registry_namespace }}/opcsmartoffice:ai-service-${{ needs.prepare.outputs.image_tag }}\` |"
+            echo ""
+            echo "### Triển khai với \`docker-compose.prod.yml\`"
+            echo '```bash'
+            echo "# Cập nhật .env trên server:"
+            echo "DOCKER_REGISTRY=${{ needs.prepare.outputs.registry_namespace }}"
+            echo "IMAGE_TAG=${{ needs.prepare.outputs.image_tag }}"
+            echo ""
+            echo "# Kéo image mới & cập nhật container:"
+            echo "docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d"
+            echo "docker compose -f docker-compose.prod.yml exec backend npx prisma migrate deploy"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

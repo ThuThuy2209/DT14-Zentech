@@ -1,7 +1,6 @@
 // src/components/common/PageShell/PageShell.tsx
 import React from 'react';
-import { ArrowLeft, Search } from 'lucide-react';
-import { Button } from '../Button/Button';
+import { Search } from 'lucide-react';
 import { Skeleton } from '../Skeleton/Skeleton';
 import './PageShell.css';
 
@@ -19,8 +18,10 @@ export interface PageFilterOption {
 interface PageShellProps {
   groupLabel: string;
   title: string;
-  subtitle: string;
-  onBackToDashboard?: () => void;
+  subtitle?: string;
+  headerTabs?: PageFilterOption[];
+  activeHeaderTab?: string;
+  onHeaderTabChange?: (key: string) => void;
   primaryAction?: React.ReactNode;
   kpis?: PageKpiItem[];
   isLoadingKpis?: boolean;
@@ -37,7 +38,9 @@ export const PageShell: React.FC<PageShellProps> = ({
   groupLabel,
   title,
   subtitle,
-  onBackToDashboard,
+  headerTabs = [],
+  activeHeaderTab,
+  onHeaderTabChange,
   primaryAction,
   kpis = [],
   isLoadingKpis = false,
@@ -58,15 +61,25 @@ export const PageShell: React.FC<PageShellProps> = ({
             {groupLabel} / <span className="text-slate-800">{title}</span>
           </div>
           <h1 className="page-shell-title">{title}</h1>
-          <p className="page-shell-subtitle">{subtitle}</p>
+          {subtitle && <p className="page-shell-subtitle">{subtitle}</p>}
         </div>
 
         <div className="page-shell-actions">
-          {onBackToDashboard && (
-            <Button variant="secondary" onClick={onBackToDashboard}>
-              <ArrowLeft className="w-4 h-4 mr-1.5" />
-              Về Tổng quan
-            </Button>
+          {headerTabs.length > 0 && onHeaderTabChange && (
+            <div className="page-shell-mode-tabs">
+              {headerTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => onHeaderTabChange(tab.key)}
+                  className={`page-shell-mode-tab ${
+                    activeHeaderTab === tab.key ? 'page-shell-mode-tab--active' : ''
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
           )}
           {primaryAction}
         </div>

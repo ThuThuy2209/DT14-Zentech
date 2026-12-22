@@ -20,6 +20,36 @@ class ReminderEmailRequest(BaseModel):
     due_date: Optional[str] = Field(
         default="", description="Ngày hết hạn ban đầu (định dạng YYYY-MM-DD nếu có)"
     )
+    issue_date: Optional[str] = Field(
+        default="", description="Ngày phát hành hóa đơn (định dạng YYYY-MM-DD nếu có)"
+    )
+    status_text: Optional[str] = Field(
+        default="", description="Mô tả tình trạng công nợ (ví dụ: Đã quá hạn 30 ngày)"
+    )
+    bank_account_holder: Optional[str] = Field(
+        default=None,
+        description="Tên chủ tài khoản ngân hàng nhận thanh toán (nếu đã cấu hình)",
+    )
+    bank_account_number: Optional[str] = Field(
+        default=None,
+        description="Số tài khoản ngân hàng nhận thanh toán (nếu đã cấu hình)",
+    )
+    bank_name: Optional[str] = Field(
+        default=None,
+        description="Tên ngân hàng nhận thanh toán (nếu đã cấu hình)",
+    )
+    company_phone: Optional[str] = Field(
+        default=None, description="Hotline liên hệ công ty (nếu có)"
+    )
+    company_email: Optional[str] = Field(
+        default=None, description="Email liên hệ bộ phận kế toán (nếu có)"
+    )
+    representative: Optional[str] = Field(
+        default=None, description="Người đại diện ký tên cuối thư (nếu có)"
+    )
+    company_name: Optional[str] = Field(
+        default=None, description="Tên doanh nghiệp gửi email nhắc nợ (multi-tenant)"
+    )
 
 
 class ReminderEmailData(BaseModel):
@@ -78,6 +108,14 @@ class ChatResponseData(BaseModel):
         default="LEGAL_QA",
         description="Loại tương tác để lưu vào bảng ai_interactions của Database",
     )
+    suggested_action: Optional[str] = Field(
+        default=None,
+        description="Hành động đề xuất cho Backend thực thi (ví dụ: 'CREATE_DEBT_REMINDER_DRAFT' hoặc None)",
+    )
+    target_invoice_no: Optional[str] = Field(
+        default=None,
+        description="Mã hóa đơn mục tiêu khi suggested_action là 'CREATE_DEBT_REMINDER_DRAFT'",
+    )
 
 
 # ============================================================================
@@ -100,6 +138,10 @@ class UpcomingObligationItem(BaseModel):
 
 
 class WeeklySummaryRequest(BaseModel):
+    company_name: Optional[str] = Field(
+        default=None,
+        description="Tên doanh nghiệp cần tóm tắt tài chính (multi-tenant)",
+    )
     period: Optional[str] = Field(
         default="Tuần này",
         description="Kỳ tóm tắt, ví dụ: 'Tuần 47/2026 (17/11 - 23/11/2026)'",
@@ -117,12 +159,21 @@ class WeeklySummaryRequest(BaseModel):
     )
 
 
+class WeeklyKeyMetrics(BaseModel):
+    total_revenue: float = Field(default=0.0, description="Tổng doanh thu trong tuần (VNĐ)")
+    total_expense: float = Field(default=0.0, description="Tổng chi phí trong tuần (VNĐ)")
+    net_cashflow: float = Field(default=0.0, description="Dòng tiền ròng (VNĐ)")
+    profit_margin: str = Field(default="0.0%", description="Tỷ suất lợi nhuận gộp tạm tính")
+    overdue_count: int = Field(default=0, description="Số khoản công nợ quá hạn")
+    overdue_total_amount: float = Field(default=0.0, description="Tổng tiền công nợ quá hạn (VNĐ)")
+
+
 class WeeklySummaryResponseData(BaseModel):
     period: str = Field(description="Kỳ báo cáo tóm tắt")
     executive_summary: str = Field(
         description="Tóm tắt nhận định điều hành tổng quan về sức khỏe tài chính trong tuần"
     )
-    key_metrics: dict = Field(
+    key_metrics: WeeklyKeyMetrics = Field(
         description="Các chỉ số tài chính cơ bản trong tuần (doanh thu, chi phí, dòng tiền ròng, tỷ suất)"
     )
     risks_and_alerts: List[str] = Field(

@@ -1,18 +1,18 @@
 // src/components/mobile/MobileTopBar/MobileTopBar.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
   FileText,
   Mail,
   RefreshCw,
-  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
 import { BrandLogo, LoadingState, UserAvatar } from '../../common';
 import type { NotificationItemData } from '../../../services/notificationService';
-import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
+import { formatVnDateTime } from '../../../utils/dateVn';
+import { getActiveTenantInfo, TENANT_UPDATED_EVENT } from '../../../utils/tenantContext';
 import './MobileTopBar.css';
 
 interface MobileTopBarProps {
@@ -32,8 +32,6 @@ interface MobileTopBarProps {
 
 export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   onOpenProfile,
-  onReloadPage,
-  isPageReloading = false,
   notifications = [],
   unreadCount = 0,
   notifLoading = false,
@@ -44,55 +42,49 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   onDeleteNotification,
 }) => {
   const [showNotificationModal, setShowNotificationModal] = useState<boolean>(false);
-  const todayText = formatVnDate(new Date());
+  const [tenant, setTenant] = useState(() => getActiveTenantInfo());
+
+  useEffect(() => {
+    const syncTenant = () => setTenant(getActiveTenantInfo());
+    window.addEventListener(TENANT_UPDATED_EVENT, syncTenant);
+    window.addEventListener('storage', syncTenant);
+    return () => {
+      window.removeEventListener(TENANT_UPDATED_EVENT, syncTenant);
+      window.removeEventListener('storage', syncTenant);
+    };
+  }, []);
 
   return (
     <header className="mtb-header">
       <div className="mtb-top-row">
-        <BrandLogo size="sm" subtitle="Minh Software (OPC)" badge="OPC" />
+        <BrandLogo size="sm" theme="dark" subtitle={tenant.shortCompanyLabel} />
 
         <div className="mtb-actions">
-          {onReloadPage && (
-            <button
-              type="button"
-              onClick={onReloadPage}
-              className="mtb-icon-btn"
-              title="Tải lại dữ liệu & cuộn lên đầu trang"
-            >
-              <RefreshCw className={`w-4 h-4 ${isPageReloading ? 'animate-spin' : ''}`} />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => setShowNotificationModal(true)}
             className="mtb-icon-btn"
             title="Xem thông báo & cảnh báo"
+            aria-label="Thông báo"
           >
             <Bell className="w-4 h-4" />
-            {unreadCount > 0 && <span className="mtb-notif-badge">{unreadCount}</span>}
+            {unreadCount > 0 && <span className="mtb-notif-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
           </button>
 
           <button
             type="button"
             onClick={onOpenProfile}
             className="mtb-avatar-btn"
-            title="Hồ sơ cá nhân Nguyễn Văn Minh"
+            title={`Hồ sơ cá nhân ${tenant.representative}`}
           >
-            <UserAvatar size="sm" title="Nguyễn Văn Minh" />
+            <UserAvatar
+              size="sm"
+              showOnlineDot
+              initials={tenant.initials}
+              title={tenant.representative}
+            />
           </button>
         </div>
-      </div>
-
-      <div className="mtb-pills no-scrollbar">
-        <span className="mtb-pill mtb-pill--blue">
-          <span className="mtb-pill-dot animate-pulse" />
-          Hôm nay, {todayText}
-        </span>
-        <span className="mtb-pill mtb-pill--slate">
-          <ShieldCheck className="w-3 h-3 text-[#197a42]" />
-          Kiểm soát phê duyệt: Sẵn sàng
-        </span>
       </div>
 
       {showNotificationModal && (

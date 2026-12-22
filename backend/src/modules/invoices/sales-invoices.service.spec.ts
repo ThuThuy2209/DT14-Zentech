@@ -25,6 +25,7 @@ describe('SalesInvoicesService (BUG-06: Financial consistency validation)', () =
     },
     salesInvoice: {
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
       findUnique: vi.fn().mockImplementation(({ where }: any) => {
         if (where?.id === 1) {
           return Promise.resolve({
@@ -222,5 +223,61 @@ describe('SalesInvoicesService (BUG-06: Financial consistency validation)', () =
     await expect(
       service.create({ customerId: 1, contractId: 99, subtotal: 5_000_000 }, 1),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('createFromAcceptance tách ngược VAT từ contractValue (không cộng chồng VAT 2 lần)', async () => {
+    const mockPrisma = createMockPrisma();
+    mockPrisma.acceptanceRecord.findUnique.mockResolvedValueOnce({
+      id: 1,
+      acceptanceCode: 'NT-2026-001',
+      contractId: 1,
+      result: 'PASSED',
+      contract: {
+        id: 1,
+        customerId: 1,
+        contractCode: 'HD-2026-001',
+        contractValue: 55_000_000,
+        customer: { id: 1, customerName: 'Hoàng Gia' },
+        quotation: null,
+      },
+    });
+    const service = new SalesInvoicesService(mockPrisma as any);
+
+    const result = await service.createFromAcceptance(1, { taxRate: 10 }, 1);
+
+    expect(result.subtotal).toBe(50_000_000);
+    expect(result.taxAmount).toBe(5_000_000);
+    expect(result.totalAmount).toBe(55_000_000);
+    expect(result.outstandingAmount).toBe(55_000_000);
+  });
+
+  it('createFromAcceptance ưu tiên subtotal & taxAmount gốc từ báo giá liên kết khi không truyền taxRate', async () => {
+    const mockPrisma = createMockPrisma();
+    mockPrisma.acceptanceRecord.findUnique.mockResolvedValueOnce({
+      id: 2,
+      acceptanceCode: 'NT-2026-002',
+      contractId: 2,
+      result: 'PASSED',
+      contract: {
+        id: 2,
+        customerId: 1,
+        contractCode: 'HD-2026-002',
+        contractValue: 54_000_000,
+        customer: { id: 1, customerName: 'Hoàng Gia' },
+        quotation: {
+          subtotal: 55_000_000,
+          discountAmount: 5_000_000,
+          taxAmount: 4_000_000,
+          totalAmount: 54_000_000,
+        },
+      },
+    });
+    const service = new SalesInvoicesService(mockPrisma as any);
+
+    const result = await service.createFromAcceptance(2, {}, 1);
+
+    expect(result.subtotal).toBe(50_000_000);
+    expect(result.taxAmount).toBe(4_000_000);
+    expect(result.totalAmount).toBe(54_000_000);
   });
 });

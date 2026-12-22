@@ -44,7 +44,6 @@ interface ReportsContentProps {
   isExporting: boolean;
   errorMessage: string | null;
   data: ReportsBundle;
-  onBackToDashboard?: () => void;
 }
 
 const REPORT_STATUS_LABELS: Record<string, string> = {
@@ -99,7 +98,6 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
   isExporting,
   errorMessage,
   data,
-  onBackToDashboard,
 }) => {
   const overview = data.overview;
   const invoices = data.invoices;
@@ -115,18 +113,9 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
             TỔNG QUAN / <span className="rep-breadcrumb-curr">Báo cáo &amp; Thống kê</span>
           </div>
           <h1 className="rep-title">Báo cáo Tài chính &amp; Vận hành</h1>
-          <p className="rep-subtitle">
-            Tổng hợp số liệu doanh thu, hóa đơn, công nợ, hợp đồng, nghĩa vụ pháp lý và xuất Excel
-            nhiều sheet
-          </p>
         </div>
 
         <div className="rep-header-actions">
-          {onBackToDashboard && (
-            <Button variant="secondary" onClick={onBackToDashboard}>
-              ← Về Tổng quan
-            </Button>
-          )}
           <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>Làm mới</span>

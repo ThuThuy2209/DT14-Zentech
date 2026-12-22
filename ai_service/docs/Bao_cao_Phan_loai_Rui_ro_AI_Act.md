@@ -10,7 +10,7 @@
 
 ## 1. TỔNG QUAN PHẠM VI ỨNG DỤNG AI TRONG HỆ THỐNG
 
-Phân hệ **AI Service** cung cấp 4 năng lực cốt lõi cho Doanh nghiệp Một thành viên (Minh Software):
+Phân hệ **AI Service** cung cấp 4 năng lực cốt lõi cho mô hình **đa doanh nghiệp một thành viên (Multi-tenant OPC — hỗ trợ 20 doanh nghiệp vận hành độc lập)**:
 1. **Bóc tách hóa đơn mua vào & Nhận diện bất thường:** Trích xuất tự động thông tin từ PDF/Ảnh scan hóa đơn, phát hiện hóa đơn trùng lặp và sai lệch mã số thuế.
 2. **Gợi ý định khoản kế toán:** Tự động phân loại tài khoản chi phí (TK 642, 153...) theo Thông tư 133/2016/TT-BTC.
 3. **AI Agent Soạn nháp Email nhắc nợ quá hạn:** Phân tích hạn thanh toán công nợ và tự động sinh bản nháp email đôn đốc khách hàng quá hạn > 30 ngày.
@@ -60,14 +60,18 @@ Hệ thống triển khai 5 trụ cột kỹ thuật nhằm triệt tiêu hoàn 
 
 ### 3.4. Phát hiện Bất thường & Phòng chống Gian lận (Anomaly Detection)
 * **Bộ cờ cảnh báo tự động (`flags`):**
-  - `WARNING_DUPLICATE`: Ngăn chặn thanh toán 2 lần cho cùng một hóa đơn (kiểm tra trùng lặp MST bên bán, số hóa đơn, ngày lập).
-  - `ERROR_WRONG_TAX_ID`: Phát hiện ngay lập tức hóa đơn không xuất cho Minh Software (bảo vệ chi phí hợp lý hợp lệ khi quyết toán thuế).
+  - `WARNING_DUPLICATE`: Ngăn chặn thanh toán 2 lần cho cùng một hóa đơn (kiểm tra trùng lặp theo từng `company_id`: MST bên bán, số hóa đơn, ngày lập).
+  - `ERROR_WRONG_TAX_ID`: Phát hiện ngay lập tức hóa đơn không khớp với `company_tax_id` của doanh nghiệp đang thao tác (bảo vệ chi phí hợp lý hợp lệ khi quyết toán thuế).
   - `WARNING_CALCULATION_MISMATCH`: Cảnh báo sai lệch cộng tiền hàng và tiền thuế so với tổng thanh toán.
 
 ### 3.5. Nhật ký Kiểm toán & Khả năng Truy vết (Audit Logging & Traceability)
 * Tuân thủ **Điều 12 EU AI Act** và yêu cầu **BR-AI-11**:
-  - Toàn bộ các yêu cầu gọi AI (Prompt, Văn bản bóc tách thô, Kết quả phản hồi, Thời gian phản hồi, Cờ cảnh báo) đều được lưu trữ vĩnh viễn vào bảng cơ sở dữ liệu `AiInteraction`.
-  - Hỗ trợ cơ quan kiểm toán đối soát lại quyết định của AI tại bất kỳ thời điểm nào trong vòng 5 năm lưu trữ chứng từ kế toán.
+  - Toàn bộ các yêu cầu gọi AI (Prompt, Văn bản bóc tách thô, Kết quả phản hồi, Thời gian phản hồi, Cờ cảnh báo) đều được lưu trữ vào bảng cơ sở dữ liệu `AiInteraction` (gắn `company_id` của từng doanh nghiệp).
+  - Hệ thống AI Service sử dụng chuẩn `logging` có timestamp và module context phục vụ giám sát vận hành và truy vết.
+
+### 3.6. Cách ly Dữ liệu Đa Doanh nghiệp (Multi-tenant Isolation)
+* **Nguyên tắc Stateless Engine:** `ai_service` không tự lưu trữ dữ liệu kinh doanh dài hạn của từng công ty. Mọi ngữ cảnh nghiệp vụ (`company_id`, `company_tax_id`, `company_name`, `business_context`) đều được Backend lọc theo đúng `companyId` của phiên đăng nhập và truyền sang từng request.
+* Bộ kiểm tra trùng lặp hóa đơn tách khóa định danh theo `company_id`, ngăn chặn tuyệt đối việc 2 doanh nghiệp khác nhau bị cảnh báo trùng nhầm hoặc lộ ngữ cảnh chéo.
 
 ---
 
@@ -79,6 +83,7 @@ Hệ thống triển khai 5 trụ cột kỹ thuật nhằm triệt tiêu hoàn 
 | **Gửi nhầm email nhắc nợ** | Khách hàng đã thanh toán nhưng AI vẫn gửi email nhắc nợ gây mất uy tín. | **CAO** | Áp dụng triệt để nguyên tắc Human-in-the-Loop; trạng thái bắt buộc `DRAFT`; chỉ người dùng mới có nút gửi. | **RẤT THẤP** |
 | **Bóc tách nhầm hóa đơn giả mạo / trùng** | Kê khai trùng thuế GTGT, bị cơ quan thuế xử phạt vi phạm. | **TRUNG BÌNH** | Tự động phát hiện trùng lặp khóa chính trong cơ sở dữ liệu; cảnh báo màu đỏ trên giao diện. | **THẤP** |
 | **Lộ dữ liệu tài chính (Privacy Leak)** | Lộ thông tin nhạy cảm của khách hàng lên dịch vụ AI bên ngoài. | **CAO** | Sử dụng Google GenAI Enterprise API (không dùng dữ liệu người dùng để train model công cộng); mã hóa dữ liệu truyền tải HTTPS. | **THẤP** |
+| **Lẫn dữ liệu giữa các doanh nghiệp (Cross-tenant Leakage)** | AI đọc nhầm MST hoặc ngữ cảnh công nợ của công ty này sang công ty khác. | **CAO** | Backend lọc dữ liệu theo `companyId` trước khi gọi AI; `ai_service` tách kiểm tra trùng theo `company_id` và đối chiếu theo `company_tax_id` / `company_name` của từng request. | **THẤP** |
 
 ---
 

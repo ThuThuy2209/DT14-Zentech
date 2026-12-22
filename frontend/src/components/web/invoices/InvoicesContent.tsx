@@ -1,5 +1,5 @@
 // src/components/web/invoices/InvoicesContent.tsx
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Upload,
   ChevronLeft,
@@ -9,17 +9,16 @@ import {
   RefreshCw,
   Download,
   CheckCircle2,
-  X,
+  AlertTriangle,
   ScanLine,
-  AlertCircle,
 } from 'lucide-react';
 import { SkeletonSplitView } from '../../common';
+import { downloadDocument } from '../../../services/documentService';
 import type {
   PurchaseInvoiceItem,
   UpdatePurchaseInvoicePayload,
 } from '../../../services/invoiceService';
 import type {
-  InvoiceApiNotice,
   InvoiceTabCounts,
   InvoiceTabKey,
   InvoiceViewMode,
@@ -28,7 +27,7 @@ import { InvoiceDocument } from './InvoiceDocument';
 import { InvoiceExtracted } from './InvoiceExtracted';
 import { InvoiceEditModal } from './InvoiceEditModal';
 import { SalesInvoicesTab, type SalesInvoicesTabProps } from './SalesInvoicesTab';
-import { notifyInfo } from '../../../utils/notify';
+import { notifyError, notifyInfo } from '../../../utils/notify';
 import './InvoicesContent.css';
 
 interface InvoicesContentProps {
@@ -36,11 +35,8 @@ interface InvoicesContentProps {
   onChangeViewMode: (mode: InvoiceViewMode) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  apiNotice: InvoiceApiNotice | null;
-  onDismissNotice: () => void;
   newlyUploadedId: string | null;
   newlyUploadedIndex: number | null;
-  onJumpToNewlyUploaded: () => void;
   isUploading: boolean;
   isSyncing: boolean;
   onSyncDemo: () => void;
@@ -74,11 +70,8 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   onChangeViewMode,
   fileInputRef,
   onFileChange,
-  apiNotice,
-  onDismissNotice,
   newlyUploadedId,
   newlyUploadedIndex,
-  onJumpToNewlyUploaded,
   isUploading,
   isSyncing,
   onSyncDemo,
@@ -106,6 +99,26 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   onSaveEdit,
   salesTabProps,
 }) => {
+  const [preferOriginalFile, setPreferOriginalFile] = useState<boolean>(true);
+  const currentHasIssue =
+    currentInvoice?.duplicateStatus === 'DUPLICATE' ||
+    currentInvoice?.buyerTaxStatus === 'MISMATCHED';
+
+  const handleDownloadOriginal = async () => {
+    if (!currentInvoice) return;
+    if (currentInvoice.document?.id) {
+      const res = await downloadDocument(
+        currentInvoice.document.id,
+        currentInvoice.document.documentName || `HD_${currentInvoice.invoiceNumber}.pdf`
+      );
+      if (!res.success) {
+        void notifyError(res.message || 'Không tìm thấy tệp gốc để tải xuống.');
+      }
+      return;
+    }
+    void notifyInfo(`Hóa đơn ${currentInvoice.invoiceNumber} chưa có tệp đính kèm gốc.`);
+  };
+
   const tabsConfig = [
     { key: 'ALL' as const, label: 'Tất cả', count: tabCounts.all },
     { key: 'NEEDS_REVIEW' as const, label: 'Cần duyệt', count: tabCounts.needsReview, urgent: true },
@@ -144,32 +157,10 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.png,.jpg,.jpeg,.xml"
+        accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"
         className="inv-hidden-input"
         onChange={onFileChange}
       />
-
-      {apiNotice && (
-        <div className={`inv-notice ${apiNotice.type === 'success' ? 'inv-notice--success' : 'inv-notice--error'}`}>
-          <div className="inv-notice-left">
-            {apiNotice.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            )}
-            <span>{apiNotice.message}</span>
-            {newlyUploadedIndex !== null && totalInvoices > 0 && (
-              <button type="button" onClick={onJumpToNewlyUploaded} className="inv-jump-btn">
-                <span>Xem ngay hóa đơn vừa tải ({newlyUploadedIndex + 1}/{totalInvoices})</span>
-                <span>→</span>
-              </button>
-            )}
-          </div>
-          <button type="button" onClick={onDismissNotice} className="inv-notice-close">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
 
       {viewMode === 'sales' ? (
         <SalesInvoicesTab {...salesTabProps} />
@@ -186,7 +177,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
             Kéo thả file ảnh hoặc PDF hóa đơn GTGT vào đây để tự động bóc tách (OCR)
           </h3>
           <p className="inv-upload-sub">
-            Hỗ trợ định dạng PDF, JPG, PNG, XML hóa đơn điện tử theo chuẩn Tổng cục Thuế Việt Nam (Nghị định 123/2020/NĐ-CP)
+            Hỗ trợ định dạng PDF, JPG, PNG, WEBP, XML hóa đơn điện tử theo chuẩn Tổng cục Thuế Việt Nam (Nghị định 123/2020/NĐ-CP)
           </p>
         </div>
         <div className="inv-upload-actions">
@@ -322,15 +313,37 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                 <span className="text-[11px] text-slate-500 font-medium ml-1">Trang 1/1</span>
               </div>
               <div className="inv-viewer-tools">
-                <span className="inv-valid-pill">
-                  <CheckCircle2 className="w-3 h-3" />
-                  Bản gốc điện tử hợp lệ
+                {currentInvoice.document?.id && (
+                  <button
+                    type="button"
+                    onClick={() => setPreferOriginalFile((prev) => !prev)}
+                    className="inv-tool-btn text-[10px]"
+                  >
+                    {preferOriginalFile ? 'Xem bản tóm tắt' : 'Xem file gốc'}
+                  </button>
+                )}
+                <span
+                  className={
+                    currentHasIssue
+                      ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200'
+                      : 'inv-valid-pill'
+                  }
+                >
+                  {currentHasIssue ? (
+                    <>
+                      <AlertTriangle className="w-3 h-3" />
+                      Cần kiểm tra đối chiếu
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3 h-3" />
+                      Chứng từ hợp lệ
+                    </>
+                  )}
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    void notifyInfo(`Đang tải xuống hóa đơn: HD_${currentInvoice.invoiceNumber}.pdf`)
-                  }
+                  onClick={() => void handleDownloadOriginal()}
                   className="inv-tool-btn flex items-center gap-1 text-[10px]"
                 >
                   <Download className="w-3 h-3" />
@@ -340,7 +353,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
             </div>
 
             <div className="inv-viewer-body">
-              <InvoiceDocument inv={currentInvoice} />
+              <InvoiceDocument inv={currentInvoice} preferOriginalFile={preferOriginalFile} />
             </div>
           </div>
 

@@ -5,7 +5,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { MainStackParamList } from '../../navigation/RootNavigator';
-import { COLORS } from '../../theme/colors';
 import { RADIUS } from '../../theme/tokens';
 
 interface OpcAssistantButtonProps {
@@ -24,7 +23,7 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({ onPress 
       onPress();
       return;
     }
-    navigation.navigate('Copilot');
+    navigation.navigate('Gemini');
   };
 
   return (
@@ -33,10 +32,10 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({ onPress 
       onPress={handlePress}
       hitSlop={6}
       accessibilityRole="button"
-      accessibilityLabel="Mở Trợ lý OPC"
+      accessibilityLabel="Mở Trợ lý Gemini"
       style={styles.btn}
     >
-      <Svg width={24} height={24} viewBox="0 0 28 28" fill="none">
+      <Svg width={28} height={28} viewBox="0 0 28 28" fill="none">
         {/* Ăng-ten trợ lý */}
         <Path
           d="M13 3.5V6.5"
@@ -95,25 +94,30 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({ onPress 
 
 const styles = StyleSheet.create({
   btn: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.lg,
+    width: 52,
+    height: 52,
+    borderRadius: RADIUS.full,
     backgroundColor: '#ECFDF3',
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: '#76E0B2',
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    elevation: 6,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
   },
   liveDot: {
     position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 9,
-    height: 9,
+    bottom: 1,
+    right: 1,
+    width: 12,
+    height: 12,
     borderRadius: RADIUS.full,
     backgroundColor: '#22C55E',
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
 });

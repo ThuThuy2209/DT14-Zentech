@@ -6,23 +6,20 @@ import {
   CalendarDays,
   Camera,
   CheckSquare,
+  ClipboardCheck,
   Clock,
   FileCheck2,
   FileSignature,
   FileSpreadsheet,
   FolderOpen,
   History,
-  Landmark,
   LayoutGrid,
+  Mail,
   Menu,
   Receipt,
   RefreshCw,
-  Settings,
-  Sparkles,
   Tag,
-  User,
   Users,
-  Wallet,
   X,
 } from 'lucide-react';
 import './MobileBottomNav.css';
@@ -46,42 +43,54 @@ interface NavDrawerGroup {
 
 const DRAWER_GROUPS: NavDrawerGroup[] = [
   {
-    title: 'Tổng quan & Báo cáo',
+    title: 'Tổng quan',
     items: [
       { id: 'dashboard', label: 'Tổng quan', icon: LayoutGrid },
-      { id: 'reports', label: 'Báo cáo & Thống kê', icon: BarChart3 },
+      { id: 'reports', label: 'Báo cáo', icon: BarChart3 },
     ],
   },
   {
     title: 'Kinh doanh',
     items: [
+      { id: 'services', label: 'Dịch vụ', icon: Tag },
       { id: 'customers', label: 'Khách hàng', icon: Users },
-      { id: 'services', label: 'Dịch vụ & Đơn giá', icon: Tag },
       { id: 'quotes', label: 'Báo giá', icon: FileSpreadsheet },
       { id: 'contracts', label: 'Hợp đồng', icon: FileSignature },
+      { id: 'acceptances', label: 'Nghiệm thu', icon: ClipboardCheck },
     ],
   },
   {
-    title: 'Tài chính & Kế toán',
+    title: 'Tài chính',
     items: [
-      { id: 'bank-accounts', label: 'Tài khoản NH', icon: Landmark },
-      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
-      { id: 'debt-reminders', label: 'Công nợ & Nhắc nợ', icon: Clock },
       { id: 'invoices', label: 'Hóa đơn', icon: Receipt },
-      { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
+      { id: 'debt-reminders', label: 'Công nợ', icon: Clock },
+    ],
+  },
+  {
+    title: 'Ngân hàng và quỹ',
+    items: [
+      { id: 'bank-reconcile', label: 'Thu/Chi & Sao kê', icon: ArrowLeftRight },
+    ],
+  },
+  {
+    title: 'Thuế và pháp lý',
+    items: [
       { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
+      { id: 'tax-calendar', label: 'Lịch nghĩa vụ pháp lý', icon: CalendarDays },
+    ],
+  },
+  {
+    title: 'Hộp thư và tài liệu',
+    items: [
+      { id: 'emails', label: 'Hộp thư Email', icon: Mail },
       { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
     ],
   },
   {
-    title: 'Pháp lý & Hệ thống',
+    title: 'Kiểm soát',
     items: [
-      { id: 'tax-calendar', label: 'Lịch pháp lý', icon: CalendarDays },
-      { id: 'copilot', label: 'Trợ lý OPC', icon: Sparkles },
-      { id: 'approvals', label: 'Phê duyệt & Email', icon: CheckSquare },
-      { id: 'settings', label: 'Cài đặt', icon: Settings },
-      { id: 'audit-logs', label: 'Nhật ký HĐ', icon: History },
-      { id: 'profile', label: 'Hồ sơ cá nhân', icon: User },
+      { id: 'approvals', label: 'Chờ phê duyệt', icon: CheckSquare },
+      { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
     ],
   },
 ];
@@ -107,13 +116,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     }
   };
 
-  const isFinanceTab = [
-    'finance',
-    'debt-reminders',
-    'bank-accounts',
-    'bank-reconcile',
-    'expenses',
-  ].includes(activeTab);
+  const pendingApprovalsBadge = badgeCounts?.approvals ?? 0;
 
   return (
     <>
@@ -139,37 +142,44 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
           <button
             type="button"
-            onClick={() => setActiveTab('debt-reminders')}
-            className={`mbn-tab ${isFinanceTab ? 'mbn-tab--active' : ''}`}
-          >
-            <Wallet className="w-5 h-5" />
-            <span className="mbn-tab-label">Tài chính</span>
-          </button>
-
-          <div className="mbn-fab-wrap">
-            <button
-              type="button"
-              disabled={isUploadingInvoice}
-              onClick={() => cameraInputRef.current?.click()}
-              className="mbn-fab"
-              title="Chụp ảnh hóa đơn hoặc tải tệp"
-            >
-              {isUploadingInvoice ? (
-                <RefreshCw className="w-6 h-6 animate-spin" />
-              ) : (
-                <Camera className="w-6 h-6" />
-              )}
-            </button>
-            <span className="mbn-fab-label">{isUploadingInvoice ? 'Đang xử lý' : 'Quét HĐ'}</span>
-          </div>
-
-          <button
-            type="button"
             onClick={() => setActiveTab('invoices')}
             className={`mbn-tab ${activeTab === 'invoices' ? 'mbn-tab--active' : ''}`}
           >
             <Receipt className="w-5 h-5" />
             <span className="mbn-tab-label">Hóa đơn</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isUploadingInvoice}
+            onClick={() => cameraInputRef.current?.click()}
+            className="mbn-tab mbn-tab--capture"
+            title="Chụp ảnh hóa đơn hoặc tải tệp"
+          >
+            <span className="mbn-capture-pill">
+              {isUploadingInvoice ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <Camera className="w-5 h-5" />
+              )}
+            </span>
+            <span className="mbn-tab-label">{isUploadingInvoice ? 'Đang xử lý' : 'Chụp HĐ'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('approvals')}
+            className={`mbn-tab ${activeTab === 'approvals' ? 'mbn-tab--active' : ''}`}
+          >
+            <span className="mbn-icon-wrap">
+              <CheckSquare className="w-5 h-5" />
+              {pendingApprovalsBadge > 0 && (
+                <span className="mbn-tab-badge">
+                  {pendingApprovalsBadge > 99 ? '99+' : pendingApprovalsBadge}
+                </span>
+              )}
+            </span>
+            <span className="mbn-tab-label">Phê duyệt</span>
           </button>
 
           <button

@@ -1,30 +1,33 @@
 // src/components/mobile/MobileDashboardView/MobileDashboardView.tsx
-import React, { useRef } from 'react';
+import React from 'react';
 import {
   BarChart3,
-  Camera,
+  Briefcase,
+  Building2,
+  Calendar,
+  Check,
   CheckCircle2,
-  ChevronRight,
-  FileText,
-  Hourglass,
-  Landmark,
-  RefreshCw,
-  ShieldCheck,
-  TrendingUp,
-  Zap,
+  Clock,
+  Receipt,
+  Wallet,
 } from 'lucide-react';
 import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type { ExpenseStatistics } from '../../../services/financeService';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
 import type { LegalObligationPeriodData } from '../../../services/legalService';
-import { formatVND } from '../../../utils/format';
-import { formatVnDate } from '../../../utils/dateVn';
+import type { OverviewReportData } from '../../../services/reportService';
+import { formatCompactVND, formatVND } from '../../../utils/format';
+import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import { Skeleton } from '../../common';
+import { DashboardCharts } from '../../web/dashboard/DashboardCharts';
 import './MobileDashboardView.css';
 
 interface MobileDashboardViewProps {
   onNavigate?: (tab: string) => void;
   representativeName?: string;
+  companyName?: string;
+  currentYear?: number;
+  selectedPeriod?: string;
   isLoading?: boolean;
   onRefresh?: () => void;
   onUploadInvoiceFile?: (file: File) => void | Promise<void>;
@@ -41,17 +44,17 @@ interface MobileDashboardViewProps {
   totalCustomersCount?: number;
   expenseStats?: ExpenseStatistics | null;
   legalPeriods?: LegalObligationPeriodData[];
+  overviewReport?: OverviewReportData | null;
 }
 
 export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
   onNavigate,
-  representativeName = 'Nguyễn Văn Minh',
+  representativeName = 'Chủ doanh nghiệp',
+  companyName,
+  currentYear = new Date().getFullYear(),
+  selectedPeriod,
   isLoading = false,
-  onRefresh,
-  onUploadInvoiceFile,
-  isUploadingInvoice = false,
   totalRevenue = 0,
-  totalContractsCount = 0,
   totalBankBalance = 0,
   bankAccountsCount = 0,
   totalOverdueDebt = 0,
@@ -59,320 +62,272 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
   needsReviewInvoices = [],
   pendingApprovals = [],
   pendingApprovalsCount = 0,
-  totalCustomersCount = 0,
   expenseStats = null,
   legalPeriods = [],
+  overviewReport = null,
 }) => {
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const tenant = getActiveTenantInfo();
+  const resolvedCompanyName = companyName || tenant.companyName || 'Doanh nghiệp OPC';
+  const taxCode = tenant.taxCode;
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const currentQuarter = Math.floor(new Date().getMonth() / 3) + 1;
+  const periodLabel = selectedPeriod || `Quý ${currentQuarter}/${currentYear}`;
 
-    try {
-      await onUploadInvoiceFile?.(file);
-    } finally {
-      if (cameraInputRef.current) cameraInputRef.current.value = '';
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
+  const overdueLegalCount = legalPeriods.filter((p) => p.computedStatus === 'OVERDUE').length;
+  const upcomingLegalCount = legalPeriods.filter((p) => p.computedStatus === 'UPCOMING').length;
+  const completedLegalCount = legalPeriods.filter((p) => p.computedStatus === 'COMPLETED').length;
 
-  const upcomingLegal = legalPeriods.filter((p) => p.computedStatus !== 'COMPLETED');
-  const nearestLegal = upcomingLegal[0];
-  const pendingTotal =
-    needsReviewInvoices.length + (pendingApprovalsCount || pendingApprovals.length);
-  const totalExpenses = expenseStats?.totalAmount || 0;
+  const pendingApprovalsTotal =
+    overviewReport?.system.pendingApprovals ??
+    (pendingApprovalsCount || pendingApprovals.length);
+  const alertInvoicesCount = overviewReport
+    ? (overviewReport.invoices.duplicatePurchaseCount || 0) +
+      (overviewReport.invoices.mismatchedBuyerTaxCount || 0)
+    : needsReviewInvoices.length;
+  const purchaseCount = overviewReport?.invoices.purchaseCount ?? needsReviewInvoices.length;
+
+  const displayRevenue = overviewReport?.financial.totalRevenue ?? totalRevenue;
+  const displayExpense = overviewReport?.financial.totalExpense ?? expenseStats?.totalAmount ?? 0;
+  const displayOutstanding =
+    overviewReport?.receivables.totalOutstanding ?? totalOverdueDebt;
+  const displayOverdueDebt = overviewReport?.receivables.totalOverdue ?? totalOverdueDebt;
+  const displayOverdueCount = overviewReport?.receivables.overdueCount ?? overdueDebtCount;
+
+  const kpiCards = [
+    {
+      key: 'cash',
+      label: 'Số dư khả dụng',
+      value: formatCompactVND(totalBankBalance),
+      sub: `${bankAccountsCount} tài khoản NH`,
+      accentClass: 'mdv-kpi-card--green',
+      iconClass: 'mdv-kpi-icon--green',
+      Icon: Wallet,
+      tab: 'bank-accounts',
+    },
+    {
+      key: 'debt',
+      label: 'Nợ quá hạn',
+      value: formatCompactVND(displayOverdueDebt),
+      sub: `${displayOverdueCount} khoản quá hạn`,
+      accentClass: 'mdv-kpi-card--rose',
+      iconClass: 'mdv-kpi-icon--rose',
+      Icon: Clock,
+      tab: 'debt-reminders',
+    },
+    {
+      key: 'approvals',
+      label: 'Chờ phê duyệt',
+      value: `${pendingApprovalsTotal} hồ sơ`,
+      sub: 'Chạm để xử lý',
+      accentClass: 'mdv-kpi-card--amber',
+      iconClass: 'mdv-kpi-icon--amber',
+      Icon: CheckCircle2,
+      tab: 'approvals',
+    },
+    {
+      key: 'invoices',
+      label: 'Cần kiểm tra',
+      value: `${alertInvoicesCount} cảnh báo`,
+      sub: `${purchaseCount} HĐ mua vào`,
+      accentClass: 'mdv-kpi-card--blue',
+      iconClass: 'mdv-kpi-icon--blue',
+      Icon: Receipt,
+      tab: 'invoices',
+    },
+  ];
+
+  const quickActions = [
+    {
+      label: 'Báo cáo',
+      iconClass: 'mdv-action-icon--green',
+      Icon: BarChart3,
+      tab: 'reports',
+    },
+    {
+      label: 'Công nợ',
+      iconClass: 'mdv-action-icon--rose',
+      Icon: Clock,
+      tab: 'debt-reminders',
+    },
+    {
+      label: 'Thuế & Pháp lý',
+      iconClass: 'mdv-action-icon--amber',
+      Icon: Calendar,
+      tab: 'tax-calendar',
+    },
+    {
+      label: 'Kinh doanh',
+      iconClass: 'mdv-action-icon--blue',
+      Icon: Briefcase,
+      tab: 'customers',
+    },
+  ];
+
+  const showSkeleton = isLoading && !overviewReport && totalRevenue === 0 && totalBankBalance === 0;
 
   return (
     <div className="mdv-wrap">
-
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={handleFileUpload}
-      />
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".pdf,.png,.jpg,.jpeg,.xml"
-        className="hidden"
-        onChange={handleFileUpload}
-      />
-
-      <div className="mdv-header">
-        <div>
-          <span className="mdv-eyebrow">Trung tâm điều hành OPC</span>
-          <h1 className="mdv-title">Xin chào, {representativeName}</h1>
-        </div>
-        <div className="mdv-header-actions">
-          {onRefresh && (
-            <button
-              type="button"
-              disabled={isLoading}
-              onClick={onRefresh}
-              className="mdv-icon-btn"
-              title="Làm mới số liệu"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onNavigate?.('copilot')}
-            className="mdv-ai-btn"
-            title="Mở Trợ lý OPC"
-          >
-            <Zap className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
-
-      <div className="mdv-kpi-section">
-        <div className="mdv-section-head">
-          <span className="mdv-section-label">Chỉ số tài chính &amp; Vận hành</span>
-          <span className="mdv-scroll-hint">Trượt để xem →</span>
-        </div>
-
-        <div className="mobile-dashboard-scroll no-scrollbar">
-          <div onClick={() => onNavigate?.('contracts')} className="mdv-kpi-card">
-            <div className="mdv-kpi-top">
-              <span className="mdv-kpi-name">DOANH THU HỢP ĐỒNG</span>
-              <span className="mdv-kpi-pill mdv-kpi-pill--blue">{totalContractsCount} HĐ</span>
-            </div>
-            <div className="mdv-kpi-val">
-              {isLoading && totalRevenue === 0 ? <Skeleton width="72%" height={22} /> : formatVND(totalRevenue)}
-            </div>
-            <div className="mdv-kpi-sub">
-              <TrendingUp className="w-3 h-3 inline mr-1 text-emerald-600" />
-              {totalCustomersCount} khách hàng đang quản lý
-            </div>
+      {/* 1. Thẻ chào CEO giống app điện thoại */}
+      <div className="mdv-welcome-card">
+        <div className="mdv-welcome-top">
+          <div className="min-w-0 flex-1">
+            <h1 className="mdv-greeting">Xin chào, {representativeName}</h1>
+            <p className="mdv-company">{resolvedCompanyName}</p>
           </div>
-
-          <div onClick={() => onNavigate?.('bank-accounts')} className="mdv-kpi-card">
-            <div className="mdv-kpi-top">
-              <span className="mdv-kpi-name">SỐ DƯ NGÂN HÀNG</span>
-              <span className="mdv-kpi-pill mdv-kpi-pill--emerald">Khả dụng</span>
-            </div>
-            <div className="mdv-kpi-val">
-              {isLoading && totalBankBalance === 0 ? <Skeleton width="72%" height={22} /> : formatVND(totalBankBalance)}
-            </div>
-            <div className="mdv-kpi-sub">
-              <Landmark className="w-3 h-3 inline mr-1 text-[#197a42]" />
-              {bankAccountsCount} tài khoản ngân hàng
-            </div>
-          </div>
-
-          <div onClick={() => onNavigate?.('debt-reminders')} className="mdv-kpi-card">
-            <div className="mdv-kpi-top">
-              <span className="mdv-kpi-name">CÔNG NỢ PHẢI THU</span>
-              <span className="mdv-kpi-pill mdv-kpi-pill--rose">
-                {overdueDebtCount > 0 ? `${overdueDebtCount} quá hạn` : 'Ổn định'}
-              </span>
-            </div>
-            <div className="mdv-kpi-val mdv-kpi-val--rose">
-              {isLoading && totalOverdueDebt === 0 ? <Skeleton width="68%" height={22} /> : formatVND(totalOverdueDebt)}
-            </div>
-            <div className="mdv-kpi-sub">
-              <Hourglass className="w-3 h-3 inline mr-1 text-rose-500" />
-              Chạm để xem &amp; nhắc nợ
-            </div>
-          </div>
-
-          <div onClick={() => onNavigate?.('tax-calendar')} className="mdv-kpi-card">
-            <div className="mdv-kpi-top">
-              <span className="mdv-kpi-name">HẠN PHÁP LÝ GẦN NHẤT</span>
-              <span className="mdv-kpi-pill mdv-kpi-pill--amber">
-                {nearestLegal?.computedStatus === 'OVERDUE' ? 'Quá hạn' : 'Sắp tới'}
-              </span>
-            </div>
-            <div className="mdv-kpi-val">
-              {isLoading && !nearestLegal ? (
-                <Skeleton width="64%" height={22} />
-              ) : nearestLegal ? (
-                formatVnDate(nearestLegal.dueDate)
-              ) : (
-                'Chưa có hạn mới'
-              )}
-            </div>
-            <div className="mdv-kpi-sub">
-              <ShieldCheck className="w-3 h-3 inline mr-1 text-amber-600" />
-              {nearestLegal
-                ? nearestLegal.obligation?.obligationName || nearestLegal.periodName
-                : 'Đã hoàn thành các kỳ gần đây'}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="mdv-card">
-        <div className="mdv-card-head">
-          <div className="mdv-card-title-row">
-            <div className="mdv-card-icon">
-              <FileText className="w-4 h-4" />
-            </div>
-            <h2 className="mdv-card-title">Nhận diện hóa đơn tức thì</h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('reports')}
-            className="mdv-link-btn"
-          >
-            <BarChart3 className="w-3.5 h-3.5 mr-0.5" />
-            <span>Báo cáo</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => cameraInputRef.current?.click()}
-          disabled={isUploadingInvoice}
-          className="mdv-btn-primary"
-        >
-          {isUploadingInvoice ? (
-            <RefreshCw className="w-4 h-4 animate-spin" />
-          ) : (
-            <Camera className="w-4 h-4" />
-          )}
-          <span>{isUploadingInvoice ? 'Đang trích xuất chứng từ...' : 'Chụp hóa đơn từ Camera'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={isUploadingInvoice}
-          className="mdv-btn-secondary"
-        >
-          <FileText className="w-3.5 h-3.5 text-slate-500" />
-          <span>Hoặc tải lên tập tin PDF / Ảnh chứng từ</span>
-        </button>
-
-        <p className="mdv-note">
-          <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-          <span>Tự động đối chiếu mã số thuế &amp; phát hiện trùng hóa đơn</span>
-        </p>
-      </div>
-
-      <div className="mdv-card">
-        <div className="mdv-card-head">
-          <div className="mdv-card-title-row">
-            <h2 className="mdv-card-title">Việc cần phê duyệt &amp; Kiểm tra</h2>
-            <span className="mdv-kpi-pill mdv-kpi-pill--rose">{pendingTotal} chờ xử lý</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('approvals')}
-            className="mdv-link-btn"
-          >
-            <span>Trung tâm duyệt</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {pendingTotal === 0 ? (
-          <div className="mdv-empty-box">
-            Không có hóa đơn bất thường hay yêu cầu phê duyệt đang chờ.
-          </div>
-        ) : (
-          <>
-            {needsReviewInvoices.slice(0, 2).map((inv) => (
-              <div key={`m-inv-${inv.id}`} className="mdv-hitl-item">
-                <div className="mdv-hitl-top">
-                  <h3 className="mdv-hitl-title">
-                    Hóa đơn #{inv.invoiceNumber || inv.id} • {inv.supplierName}
-                  </h3>
-                  <span className="mdv-kpi-pill mdv-kpi-pill--rose">
-                    {inv.duplicateStatus === 'DUPLICATE' ? 'Trùng lặp' : 'Cần duyệt'}
-                  </span>
-                </div>
-                <p className="mdv-hitl-sub">
-                  Tổng tiền: <strong>{formatVND(Number(inv.totalAmount) || 0)}</strong> • Ngày HĐ:{' '}
-                  {formatVnDate(inv.invoiceDate)}
-                </p>
-                <div className="mdv-hitl-actions">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate?.('invoices')}
-                    className="mdv-xs-btn mdv-xs-btn--primary"
-                  >
-                    Kiểm tra hóa đơn
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {pendingApprovals.slice(0, 2).map((apr) => (
-              <div key={`m-apr-${apr.id}`} className="mdv-hitl-item">
-                <div className="mdv-hitl-top">
-                  <h3 className="mdv-hitl-title">{apr.title}</h3>
-                  <span className="mdv-kpi-pill mdv-kpi-pill--amber">Chờ duyệt</span>
-                </div>
-                {apr.content && <p className="mdv-hitl-sub">{apr.content}</p>}
-                <div className="mdv-hitl-actions">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate?.('approvals')}
-                    className="mdv-xs-btn mdv-xs-btn--primary"
-                  >
-                    Xem &amp; Duyệt
-                  </button>
-                </div>
-              </div>
-            ))}
-          </>
-        )}
-      </div>
-
-      <div className="mdv-card">
-        <div className="mdv-card-head">
-          <h2 className="mdv-card-title">Tổng hợp nhanh doanh nghiệp</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('documents')}
-            className="mdv-link-btn"
-          >
-            <span>Kho tài liệu</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="mdv-quick-grid">
-          <button
-            type="button"
-            onClick={() => onNavigate?.('customers')}
-            className="mdv-quick-card"
-          >
-            <span className="mdv-quick-val">{totalCustomersCount}</span>
-            <span className="mdv-quick-label">Khách hàng đối tác</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('contracts')}
-            className="mdv-quick-card"
-          >
-            <span className="mdv-quick-val">{totalContractsCount}</span>
-            <span className="mdv-quick-label">Hợp đồng kinh tế</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('expenses')}
-            className="mdv-quick-card"
-          >
-            <span className="mdv-quick-val">{formatVND(totalExpenses)}</span>
-            <span className="mdv-quick-label">Tổng chi phí ghi nhận</span>
-          </button>
           <button
             type="button"
             onClick={() => onNavigate?.('tax-calendar')}
-            className="mdv-quick-card"
+            className="mdv-period-pill"
           >
-            <span className="mdv-quick-val">{upcomingLegal.length}</span>
-            <span className="mdv-quick-label">Nghĩa vụ pháp lý sắp tới</span>
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
+            <span>{periodLabel}</span>
           </button>
         </div>
+        <div className="mdv-welcome-meta">
+          <Building2 className="w-3.5 h-3.5 text-[#145a32] shrink-0" />
+          <span>MST: {taxCode || 'Chưa cập nhật'}</span>
+        </div>
+      </div>
+
+      {/* 2. 4 thẻ KPI chính dạng lưới 2x2 */}
+      <div className="mdv-section-head">
+        <span className="mdv-section-label">Chỉ số hôm nay</span>
+      </div>
+      <div className="mdv-kpi-grid">
+        {kpiCards.map((kpi) => {
+          const Icon = kpi.Icon;
+          return (
+            <button
+              key={kpi.key}
+              type="button"
+              onClick={() => onNavigate?.(kpi.tab)}
+              className={`mdv-kpi-card ${kpi.accentClass}`}
+            >
+              <span className={`mdv-kpi-icon ${kpi.iconClass}`}>
+                <Icon className="w-4 h-4" />
+              </span>
+              <span className="mdv-kpi-label">{kpi.label}</span>
+              <span className="mdv-kpi-val">
+                {showSkeleton ? <Skeleton width="72%" height={20} /> : kpi.value}
+              </span>
+              <span className="mdv-kpi-sub">{kpi.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 3. Biểu đồ tài chính */}
+      <div className="mdv-section-head">
+        <span className="mdv-section-label">Biểu đồ tài chính</span>
+        <button
+          type="button"
+          onClick={() => onNavigate?.('reports')}
+          className="mdv-link-btn"
+        >
+          Xem báo cáo
+        </button>
+      </div>
+      <DashboardCharts
+        currentYear={currentYear}
+        totalRevenue={totalRevenue}
+        totalOverdueDebt={totalOverdueDebt}
+        expenseStats={expenseStats}
+        overviewReport={overviewReport}
+        onNavigate={onNavigate}
+      />
+
+      {/* 4. Tóm tắt Tài chính & Pháp lý */}
+      <div className="mdv-card">
+        <div className="mdv-card-head">
+          <h2 className="mdv-card-title">Tài chính &amp; Pháp lý</h2>
+          <span
+            className={`mdv-kpi-pill ${
+              overdueLegalCount > 0 ? 'mdv-kpi-pill--rose' : 'mdv-kpi-pill--emerald'
+            }`}
+          >
+            {overdueLegalCount > 0 ? `${overdueLegalCount} quá hạn` : 'Đúng hạn'}
+          </span>
+        </div>
+
+        <div className="mdv-summary-list">
+          <div className="mdv-summary-row">
+            <span className="mdv-summary-label">Doanh thu bán ra</span>
+            <span className="mdv-summary-val mdv-summary-val--green">
+              {formatVND(displayRevenue)}
+            </span>
+          </div>
+          <div className="mdv-summary-row">
+            <span className="mdv-summary-label">Tổng chi phí</span>
+            <span className="mdv-summary-val">{formatVND(displayExpense)}</span>
+          </div>
+          <div className="mdv-summary-row">
+            <span className="mdv-summary-label">Phải thu còn lại</span>
+            <span className="mdv-summary-val">{formatVND(displayOutstanding)}</span>
+          </div>
+          <div className="mdv-summary-row mdv-summary-row--last">
+            <span className="mdv-summary-label">Nghĩa vụ pháp lý</span>
+            <span className="mdv-summary-val">
+              {overviewReport?.legalObligations.upcomingCount ?? upcomingLegalCount} sắp tới •{' '}
+              {overviewReport?.legalObligations.completedCount ?? completedLegalCount} xong
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Chỉ số năng suất OPC */}
+      <div className="mdv-card">
+        <div className="mdv-card-head">
+          <span className="mdv-opc-label">CHỈ SỐ NĂNG SUẤT OPC</span>
+          <span className="mdv-kpi-pill mdv-kpi-pill--emerald">Hiệu quả vận hành</span>
+        </div>
+        <div>
+          <p className="mdv-opc-sub">Thời gian tiết kiệm nhờ tự động hóa</p>
+          <div className="mdv-opc-number-row">
+            <span className="mdv-opc-big">2.8</span>
+            <span className="mdv-opc-unit">Ngày</span>
+            <span className="mdv-opc-sub">tiết kiệm / tháng</span>
+          </div>
+        </div>
+        <div>
+          <div className="mdv-opc-progress-row">
+            <span>Làm thủ tục hành chính</span>
+            <span className="text-[#197a42]">Giảm 88%</span>
+          </div>
+          <div className="mdv-opc-progress-track">
+            <div className="mdv-opc-progress-fill" />
+          </div>
+          <div className="mdv-opc-progress-meta">
+            <span>Trước đây: 3.5 ngày</span>
+            <span>Hiện tại: 4.5 giờ / tháng</span>
+          </div>
+        </div>
+        <div className="mdv-opc-foot">
+          <Check className="w-3.5 h-3.5" />
+          <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
+        </div>
+      </div>
+
+      {/* 6. Truy cập nhanh 2x2 */}
+      <div className="mdv-section-head">
+        <span className="mdv-section-label">Truy cập nhanh</span>
+      </div>
+      <div className="mdv-actions-grid">
+        {quickActions.map((act) => {
+          const Icon = act.Icon;
+          return (
+            <button
+              key={act.label}
+              type="button"
+              onClick={() => onNavigate?.(act.tab)}
+              className="mdv-action-tile"
+            >
+              <span className={`mdv-action-icon ${act.iconClass}`}>
+                <Icon className="w-4 h-4" />
+              </span>
+              <span className="mdv-action-label">{act.label}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

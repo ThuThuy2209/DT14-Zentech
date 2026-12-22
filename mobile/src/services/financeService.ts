@@ -18,9 +18,11 @@ export interface BankStatementItem {
   accountId?: number;
   fileName: string;
   uploadedAt: string;
+  importedAt?: string;
   totalTransactions?: number;
   status: string;
   bankAccount?: { id: number; bankName: string; accountNumber: string } | null;
+  _count?: { transactions: number };
 }
 
 export interface BankTransactionItem {
@@ -38,6 +40,7 @@ export interface BankTransactionItem {
   statement?: {
     bankAccount?: { id: number; bankName: string; accountNumber: string } | null;
   } | null;
+  reconciliations?: ReconciliationItem[];
 }
 
 export interface AutoMatchItem {

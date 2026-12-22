@@ -6,6 +6,15 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport } from 'nodemailer';
 import { DEFAULT_COMPANY_INFO } from '../../common/utils/company-info.util.js';
 
+export interface SmtpConfigOverride {
+  host?: string;
+  port?: number;
+  secure?: boolean;
+  user?: string;
+  pass?: string;
+  from?: string;
+}
+
 export interface SendMailPayload {
   to: string;
   subject: string;
@@ -13,6 +22,8 @@ export interface SendMailPayload {
   html?: string;
   companyName?: string;
   footerNote?: string;
+  /** Cấu hình SMTP theo tài khoản doanh nghiệp (ưu tiên hơn .env) */
+  smtp?: SmtpConfigOverride;
 }
 
 export interface SendMailResult {
@@ -52,17 +63,51 @@ function formatBodyHtml(content: string): string {
 export class SmtpMailerService {
   constructor(private readonly configService: ConfigService) {}
 
-  private getSmtpConfig() {
+  private getSmtpConfig(override?: SmtpConfigOverride) {
+    // [Nhánh 1] Doanh nghiệp đã cấu hình email riêng -> bắt buộc dùng trọn bộ của doanh nghiệp (all-or-nothing),
+    // tuyệt đối không trộn email công ty với mật khẩu trong .env hệ thống.
+    if (override !== undefined) {
+      const host = override.host?.trim();
+      const rawPort = override.port != null ? String(override.port) : undefined;
+      const user = override.user?.trim();
+      const pass = override.pass;
+      const from = override.from?.trim() || user;
+
+      if (!host || !user || !pass) {
+        throw new Error(
+          'Cấu hình SMTP riêng của doanh nghiệp chưa đầy đủ (cần smtpHost, emailAddress và password)',
+        );
+      }
+
+      const port = rawPort ? Number(rawPort) : 587;
+      if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error(`Cổng SMTP_PORT không hợp lệ: "${rawPort}"`);
+      }
+
+      const secure = override.secure ?? port === 465;
+
+      return {
+        host,
+        port,
+        secure,
+        user,
+        pass,
+        from: from!,
+      };
+    }
+
+    // [Nhánh 2] Doanh nghiệp chưa cấu hình email riêng -> dùng hộp thư mặc định của server trong .env (phục vụ demo)
     const host = this.configService.get<string>('SMTP_HOST')?.trim();
     const rawPort = this.configService.get<string>('SMTP_PORT')?.trim();
     const rawSecure = this.configService.get<string>('SMTP_SECURE')?.trim();
-    const user = this.configService.get<string>('SMTP_USER')?.trim();
-    const pass = this.configService.get<string>('SMTP_PASS')?.trim();
-    const from = this.configService.get<string>('SMTP_FROM')?.trim() || user;
+
+    const user = this.configService.get<string>('MAIL_USER')?.trim();
+    const pass = this.configService.get<string>('MAIL_PASSWORD')?.trim();
+    const from = this.configService.get<string>('MAIL_FROM')?.trim() || user;
 
     if (!host || !user || !pass) {
       throw new Error(
-        'Chưa cấu hình đầy đủ thông tin máy chủ SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS)',
+        'Chưa cấu hình đầy đủ thông tin máy chủ gửi email (SMTP_HOST, MAIL_USER, MAIL_PASSWORD)',
       );
     }
 
@@ -130,7 +175,7 @@ export class SmtpMailerService {
    * Ném lỗi rõ ràng nếu thiếu cấu hình hoặc gửi thất bại để tầng gọi lưu log FAILED
    */
   async sendMail(payload: SendMailPayload): Promise<SendMailResult> {
-    const config = this.getSmtpConfig();
+    const config = this.getSmtpConfig(payload.smtp);
     const connectHost = await this.resolveIpv4Host(config.host);
 
     /*

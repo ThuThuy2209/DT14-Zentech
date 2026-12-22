@@ -18,6 +18,10 @@ import { CreateExpenseDto } from './dto/create-expense.dto.js';
 import { UpdateExpenseDto } from './dto/update-expense.dto.js';
 import { FilterExpenseDto } from './dto/filter-expense.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Expenses')
 @Controller('expenses')
@@ -29,9 +33,13 @@ export class ExpensesController {
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() createExpenseDto: CreateExpenseDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.expensesService.create(createExpenseDto, user?.id);
+    const data = await this.expensesService.create(
+      createExpenseDto,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Ghi nhận khoản chi phí thành công',
@@ -47,7 +55,10 @@ export class ExpensesController {
     description: 'Năm thống kê (2000 - 2100), bỏ trống để lấy tất cả',
   })
   @Get('statistics')
-  async getStatistics(@Query('year') year?: string) {
+  async getStatistics(
+    @Query('year') year?: string,
+    @CurrentUser() user?: AuthenticatedTenantUser,
+  ) {
     let parsedYear: number | undefined;
     if (year !== undefined && year.trim() !== '') {
       parsedYear = Number(year);
@@ -61,7 +72,10 @@ export class ExpensesController {
         );
       }
     }
-    const data = await this.expensesService.getStatistics(parsedYear);
+    const data = await this.expensesService.getStatistics(
+      parsedYear,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thống kê chi phí thành công',
@@ -71,8 +85,14 @@ export class ExpensesController {
 
   @ApiOperation({ summary: 'Lấy danh sách chi phí (có lọc & phân trang)' })
   @Get()
-  async findAll(@Query() query: FilterExpenseDto) {
-    const data = await this.expensesService.findAll(query);
+  async findAll(
+    @Query() query: FilterExpenseDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.expensesService.findAll(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách chi phí thành công',
@@ -82,8 +102,11 @@ export class ExpensesController {
 
   @ApiOperation({ summary: 'Lấy chi tiết khoản chi phí' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.expensesService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.expensesService.findOne(id, requireCompanyId(user));
     return {
       success: true,
       message: 'Lấy chi tiết khoản chi phí thành công',
@@ -96,12 +119,13 @@ export class ExpensesController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateExpenseDto: UpdateExpenseDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.expensesService.update(
       id,
       updateExpenseDto,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -114,9 +138,13 @@ export class ExpensesController {
   @Delete(':id')
   async remove(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.expensesService.remove(id, user?.id);
+    const data = await this.expensesService.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,

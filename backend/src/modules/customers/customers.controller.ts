@@ -16,6 +16,11 @@ import { CustomersService } from './customers.service.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { FilterCustomerDto } from './dto/filter-customer.dto.js';
+import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../common/utils/tenant.util.js';
 
 @ApiTags('Customers')
 @Controller('customers')
@@ -25,8 +30,14 @@ export class CustomersController {
   @ApiOperation({ summary: 'Tạo khách hàng mới' })
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  async create(@Body() createCustomerDto: CreateCustomerDto) {
-    const data = await this.customersService.create(createCustomerDto);
+  async create(
+    @Body() createCustomerDto: CreateCustomerDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.customersService.create(
+      createCustomerDto,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Tạo khách hàng mới thành công',
@@ -36,8 +47,14 @@ export class CustomersController {
 
   @ApiOperation({ summary: 'Lấy danh sách khách hàng (có lọc & phân trang)' })
   @Get()
-  async findAll(@Query() query: FilterCustomerDto) {
-    const data = await this.customersService.findAll(query);
+  async findAll(
+    @Query() query: FilterCustomerDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.customersService.findAll(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách khách hàng thành công',
@@ -47,8 +64,14 @@ export class CustomersController {
 
   @ApiOperation({ summary: 'Chi tiết khách hàng theo ID' })
   @Get(':id')
-  async findOne(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.customersService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.customersService.findOne(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thông tin chi tiết khách hàng thành công',
@@ -61,8 +84,13 @@ export class CustomersController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateCustomerDto: UpdateCustomerDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.customersService.update(id, updateCustomerDto);
+    const data = await this.customersService.update(
+      id,
+      updateCustomerDto,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Cập nhật thông tin khách hàng thành công',
@@ -72,8 +100,14 @@ export class CustomersController {
 
   @ApiOperation({ summary: 'Xóa hoặc ngừng hoạt động khách hàng' })
   @Delete(':id')
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    const result = await this.customersService.remove(id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const result = await this.customersService.remove(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: result.message,

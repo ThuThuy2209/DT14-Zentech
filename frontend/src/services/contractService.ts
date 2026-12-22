@@ -1,5 +1,6 @@
 import { get, post, patch, del } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
+import type { QuotationItem } from './quoteService';
 
 // ==========================================
 // 1. Interfaces Hợp đồng kinh tế (Contracts)
@@ -20,14 +21,30 @@ export interface ContractItem {
   contractCode: string;
   contractName: string;
   customerId: number;
+  quotationId?: number | null;
+  templateVersionId?: number | null;
+  documentId?: number | null;
   customer?: {
     id: number;
     customerName: string;
     phone?: string | null;
     email?: string | null;
     taxCode?: string | null;
+    address?: string | null;
+    contactPerson?: string | null;
   } | null;
-  contractValue: number;
+  templateVersion?: {
+    id: number;
+    templateId: number;
+    versionNumber: number;
+    content?: string;
+    template?: {
+      id: number;
+      templateName: string;
+    } | null;
+  } | null;
+  quotation?: QuotationItem | null;
+  contractValue: number | string;
   startDate?: string | null;
   endDate?: string | null;
   contractContent?: string | null;
@@ -35,6 +52,9 @@ export interface ContractItem {
   createdAt: string;
   updatedAt: string;
   signers?: ContractSigner[];
+  signatureRequests?: ContractSignatureRequestItem[];
+  acceptanceRecords?: { id: number; acceptanceCode: string; result: string }[];
+  salesInvoices?: { id: number; invoiceNumber: string }[];
   _count?: {
     signers: number;
     signatureRequests: number;
@@ -63,6 +83,7 @@ export interface CreateContractPayload {
   customerId: number;
   contractName: string;
   contractCode?: string;
+  quotationId?: number;
   contractValue: number;
   startDate?: string;
   endDate?: string;
@@ -71,19 +92,27 @@ export interface CreateContractPayload {
   templateVersionId?: number;
 }
 
-export interface UpdateContractPayload extends Partial<CreateContractPayload> {}
+export type UpdateContractPayload = Partial<CreateContractPayload>;
 
-export interface SigningStatusResponse {
-  contractId: number;
-  status: string;
-  transactionId?: string;
-  events?: {
-    eventType: string;
-    eventStatus: string;
-    eventMessage: string;
-    eventTime: string;
-  }[];
+export interface ContractSignEventItem {
+  id: number;
+  eventType: string;
+  eventStatus: string;
+  eventMessage: string;
+  eventTime: string;
 }
+
+export interface ContractSignatureRequestItem {
+  id: number;
+  contractId: number;
+  transactionId?: string | null;
+  requestStatus: string;
+  sentAt?: string | null;
+  completedAt?: string | null;
+  events?: ContractSignEventItem[];
+}
+
+export type SigningStatusResponse = ContractSignatureRequestItem[];
 
 // ==========================================
 // 2. API FUNCTIONS: Hợp đồng (Contracts)
@@ -170,13 +199,21 @@ export interface ContractTemplateVersionItem {
   templateId: number;
   versionNumber: number;
   content: string;
+  placeholderConfig?: {
+    placeholders?: string[];
+    fields?: string[];
+    [key: string]: unknown;
+  } | null;
+  createdAt?: string;
 }
 
 export interface ContractTemplateItem {
   id: number;
+  companyId?: number | null;
   templateName: string;
   description?: string | null;
   status: string;
+  createdAt?: string;
   versions?: ContractTemplateVersionItem[];
 }
 

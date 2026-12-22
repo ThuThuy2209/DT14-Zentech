@@ -3,10 +3,11 @@ export const VALID_TABS = [
   'dashboard',
   'reports',
   // KINH DOANH
-  'customers',
   'services',
+  'customers',
   'quotes',
   'contracts',
+  'acceptances',
   // TÀI CHÍNH
   'bank-accounts',
   'bank-reconcile',
@@ -20,7 +21,7 @@ export const VALID_TABS = [
   'emails',
   // PHÁP LÝ
   'tax-calendar',
-  'copilot',
+  'gemini',
   // HỆ THỐNG
   'settings',
   'audit-logs',

@@ -2,11 +2,14 @@
 
 import hashlib
 import json
+import logging
 import os
 import re
 import time
 from collections import OrderedDict
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 # Bắt buộc sử dụng endpoint v1beta cho Gemini API để hỗ trợ generateContent và JSON Schema
 os.environ["GOOGLE_GENAI_API_VERSION"] = "v1beta"
@@ -28,6 +31,7 @@ from app.schemas.agent import (
     ChatResponseData,
     WeeklySummaryRequest,
     WeeklySummaryResponseData,
+    WeeklyKeyMetrics,
 )
 
 _clients: dict[str, "genai.Client"] = {}
@@ -134,44 +138,45 @@ def _call_gemini_structured(
     models_to_try = list(
         dict.fromkeys([settings.DEFAULT_LLM_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"])
     )
+    start_ts = time.monotonic()
+    max_total_seconds = 10.0  # Đảm bảo luôn kịp trả phản hồi trước ngưỡng timeout 15s của Backend
 
     for key_idx, key in enumerate(api_keys, start=1):
+        if time.monotonic() - start_ts >= max_total_seconds:
+            break
         try:
             client = get_genai_client(api_key=key)
         except Exception as init_err:
-            print(f"[AI Agent] Không thể khởi tạo Gemini client #{key_idx}: {init_err}")
+            logger.warning("Không thể khởi tạo Gemini client #%s: %s", key_idx, init_err)
             continue
 
         quota_exceeded = False
         for model_name in models_to_try:
-            for attempt in range(2):
-                try:
-                    response = client.models.generate_content(
-                        model=model_name,
-                        contents=prompt,
-                        config=types.GenerateContentConfig(
-                            response_mime_type="application/json",
-                            response_schema=response_schema,
-                            temperature=temperature,
-                        ),
-                    )
-                    if response and response.text:
-                        cleaned = clean_json_response(response.text)
-                        _set_cached_response(cache_key, cleaned)
-                        return cleaned
-                    break
-                except Exception as api_err:
-                    err_str = str(api_err)
-                    print(f"[AI Agent] Key #{key_idx} | Model '{model_name}' (lần {attempt + 1}) báo lỗi: {api_err}")
-                    if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
-                        quota_exceeded = True
-                        break
-                    if ("503" in err_str or "UNAVAILABLE" in err_str) and attempt == 0:
-                        time.sleep(0.8)
-                        continue
-                    break
-            if quota_exceeded:
+            if time.monotonic() - start_ts >= max_total_seconds:
                 break
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=response_schema,
+                        temperature=temperature,
+                    ),
+                )
+                if response and response.text:
+                    cleaned = clean_json_response(response.text)
+                    _set_cached_response(cache_key, cleaned)
+                    return cleaned
+            except Exception as api_err:
+                err_str = str(api_err)
+                logger.warning("Key #%s | Model '%s' báo lỗi: %s", key_idx, model_name, api_err)
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    quota_exceeded = True
+                    break
+                continue
+        if quota_exceeded:
+            continue
 
     return None
 
@@ -310,7 +315,10 @@ def get_mock_invoice_data(raw_text: str = "") -> InvoiceExtractSchema:
 
 
 def extract_invoice_structured_data(
-    raw_text: str, allow_mock: bool = False
+    raw_text: str,
+    allow_mock: bool = False,
+    company_name: Optional[str] = None,
+    company_tax_id: Optional[str] = None,
 ) -> InvoiceExtractSchema:
     """
     Sử dụng Gemini LLM để bóc tách văn bản thô thành JSON chuẩn hóa đơn
@@ -323,13 +331,16 @@ def extract_invoice_structured_data(
     if _is_offline_mode(allow_mock=allow_mock):
         return get_mock_invoice_data(raw_text)
 
+    target_company_name = (company_name or "").strip() or settings.COMPANY_NAME
+    target_company_tax_id = (company_tax_id or "").strip() or settings.COMPANY_TAX_ID
+
     prompt = f"""
     Bạn là chuyên gia kế toán Việt Nam chuyên nghiệp cho doanh nghiệp vừa và nhỏ (áp dụng Thông tư 133/2016/TT-BTC).
     Nhiệm vụ của bạn là đọc kỹ văn bản thô trích xuất từ hóa đơn mua vào dưới đây, bóc tách chính xác các trường dữ liệu và định khoản tài khoản chi phí phù hợp.
 
     THÔNG TIN CÔNG TY NGƯỜI MUA (ĐỐI CHIẾU):
-    - Tên công ty: {settings.COMPANY_NAME}
-    - Mã số thuế: {settings.COMPANY_TAX_ID}
+    - Tên công ty: {target_company_name}
+    - Mã số thuế: {target_company_tax_id}
 
     QUY TẮC BÓC TÁCH & ĐỊNH KHOẢN:
     1. Thông tin hóa đơn:
@@ -367,7 +378,7 @@ def extract_invoice_structured_data(
         try:
             return InvoiceExtractSchema.model_validate_json(cleaned_text)
         except Exception as val_err:
-            print(f"[AI Agent] Lỗi parse JSON từ Gemini: {val_err}")
+            logger.warning("Lỗi parse JSON hóa đơn từ Gemini: %s", val_err)
 
     return get_mock_invoice_data(raw_text)
 
@@ -375,48 +386,122 @@ def extract_invoice_structured_data(
 
 def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
     """
-    Sử dụng Gemini để soạn thảo bản nháp email nhắc nợ quá hạn
+    Sử dụng Gemini để soạn thảo bản nháp email nhắc nợ quá hạn kèm thông tin tài khoản ngân hàng
     theo nguyên tắc Human-in-the-Loop (giữ trạng thái DRAFT chờ duyệt).
     Tự động fallback về template chuẩn khi offline hoặc Gemini API lỗi.
     """
     formatted_amount = f"{request.amount:,.0f}".replace(",", ".")
     recipient = request.recipient_email or "accounting@customer.com"
+    company_name = (request.company_name or "").strip() or "Doanh nghiệp"
+    account_number = (request.bank_account_number or "").strip()
+    bank_name = (request.bank_name or "").strip()
+    account_holder = (request.bank_account_holder or "").strip() or company_name.upper()
+    company_phone = (request.company_phone or "").strip()
+    company_email = (request.company_email or "").strip()
+    representative = (request.representative or "").strip()
+    status_text = request.status_text or (
+        f"Đã quá hạn {request.overdue_days} ngày"
+        if request.overdue_days > 0
+        else "Đến hạn thanh toán"
+    )
 
-    fallback_subject = f"[Thông báo] Nhắc nợ quá hạn thanh toán - Hóa đơn #{request.invoice_no}"
+    invoice_meta_lines = [f"• Số hóa đơn: {request.invoice_no}"]
+    if request.issue_date:
+        invoice_meta_lines.append(f"• Ngày phát hành: {request.issue_date}")
+    if request.due_date:
+        invoice_meta_lines.append(f"• Ngày đến hạn: {request.due_date}")
+    invoice_meta_lines.append(f"• Tình trạng: {status_text}")
+    invoice_meta_lines.append(f"• Số tiền còn phải thanh toán: {formatted_amount} VND")
+    invoice_meta_block = "\n".join(invoice_meta_lines)
+
+    if account_number and bank_name:
+        payment_block = (
+            f"Quý khách vui lòng thu xếp thanh toán khoản công nợ trên vào tài khoản ngân hàng chính thức của chúng tôi:\n"
+            f"- Tên chủ tài khoản: {account_holder}\n"
+            f"- Số tài khoản: {account_number}\n"
+            f"- Ngân hàng: {bank_name}\n"
+            f"- Nội dung chuyển khoản: TT {request.invoice_no}\n\n"
+        )
+        prompt_bank_section = (
+            f"        THÔNG TIN TÀI KHOẢN NGÂN HÀNG NHẬN THANH TOÁN (BẮT BUỘC ĐƯA VÀO EMAIL):\n"
+            f"        - Tên chủ tài khoản: {account_holder}\n"
+            f"        - Số tài khoản: {account_number}\n"
+            f"        - Ngân hàng: {bank_name}\n"
+            f"        - Nội dung chuyển khoản: TT {request.invoice_no}"
+        )
+    else:
+        payment_block = (
+            f"Quý khách vui lòng thu xếp thanh toán theo thông tin chuyển khoản trên hợp đồng/hóa đơn hoặc liên hệ bộ phận kế toán để xác nhận số tài khoản thụ hưởng.\n"
+            f"- Nội dung chuyển khoản: TT {request.invoice_no}\n\n"
+        )
+        prompt_bank_section = (
+            f"        THÔNG TIN THANH TOÁN:\n"
+            f"        - Chưa cấu hình số tài khoản ngân hàng riêng: KHÔNG tự bịa số tài khoản, chỉ nhắc nội dung chuyển khoản `TT {request.invoice_no}` và đề nghị khách hàng liên hệ bộ phận kế toán để xác nhận số tài khoản thụ hưởng."
+        )
+
+    contact_lines = []
+    if company_phone:
+        contact_lines.append(f"- Hotline: {company_phone}")
+    if company_email:
+        contact_lines.append(f"- Email: {company_email}")
+    contact_block = (
+        "Mọi thắc mắc xin vui lòng liên hệ:\n" + "\n".join(contact_lines) + "\n\n"
+        if contact_lines
+        else ""
+    )
+
+    signature_line = f"{representative} - Giám đốc điều hành\n" if representative else "Bộ phận Kế toán\n"
+
+    fallback_subject = f"[Nhắc thanh toán] Hóa đơn {request.invoice_no} - {company_name}"
     fallback_body = (
-        f"Kính gửi Quý khách hàng {request.customer_name},\n\n"
-        f"Công ty TNHH Một thành viên Minh Software xin trân trọng thông báo về khoản công nợ của hóa đơn số "
-        f"#{request.invoice_no} với số tiền {formatted_amount} VNĐ hiện đã quá hạn thanh toán {request.overdue_days} ngày.\n\n"
-        f"Chúng tôi hiểu rằng việc thanh toán có thể bị chậm trễ do các nguyên nhân khách quan. "
-        f"Rất mong Quý công ty sắp xếp đối chiếu và hoàn tất thanh toán trong thời gian sớm nhất.\n\n"
-        f"Nếu Quý khách hàng đã thực hiện thanh toán trước đó, xin vui lòng bỏ qua thư này hoặc gửi lại phản hồi kèm ủy nhiệm chi để chúng tôi cập nhật hệ thống.\n\n"
-        f"Trân trọng cảm ơn sự hợp tác của Quý công ty,\n"
-        f"Bộ phận Kế toán - Công ty TNHH Một thành viên Minh Software"
+        f"Kính gửi: Quý khách hàng {request.customer_name},\n\n"
+        f"{company_name} xin gửi lời chào trân trọng và lời cảm ơn chân thành đến Quý khách đã luôn tin tưởng sử dụng dịch vụ của chúng tôi.\n\n"
+        f"Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn {request.invoice_no} như sau:\n"
+        f"--------------------------------------------------\n"
+        f"{invoice_meta_block}\n"
+        f"--------------------------------------------------\n\n"
+        f"{payment_block}"
+        f"Nếu Quý khách đã thực hiện chuyển khoản trong 24 giờ qua, xin vui lòng bỏ qua thông báo này hoặc gửi lại giấy báo có để chúng tôi đối soát.\n\n"
+        f"{contact_block}"
+        f"Kính chúc Quý khách nhiều sức khỏe và kinh doanh thành đạt!\n\n"
+        f"Trân trọng,\n"
+        f"{signature_line}"
+        f"{company_name}"
     )
     fallback_audit = (
-        f"AI Agent tự động đề xuất tạo bản nháp email do khoản công nợ của khách hàng '{request.customer_name}' "
-        f"vượt mốc quy định {request.overdue_days} ngày. Cần người dùng phê duyệt trước khi gửi."
+        f"AI Agent tự động đề xuất tạo bản nháp email nhắc nợ cho khách hàng '{request.customer_name}' "
+        f"(Hóa đơn {request.invoice_no}, {status_text}). Cần người dùng phê duyệt trước khi gửi."
     )
 
     if not _is_offline_mode():
         prompt = f"""
-        Bạn là Trợ lý AI Kế toán của {settings.COMPANY_NAME}.
+        Bạn là Trợ lý AI Kế toán của {company_name}.
         Nhiệm vụ của bạn là soạn thảo một BẢN NHÁP EMAIL NHẮC NỢ QUÁ HẠN gửi cho khách hàng.
 
         THÔNG TIN CÔNG NỢ:
-        - Đơn vị gửi: {settings.COMPANY_NAME}
+        - Đơn vị gửi: {company_name}
         - Khách hàng nợ: {request.customer_name}
-        - Mã hóa đơn: #{request.invoice_no}
-        - Số tiền quá hạn: {formatted_amount} VNĐ
-        - Số ngày quá hạn: {request.overdue_days} ngày
+        - Mã hóa đơn: {request.invoice_no}
+        - Ngày phát hành: {request.issue_date or 'N/A'}
+        - Ngày đến hạn: {request.due_date or 'N/A'}
+        - Tình trạng: {status_text}
+        - Số tiền cần thanh toán: {formatted_amount} VND
         - Email người nhận: {recipient}
+
+{prompt_bank_section}
+
+        THÔNG TIN LIÊN HỆ:
+        - Hotline: {company_phone or 'Không cung cấp (không tự bịa)'}
+        - Email: {company_email or 'Không cung cấp (không tự bịa)'}
+        - Người đại diện: {representative or 'Bộ phận Kế toán'}
 
         YÊU CẦU NỘI DUNG:
         1. Giọng văn: Lịch sự, trang trọng, chuyên nghiệp nhưng rõ ràng và dứt khoát về nghĩa vụ thanh toán.
-        2. Nêu rõ mã số hóa đơn, số tiền cần thanh toán và số ngày đã quá hạn.
-        3. Đề nghị khách hàng sắp xếp thanh toán hoặc phản hồi nếu đã chuyển tiền.
-        4. Trạng thái hành động luôn là "DRAFT" (bản nháp).
-        5. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
+        2. Nêu rõ mã số hóa đơn, ngày đến hạn, số tiền cần thanh toán và tình trạng công nợ.
+        3. Chỉ ghi thông tin tài khoản ngân hàng nếu được cung cấp ở trên; tuyệt đối không tự bịa số tài khoản hay tên công ty khác.
+        4. Đề nghị khách hàng phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán.
+        5. Trạng thái hành động luôn là "DRAFT" (bản nháp).
+        6. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
         """
         cleaned_text = _call_gemini_structured(prompt, ReminderEmailData, temperature=0.3)
         if cleaned_text:
@@ -427,7 +512,7 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
                 data.recipient_email = recipient
                 return data
             except Exception as val_err:
-                print(f"[AI Agent] Lỗi parse JSON email từ Gemini: {val_err}")
+                logger.warning("Lỗi parse JSON email từ Gemini: %s", val_err)
 
     return ReminderEmailData(
         action_type="DRAFT_EMAIL_REMINDER",
@@ -446,6 +531,79 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
     TÌNH HÌNH DOANH NGHIỆP THỰC TẾ (Công nợ quá hạn, Hạn thuế, BHXH) theo chuẩn FR-102 -> FR-107.
     """
     q = query.lower()
+    ctx = business_context or {}
+
+    # 0. Xử lý hỏi trạng thái hoặc yêu cầu tạo email nhắc nợ (hoạt động cả khi Gemini 503)
+    is_email_intent = ("email" in q or "thư nhắc" in q or "nhắc nợ" in q) and any(
+        k in q for k in ["soạn", "tạo", "viết", "gửi", "nháp", "chưa"]
+    )
+    if is_email_intent:
+        debt_info = ctx.get("overdue_invoices") or []
+        approvals = ctx.get("debt_reminder_approvals") or []
+        if debt_info and isinstance(debt_info, list):
+            item = debt_info[0]
+            c_name = item.get("customer_name", "Công ty CP Công nghệ Đại Việt")
+            inv_no = item.get("invoice_no", "0000001")
+        else:
+            c_name = "Công ty CP Công nghệ Đại Việt"
+            inv_no = "0000001"
+
+        existing_approval = next(
+            (a for a in approvals if str(a.get("invoice_no", "")).strip() == str(inv_no).strip()),
+            None,
+        )
+        is_status_question = any(k in q for k in ["chưa", "có chưa", "trạng thái", "đã gửi", "đã soạn"])
+
+        if is_status_question:
+            if existing_approval:
+                st = existing_approval.get("status", "PENDING")
+                status_label = "đang chờ duyệt" if st == "PENDING" else st
+                reply = (
+                    f"Email nhắc nợ cho hóa đơn **{inv_no}** ({c_name}) **đã được soạn** trong mục "
+                    f"**Công nợ & Nhắc nợ** (trạng thái: {status_label}). Anh có thể vào mục **Phê duyệt** để xem và duyệt gửi."
+                )
+            else:
+                reply = (
+                    f"Hiện **chưa có** bản nháp email nhắc nợ nào được soạn cho hóa đơn **{inv_no}** ({c_name}). "
+                    f"Anh có muốn em tạo ngay bản nháp bên mục **Công nợ & Nhắc nợ** không ạ?"
+                )
+            return ChatResponseData(
+                reply=reply,
+                source_reference="Dữ liệu sổ công nợ & danh sách phê duyệt email nhắc nợ (approval_requests).",
+                disclaimer="Lưu ý: Thông tin mang tính chất hỗ trợ vận hành, tuân thủ nguyên tắc Human-in-the-Loop (FR-107).",
+                interaction_type="DEBT_REMINDER_ADVISORY",
+                suggested_action=None,
+                target_invoice_no=None,
+            )
+
+        # Yêu cầu tạo / soạn bản nháp email nhắc nợ
+        if existing_approval:
+            reply = (
+                f"Email nhắc nợ cho hóa đơn **{inv_no}** ({c_name}) **đã được soạn sẵn** trong mục "
+                f"**Công nợ & Nhắc nợ**, anh có thể vào kiểm tra và duyệt gửi ngay."
+            )
+            return ChatResponseData(
+                reply=reply,
+                source_reference="Dữ liệu sổ công nợ & danh sách phê duyệt email nhắc nợ (approval_requests).",
+                disclaimer="Lưu ý: Đề xuất tuân thủ nguyên tắc Human-in-the-Loop (FR-107).",
+                interaction_type="DEBT_REMINDER_ADVISORY",
+                suggested_action=None,
+                target_invoice_no=None,
+            )
+
+        reply = (
+            f"Em đã khởi tạo bản nháp email nhắc nợ cho hóa đơn **{inv_no}** (khách hàng **{c_name}**) "
+            f"tại mục **Công nợ & Nhắc nợ**. Anh vui lòng mở mục **Công nợ & Nhắc nợ** hoặc **Phê duyệt** "
+            f"để xem chi tiết và bấm duyệt gửi đi."
+        )
+        return ChatResponseData(
+            reply=reply,
+            source_reference="Dữ liệu sổ theo dõi công nợ phải thu & quy trình Human-in-the-Loop (BR-AI-06).",
+            disclaimer="Lưu ý: Bản nháp chỉ được gửi sau khi chủ doanh nghiệp kiểm tra và bấm duyệt (FR-107).",
+            interaction_type="DEBT_REMINDER_ADVISORY",
+            suggested_action="CREATE_DEBT_REMINDER_DRAFT",
+            target_invoice_no=str(inv_no),
+        )
 
     # 1. Câu hỏi về Khách hàng nợ quá hạn / Tình hình công nợ
     if any(k in q for k in ["quá hạn", "khách hàng nợ", "ai nợ", "công nợ", "nhắc nợ", "chậm thanh toán"]):
@@ -577,6 +735,13 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
             role_label = "Chủ doanh nghiệp" if msg.role == "user" else "Trợ lý AI"
             history_context += f"{role_label}: {msg.content}\n"
 
+    biz_ctx = request.business_context or {}
+    company_ctx = biz_ctx.get("company") if isinstance(biz_ctx.get("company"), dict) else {}
+    company_name = (
+        str(company_ctx.get("company_name") or biz_ctx.get("company_name") or "").strip()
+        or settings.COMPANY_NAME
+    )
+
     if request.business_context:
         biz_context_str = (
             f"\nDỮ LIỆU SỐ LIỆU NỘI BỘ THỰC TẾ CỦA DOANH NGHIỆP TRONG HỆ THỐNG:\n"
@@ -584,7 +749,7 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
         )
     else:
         biz_context_str = (
-            f"\nDỮ LIỆU SỔ KẾ TOÁN THỰC TẾ HIỆN TẠI CỦA {settings.COMPANY_NAME}:\n"
+            f"\nDỮ LIỆU SỔ KẾ TOÁN THỰC TẾ HIỆN TẠI CỦA {company_name}:\n"
             f"- Công nợ quá hạn: Có 1 khoản nợ của 'Công ty CP Công nghệ Đại Việt' cho Hóa đơn #0000001 "
             f"với số tiền 16.500.000 VNĐ, đã quá hạn 31 ngày (vượt ngưỡng cảnh báo 30 ngày).\n"
             f"- Nghĩa vụ thuế & BHXH: Đóng BHXH ngày cuối cùng hàng tháng; Thuế GTGT và TNDN tạm tính theo quý "
@@ -592,12 +757,25 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
         )
 
     prompt = f"""
-    Bạn là Trợ lý AI Kế toán và Pháp lý chuyên nghiệp của Doanh nghiệp một thành viên ({settings.COMPANY_NAME}).
+    Bạn là Trợ lý AI Kế toán và Pháp lý chuyên nghiệp của Doanh nghiệp một thành viên ({company_name}).
     Nhiệm vụ của bạn là giải đáp câu hỏi của chủ doanh nghiệp một cách chính xác, ngắn gọn, dễ hiểu và chuyên nghiệp.
 
     QUY TẮC TƯ VẤN:
-    1. Trả lời câu hỏi nghiệp vụ và thực tế nội bộ:
+    1. Trả lời đúng trọng tâm câu hỏi nghiệp vụ và thực tế nội bộ:
        - Khi chủ doanh nghiệp hỏi về tình hình công nợ, khách hàng nợ, hóa đơn quá hạn: Sử dụng số liệu thực tế nội bộ để nêu đích danh tên khách hàng, số hóa đơn, số tiền và số ngày quá hạn, đồng thời đề xuất tạo bản nháp email nhắc nợ.
+       - PHÂN BIỆT RÕ CÂU HỎI TRẠNG THÁI vs. YÊU CẦU SOẠN EMAIL:
+         * Nếu chủ doanh nghiệp HỎI TRẠNG THÁI (ví dụ: "đã soạn email nhắc nợ chưa?", "đã gửi email nhắc nợ chưa?", "có bản nháp nào đang chờ duyệt không?"):
+           - Đặt `suggested_action = null`, `target_invoice_no = null`. TUYỆT ĐỐI KHÔNG in nội dung bức email nhắc nợ.
+           - Nếu dữ liệu nội bộ bên dưới có thông tin trạng thái bản nháp/email nhắc nợ (ví dụ `debt_reminder_approvals`, `approval_requests`, `email_logs`):
+             + Nếu ĐÃ CÓ bản nháp/email cho hóa đơn đó: Trả lời rõ ràng rằng **"Email nhắc nợ cho hóa đơn <mã hóa đơn> đã được soạn trong mục Công nợ & Nhắc nợ"** (kèm trạng thái như đang chờ duyệt ở mục Phê duyệt hoặc đã gửi).
+             + Nếu CHƯA CÓ (danh sách trống): Trả lời rằng hiện chưa có email nhắc nợ nào được soạn cho hóa đơn đó và hỏi xem anh có muốn trợ lý tạo bản nháp bên mục **Công nợ & Nhắc nợ** không.
+           - Nếu dữ liệu nội bộ bên dưới CHƯA có trường thông tin về lịch sử soạn/gửi email nhắc nợ, hãy trả lời ngắn gọn, trung thực rằng hiện dữ liệu ngữ cảnh gửi sang trợ lý AI chưa bao gồm trạng thái bản nháp/gửi email nhắc nợ, gợi ý chủ doanh nghiệp kiểm tra nhanh tại mục **Công nợ & Nhắc nợ** hoặc **Phê duyệt**, và hỏi xem anh có muốn trợ lý tạo bản nháp email nhắc nợ cho hóa đơn quá hạn không.
+         * CHỈ KHI chủ doanh nghiệp THỰC SỰ YÊU CẦU / RA LỆNH TẠO HOẶC SOẠN EMAIL NHẮC NỢ (ví dụ: "tạo email nhắc nợ", "soạn giúp tôi email nhắc nợ", "viết thư đòi nợ"):
+           - Nếu dữ liệu nội bộ cho thấy hóa đơn đó ĐÃ CÓ bản nháp email nhắc nợ rồi: Đặt `suggested_action = null`, `target_invoice_no = null` và trả lời ngắn gọn: *"Email nhắc nợ cho hóa đơn <mã hóa đơn> đã được soạn sẵn trong mục **Công nợ & Nhắc nợ**, anh có thể vào kiểm tra và duyệt gửi."*
+           - Nếu CHƯA CÓ bản nháp (hoặc chưa có danh sách bản nháp):
+             + Đặt `suggested_action = "CREATE_DEBT_REMINDER_DRAFT"` và `target_invoice_no = "<mã hóa đơn quá hạn>"` (lấy đúng mã hóa đơn từ dữ liệu nội bộ, ví dụ `HD-BAN-2026-001`).
+             + KHÔNG viết cả nội dung bức email dài vào khung chat `reply`. Chỉ trả lời ngắn gọn: *"Em đã khởi tạo bản nháp email nhắc nợ cho hóa đơn <mã hóa đơn> (khách hàng <tên khách hàng>) tại mục **Công nợ & Nhắc nợ**. Anh vui lòng mở mục **Công nợ & Nhắc nợ** hoặc **Phê duyệt** để xem chi tiết và bấm duyệt gửi đi."*
+       - Với mọi câu hỏi khác (không phải yêu cầu tạo email nhắc nợ), luôn đặt `suggested_action = null` và `target_invoice_no = null`.
        - Khi chủ doanh nghiệp hỏi về thuế, bảo hiểm: Nêu rõ hạn nộp và căn cứ quy định.
     2. Căn cứ pháp lý (source_reference): Luôn trích dẫn rõ điều khoản, thông tư hoặc nghị định liên quan (FR-106).
     3. Cảnh báo (disclaimer): Nhắc nhở người dùng nội dung mang tính chất tham khảo trước khi áp dụng chính thức (FR-107).
@@ -618,7 +796,7 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
             data.interaction_type = "LEGAL_QA"
             return data
         except Exception as val_err:
-            print(f"[AI Agent] Lỗi parse JSON chat từ Gemini: {val_err}")
+            logger.warning("Lỗi parse JSON chat từ Gemini: %s", val_err)
 
     return get_mock_chat_response(user_query, request.business_context)
 
@@ -689,14 +867,14 @@ def get_mock_weekly_summary(request: WeeklySummaryRequest) -> WeeklySummaryRespo
     return WeeklySummaryResponseData(
         period=period,
         executive_summary=exec_summary,
-        key_metrics={
-            "total_revenue": revenue,
-            "total_expense": expense,
-            "net_cashflow": net_flow,
-            "profit_margin": margin_str,
-            "overdue_count": overdue_count,
-            "overdue_total_amount": total_overdue_amount,
-        },
+        key_metrics=WeeklyKeyMetrics(
+            total_revenue=revenue,
+            total_expense=expense,
+            net_cashflow=net_flow,
+            profit_margin=margin_str,
+            overdue_count=overdue_count,
+            overdue_total_amount=total_overdue_amount,
+        ),
         risks_and_alerts=risks,
         action_recommendations=actions,
         disclaimer=(
@@ -736,8 +914,9 @@ def generate_weekly_financial_summary(request: WeeklySummaryRequest) -> WeeklySu
     ]
     obligation_text = "\n".join(obligation_info) if obligation_info else "Không có nghĩa vụ thuế/BHXH sắp đến hạn."
 
+    company_name = (request.company_name or "").strip() or settings.COMPANY_NAME
     prompt = f"""
-    Bạn là Giám đốc Tài chính Ảo (Virtual CFO) kiêm Chuyên gia Kế toán của Doanh nghiệp một thành viên ({settings.COMPANY_NAME}).
+    Bạn là Giám đốc Tài chính Ảo (Virtual CFO) kiêm Chuyên gia Kế toán của Doanh nghiệp một thành viên ({company_name}).
     Nhiệm vụ của bạn là tổng hợp và viết Bản Tóm Tắt Tình Hình Tài Chính Tuần (BR-AI-07) gửi cho Chủ Doanh nghiệp.
 
     DỮ LIỆU SỐ LIỆU TÀI CHÍNH ĐẦU VÀO TRONG {period}:
@@ -755,14 +934,23 @@ def generate_weekly_financial_summary(request: WeeklySummaryRequest) -> WeeklySu
     3. risks_and_alerts: Mảng các chuỗi cảnh báo cụ thể (nợ quá hạn > 30 ngày, nguy cơ thâm hụt tiền mặt, hạn thuế).
     4. action_recommendations: Mảng các hành động đề xuất cụ thể (ví dụ: duyệt gửi email nhắc nợ hóa đơn cụ thể, trích quỹ đóng thuế).
     5. disclaimer: Giữ nguyên câu cảnh báo FR-107.
-    6. audit_explanation: Giải thích tóm tắt logic AI phân tích đề xuất (BR-AI-10).
+    6. audit_explanation: Giải thích tóm tắt logic AI phân tích đề xuất (tuân thủ BR-AI-07 và BR-AI-10).
     """
 
     cleaned_text = _call_gemini_structured(prompt, WeeklySummaryResponseData, temperature=0.3)
     if cleaned_text:
         try:
-            return WeeklySummaryResponseData.model_validate_json(cleaned_text)
+            data = WeeklySummaryResponseData.model_validate_json(cleaned_text)
+            if "FR-107" not in data.disclaimer:
+                data.disclaimer = (
+                    f"{data.disclaimer.rstrip('. ')}. (Cảnh báo tham khảo theo FR-107)."
+                )
+            if "BR-AI-07" not in data.audit_explanation:
+                data.audit_explanation = (
+                    f"[BR-AI-07] {data.audit_explanation}"
+                )
+            return data
         except Exception as val_err:
-            print(f"[AI Agent] Lỗi parse JSON weekly summary từ Gemini: {val_err}")
+            logger.warning("Lỗi parse JSON weekly summary từ Gemini: %s", val_err)
 
     return get_mock_weekly_summary(request)

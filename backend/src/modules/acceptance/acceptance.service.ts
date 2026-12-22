@@ -25,15 +25,21 @@ export class AcceptanceService {
   /**
    * TẠO HỒ SƠ NGHIỆM THU
    */
-  async create(dto: CreateAcceptanceDto, userId?: number) {
-    const contract = await this.prisma.contract.findUnique({
-      where: { id: dto.contractId },
-    });
+  async create(dto: CreateAcceptanceDto, userId?: number, companyId?: number) {
+    const contract = companyId
+      ? await this.prisma.contract.findFirst({
+          where: { id: dto.contractId, companyId },
+        })
+      : await this.prisma.contract.findUnique({
+          where: { id: dto.contractId },
+        });
     if (!contract) {
       throw new NotFoundException(
         `Không tìm thấy hợp đồng với ID #${dto.contractId}`,
       );
     }
+
+    const resolvedCompanyId = companyId ?? contract.companyId ?? undefined;
 
     if (contract.status !== ContractStatus.SIGNED) {
       throw new BadRequestException(
@@ -42,9 +48,13 @@ export class AcceptanceService {
     }
 
     if (dto.evidenceDocumentId) {
-      const doc = await this.prisma.document.findUnique({
-        where: { id: dto.evidenceDocumentId },
-      });
+      const doc = resolvedCompanyId
+        ? await this.prisma.document.findFirst({
+            where: { id: dto.evidenceDocumentId, companyId: resolvedCompanyId },
+          })
+        : await this.prisma.document.findUnique({
+            where: { id: dto.evidenceDocumentId },
+          });
       if (!doc) {
         throw new NotFoundException(
           `Không tìm thấy tài liệu minh chứng với ID #${dto.evidenceDocumentId}`,
@@ -52,12 +62,15 @@ export class AcceptanceService {
       }
     }
 
-    // Tự sinh mã nghiệm thu: NT-YYYYMM-XXXX
+    // Tự sinh mã nghiệm thu: NT-YYYYMM-XXXX theo từng doanh nghiệp
     let acceptanceCode = dto.acceptanceCode?.trim();
     if (!acceptanceCode) {
       const prefix = `NT-${getVnYearMonth()}-`;
       const existingCodes = await this.prisma.acceptanceRecord.findMany({
-        where: { acceptanceCode: { startsWith: prefix } },
+        where: {
+          acceptanceCode: { startsWith: prefix },
+          ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+        },
         select: { acceptanceCode: true },
       });
       acceptanceCode = buildNextMonthlyCode(
@@ -65,8 +78,11 @@ export class AcceptanceService {
         existingCodes.map((r) => r.acceptanceCode),
       );
     } else {
-      const existingCode = await this.prisma.acceptanceRecord.findUnique({
-        where: { acceptanceCode },
+      const existingCode = await this.prisma.acceptanceRecord.findFirst({
+        where: {
+          acceptanceCode,
+          ...(resolvedCompanyId ? { companyId: resolvedCompanyId } : {}),
+        },
       });
       if (existingCode) {
         throw new ConflictException(
@@ -77,6 +93,7 @@ export class AcceptanceService {
 
     const acceptance = await this.prisma.acceptanceRecord.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         contractId: dto.contractId,
         acceptanceCode,
         acceptanceDate: dto.acceptanceDate
@@ -102,6 +119,7 @@ export class AcceptanceService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'CREATE_ACCEPTANCE_RECORD',
         entityType: 'CONTRACT',
@@ -116,12 +134,12 @@ export class AcceptanceService {
   /**
    * LẤY DANH SÁCH TẤT CẢ HỒ SƠ NGHIỆM THU (Phân trang, tìm kiếm, lọc)
    */
-  async findAll(query: FilterAcceptanceDto) {
+  async findAll(query: FilterAcceptanceDto, companyId?: number) {
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 10;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = companyId ? { companyId } : {};
     if (query.contractId) {
       where.contractId = Number(query.contractId);
     }
@@ -186,28 +204,35 @@ export class AcceptanceService {
   /**
    * XEM CHI TIẾT 1 HỒ SƠ NGHIỆM THU
    */
-  async findOne(id: number) {
-    const acceptance = await this.prisma.acceptanceRecord.findUnique({
-      where: { id },
-      include: {
-        contract: {
-          include: {
-            customer: true,
-          },
-        },
-        evidenceDocument: true,
-        salesInvoices: {
-          select: {
-            id: true,
-            invoiceNumber: true,
-            totalAmount: true,
-            invoiceStatus: true,
-            paymentStatus: true,
-            invoiceDate: true,
-          },
+  async findOne(id: number, companyId?: number) {
+    const includeRelations = {
+      contract: {
+        include: {
+          customer: true,
         },
       },
-    });
+      evidenceDocument: true,
+      salesInvoices: {
+        select: {
+          id: true,
+          invoiceNumber: true,
+          totalAmount: true,
+          invoiceStatus: true,
+          paymentStatus: true,
+          invoiceDate: true,
+        },
+      },
+    };
+
+    const acceptance = companyId
+      ? await this.prisma.acceptanceRecord.findFirst({
+          where: { id, companyId },
+          include: includeRelations,
+        })
+      : await this.prisma.acceptanceRecord.findUnique({
+          where: { id },
+          include: includeRelations,
+        });
 
     if (!acceptance) {
       throw new NotFoundException(
@@ -221,9 +246,12 @@ export class AcceptanceService {
   /**
    * LẤY DANH SÁCH NGHIỆM THU THEO HỢP ĐỒNG
    */
-  async findByContract(contractId: number) {
+  async findByContract(contractId: number, companyId?: number) {
     return this.prisma.acceptanceRecord.findMany({
-      where: { contractId },
+      where: {
+        contractId,
+        ...(companyId ? { companyId } : {}),
+      },
       orderBy: { id: 'desc' },
       include: {
         evidenceDocument: true,
@@ -243,13 +271,23 @@ export class AcceptanceService {
   /**
    * CẬP NHẬT HỒ SƠ NGHIỆM THU
    */
-  async update(id: number, dto: UpdateAcceptanceDto, userId?: number) {
-    const existing = await this.findOne(id);
+  async update(
+    id: number,
+    dto: UpdateAcceptanceDto,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const existing = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? existing.companyId ?? undefined;
 
     if (dto.evidenceDocumentId) {
-      const doc = await this.prisma.document.findUnique({
-        where: { id: dto.evidenceDocumentId },
-      });
+      const doc = resolvedCompanyId
+        ? await this.prisma.document.findFirst({
+            where: { id: dto.evidenceDocumentId, companyId: resolvedCompanyId },
+          })
+        : await this.prisma.document.findUnique({
+            where: { id: dto.evidenceDocumentId },
+          });
       if (!doc) {
         throw new NotFoundException(
           `Không tìm thấy tài liệu minh chứng với ID #${dto.evidenceDocumentId}`,
@@ -289,6 +327,7 @@ export class AcceptanceService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'UPDATE_ACCEPTANCE_RECORD',
         entityType: 'CONTRACT',
@@ -308,15 +347,29 @@ export class AcceptanceService {
     dto: AttachEvidenceDto,
     userId?: number,
     file?: Express.Multer.File,
+    companyId?: number,
   ) {
-    const existing = await this.findOne(id);
-    // Đã có sẵn dto.documentId → dùng luôn
+    const existing = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? existing.companyId ?? undefined;
+    // Đã có sẵn dto.documentId → kiểm tra đúng doanh nghiệp rồi dùng luôn
     let docId = dto?.documentId;
+
+    if (docId && resolvedCompanyId) {
+      const existingDoc = await this.prisma.document.findFirst({
+        where: { id: docId, companyId: resolvedCompanyId },
+      });
+      if (!existingDoc) {
+        throw new NotFoundException(
+          `Không tìm thấy tài liệu minh chứng với ID #${docId}`,
+        );
+      }
+    }
 
     // Có upload file mới → tạo dòng mới trong bảng Document, lấy id.
     if (!docId && file) {
       const newDoc = await this.prisma.document.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           documentName: dto?.documentName?.trim() || file.originalname,
           filePath: getDocRelPath(file.filename),
           fileType: file.mimetype || 'application/octet-stream',
@@ -331,6 +384,7 @@ export class AcceptanceService {
     else if (!docId && dto?.filePath) {
       const newDoc = await this.prisma.document.create({
         data: {
+          companyId: resolvedCompanyId ?? null,
           documentName:
             dto.documentName ||
             `Minh chứng nghiệm thu - ${existing.acceptanceCode}`,
@@ -362,6 +416,7 @@ export class AcceptanceService {
 
     await this.prisma.activityLog.create({
       data: {
+        companyId: resolvedCompanyId ?? null,
         userId: userId || null,
         action: 'ATTACH_ACCEPTANCE_EVIDENCE',
         entityType: 'CONTRACT',

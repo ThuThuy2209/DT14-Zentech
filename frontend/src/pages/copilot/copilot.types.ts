@@ -20,27 +20,13 @@ export interface HistorySession {
   id: string;
   title: string;
   date: string;
+  updatedAt?: string;
   category: string;
   badgeColor: string;
   messageCount: number;
   preview: string;
+  interactionIds?: number[];
   messages: CopilotMessage[];
-}
-
-export type CopilotSettingsTab = 'sources' | 'model' | 'privacy';
-
-export interface AiCopilotSettings {
-  sourceInvoices: boolean;
-  sourceBanking: boolean;
-  sourceCustomers: boolean;
-  sourceTaxReports: boolean;
-  selectedModel: string;
-  temperature: number;
-  accountingStandard: 'TT133' | 'TT88';
-  maxTokens: number;
-  anonymizePII: boolean;
-  requireHITL: boolean;
-  auditLogging: boolean;
 }
 
 export interface CopilotLiveSnapshot {

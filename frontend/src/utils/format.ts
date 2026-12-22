@@ -32,3 +32,29 @@ export const formatFileSize = (bytes?: number | null): string => {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
+
+export const getNameInitials = (name?: string | null, fallback = 'DN'): string => {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[parts.length - 2][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return fallback;
+};
+
+export const getShortCompanyLabel = (
+  companyName?: string | null,
+  fallback = 'Doanh nghiệp OPC'
+): string => {
+  const raw = (companyName || '').trim();
+  if (!raw) return fallback;
+  const shortened = raw
+    .replace(/^Công ty\s+TNHH\s+Một thành viên\s+/i, '')
+    .replace(/^Công ty\s+TNHH\s+MTV\s+/i, '')
+    .replace(/^Công ty\s+TNHH\s+/i, '')
+    .replace(/^Công ty\s+Cổ phần\s+/i, '')
+    .trim();
+  return shortened || raw;
+};

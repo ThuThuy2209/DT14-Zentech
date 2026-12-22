@@ -22,6 +22,10 @@ import { BankStatementsService } from '../services/bank-statements.service.js';
 import { UploadStatementDto } from '../dto/upload-statement.dto.js';
 import { FilterStatementDto } from '../dto/filter-statement.dto.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
+import {
+  type AuthenticatedTenantUser,
+  requireCompanyId,
+} from '../../../common/utils/tenant.util.js';
 
 const ALLOWED_STATEMENT_EXTS = new Set(['.xlsx', '.xls', '.csv']);
 const MAX_STATEMENT_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -79,12 +83,13 @@ export class BankStatementsController {
   async uploadStatement(
     @UploadedFile() file: any,
     @Body() uploadDto: UploadStatementDto,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
     const data = await this.bankStatementsService.uploadStatement(
       file,
       uploadDto.accountId,
       user?.id,
+      requireCompanyId(user),
     );
     return {
       success: true,
@@ -96,8 +101,14 @@ export class BankStatementsController {
   // 2. Lấy danh sách các đợt sao kê đã upload
   @ApiOperation({ summary: 'Lấy danh sách các đợt sao kê đã upload' })
   @Get()
-  async findAllStatements(@Query() query: FilterStatementDto) {
-    const data = await this.bankStatementsService.findAllStatements(query);
+  async findAllStatements(
+    @Query() query: FilterStatementDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.bankStatementsService.findAllStatements(
+      query,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy danh sách các đợt sao kê thành công',
@@ -108,8 +119,14 @@ export class BankStatementsController {
   // 3. Lấy chi tiết 1 đợt sao kê
   @ApiOperation({ summary: 'Lấy chi tiết 1 đợt sao kê' })
   @Get(':id')
-  async findOneStatement(@Param('id', ParseIntPipe) id: number) {
-    const data = await this.bankStatementsService.findOneStatement(id);
+  async findOneStatement(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.bankStatementsService.findOneStatement(
+      id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: 'Lấy thông tin đợt sao kê thành công',
@@ -122,9 +139,13 @@ export class BankStatementsController {
   @Delete(':id')
   async removeStatement(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: { id: number },
+    @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.bankStatementsService.removeStatement(id, user?.id);
+    const data = await this.bankStatementsService.removeStatement(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
     return {
       success: true,
       message: data.message,

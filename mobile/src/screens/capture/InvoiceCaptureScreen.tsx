@@ -30,6 +30,16 @@ import { formatVND } from '../../utils/format';
 
 type CaptureNav = BottomTabNavigationProp<MainTabParamList, 'Capture'>;
 
+const buildPickedImageFile = (asset: ImagePicker.ImagePickerAsset): MobileUploadFile => {
+  const mime = (asset.mimeType || '').toLowerCase();
+  const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
+  return {
+    uri: asset.uri,
+    name: asset.fileName || `hoa-don-${Date.now()}.${ext}`,
+    mimeType: asset.mimeType || (ext === 'webp' ? 'image/webp' : ext === 'png' ? 'image/png' : 'image/jpeg'),
+  };
+};
+
 export const InvoiceCaptureScreen: React.FC = () => {
   const navigation = useNavigation<CaptureNav>();
 
@@ -56,13 +66,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
     });
 
     if (!result.canceled && result.assets?.[0]) {
-      const asset = result.assets[0];
-      const ext = asset.mimeType?.includes('png') ? 'png' : 'jpg';
-      setSelectedFile({
-        uri: asset.uri,
-        name: asset.fileName || `hoa-don-${Date.now()}.${ext}`,
-        mimeType: asset.mimeType || 'image/jpeg',
-      });
+      setSelectedFile(buildPickedImageFile(result.assets[0]));
       setOcrResult(null);
     }
   };
@@ -85,13 +89,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
     });
 
     if (!result.canceled && result.assets?.[0]) {
-      const asset = result.assets[0];
-      const ext = asset.mimeType?.includes('png') ? 'png' : 'jpg';
-      setSelectedFile({
-        uri: asset.uri,
-        name: asset.fileName || `hoa-don-${Date.now()}.${ext}`,
-        mimeType: asset.mimeType || 'image/jpeg',
-      });
+      setSelectedFile(buildPickedImageFile(result.assets[0]));
       setOcrResult(null);
     }
   };
@@ -151,7 +149,7 @@ export const InvoiceCaptureScreen: React.FC = () => {
         <AppCard style={styles.pickerCard}>
           <Text style={styles.sectionHeading}>Nguồn chứng từ</Text>
           <Text style={styles.sectionSub}>
-            Ảnh JPG/PNG hoặc PDF (tối đa 15MB)
+            Ảnh JPG/PNG/WEBP hoặc PDF (tối đa 15MB)
           </Text>
 
           <AppButton
@@ -265,21 +263,28 @@ export const InvoiceCaptureScreen: React.FC = () => {
           <AppCard style={styles.resultCard}>
             <View style={styles.resultHead}>
               <View style={styles.resultHeadLeft}>
-                <Ionicons name="checkmark-circle" size={20} color={COLORS.success} />
+                <Ionicons
+                  name={extractedInvoice.ocrStatus === 'FAILED' ? 'alert-circle' : 'checkmark-circle'}
+                  size={20}
+                  color={extractedInvoice.ocrStatus === 'FAILED' ? COLORS.warning : COLORS.success}
+                />
                 <Text style={styles.resultTitle}>Kết quả trích xuất</Text>
               </View>
               <StatusBadge
                 label={
-                  extractedInvoice.duplicateStatus === 'DUPLICATE'
-                    ? 'Trùng lặp'
-                    : extractedInvoice.buyerTaxStatus === 'MISMATCHED'
-                      ? 'Sai MST mua'
-                      : 'Hợp lệ'
+                  extractedInvoice.ocrStatus === 'FAILED'
+                    ? 'OCR chưa đủ'
+                    : extractedInvoice.duplicateStatus === 'DUPLICATE'
+                      ? 'Trùng lặp'
+                      : extractedInvoice.buyerTaxStatus === 'MISMATCHED'
+                        ? 'Sai MST mua'
+                        : 'Hợp lệ'
                 }
                 tone={
                   extractedInvoice.duplicateStatus === 'DUPLICATE'
                     ? 'danger'
-                    : extractedInvoice.buyerTaxStatus === 'MISMATCHED'
+                    : extractedInvoice.ocrStatus === 'FAILED' ||
+                        extractedInvoice.buyerTaxStatus === 'MISMATCHED'
                       ? 'warning'
                       : 'success'
                 }
@@ -292,6 +297,12 @@ export const InvoiceCaptureScreen: React.FC = () => {
               <ResultLine label="MST người bán" value={extractedInvoice.sellerTaxCode || '—'} />
               <ResultLine label="MST người mua" value={extractedInvoice.buyerTaxCode || '—'} />
               <ResultLine label="Ngày hóa đơn" value={formatVnDate(extractedInvoice.invoiceDate)} />
+              {extractedInvoice.subtotal != null && (
+                <ResultLine label="Tiền trước thuế" value={formatVND(extractedInvoice.subtotal)} />
+              )}
+              {extractedInvoice.taxAmount != null && (
+                <ResultLine label="Thuế GTGT" value={formatVND(extractedInvoice.taxAmount)} />
+              )}
               <ResultLine
                 label="Tổng thanh toán"
                 value={formatVND(extractedInvoice.totalAmount)}
