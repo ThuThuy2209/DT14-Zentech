@@ -66,7 +66,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('từ chối tạo báo giá (400 BadRequest) khi chiết khấu lớn hơn thành tiền (Subtotal = 1.000.000, Discount = 5.000.000)', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     await expect(
       service.create(
@@ -91,7 +91,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('từ chối cập nhật báo giá (400 BadRequest) khi chiết khấu hạng mục lớn hơn thành tiền', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     await expect(
       service.update(
@@ -116,7 +116,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('cho phép tạo báo giá khi chiết khấu nhỏ hơn hoặc bằng thành tiền và tính đúng tổng tiền', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     const result = await service.create(
       {
@@ -143,7 +143,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('cho phép tạo báo giá khi chiết khấu bằng đúng thành tiền (totalAmount = 0)', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     const result = await service.create(
       {
@@ -169,7 +169,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('từ chối tạo báo giá (400 BadRequest) khi validUntil trước createdDate (2025-01-01 < 2026-12-11)', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     await expect(
       service.create(
@@ -197,7 +197,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('cho phép tạo báo giá khi validUntil bằng đúng createdDate', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     const result = await service.create(
       {
@@ -223,7 +223,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('từ chối cập nhật báo giá (400 BadRequest) khi sửa validUntil trước createdDate hiện có', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     await expect(
       service.update(
@@ -240,7 +240,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
 
   it('từ chối cập nhật báo giá (400 BadRequest) khi dời createdDate ra sau validUntil hiện có', async () => {
     const mockPrisma = createMockPrisma();
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     await expect(
       service.update(
@@ -262,7 +262,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
       customerName: 'Cty Ngưng',
       status: 'INACTIVE',
     });
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     await expect(
       service.create(
@@ -301,7 +301,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
         findFirst: vi.fn().mockResolvedValue(null),
       },
     };
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
 
     await expect(service.findOne(10, 2)).rejects.toThrow(NotFoundException);
     expect(mockPrisma.quotation.findFirst).toHaveBeenCalledWith(
@@ -377,7 +377,7 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
       }),
     };
 
-    const service = new QuotesService(mockPrisma as any);
+    const service = new QuotesService(mockPrisma as any, {} as any, {} as any);
     const result = await service.convertToContract(10, 7, 2);
 
     expect(result.id).toBe(88);
@@ -406,3 +406,184 @@ describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
     });
   });
 });
+
+
+describe('QuotesService.sendQuote (FR-34: gửi báo giá qua email)', () => {
+  const baseQuote = {
+    id: 10,
+    companyId: 2,
+    quotationCode: 'BG-202612-0001',
+    customerId: 5,
+    createdDate: new Date('2026-12-11T00:00:00.000Z'),
+    validUntil: new Date('2026-12-31T00:00:00.000Z'),
+    status: 'DRAFT',
+    subtotal: 2_000_000,
+    discountAmount: 500_000,
+    taxAmount: 150_000,
+    totalAmount: 1_650_000,
+    note: null,
+    contract: null,
+    customer: {
+      id: 5,
+      customerName: 'Công ty Đối tác ABC',
+      email: 'partner@abc.example',
+      address: 'TP.HCM',
+      taxCode: '0312345678',
+      contactPerson: 'Trần Văn Bình',
+    },
+    items: [
+      {
+        id: 1,
+        serviceId: 3,
+        description: 'Gói tư vấn phần mềm',
+        quantity: 2,
+        unitPrice: 1_000_000,
+        discountAmount: 500_000,
+        taxRate: 10,
+        lineTotal: 1_650_000,
+        service: {
+          serviceName: 'Tư vấn phần mềm',
+          unit: 'Gói',
+          unitPrice: 1_000_000,
+        },
+      },
+    ],
+  };
+
+  const createSendQuoteMocks = (overrides: {
+    quote?: any;
+    smtp?: any;
+    sendResult?: any;
+    sendError?: Error;
+  } = {}) => {
+    const tx = {
+      quotation: {
+        update: vi.fn().mockResolvedValue({ id: 10 }),
+      },
+      emailLog: {
+        create: vi.fn().mockResolvedValue({ id: 1 }),
+      },
+      activityLog: {
+        create: vi.fn().mockResolvedValue({ id: 1 }),
+      },
+    };
+
+    const prisma = {
+      quotation: {
+        findFirst: vi.fn().mockResolvedValue(overrides.quote ?? baseQuote),
+      },
+      company: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 2,
+          companyName: 'Lan Creative Studio',
+          taxCode: '0319002002',
+          representative: 'Nguyễn Thị Lan',
+          email: 'contact@lanstudio.example',
+          phone: '02835122002',
+          address: 'TP.HCM',
+        }),
+      },
+      $transaction: vi.fn().mockImplementation(async (callback: any) => callback(tx)),
+    };
+
+    const smtpMailerService = {
+      sendMail: overrides.sendError
+        ? vi.fn().mockRejectedValue(overrides.sendError)
+        : vi.fn().mockResolvedValue(
+            overrides.sendResult ?? { messageId: '<msg-123@mail>' },
+          ),
+    };
+
+    const outboundSmtpResolver = {
+      resolveOutboundSmtp: vi.fn().mockResolvedValue(overrides.smtp ?? undefined),
+    };
+
+    const service = new QuotesService(
+      prisma as any,
+      smtpMailerService as any,
+      outboundSmtpResolver as any,
+    );
+
+    return { prisma, tx, smtpMailerService, outboundSmtpResolver, service };
+  };
+
+  it('gửi thành công: đổi DRAFT -> SENT, ghi email_logs SENT và activityLog', async () => {
+    const { prisma, tx, smtpMailerService, outboundSmtpResolver, service } =
+      createSendQuoteMocks({
+        smtp: {
+          host: 'smtp.lanstudio.example',
+          port: 587,
+          secure: false,
+          user: 'contact@lanstudio.example',
+          pass: 'secret',
+          from: 'contact@lanstudio.example',
+        },
+      });
+
+    const result = await service.sendQuote(10, 7, 2);
+
+    expect(result).toMatchObject({
+      quotationCode: 'BG-202612-0001',
+      recipient: 'partner@abc.example',
+      status: 'SENT',
+      messageId: '<msg-123@mail>',
+    });
+    expect(result.sentAt).toBeInstanceOf(Date);
+
+    expect(outboundSmtpResolver.resolveOutboundSmtp).toHaveBeenCalledWith(2);
+    expect(smtpMailerService.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'partner@abc.example',
+        subject: '[Lan Creative Studio] Báo giá dịch vụ BG-202612-0001',
+        companyName: 'Lan Creative Studio',
+        smtp: expect.objectContaining({ host: 'smtp.lanstudio.example' }),
+      }),
+    );
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.quotation.update).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: { status: 'SENT' },
+    });
+    expect(tx.emailLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        recipient: 'partner@abc.example',
+        sendStatus: 'SENT',
+      }),
+    });
+    expect(tx.activityLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        action: 'SEND_QUOTATION_EMAIL',
+        entityType: 'QUOTATION',
+        entityId: 10,
+      }),
+    });
+  });
+
+  it('từ chối gửi (400 BadRequest) khi khách hàng chưa có email', async () => {
+    const { smtpMailerService, service } = createSendQuoteMocks({
+      quote: { ...baseQuote, customer: { ...baseQuote.customer, email: null } },
+    });
+
+    await expect(service.sendQuote(10, 7, 2)).rejects.toThrow(BadRequestException);
+    expect(smtpMailerService.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('ghi email_logs FAILED rồi ném lại lỗi khi SMTP gửi thất bại', async () => {
+    const { prisma, tx, service } = createSendQuoteMocks({
+      sendError: new Error('SMTP connection refused'),
+    });
+
+    await expect(service.sendQuote(10, 7, 2)).rejects.toThrow('SMTP connection refused');
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(tx.emailLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        recipient: 'partner@abc.example',
+        sendStatus: 'FAILED',
+        errorMessage: 'SMTP connection refused',
+      }),
+    });
+  });
+});
+

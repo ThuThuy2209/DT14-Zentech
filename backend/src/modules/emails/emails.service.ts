@@ -28,7 +28,7 @@ import {
   SyncEmailDto,
   UpdateEmailCategoryDto,
 } from './dto/filter-email.dto.js';
-import { EmailCryptoUtil } from './utils/email-crypto.util.js';
+import { EmailCryptoUtil } from '../mailer/email-crypto.util.js';
 import { classifyEmail } from './utils/email-classifier.util.js';
 import {
   resolveEmailAttachmentPath,

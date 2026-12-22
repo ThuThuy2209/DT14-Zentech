@@ -16,7 +16,7 @@ import { EmailProvider } from './dto/connect-email-account.dto.js';
 import { EmailsService } from './emails.service.js';
 import type { ImapClientService } from './imap-client.service.js';
 import { classifyEmail } from './utils/email-classifier.util.js';
-import { EmailCryptoUtil } from './utils/email-crypto.util.js';
+import { EmailCryptoUtil } from '../mailer/email-crypto.util.js';
 import * as emailStorageUtil from './utils/email-storage.util.js';
 
 vi.mock('./utils/email-storage.util.js', async (importOriginal) => {

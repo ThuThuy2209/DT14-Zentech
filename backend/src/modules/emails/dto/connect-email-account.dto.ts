@@ -143,7 +143,8 @@ export class ConnectEmailAccountDto {
   smtpPort?: number;
 
   @ApiPropertyOptional({
-    description: 'Sử dụng SSL/TLS trực tiếp cho SMTP (mặc định true khi port 465)',
+    description:
+      'Sử dụng SSL/TLS trực tiếp cho SMTP (mặc định true khi port 465)',
   })
   @IsOptional()
   @IsBoolean({ message: 'smtpSecure phải là true hoặc false' })

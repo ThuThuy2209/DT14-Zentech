@@ -7,8 +7,9 @@ import type { ConfigService } from '@nestjs/config';
 import { vi } from 'vitest';
 import { ApprovalsService } from './approvals.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import type { SmtpMailerService } from './smtp-mailer.service.js';
-import { EmailCryptoUtil } from '../emails/utils/email-crypto.util.js';
+import type { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
+import { EmailCryptoUtil } from '../mailer/email-crypto.util.js';
+import { OutboundSmtpResolverService } from '../mailer/outbound-smtp.resolver.service.js';
 import {
   ApprovalStatus,
   EmailSendStatus,
@@ -88,7 +89,10 @@ describe('ApprovalsService', () => {
     service = new ApprovalsService(
       prismaMock as unknown as PrismaService,
       smtpMailerMock as unknown as SmtpMailerService,
-      emailCrypto,
+      new OutboundSmtpResolverService(
+        prismaMock as unknown as PrismaService,
+        emailCrypto,
+      ),
     );
   });
 
