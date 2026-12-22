@@ -317,6 +317,7 @@ export class SalesInvoicesService {
             contract: {
               include: {
                 customer: true,
+                quotation: true,
               },
             },
           },
@@ -327,6 +328,7 @@ export class SalesInvoicesService {
             contract: {
               include: {
                 customer: true,
+                quotation: true,
               },
             },
           },
@@ -344,11 +346,33 @@ export class SalesInvoicesService {
       );
     }
 
-    // Giá trị hợp đồng làm tiền trước thuế
-    const subtotal = Math.round(Number(acceptance.contract.contractValue || 0) * 100) / 100;
-    const taxRate = dto.taxRate ?? 10;
-    const taxAmount = Math.round(subtotal * (taxRate / 100) * 100) / 100;
-    const totalAmount = Math.round((subtotal + taxAmount) * 100) / 100;
+    // Giá trị hợp đồng (contractValue) là tổng giá trị trọn gói ĐÃ bao gồm VAT
+    // -> tách ngược subtotal & taxAmount (ưu tiên số gốc từ báo giá liên kết khi không truyền taxRate)
+    const contractTotal =
+      Math.round(Number(acceptance.contract.contractValue || 0) * 100) / 100;
+    const linkedQuote = acceptance.contract.quotation;
+    const matchesLinkedQuote =
+      linkedQuote &&
+      Math.abs(Number(linkedQuote.totalAmount || 0) - contractTotal) < 1;
+
+    let subtotal: number;
+    let taxAmount: number;
+    let totalAmount = contractTotal;
+
+    if (dto.taxRate === undefined && matchesLinkedQuote && linkedQuote) {
+      subtotal =
+        Math.round(
+          (Number(linkedQuote.subtotal || 0) -
+            Number(linkedQuote.discountAmount || 0)) *
+            100,
+        ) / 100;
+      taxAmount = Math.round(Number(linkedQuote.taxAmount || 0) * 100) / 100;
+      totalAmount = Math.round((subtotal + taxAmount) * 100) / 100;
+    } else {
+      const taxRate = dto.taxRate ?? 10;
+      subtotal = Math.round((contractTotal / (1 + taxRate / 100)) * 100) / 100;
+      taxAmount = Math.round((contractTotal - subtotal) * 100) / 100;
+    }
     const outstandingAmount = totalAmount;
 
     const invoiceNumber = await this.generateInvoiceNumber(resolvedCompanyId);
