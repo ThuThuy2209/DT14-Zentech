@@ -115,9 +115,19 @@ export interface AcceptanceRecordItem {
     id: number;
     contractCode: string;
     contractName?: string | null;
+    contractValue?: number | string | null;
+    quotationId?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
+    status?: string;
     customer?: {
       id: number;
       customerName: string;
+      taxCode?: string | null;
+      address?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      contactPerson?: string | null;
     } | null;
   } | null;
   evidenceDocument?: {
@@ -129,7 +139,10 @@ export interface AcceptanceRecordItem {
   salesInvoices?: {
     id: number;
     invoiceNumber: string;
+    totalAmount?: number | string;
     invoiceStatus: string;
+    paymentStatus?: string;
+    invoiceDate?: string | null;
   }[];
 }
 

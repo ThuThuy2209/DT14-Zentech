@@ -1,0 +1,373 @@
+/* src/components/web/acceptances/AcceptancesContent.css */
+
+.acc-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.acc-stage {
+  background-color: #e2e8f0;
+  border: 1px solid #94a3b8;
+  border-radius: 0;
+  padding: 16px;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.acc-sheet {
+  width: 100%;
+  max-width: 794px;
+  margin: 0 auto;
+  padding: 32px 40px;
+  background-color: #ffffff;
+  color: #000000;
+  border: 1px solid #94a3b8;
+  border-radius: 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.acc-republic {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.acc-motto {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.acc-ornament {
+  text-align: center;
+  font-size: 11px;
+  margin: 0 auto 14px;
+  width: 150px;
+  border-top: 1px solid #000000;
+  padding-top: 2px;
+}
+
+.acc-doc-title {
+  text-align: center;
+  margin: 8px 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.acc-doc-code {
+  text-align: center;
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.acc-doc-sub {
+  text-align: center;
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: #334155;
+}
+
+.acc-opening {
+  margin: 8px 0 10px;
+  text-align: justify;
+  text-indent: 22px;
+}
+
+.acc-party-block {
+  margin: 6px 0;
+}
+
+.acc-party-heading {
+  margin: 4px 0 2px;
+}
+
+.acc-party-line {
+  margin: 2px 0;
+  padding-left: 16px;
+  text-align: justify;
+  font-size: 13px;
+}
+
+.acc-section-title {
+  margin: 12px 0 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.acc-para {
+  margin: 4px 0;
+  text-align: justify;
+  text-indent: 20px;
+}
+
+.acc-closing {
+  margin-top: 12px;
+}
+
+.acc-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 8px 0 10px;
+}
+
+.acc-table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  border-radius: 0;
+}
+
+.acc-table th,
+.acc-table td {
+  border: 1px solid #000000;
+  padding: 7px 8px;
+  vertical-align: top;
+  border-radius: 0;
+}
+
+.acc-table th {
+  background-color: #f1f5f9;
+  font-weight: 700;
+  text-align: left;
+}
+
+.acc-table tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.acc-col-stt {
+  width: 42px;
+}
+
+.acc-col-qty {
+  width: 92px;
+}
+
+.acc-col-result {
+  width: 92px;
+}
+
+.acc-col-issues {
+  width: 150px;
+}
+
+.acc-center {
+  text-align: center;
+}
+
+.acc-item-sub {
+  display: block;
+  font-size: 11.5px;
+  font-style: italic;
+  color: #334155;
+  margin-top: 2px;
+}
+
+.acc-sign-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 24px;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.acc-sign-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.acc-sign-sub {
+  font-size: 12px;
+  font-style: italic;
+  margin-top: 2px;
+}
+
+.acc-sign-space {
+  height: 76px;
+}
+
+.acc-sign-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.acc-evidence-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.acc-file-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #047857;
+  cursor: pointer;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acc-file-btn:hover {
+  text-decoration: underline;
+}
+
+.acc-change-file {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.acc-change-file:hover {
+  color: var(--brand-primary);
+  text-decoration: underline;
+}
+
+.acc-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 5px 10px;
+  border: 1px dashed #86efac;
+  background-color: #f0fdf4;
+  color: #145a32;
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.acc-upload-btn:hover {
+  background-color: #dcfce7;
+  border-color: #197a42;
+}
+
+.acc-invoice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 5px 11px;
+  border: 1px solid var(--brand-primary);
+  background-color: var(--brand-primary);
+  color: #ffffff;
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.acc-invoice-btn:hover {
+  background-color: var(--brand-primary-hover);
+  border-color: var(--brand-primary-hover);
+}
+
+.acc-invoice-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: #334155;
+}
+
+.acc-invoice-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.acc-invoice-row--total {
+  padding-top: 8px;
+  border-top: 1px solid #cbd5e1;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #145a32;
+}
+
+@media (max-width: 639px) {
+  .acc-stage {
+    padding: 8px;
+  }
+
+  .acc-sheet {
+    padding: 18px 14px;
+    font-size: 12.5px;
+  }
+
+  .acc-doc-title {
+    font-size: 16px;
+  }
+
+  .acc-party-line {
+    padding-left: 8px;
+    font-size: 12px;
+  }
+
+  .acc-opening,
+  .acc-para {
+    text-indent: 14px;
+  }
+
+  .acc-sign-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+@media print {
+  .acc-stage {
+    background: #ffffff;
+    border: none;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .acc-sheet {
+    border: none;
+    padding: 0;
+    max-width: 100%;
+    font-size: 12.5pt;
+  }
+
+  .acc-table-scroll {
+    overflow-x: visible;
+  }
+
+  .acc-table {
+    min-width: 0;
+    font-size: 11pt;
+  }
+}
