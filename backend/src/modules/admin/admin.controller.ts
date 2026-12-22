@@ -11,12 +11,14 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { UserRole } from '../../common/constants/status.constant.js';
+import { LoginRateLimitGuard } from '../../common/guards/login-rate-limit.guard.js';
 import { AuthService } from '../auth/auth.service.js';
 import { AdminService } from './admin.service.js';
 import { AdminLoginDto } from './dto/admin-login.dto.js';
@@ -38,6 +40,7 @@ export class AdminController {
    */
   @ApiOperation({ summary: 'Đăng nhập Super Admin' })
   @Public()
+  @UseGuards(LoginRateLimitGuard)
   @Post('auth/login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: AdminLoginDto) {

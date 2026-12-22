@@ -142,4 +142,93 @@ describe('AuthService (MST Login & Super Admin)', () => {
       service.updateCompany(2, { taxCode: '0319002003' }),
     ).rejects.toThrow(ConflictException);
   });
+
+  it('ghi nhận LOGIN_FAILED kèm companyId khi sai mật khẩu và tuyệt đối không lưu mật khẩu vào log', async () => {
+    const passwordHash = await bcrypt.hash('Minh@2026', 10);
+    const activityCreate = vi.fn().mockResolvedValue({ id: 1 });
+    const mockPrisma = {
+      company: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 1,
+          companyName: 'Công ty TNHH Một thành viên Minh Software',
+          taxCode: '0319002001',
+          status: 'ACTIVE',
+        }),
+      },
+      user: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 1,
+          companyId: 1,
+          username: 'minh.sw',
+          email: 'ketoan@minhsoftware.example',
+          fullName: 'Nguyễn Văn Minh',
+          role: 'COMPANY_ADMIN',
+          status: 'ACTIVE',
+          passwordHash,
+        }),
+      },
+      activityLog: { create: activityCreate },
+    };
+    const service = new AuthService(mockPrisma as any, { signAsync: vi.fn() } as any);
+
+    await expect(
+      service.login({ taxCode: '0319002001', password: 'WrongSecretPassword!99' }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(activityCreate).toHaveBeenCalledTimes(1);
+    const logData = activityCreate.mock.calls[0][0].data;
+    expect(logData.action).toBe('LOGIN_FAILED');
+    expect(logData.companyId).toBe(1);
+    expect(logData.description).not.toContain('WrongSecretPassword!99');
+  });
+
+  it('ghi nhận CHANGE_PASSWORD, LOGOUT và UPDATE_COMPANY vào activity_logs không lộ mật khẩu', async () => {
+    const oldHash = await bcrypt.hash('OldPass@123', 10);
+    const activityCreate = vi.fn().mockResolvedValue({ id: 1 });
+    const userUpdate = vi.fn().mockResolvedValue({ id: 1 });
+    const companyUpdate = vi.fn().mockResolvedValue({
+      id: 1,
+      companyName: 'Minh Software Pro',
+      taxCode: '0319002001',
+    });
+
+    const mockPrisma = {
+      user: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 1,
+          companyId: 1,
+          username: 'minh.sw',
+          passwordHash: oldHash,
+        }),
+        update: userUpdate,
+      },
+      company: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 1,
+          companyName: 'Minh Software',
+          taxCode: '0319002001',
+        }),
+        update: companyUpdate,
+      },
+      activityLog: { create: activityCreate },
+    };
+
+    const service = new AuthService(mockPrisma as any, { signAsync: vi.fn() } as any);
+
+    await service.changePassword(1, {
+      currentPassword: 'OldPass@123',
+      newPassword: 'NewSuperPassword@456',
+    });
+    await service.logout(1, 1);
+    await service.updateCompany(1, { companyName: 'Minh Software Pro' }, 1);
+
+    const actions = activityCreate.mock.calls.map((c) => c[0].data.action);
+    expect(actions).toEqual(['CHANGE_PASSWORD', 'LOGOUT', 'UPDATE_COMPANY']);
+
+    const allDescriptions = activityCreate.mock.calls
+      .map((c) => c[0].data.description)
+      .join(' ');
+    expect(allDescriptions).not.toContain('OldPass@123');
+    expect(allDescriptions).not.toContain('NewSuperPassword@456');
+  });
 });
