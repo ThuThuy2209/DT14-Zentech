@@ -22,7 +22,7 @@ import { getApprovals } from '../../services/approvalService';
 import { getCompany } from '../../services/authService';
 import { setStoredCompany } from '../../utils/authStorage';
 import { notifyTenantUpdated } from '../../utils/tenantContext';
-import { Toast } from '../../components/common';
+import { OpcAssistantWidget, Toast } from '../../components/common';
 import { useToast } from '../../hooks';
 import { notifyError, notifySuccess } from '../../utils/notify';
 import './AppLayout.css';
@@ -352,6 +352,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           />
         </div>
       </div>
+
+      {activeTab !== 'gemini' && (
+        <OpcAssistantWidget onOpenFullPage={() => setActiveTab('gemini')} />
+      )}
     </div>
   );
 };

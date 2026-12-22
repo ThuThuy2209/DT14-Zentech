@@ -25,7 +25,6 @@ import {
   searchWorkspace,
   type GlobalSearchItem,
 } from '../../services/searchService';
-import { OpcAssistantButton } from '../../components/common';
 import { formatVnDateTime } from '../../utils/dateVn';
 import './Header.css';
 
@@ -304,8 +303,6 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="header-actions">
-        <OpcAssistantButton onClick={() => onNavigate?.('gemini')} />
-
         {onReloadPage && (
           <button
             type="button"

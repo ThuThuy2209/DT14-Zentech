@@ -4,9 +4,54 @@ import type { CopilotMessage, HistorySession } from '../pages/copilot/copilot.ty
 import { getTenantScopedKey } from './tenantContext';
 
 const STORAGE_KEY = 'opc_gemini_chat_sessions_v1';
+const HANDOFF_STORAGE_KEY = 'opc_gemini_active_handoff_v1';
 const SESSION_GAP_MS = 20 * 60 * 1000;
 
 const getScopedKey = () => getTenantScopedKey(STORAGE_KEY);
+const getScopedHandoffKey = () => getTenantScopedKey(HANDOFF_STORAGE_KEY);
+
+export interface ActiveChatHandoff {
+  sessionId: string;
+  messages: CopilotMessage[];
+  draftInput?: string;
+}
+
+export function savePendingChatHandoff(handoff: ActiveChatHandoff): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.setItem(getScopedHandoffKey(), JSON.stringify(handoff));
+  } catch {
+    // Bỏ qua nếu bộ nhớ tạm đầy
+  }
+}
+
+export function readPendingChatHandoff(): ActiveChatHandoff | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(getScopedHandoffKey());
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ActiveChatHandoff>;
+    if (
+      typeof parsed?.sessionId !== 'string' ||
+      !Array.isArray(parsed?.messages) ||
+      parsed.messages.length === 0
+    ) {
+      return null;
+    }
+    return {
+      sessionId: parsed.sessionId,
+      messages: parsed.messages,
+      draftInput: typeof parsed.draftInput === 'string' ? parsed.draftInput : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingChatHandoff(): void {
+  if (typeof window === 'undefined') return;
+  sessionStorage.removeItem(getScopedHandoffKey());
+}
 
 export const INTERACTION_META_MAP: Record<string, { label: string; badgeColor: string }> = {
   LEGAL_TAX: {

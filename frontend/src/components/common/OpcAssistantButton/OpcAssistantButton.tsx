@@ -7,7 +7,7 @@ interface OpcAssistantButtonProps {
 }
 
 /**
- * Nút biểu tượng Robot Trợ lý OPC đồng bộ với Mobile, nhấn để mở Trợ lý Gemini.
+ * Bong bóng chat Robot Trợ lý OPC nổi ở góc phải bên dưới, nhấn để mở Trợ lý Gemini.
  */
 export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({
   onClick,
@@ -19,9 +19,9 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg bg-[#ECFDF3] border-[1.5px] border-[#76E0B2] hover:bg-[#D1ECDC] hover:border-[#197A42] transition-all cursor-pointer shrink-0 shadow-2xs"
+      className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-40 inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#ECFDF3] border-2 border-[#76E0B2] hover:bg-[#D1ECDC] hover:border-[#197A42] hover:-translate-y-0.5 shadow-lg hover:shadow-xl transition-all cursor-pointer"
     >
-      <svg width="24" height="24" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <svg width="32" height="32" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         {/* Ăng-ten trợ lý */}
         <path d="M13 3.5V6.5" stroke="#145A32" strokeWidth="2" strokeLinecap="round" />
         <circle cx="13" cy="2.8" r="1.6" fill="#197A42" />
@@ -55,7 +55,7 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({
         />
       </svg>
       <span
-        className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"
+        className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"
         aria-hidden="true"
       />
     </button>

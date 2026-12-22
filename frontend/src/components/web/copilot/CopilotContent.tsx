@@ -3,7 +3,6 @@ import React from 'react';
 import {
   Sparkles,
   History,
-  Settings,
   Plus,
   Landmark,
   TrendingUp,
@@ -21,10 +20,8 @@ import {
 } from 'lucide-react';
 import { SkeletonCardList, UserAvatar } from '../../common';
 import type {
-  AiCopilotSettings,
   CopilotLiveSnapshot,
   CopilotMessage,
-  CopilotSettingsTab,
   HistorySession,
 } from '../../../pages/copilot/copilot.types';
 import { formatVND } from '../../../utils/format';
@@ -50,7 +47,6 @@ interface CopilotContentProps {
   onOpenEmailModal: () => void;
   historyCount: number;
   onOpenHistoryModal: () => void;
-  onOpenSettingsModal: () => void;
   modalProps: {
     snapshot: CopilotLiveSnapshot;
     showHistoryModal: boolean;
@@ -62,14 +58,6 @@ interface CopilotContentProps {
     onLoadSession: (session: HistorySession) => void;
     onDeleteHistorySession: (id: string, e: React.MouseEvent) => void;
     onClearAllHistory: () => void;
-    showSettingsModal: boolean;
-    onCloseSettingsModal: () => void;
-    activeSettingsTab: CopilotSettingsTab;
-    onChangeSettingsTab: (tab: CopilotSettingsTab) => void;
-    aiSettings: AiCopilotSettings;
-    onChangeAiSettings: (settings: AiCopilotSettings) => void;
-    onResetAiSettings: () => void;
-    onSaveAiSettings: () => void;
     showEmailModal: boolean;
     onCloseEmailModal: () => void;
     onConfirmSendEmail: () => void;
@@ -95,7 +83,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
   onOpenEmailModal,
   historyCount,
   onOpenHistoryModal,
-  onOpenSettingsModal,
   modalProps,
 }) => {
   return (
@@ -128,11 +115,6 @@ export const CopilotContent: React.FC<CopilotContentProps> = ({
             <History className="w-4 h-4 text-slate-500" />
             <span>Lịch sử câu hỏi</span>
             <span className="cp-history-count">{historyCount}</span>
-          </button>
-
-          <button type="button" onClick={onOpenSettingsModal} className="cp-header-btn">
-            <Settings className="w-4 h-4 text-slate-500" />
-            <span>Cài đặt Gemini</span>
           </button>
         </div>
       </div>

@@ -1,0 +1,285 @@
+/* src/components/common/OpcAssistantButton/OpcAssistantWidget.css */
+
+.opc-chat-widget {
+  position: fixed;
+  right: 12px;
+  left: 12px;
+  bottom: 84px;
+  z-index: 45;
+  height: min(490px, calc(100vh - 110px));
+  background-color: #ffffff;
+  border: 1px solid #d1e7da;
+  border-radius: 14px;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: opc-chat-slide-up 0.18s ease-out;
+}
+
+@media (min-width: 576px) {
+  .opc-chat-widget {
+    left: auto;
+    right: 20px;
+    bottom: 84px;
+    width: 360px;
+    height: min(500px, calc(100vh - 112px));
+  }
+}
+
+@media (min-width: 768px) {
+  .opc-chat-widget {
+    right: 24px;
+    bottom: 24px;
+    width: 372px;
+    height: min(520px, calc(100vh - 96px));
+  }
+}
+
+@keyframes opc-chat-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.opc-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 12px 14px;
+  background-color: #145a32;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.opc-chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.opc-chat-avatar {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(167, 243, 208, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #d1fae5;
+}
+
+.opc-chat-online-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background-color: #34d399;
+  border: 1.5px solid #145a32;
+}
+
+.opc-chat-title-wrap {
+  min-width: 0;
+}
+
+.opc-chat-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.opc-chat-status {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: rgba(209, 250, 229, 0.85);
+}
+
+.opc-chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.opc-chat-icon-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(236, 253, 245, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.opc-chat-icon-btn:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.opc-chat-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 12px;
+  background-color: #f7f9f8;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.opc-chat-msg-row {
+  display: flex;
+  flex-direction: column;
+  max-width: 86%;
+}
+
+.opc-chat-msg-row--user {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.opc-chat-msg-row--ai {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.opc-chat-bubble {
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.opc-chat-bubble--user {
+  background-color: #197a42;
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.opc-chat-bubble--ai {
+  background-color: #ffffff;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  border-bottom-left-radius: 4px;
+}
+
+.opc-chat-bubble--typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #475569;
+  font-size: 12.5px;
+}
+
+.opc-chat-time {
+  margin-top: 3px;
+  padding: 0 2px;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.opc-chat-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.opc-chat-prompt-chip {
+  padding: 5px 10px;
+  border-radius: 9999px;
+  border: 1px solid #bce3cc;
+  background-color: #ecfdf5;
+  color: #145a32;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.opc-chat-prompt-chip:hover {
+  background-color: #d1fae5;
+  border-color: #197a42;
+}
+
+.opc-chat-prompt-chip:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.opc-chat-footer {
+  padding: 10px 12px;
+  border-top: 1px solid #e2e8f0;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.opc-chat-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9999px;
+  background-color: #f8fafc;
+  font-size: 13px;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.opc-chat-input:focus {
+  border-color: #197a42;
+  background-color: #ffffff;
+}
+
+.opc-chat-input:disabled {
+  opacity: 0.65;
+}
+
+.opc-chat-send-btn {
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 9999px;
+  background-color: #197a42;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.opc-chat-send-btn:hover:not(:disabled) {
+  background-color: #145a32;
+}
+
+.opc-chat-send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

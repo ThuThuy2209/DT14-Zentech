@@ -9,10 +9,12 @@ import {
 } from '../../services/aiAssistantService';
 import {
   buildSessionListWithRemote,
+  clearPendingChatHandoff,
   clearStoredChatSessions,
   formatChatTimeShort,
   INTERACTION_META_MAP,
   loadStoredChatSessions,
+  readPendingChatHandoff,
   saveStoredChatSessions,
 } from '../../utils/chatSessionUtils';
 import { getCompany } from '../../services/authService';
@@ -26,10 +28,8 @@ import { getQuarter } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
-  AiCopilotSettings,
   CopilotLiveSnapshot,
   CopilotMessage,
-  CopilotSettingsTab,
   HistorySession,
 } from './copilot.types';
 import { CopilotContent } from '../../components/web/copilot/CopilotContent';
@@ -67,20 +67,6 @@ const EMPTY_SNAPSHOT: CopilotLiveSnapshot = {
   validInputInvoicesCount: 0,
 };
 
-const DEFAULT_AI_SETTINGS: AiCopilotSettings = {
-  sourceInvoices: true,
-  sourceBanking: true,
-  sourceCustomers: true,
-  sourceTaxReports: true,
-  selectedModel: 'gemini-1.5-pro',
-  temperature: 0.2,
-  accountingStandard: 'TT133',
-  maxTokens: 2048,
-  anonymizePII: true,
-  requireHITL: true,
-  auditLogging: true,
-};
-
 const DEFAULT_MESSAGES: CopilotMessage[] = [
   { id: 'm1', sender: 'user', time: '09:15', text: 'Tóm tắt tình hình tài chính hiện tại và kiểm tra công nợ giúp tôi.' },
   { id: 'm2', sender: 'ai', time: '09:16', type: 'finance_summary' },
@@ -109,20 +95,22 @@ const QUICK_PROMPTS = [
 ];
 
 export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
-  const [inputValue, setInputValue] = useState('');
+  const [initialHandoff] = useState(() => readPendingChatHandoff());
+  const [inputValue, setInputValue] = useState(() => initialHandoff?.draftInput ?? '');
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [emailStatus, setEmailStatus] = useState<'draft' | 'sent'>('draft');
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   const [showHistoryModal, setShowHistoryModal] = useState(false);
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
-  const [activeSettingsTab, setActiveSettingsTab] = useState<CopilotSettingsTab>('sources');
 
-  const [aiSettings, setAiSettings] = useState<AiCopilotSettings>(DEFAULT_AI_SETTINGS);
   const [isSendingMessage, setIsSendingMessage] = useState<boolean>(false);
-  const [activeSessionId, setActiveSessionId] = useState<string>(() => `sess-${Date.now()}`);
-  const [messages, setMessages] = useState<CopilotMessage[]>(DEFAULT_MESSAGES);
+  const [activeSessionId, setActiveSessionId] = useState<string>(
+    () => initialHandoff?.sessionId || `sess-${Date.now()}`
+  );
+  const [messages, setMessages] = useState<CopilotMessage[]>(
+    () => initialHandoff?.messages ?? DEFAULT_MESSAGES
+  );
   const [chatHistory, setChatHistory] = useState<HistorySession[]>(() => {
     const stored = loadStoredChatSessions();
     return stored.length > 0 ? [...stored, ...INITIAL_HISTORY] : INITIAL_HISTORY;
@@ -139,6 +127,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
   };
 
   useEffect(() => {
+    clearPendingChatHandoff();
     void loadInteractions();
     setIsLoadingSnapshot(true);
     void Promise.allSettled([
@@ -400,11 +389,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
     void notifySuccess('Đã xóa phiên hội thoại!');
   };
 
-  const handleSaveSettings = () => {
-    void notifySuccess('Đã lưu cấu hình Gemini thành công!');
-    setShowSettingsModal(false);
-  };
-
   const filteredHistory = chatHistory.filter(
     (item) =>
       item.title.toLowerCase().includes(historySearch.toLowerCase()) ||
@@ -436,7 +420,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
       onOpenEmailModal={() => setShowEmailModal(true)}
       historyCount={chatHistory.length}
       onOpenHistoryModal={() => setShowHistoryModal(true)}
-      onOpenSettingsModal={() => setShowSettingsModal(true)}
       modalProps={{
         snapshot,
         showHistoryModal,
@@ -465,17 +448,6 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
           handleStartNewChat();
           void notifySuccess('Đã xóa toàn bộ lịch sử câu hỏi!');
         },
-        showSettingsModal,
-        onCloseSettingsModal: () => setShowSettingsModal(false),
-        activeSettingsTab,
-        onChangeSettingsTab: setActiveSettingsTab,
-        aiSettings,
-        onChangeAiSettings: setAiSettings,
-        onResetAiSettings: () => {
-          setAiSettings(DEFAULT_AI_SETTINGS);
-          void notifySuccess('Đã khôi phục cấu hình mặc định!');
-        },
-        onSaveAiSettings: handleSaveSettings,
         showEmailModal,
         onCloseEmailModal: () => setShowEmailModal(false),
         onConfirmSendEmail: () => {
