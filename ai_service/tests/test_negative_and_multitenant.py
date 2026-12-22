@@ -187,3 +187,19 @@ def test_draft_reminder_email_without_bank_info_does_not_leak_minh_software(monk
     assert "Nguyễn Minh Tuấn" not in body
     assert "ketoan@minhsoftware.example" not in body
     assert "02835122001" not in body
+
+
+def test_ocr_service_supports_paddleocr_v2_and_v3_outputs():
+    from app.services.ocr_service import _extract_lines_from_ocr_result
+
+    v3_result = [{"rec_texts": ["HOA DON GIA TRI GIA TANG", "Ma so thue: 0319002001"]}]
+    v2_result = [[[[[0, 0]], ("HOA DON V2", 0.99)], [[[0, 1]], ("0319002002", 0.98)]]]
+
+    assert _extract_lines_from_ocr_result(v3_result) == [
+        "HOA DON GIA TRI GIA TANG",
+        "Ma so thue: 0319002001",
+    ]
+    assert _extract_lines_from_ocr_result(v2_result) == [
+        "HOA DON V2",
+        "0319002002",
+    ]
