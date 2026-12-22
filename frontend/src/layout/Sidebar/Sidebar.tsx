@@ -3,14 +3,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
   BarChart3,
-  Sparkles,
   Receipt,
   Users,
   Tag,
   FileSpreadsheet,
   FileSignature,
   ClipboardCheck,
-  Landmark,
   ArrowLeftRight,
   Clock,
   Wallet,
@@ -43,6 +41,7 @@ type BadgeVariant = 'blue' | 'amber' | 'red';
 interface MenuItemConfig {
   id: string;
   label: string;
+  title?: string;
   icon: React.ComponentType<{ className?: string }>;
   badgeVariant?: BadgeVariant;
 }
@@ -53,7 +52,7 @@ interface MenuGroupConfig {
   items: MenuItemConfig[];
 }
 
-// Danh mục 6 nhóm chức năng chính của OPC SmartOffice
+// Danh mục 7 nhóm chức năng chính của OPC SmartOffice
 const MENU_GROUPS: MenuGroupConfig[] = [
   {
     key: 'overview',
@@ -78,35 +77,50 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'finance',
     title: 'TÀI CHÍNH',
     items: [
-      { id: 'bank-accounts', label: 'Tài khoản ngân hàng', icon: Landmark },
-      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
+      {
+        id: 'invoices',
+        label: 'Hóa đơn',
+        title: 'Hóa đơn (bán ra, mua vào)',
+        icon: Receipt,
+        badgeVariant: 'red',
+      },
+      { id: 'expenses', label: 'Chi phí', icon: Wallet },
       { id: 'debt-reminders', label: 'Công nợ', icon: Clock, badgeVariant: 'red' },
     ],
   },
   {
-    key: 'accounting',
-    title: 'KẾ TOÁN',
+    key: 'banking',
+    title: 'NGÂN HÀNG',
     items: [
-      { id: 'invoices', label: 'Hóa đơn', icon: Receipt, badgeVariant: 'red' },
-      { id: 'expenses', label: 'Chi phí', icon: Wallet },
+      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
+    ],
+  },
+  {
+    key: 'tax-legal',
+    title: 'THUẾ VÀ PHÁP LÝ',
+    items: [
       { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
-      { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
+      {
+        id: 'tax-calendar',
+        label: 'Lịch nghĩa vụ pháp lý',
+        icon: CalendarDays,
+        badgeVariant: 'amber',
+      },
+    ],
+  },
+  {
+    key: 'docs-mail',
+    title: 'HỘP THƯ VÀ TÀI LIỆU',
+    items: [
       { id: 'emails', label: 'Hộp thư Email', icon: Mail },
+      { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
     ],
   },
   {
-    key: 'legal',
-    title: 'PHÁP LÝ',
+    key: 'control',
+    title: 'KIỂM SOÁT',
     items: [
-      { id: 'tax-calendar', label: 'Lịch pháp lý', icon: CalendarDays, badgeVariant: 'amber' },
-      { id: 'gemini', label: 'Trợ lý Gemini', icon: Sparkles },
-    ],
-  },
-  {
-    key: 'system',
-    title: 'HỆ THỐNG',
-    items: [
-      { id: 'approvals', label: 'Phê duyệt', icon: CheckSquare, badgeVariant: 'amber' },
+      { id: 'approvals', label: 'Chờ phê duyệt', icon: CheckSquare, badgeVariant: 'amber' },
       { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
     ],
   },
@@ -208,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        {/* Danh sách 6 nhóm điều hướng */}
+        {/* Danh sách 7 nhóm điều hướng */}
         <nav className="p-3 space-y-3 flex-1 sidebar-nav-scroll">
           {MENU_GROUPS.map((group) => {
             const isGroupCollapsed = !!collapsedGroups[group.key];
@@ -241,6 +255,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           key={item.id}
                           type="button"
                           onClick={() => setActiveTab(item.id)}
+                          title={item.title ?? item.label}
                           className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-medium transition-all cursor-pointer ${
                             isActive ? 'sidebar-nav-item--active' : 'sidebar-nav-item--idle'
                           }`}
