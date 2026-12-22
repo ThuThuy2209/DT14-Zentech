@@ -143,6 +143,14 @@ export async function deleteExpense(id: number): Promise<ApiResponse<{ message: 
 // 5. API FUNCTIONS: Tài khoản & Giao dịch ngân hàng
 // ==========================================
 
+export const BANK_ACCOUNTS_UPDATED_EVENT = 'opc-bank-accounts-updated';
+
+export function notifyBankAccountsUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(BANK_ACCOUNTS_UPDATED_EVENT));
+  }
+}
+
 // GET /api/v1/bank-accounts
 export async function getBankAccounts(): Promise<ApiResponse<{ items: BankAccountItem[]; total: number }>> {
   return get<{ items: BankAccountItem[]; total: number }>('/bank-accounts');
@@ -157,7 +165,9 @@ export async function getBankAccountById(id: number): Promise<ApiResponse<BankAc
 export async function createBankAccount(
   payload: CreateBankAccountPayload
 ): Promise<ApiResponse<BankAccountItem>> {
-  return post<BankAccountItem>('/bank-accounts', payload);
+  const res = await post<BankAccountItem>('/bank-accounts', payload);
+  if (res.success) notifyBankAccountsUpdated();
+  return res;
 }
 
 // PATCH /api/v1/bank-accounts/:id
@@ -165,7 +175,9 @@ export async function updateBankAccount(
   id: number,
   payload: UpdateBankAccountPayload
 ): Promise<ApiResponse<BankAccountItem>> {
-  return patch<BankAccountItem>(`/bank-accounts/${id}`, payload);
+  const res = await patch<BankAccountItem>(`/bank-accounts/${id}`, payload);
+  if (res.success) notifyBankAccountsUpdated();
+  return res;
 }
 
 // PATCH /api/v1/bank-accounts/:id/status
@@ -173,12 +185,16 @@ export async function updateBankAccountStatus(
   id: number,
   status: 'ACTIVE' | 'INACTIVE'
 ): Promise<ApiResponse<BankAccountItem>> {
-  return patch<BankAccountItem>(`/bank-accounts/${id}/status`, { status });
+  const res = await patch<BankAccountItem>(`/bank-accounts/${id}/status`, { status });
+  if (res.success) notifyBankAccountsUpdated();
+  return res;
 }
 
 // DELETE /api/v1/bank-accounts/:id
 export async function deleteBankAccount(id: number): Promise<ApiResponse<null>> {
-  return del<null>(`/bank-accounts/${id}`);
+  const res = await del<null>(`/bank-accounts/${id}`);
+  if (res.success) notifyBankAccountsUpdated();
+  return res;
 }
 
 // GET /api/v1/bank-transactions

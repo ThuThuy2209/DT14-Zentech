@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { SkeletonCardList, SkeletonProfile, UserAvatar } from '../../common';
 import type { SystemConfigData } from '../../../services/authService';
+import type { BankAccountItem } from '../../../services/financeService';
 import { getNameInitials } from '../../../utils/format';
 import './ProfileContent.css';
 
@@ -60,6 +61,8 @@ interface ProfileContentProps {
   systemConfig: SystemConfigData | null;
   isLoadingSystemConfig: boolean;
   onReloadSystemConfig: () => void;
+  activeBankAccounts: BankAccountItem[];
+  onOpenBankAccounts?: () => void;
 }
 
 export const ProfileContent: React.FC<ProfileContentProps> = ({
@@ -95,6 +98,8 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
   systemConfig,
   isLoadingSystemConfig,
   onReloadSystemConfig,
+  activeBankAccounts,
+  onOpenBankAccounts,
 }) => {
   const systemModules = systemConfig?.modules ? Object.entries(systemConfig.modules) : [];
 
@@ -203,6 +208,35 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             <div className="profile-field-box">
               <label className="profile-field-label">ĐỊA CHỈ TRỤ SỞ CÔNG TÁC CHÍNH</label>
               <div className="profile-field-value--body">{address}</div>
+            </div>
+
+            <div className="profile-field-box">
+              <div className="profile-field-head-row">
+                <label className="profile-field-label">TÀI KHOẢN NGÂN HÀNG ĐANG SỬ DỤNG</label>
+                {onOpenBankAccounts && (
+                  <button
+                    type="button"
+                    onClick={onOpenBankAccounts}
+                    className="profile-inline-link"
+                  >
+                    Quản lý tài khoản
+                  </button>
+                )}
+              </div>
+              {activeBankAccounts.length > 0 ? (
+                <div className="profile-bank-list">
+                  {activeBankAccounts.map((acc) => (
+                    <div key={acc.id} className="profile-company-row">
+                      <span className="profile-field-value">{acc.bankName}</span>
+                      <span className="profile-mst-pill">{acc.accountNumber}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="profile-field-value--body profile-empty-text">
+                  Chưa có tài khoản ngân hàng đang hoạt động
+                </div>
+              )}
             </div>
           </div>
 

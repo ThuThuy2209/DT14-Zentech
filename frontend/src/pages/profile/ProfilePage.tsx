@@ -9,6 +9,11 @@ import {
   getSystemConfig,
   type SystemConfigData,
 } from '../../services/authService';
+import {
+  BANK_ACCOUNTS_UPDATED_EVENT,
+  getBankAccounts,
+  type BankAccountItem,
+} from '../../services/financeService';
 import { ProfileContent } from '../../components/web/profile/ProfileContent';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import { setStoredCompany } from '../../utils/authStorage';
@@ -19,7 +24,7 @@ interface ProfilePageProps {
   onLogout?: () => void;
 }
 
-export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
+export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate, onLogout }) => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLicenseModal, setShowLicenseModal] = useState(false);
@@ -39,6 +44,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
 
   const [systemConfig, setSystemConfig] = useState<SystemConfigData | null>(null);
   const [isLoadingSystemConfig, setIsLoadingSystemConfig] = useState(false);
+  const [activeBankAccounts, setActiveBankAccounts] = useState<BankAccountItem[]>([]);
+
+  const loadBankAccounts = useCallback(async () => {
+    try {
+      const res = await getBankAccounts();
+      if (res.success && res.data?.items) {
+        setActiveBankAccounts(res.data.items.filter((acc) => acc.status === 'ACTIVE'));
+      }
+    } catch {
+      // Giữ nguyên danh sách hiện tại nếu tạm lỗi kết nối
+    }
+  }, []);
 
   const loadSystemConfig = useCallback(async (notifyResult = false) => {
     setIsLoadingSystemConfig(true);
@@ -67,10 +84,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
     async function loadData() {
       setIsInitialLoading(true);
       try {
-        const [profileRes, compRes, sysRes] = await Promise.allSettled([
+        const [profileRes, compRes, sysRes, bankRes] = await Promise.allSettled([
           getProfile(),
           getCompany(),
           getSystemConfig(),
+          getBankAccounts(),
         ]);
         if (
           profileRes.status === 'fulfilled' &&
@@ -95,6 +113,15 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
         if (sysRes.status === 'fulfilled' && sysRes.value.success && sysRes.value.data) {
           setSystemConfig(sysRes.value.data);
         }
+        if (
+          bankRes.status === 'fulfilled' &&
+          bankRes.value.success &&
+          bankRes.value.data?.items
+        ) {
+          setActiveBankAccounts(
+            bankRes.value.data.items.filter((acc) => acc.status === 'ACTIVE')
+          );
+        }
       } catch (err) {
         console.error('Lỗi khi tải dữ liệu hồ sơ:', err);
       } finally {
@@ -103,6 +130,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
     }
     void loadData();
   }, []);
+
+  useEffect(() => {
+    const syncBankAccounts = () => {
+      void loadBankAccounts();
+    };
+    window.addEventListener(BANK_ACCOUNTS_UPDATED_EVENT, syncBankAccounts);
+    window.addEventListener('focus', syncBankAccounts);
+    return () => {
+      window.removeEventListener(BANK_ACCOUNTS_UPDATED_EVENT, syncBankAccounts);
+      window.removeEventListener('focus', syncBankAccounts);
+    };
+  }, [loadBankAccounts]);
 
   const handleUpdateCompany = async () => {
     setIsSubmitting(true);
@@ -200,6 +239,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onLogout }) => {
       systemConfig={systemConfig}
       isLoadingSystemConfig={isLoadingSystemConfig}
       onReloadSystemConfig={() => void loadSystemConfig(true)}
+      activeBankAccounts={activeBankAccounts}
+      onOpenBankAccounts={onNavigate ? () => onNavigate('bank-accounts') : undefined}
     />
   );
 };

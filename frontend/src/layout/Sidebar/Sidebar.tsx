@@ -23,7 +23,6 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
-  User,
 } from 'lucide-react';
 import { BrandLogo, UserAvatar } from '../../components/common';
 import { logout } from '../../services/authService';
@@ -286,32 +285,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 Giám đốc • {tenant.shortCompanyLabel}
               </p>
             </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowLogoutMenu(false);
-                onOpenProfile();
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
-            >
-              <User className="w-4 h-4 text-emerald-200/75" />
-              <span>Xem hồ sơ cá nhân</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowLogoutMenu(false);
-                setActiveTab('audit-logs');
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-emerald-50 hover:text-white hover:bg-white/10 rounded-md transition-colors cursor-pointer text-left"
-            >
-              <History className="w-4 h-4 text-emerald-200/75" />
-              <span>Nhật ký hoạt động</span>
-            </button>
-
-            <div className="my-1 border-t border-white/10" />
 
             <button
               type="button"
