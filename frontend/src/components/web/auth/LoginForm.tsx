@@ -7,7 +7,6 @@ import {
   EyeOff,
   AlertCircle,
   ShieldCheck,
-  Building2,
   ArrowLeft,
 } from 'lucide-react';
 import { BrandMark } from '../../common';
@@ -59,9 +58,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
             <BrandMark variant="light" />
           </div>
           <h1 className="login-masthead-title">OPC SMARTOFFICE</h1>
-          <p className="login-masthead-subtitle">
-            Nền tảng quản trị doanh nghiệp một người (OPC)
-          </p>
         </header>
 
         {/* Centered Formal Login Card */}
@@ -70,33 +66,22 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           aria-label="Biểu mẫu đăng nhập"
         >
           <div className="login-card-top">
-            <span
-              className={`login-portal-eyebrow ${
-                isAdminPortal ? 'login-portal-eyebrow--admin' : ''
-              }`}
-            >
-              {isAdminPortal ? (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>CỔNG QUẢN TRỊ HỆ THỐNG (SUPER ADMIN)</span>
-                </>
-              ) : (
-                <>
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>CỔNG DOANH NGHIỆP MỘT THÀNH VIÊN</span>
-                </>
-              )}
-            </span>
+            {isAdminPortal && (
+              <span className="login-portal-eyebrow login-portal-eyebrow--admin">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>CỔNG QUẢN TRỊ HỆ THỐNG (SUPER ADMIN)</span>
+              </span>
+            )}
 
             <h2 className="login-card-heading">
               {isAdminPortal ? 'Đăng nhập Quản trị viên' : 'Đăng nhập OPC SmartOffice'}
             </h2>
 
-            <p className="login-card-desc">
-              {isAdminPortal
-                ? 'Chỉ dành cho tài khoản quản trị hệ thống (SUPER_ADMIN) quản lý doanh nghiệp'
-                : 'Nhập Mã số thuế doanh nghiệp (MST) hoặc tên đăng nhập để truy cập sổ sách riêng'}
-            </p>
+            {isAdminPortal && (
+              <p className="login-card-desc">
+                Chỉ dành cho tài khoản quản trị hệ thống (SUPER_ADMIN) quản lý doanh nghiệp
+              </p>
+            )}
           </div>
 
           {errorMessage && (
@@ -109,9 +94,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           <form onSubmit={onSubmit} autoComplete="off" className="login-form">
             <div className="login-field">
               <label htmlFor="login-username" className="login-label">
-                {isAdminPortal
-                  ? 'TÊN ĐĂNG NHẬP ADMIN'
-                  : 'MÃ SỐ THUẾ DOANH NGHIỆP (MST) / TÊN ĐĂNG NHẬP'}
+                {isAdminPortal ? 'TÊN ĐĂNG NHẬP ADMIN' : 'MST / TÊN ĐĂNG NHẬP'}
               </label>
               <div className="login-input-wrap">
                 <User className="login-input-icon" />
@@ -122,11 +105,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   autoComplete="off"
                   value={email}
                   onChange={(e) => onChangeEmail(e.target.value)}
-                  placeholder={
-                    isAdminPortal
-                      ? 'Nhập tên đăng nhập admin'
-                      : 'Nhập MST (VD: 0319002001) hoặc tên đăng nhập'
-                  }
+                  placeholder={isAdminPortal ? 'Nhập tên đăng nhập admin' : ''}
                   className="login-input"
                 />
               </div>
@@ -190,7 +169,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                 ) : isAdminPortal ? (
                   'Vào Trang Quản trị Công ty'
                 ) : (
-                  'Đăng nhập vào doanh nghiệp'
+                  'Đăng nhập'
                 )}
               </button>
             </div>
