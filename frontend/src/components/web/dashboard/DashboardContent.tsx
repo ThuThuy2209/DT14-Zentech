@@ -1,7 +1,6 @@
 // src/components/web/dashboard/DashboardContent.tsx
 import React from 'react';
 import {
-  ShieldCheck,
   Calendar,
   Download,
   FileText,
@@ -642,7 +641,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
             </div>
           </div>
 
-          {/* Cột phải: Lịch nghĩa vụ pháp lý + Tuân thủ thuế OPC */}
+          {/* Cột phải: Lịch nghĩa vụ pháp lý + Chỉ số năng suất OPC */}
           <div className="dashboard-bottom-side space-y-6">
             <div className="bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
               <div className="flex items-center justify-between">
@@ -691,24 +690,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                   </div>
                 )}
               </div>
-            </div>
-
-            <div className="bg-white rounded-lg border border-slate-200/80 p-4 shadow-sm flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-md bg-[#e8f5ee] text-[#197a42] flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900">Tuân thủ thuế &amp; Pháp lý OPC</h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Hóa đơn &amp; hợp đồng ký số chuẩn hóa theo quy định.
-                  </p>
-                </div>
-              </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                Đồng bộ CQT
-              </span>
             </div>
 
             <div className="dashboard-opc-card bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">

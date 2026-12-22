@@ -6,7 +6,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BrandLogo } from '../components/common';
+import { BrandLogo, OpcAssistantButton } from '../components/common';
 import { useAuth } from '../context/AuthContext';
 import { useBadges } from '../context/BadgeContext';
 import { ApprovalsScreen } from '../screens/approvals/ApprovalsScreen';
@@ -68,95 +68,101 @@ const MainTabs: React.FC = () => {
   const bottomPad = Math.max(insets.bottom, 8);
 
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '700',
-          marginBottom: 2,
-        },
-        tabBarStyle: {
-          backgroundColor: COLORS.surface,
-          borderTopColor: COLORS.border,
-          borderTopWidth: 1,
-          height: 58 + bottomPad,
-          paddingTop: 6,
-          paddingBottom: bottomPad,
-          ...SHADOW.bar,
-        },
-      }}
-    >
-      <Tab.Screen
-        name="Dashboard"
-        component={DashboardScreen}
-        options={{
-          tabBarLabel: 'Tổng quan',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={size - 2} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Invoices"
-        component={InvoicesScreen}
-        options={{
-          tabBarLabel: 'Hóa đơn',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'receipt' : 'receipt-outline'}
-              size={size - 2}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Capture"
-        component={InvoiceCaptureScreen}
-        options={{
-          tabBarLabel: 'Chụp HĐ',
-          tabBarIcon: ({ focused }) => (
-            <View style={[styles.captureBtn, focused && styles.captureBtnActive]}>
-              <Ionicons name="camera" size={20} color={COLORS.textInverse} />
-            </View>
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Approvals"
-        component={ApprovalsScreen}
-        options={{
-          tabBarLabel: 'Phê duyệt',
-          tabBarBadge: pendingApprovals > 0 ? pendingApprovals : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: COLORS.danger,
-            color: COLORS.textInverse,
-            fontSize: 10,
-            fontWeight: '800',
+    <View style={styles.tabsWrap}>
+      <Tab.Navigator
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: COLORS.primary,
+          tabBarInactiveTintColor: COLORS.textMuted,
+          tabBarLabelStyle: {
+            fontSize: 11,
+            fontWeight: '700',
+            marginBottom: 2,
           },
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'checkmark-done-circle' : 'checkmark-done-circle-outline'}
-              size={size - 1}
-              color={color}
-            />
-          ),
+          tabBarStyle: {
+            backgroundColor: COLORS.surface,
+            borderTopColor: COLORS.border,
+            borderTopWidth: 1,
+            height: 58 + bottomPad,
+            paddingTop: 6,
+            paddingBottom: bottomPad,
+            ...SHADOW.bar,
+          },
         }}
-      />
-      <Tab.Screen
-        name="Menu"
-        component={MenuScreen}
-        options={{
-          tabBarLabel: 'Thêm',
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'menu' : 'menu-outline'} size={size} color={color} />
-          ),
-        }}
-      />
-    </Tab.Navigator>
+      >
+        <Tab.Screen
+          name="Dashboard"
+          component={DashboardScreen}
+          options={{
+            tabBarLabel: 'Tổng quan',
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons name={focused ? 'grid' : 'grid-outline'} size={size - 2} color={color} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Invoices"
+          component={InvoicesScreen}
+          options={{
+            tabBarLabel: 'Hóa đơn',
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons
+                name={focused ? 'receipt' : 'receipt-outline'}
+                size={size - 2}
+                color={color}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Capture"
+          component={InvoiceCaptureScreen}
+          options={{
+            tabBarLabel: 'Chụp HĐ',
+            tabBarIcon: ({ focused }) => (
+              <View style={[styles.captureBtn, focused && styles.captureBtnActive]}>
+                <Ionicons name="camera" size={20} color={COLORS.textInverse} />
+              </View>
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Approvals"
+          component={ApprovalsScreen}
+          options={{
+            tabBarLabel: 'Phê duyệt',
+            tabBarBadge: pendingApprovals > 0 ? pendingApprovals : undefined,
+            tabBarBadgeStyle: {
+              backgroundColor: COLORS.danger,
+              color: COLORS.textInverse,
+              fontSize: 10,
+              fontWeight: '800',
+            },
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons
+                name={focused ? 'checkmark-done-circle' : 'checkmark-done-circle-outline'}
+                size={size - 1}
+                color={color}
+              />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="Menu"
+          component={MenuScreen}
+          options={{
+            tabBarLabel: 'Thêm',
+            tabBarIcon: ({ color, size, focused }) => (
+              <Ionicons name={focused ? 'menu' : 'menu-outline'} size={size} color={color} />
+            ),
+          }}
+        />
+      </Tab.Navigator>
+
+      <View style={[styles.floatingAssistant, { bottom: 58 + bottomPad + 14 }]}>
+        <OpcAssistantButton />
+      </View>
+    </View>
   );
 };
 
@@ -231,5 +237,13 @@ const styles = StyleSheet.create({
   },
   captureBtnActive: {
     backgroundColor: COLORS.primaryAccent,
+  },
+  tabsWrap: {
+    flex: 1,
+  },
+  floatingAssistant: {
+    position: 'absolute',
+    right: 16,
+    zIndex: 20,
   },
 });

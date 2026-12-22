@@ -3,6 +3,7 @@ import React, { useRef } from 'react';
 import {
   BarChart3,
   Camera,
+  Check,
   CheckCircle2,
   ChevronRight,
   FileText,
@@ -11,7 +12,6 @@ import {
   RefreshCw,
   ShieldCheck,
   TrendingUp,
-  Zap,
 } from 'lucide-react';
 import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type { ExpenseStatistics } from '../../../services/financeService';
@@ -120,14 +120,6 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onNavigate?.('gemini')}
-            className="mdv-ai-btn"
-            title="Mở Trợ lý Gemini"
-          >
-            <Zap className="w-4 h-4" />
-          </button>
         </div>
       </div>
 
@@ -372,6 +364,38 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
             <span className="mdv-quick-val">{upcomingLegal.length}</span>
             <span className="mdv-quick-label">Nghĩa vụ pháp lý sắp tới</span>
           </button>
+        </div>
+      </div>
+
+      <div className="mdv-card">
+        <div className="mdv-card-head">
+          <span className="mdv-opc-label">CHỈ SỐ NĂNG SUẤT OPC</span>
+          <span className="mdv-kpi-pill mdv-kpi-pill--emerald">Hiệu quả vận hành</span>
+        </div>
+        <div>
+          <p className="mdv-opc-sub">Thời gian tiết kiệm nhờ tự động hóa</p>
+          <div className="mdv-opc-number-row">
+            <span className="mdv-opc-big">2.8</span>
+            <span className="mdv-opc-unit">Ngày</span>
+            <span className="mdv-opc-sub">tiết kiệm / tháng</span>
+          </div>
+        </div>
+        <div>
+          <div className="mdv-opc-progress-row">
+            <span>Làm thủ tục hành chính</span>
+            <span className="text-[#197a42]">Giảm 88%</span>
+          </div>
+          <div className="mdv-opc-progress-track">
+            <div className="mdv-opc-progress-fill" />
+          </div>
+          <div className="mdv-opc-progress-meta">
+            <span>Trước đây: 3.5 ngày</span>
+            <span>Hiện tại: 4.5 giờ / tháng</span>
+          </div>
+        </div>
+        <div className="mdv-opc-foot">
+          <Check className="w-3.5 h-3.5" />
+          <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
         </div>
       </div>
     </div>

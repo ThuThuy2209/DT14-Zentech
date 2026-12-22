@@ -13,7 +13,7 @@ interface ScreenHeaderProps {
   title?: string;
   subtitle?: string;
   showBrand?: boolean;
-  /** Hiển thị biểu tượng Trợ lý OPC ở góc phải thanh Header (mặc định bật) */
+  /** Hiển thị biểu tượng Trợ lý OPC ở góc phải thanh Header (mặc định tắt vì đã có bong bóng nổi) */
   showAssistant?: boolean;
   onPressBack?: () => void;
   onPressAvatar?: () => void;
@@ -25,7 +25,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   title,
   subtitle,
   showBrand = false,
-  showAssistant = true,
+  showAssistant = false,
   onPressBack,
   onPressAvatar,
   avatarInitials,

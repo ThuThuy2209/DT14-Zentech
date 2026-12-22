@@ -22,73 +22,100 @@ import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { getNameInitials } from '../../utils/format';
 import { getApiBaseUrl, setApiBaseUrlOverride } from '../../utils/storage';
 
-const ACTIVE_MODULES: {
+interface MenuModuleItem {
   label: string;
   subtitle: string;
   route: Exclude<keyof MainStackParamList, 'MainTabs'>;
   icon: keyof typeof Ionicons.glyphMap;
   showUnread?: boolean;
-}[] = [
+}
+
+const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
   {
-    label: 'Báo cáo & Biểu đồ',
-    subtitle: 'Thu chi, công nợ và hợp đồng',
-    route: 'Reports',
-    icon: 'bar-chart-outline',
+    title: 'Tổng quan & Kinh doanh',
+    items: [
+      {
+        label: 'Báo cáo & Biểu đồ',
+        subtitle: 'Thu chi, công nợ và hợp đồng',
+        route: 'Reports',
+        icon: 'bar-chart-outline',
+      },
+      {
+        label: 'Kinh doanh',
+        subtitle: 'Dịch vụ, khách hàng, báo giá, HĐ & nghiệm thu',
+        route: 'BusinessHub',
+        icon: 'briefcase-outline',
+      },
+    ],
   },
   {
-    label: 'Kinh doanh',
-    subtitle: 'Khách hàng, dịch vụ, báo giá & HĐ',
-    route: 'BusinessHub',
-    icon: 'briefcase-outline',
+    title: 'Tài chính',
+    items: [
+      {
+        label: 'Chi phí & Công nợ',
+        subtitle: 'Khoản quá hạn và nhắc nợ',
+        route: 'DebtReminders',
+        icon: 'time-outline',
+      },
+      {
+        label: 'Tài chính & Chi phí',
+        subtitle: 'Sổ chi phí và dòng tiền',
+        route: 'Finance',
+        icon: 'wallet-outline',
+      },
+    ],
   },
   {
-    label: 'Công nợ & Nhắc nợ',
-    subtitle: 'Khoản quá hạn và thu tiền',
-    route: 'DebtReminders',
-    icon: 'time-outline',
+    title: 'Thuế và pháp lý',
+    items: [
+      {
+        label: 'Tờ khai & Lịch nghĩa vụ pháp lý',
+        subtitle: 'Lịch thuế, BHXH và tờ khai GTGT',
+        route: 'TaxCalendar',
+        icon: 'calendar-outline',
+      },
+    ],
   },
   {
-    label: 'Tài chính & Chi phí',
-    subtitle: 'Ngân hàng và sổ chi phí',
-    route: 'Finance',
-    icon: 'wallet-outline',
+    title: 'Hộp thư và tài liệu',
+    items: [
+      {
+        label: 'Hộp thư Email',
+        subtitle: 'Đồng bộ thư đến & đẩy OCR',
+        route: 'Emails',
+        icon: 'mail-outline',
+      },
+      {
+        label: 'Kho tài liệu',
+        subtitle: 'Lưu trữ chứng từ và hợp đồng',
+        route: 'Documents',
+        icon: 'folder-open-outline',
+      },
+    ],
   },
   {
-    label: 'Pháp lý & Thuế',
-    subtitle: 'Lịch nghĩa vụ và tờ khai GTGT',
-    route: 'TaxCalendar',
-    icon: 'calendar-outline',
-  },
-  {
-    label: 'Kho tài liệu',
-    subtitle: 'Lưu trữ chứng từ và hợp đồng',
-    route: 'Documents',
-    icon: 'folder-open-outline',
-  },
-  {
-    label: 'Hộp thư Email (IMAP)',
-    subtitle: 'Đồng bộ thư đến & đẩy OCR',
-    route: 'Emails',
-    icon: 'mail-outline',
-  },
-  {
-    label: 'Nhật ký hoạt động',
-    subtitle: 'Lịch sử thao tác hệ thống',
-    route: 'ActivityLogs',
-    icon: 'list-outline',
-  },
-  {
-    label: 'Cài đặt & Cấu hình',
-    subtitle: 'Quy tắc HITL, Sandbox & Webhook',
-    route: 'Settings',
-    icon: 'settings-outline',
-  },
-  {
-    label: 'Thông báo',
-    subtitle: 'Cảnh báo hạn thuế, công nợ',
-    route: 'Notifications',
-    icon: 'notifications-outline',
-    showUnread: true,
+    title: 'Kiểm soát',
+    items: [
+      {
+        label: 'Nhật ký hoạt động',
+        subtitle: 'Lịch sử thao tác hệ thống',
+        route: 'ActivityLogs',
+        icon: 'list-outline',
+      },
+      {
+        label: 'Thông báo',
+        subtitle: 'Cảnh báo hạn thuế, công nợ',
+        route: 'Notifications',
+        icon: 'notifications-outline',
+        showUnread: true,
+      },
+      {
+        label: 'Cài đặt hệ thống',
+        subtitle: 'Quy tắc duyệt & kết nối',
+        route: 'Settings',
+        icon: 'settings-outline',
+      },
+    ],
   },
 ];
 
@@ -164,70 +191,39 @@ export const MenuScreen: React.FC = () => {
           </AppCard>
         </TouchableOpacity>
 
-        <AppCard style={styles.listCard}>
-          <Text style={styles.listTitle}>Phân hệ nghiệp vụ</Text>
-          {ACTIVE_MODULES.map((item, idx) => (
-            <TouchableOpacity
-              key={item.route}
-              activeOpacity={0.78}
-              onPress={() => navigation.navigate(item.route)}
-              style={[styles.listRow, idx > 0 && styles.listRowBorder]}
-            >
-              <View style={styles.listRowLeft}>
-                <View style={styles.rowIcon}>
-                  <Ionicons name={item.icon} size={18} color={COLORS.primary} />
+        {MENU_GROUPS.map((group) => (
+          <AppCard key={group.title} style={styles.listCard}>
+            <Text style={styles.listTitle}>{group.title}</Text>
+            {group.items.map((item, idx) => (
+              <TouchableOpacity
+                key={item.route}
+                activeOpacity={0.78}
+                onPress={() => navigation.navigate(item.route)}
+                style={[styles.listRow, idx > 0 && styles.listRowBorder]}
+              >
+                <View style={styles.listRowLeft}>
+                  <View style={styles.rowIcon}>
+                    <Ionicons name={item.icon} size={18} color={COLORS.primary} />
+                  </View>
+                  <View style={styles.rowTextWrap}>
+                    <Text style={styles.rowLabel} numberOfLines={1}>
+                      {item.label}
+                    </Text>
+                    <Text style={styles.rowSub} numberOfLines={1}>
+                      {item.subtitle}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.rowTextWrap}>
-                  <Text style={styles.rowLabel} numberOfLines={1}>
-                    {item.label}
-                  </Text>
-                  <Text style={styles.rowSub} numberOfLines={1}>
-                    {item.subtitle}
-                  </Text>
+                <View style={styles.rowRight}>
+                  {item.showUnread && unreadNotifications > 0 && (
+                    <StatusBadge label={`${unreadNotifications} mới`} tone="danger" />
+                  )}
+                  <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
                 </View>
-              </View>
-              <View style={styles.rowRight}>
-                {item.showUnread && unreadNotifications > 0 && (
-                  <StatusBadge label={`${unreadNotifications} mới`} tone="danger" />
-                )}
-                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-              </View>
-            </TouchableOpacity>
-          ))}
-        </AppCard>
-
-        <AppCard style={styles.serverCard}>
-          <View style={styles.serverRow}>
-            <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.primary} />
-            <Text style={styles.serverTitle}>Thông tin hệ thống &amp; Phê duyệt</Text>
-          </View>
-          <View style={styles.sysGrid}>
-            <View style={styles.sysRow}>
-              <Text style={styles.sysKey}>Phiên bản</Text>
-              <Text style={styles.sysVal}>
-                {sysConfig?.systemName || 'OPC SmartOffice'} ({sysConfig?.version || 'v1.0'})
-              </Text>
-            </View>
-            <View style={styles.sysRow}>
-              <Text style={styles.sysKey}>Năm tài chính</Text>
-              <Text style={styles.sysVal}>
-                {sysConfig?.fiscalYear || new Date().getFullYear()} • {sysConfig?.currency || 'VND'}
-              </Text>
-            </View>
-            <View style={styles.sysRow}>
-              <Text style={styles.sysKey}>Người duyệt HITL</Text>
-              <Text style={styles.sysVal}>
-                {company?.representative || user?.fullName || user?.username || 'Chủ doanh nghiệp'} (Giám đốc)
-              </Text>
-            </View>
-            {sysConfig?.modules && Object.keys(sysConfig.modules).length > 0 && (
-              <View style={styles.sysRow}>
-                <Text style={styles.sysKey}>Phân hệ kích hoạt</Text>
-                <Text style={styles.sysVal}>{Object.keys(sysConfig.modules).length} module</Text>
-              </View>
-            )}
-          </View>
-        </AppCard>
+              </TouchableOpacity>
+            ))}
+          </AppCard>
+        ))}
 
         <AppCard style={styles.serverCard}>
           <View style={styles.serverHead}>
@@ -289,14 +285,19 @@ export const MenuScreen: React.FC = () => {
           )}
         </AppCard>
 
-        <AppButton
-          title={isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
-          variant="danger"
-          fullWidth
-          isLoading={isLoggingOut}
-          onPress={handleConfirmLogout}
-          leftIcon={<Ionicons name="log-out-outline" size={18} color={COLORS.textInverse} />}
-        />
+        <View style={styles.logoutFooter}>
+          <AppButton
+            title={isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
+            variant="danger"
+            fullWidth
+            isLoading={isLoggingOut}
+            onPress={handleConfirmLogout}
+            leftIcon={<Ionicons name="log-out-outline" size={18} color={COLORS.textInverse} />}
+          />
+          <Text style={styles.versionText}>
+            Phiên bản v{sysConfig?.version || '1.0.0'}
+          </Text>
+        </View>
       </ScrollView>
     </View>
   );
@@ -378,27 +379,10 @@ const styles = StyleSheet.create({
   },
   serverBtns: { flexDirection: 'row', gap: 8 },
   flexBtn: { flex: 1 },
-  sysGrid: {
-    marginTop: 2,
-    backgroundColor: COLORS.surfaceMuted,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.sm,
-    gap: 6,
-  },
-  sysRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  sysKey: { fontSize: FONT_SIZE.xs, color: COLORS.textMuted },
-  sysVal: {
+  logoutFooter: { gap: 8, alignItems: 'center' },
+  versionText: {
     fontSize: FONT_SIZE.xs,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    flexShrink: 1,
-    textAlign: 'right',
+    color: COLORS.textMuted,
+    fontWeight: '600',
   },
 });

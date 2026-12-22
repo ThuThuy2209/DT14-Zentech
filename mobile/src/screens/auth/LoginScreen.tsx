@@ -30,7 +30,7 @@ export const LoginScreen: React.FC = () => {
   const [usernameOrEmail, setUsernameOrEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [rememberAccount, setRememberAccount] = useState<boolean>(true);
+  const [rememberAccount, setRememberAccount] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
 
@@ -89,10 +89,7 @@ export const LoginScreen: React.FC = () => {
     <View style={styles.root}>
       {/* Thanh tiêu đề trên cùng đồng bộ phong cách chính quy OPC SmartOffice */}
       <View style={[styles.topBand, { paddingTop: Math.max(insets.top, 14) + 10 }]}>
-        <BrandLogo
-          variant="dark"
-          subtitle="Văn phòng số doanh nghiệp"
-        />
+        <BrandLogo variant="dark" />
       </View>
 
       <KeyboardAvoidingView
@@ -112,9 +109,6 @@ export const LoginScreen: React.FC = () => {
                 <Ionicons name="lock-closed-outline" size={22} color={COLORS.primary} />
               </View>
               <Text style={styles.heading}>Đăng nhập</Text>
-              <Text style={styles.subheading}>
-                Kế toán, hóa đơn OCR &amp; phê duyệt di động
-              </Text>
             </View>
 
             {Boolean(errorMessage) && (
@@ -125,14 +119,12 @@ export const LoginScreen: React.FC = () => {
             )}
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>MÃ SỐ THUẾ / TÊN ĐĂNG NHẬP</Text>
+              <Text style={styles.label}>MST / TÊN ĐĂNG NHẬP</Text>
               <View style={styles.inputWrap}>
                 <Ionicons name="person-outline" size={18} color={COLORS.textMuted} />
                 <TextInput
                   value={usernameOrEmail}
                   onChangeText={setUsernameOrEmail}
-                  placeholder="Nhập MST, tên đăng nhập hoặc email"
-                  placeholderTextColor={COLORS.textMuted}
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"

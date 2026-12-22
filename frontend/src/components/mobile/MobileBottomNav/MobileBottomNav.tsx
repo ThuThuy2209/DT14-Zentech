@@ -13,12 +13,11 @@ import {
   FileSpreadsheet,
   FolderOpen,
   History,
-  Landmark,
   LayoutGrid,
+  Mail,
   Menu,
   Receipt,
   RefreshCw,
-  Sparkles,
   Tag,
   User,
   Users,
@@ -46,10 +45,10 @@ interface NavDrawerGroup {
 
 const DRAWER_GROUPS: NavDrawerGroup[] = [
   {
-    title: 'Tổng quan & Báo cáo',
+    title: 'Tổng quan',
     items: [
       { id: 'dashboard', label: 'Tổng quan', icon: LayoutGrid },
-      { id: 'reports', label: 'Báo cáo & Thống kê', icon: BarChart3 },
+      { id: 'reports', label: 'Báo cáo', icon: BarChart3 },
     ],
   },
   {
@@ -63,23 +62,37 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
     ],
   },
   {
-    title: 'Tài chính & Kế toán',
+    title: 'Tài chính',
     items: [
-      { id: 'bank-accounts', label: 'Tài khoản NH', icon: Landmark },
-      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
-      { id: 'debt-reminders', label: 'Công nợ & Nhắc nợ', icon: Clock },
       { id: 'invoices', label: 'Hóa đơn', icon: Receipt },
-      { id: 'expenses', label: 'Quản lý Chi phí', icon: Wallet },
+      { id: 'expenses', label: 'Chi phí', icon: Wallet },
+      { id: 'debt-reminders', label: 'Công nợ', icon: Clock },
+    ],
+  },
+  {
+    title: 'Ngân hàng',
+    items: [
+      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
+    ],
+  },
+  {
+    title: 'Thuế và pháp lý',
+    items: [
       { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
+      { id: 'tax-calendar', label: 'Lịch nghĩa vụ pháp lý', icon: CalendarDays },
+    ],
+  },
+  {
+    title: 'Hộp thư và tài liệu',
+    items: [
+      { id: 'emails', label: 'Hộp thư Email', icon: Mail },
       { id: 'documents', label: 'Kho tài liệu', icon: FolderOpen },
     ],
   },
   {
-    title: 'Pháp lý & Hệ thống',
+    title: 'Kiểm soát',
     items: [
-      { id: 'tax-calendar', label: 'Lịch pháp lý', icon: CalendarDays },
-      { id: 'gemini', label: 'Trợ lý Gemini', icon: Sparkles },
-      { id: 'approvals', label: 'Phê duyệt & Email', icon: CheckSquare },
+      { id: 'approvals', label: 'Chờ phê duyệt', icon: CheckSquare },
       { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
       { id: 'profile', label: 'Hồ sơ cá nhân', icon: User },
     ],
