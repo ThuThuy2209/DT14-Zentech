@@ -422,13 +422,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.key)}
-                  className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-bold tracking-wider text-emerald-100/55 hover:text-emerald-100/85 uppercase cursor-pointer"
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 text-[12.5px] font-bold tracking-wider text-emerald-100/70 hover:text-white uppercase cursor-pointer transition-colors"
                 >
-                  <span>{group.title}</span>
+                  <span className="truncate">{group.title}</span>
                   {isGroupCollapsed ? (
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-4 h-4 shrink-0" />
                   ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
+                    <ChevronDown className="w-4 h-4 shrink-0" />
                   )}
                 </button>
 
@@ -447,13 +447,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           type="button"
                           onClick={() => setActiveTab(item.id)}
                           title={item.title ?? item.label}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-[13px] font-medium transition-all cursor-pointer ${
+                          className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-[14px] font-medium transition-all cursor-pointer ${
                             isActive ? 'sidebar-nav-item--active' : 'sidebar-nav-item--idle'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Icon
-                              className={`w-4 h-4 shrink-0 ${
+                              className={`w-[17px] h-[17px] shrink-0 ${
                                 isActive ? 'text-green-200' : 'text-emerald-100/70'
                               }`}
                             />
