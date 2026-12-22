@@ -31,20 +31,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     return () => window.removeEventListener('popstate', syncPortalFromPath);
   }, []);
 
-  const handleSwitchPortal = (nextMode: LoginPortalMode) => {
-    setPortalMode(nextMode);
-    setEmail('');
-    setPassword('');
-    setShowPassword(false);
-    setErrorMessage(null);
-    if (typeof window !== 'undefined') {
-      const targetPath = nextMode === 'admin' ? '/admin/login' : '/login';
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({ portalMode: nextMode }, '', targetPath);
-      }
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -80,7 +66,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   return (
     <LoginForm
       portalMode={portalMode}
-      onSwitchPortal={handleSwitchPortal}
       email={email}
       onChangeEmail={setEmail}
       password={password}

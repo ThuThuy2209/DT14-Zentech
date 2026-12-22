@@ -6,8 +6,6 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  ShieldCheck,
-  ArrowLeft,
 } from 'lucide-react';
 import { BrandMark } from '../../common';
 import './LoginForm.css';
@@ -16,7 +14,6 @@ export type LoginPortalMode = 'company' | 'admin';
 
 interface LoginFormProps {
   portalMode: LoginPortalMode;
-  onSwitchPortal: (mode: LoginPortalMode) => void;
   email: string;
   onChangeEmail: (value: string) => void;
   password: string;
@@ -33,7 +30,6 @@ interface LoginFormProps {
 
 export const LoginForm: React.FC<LoginFormProps> = ({
   portalMode,
-  onSwitchPortal,
   email,
   onChangeEmail,
   password,
@@ -66,22 +62,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           aria-label="Biểu mẫu đăng nhập"
         >
           <div className="login-card-top">
-            {isAdminPortal && (
-              <span className="login-portal-eyebrow login-portal-eyebrow--admin">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>CỔNG QUẢN TRỊ HỆ THỐNG (SUPER ADMIN)</span>
-              </span>
-            )}
-
             <h2 className="login-card-heading">
               {isAdminPortal ? 'Đăng nhập Quản trị viên' : 'Đăng nhập OPC SmartOffice'}
             </h2>
-
-            {isAdminPortal && (
-              <p className="login-card-desc">
-                Chỉ dành cho tài khoản quản trị hệ thống (SUPER_ADMIN) quản lý doanh nghiệp
-              </p>
-            )}
           </div>
 
           {errorMessage && (
@@ -105,7 +88,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                   autoComplete="off"
                   value={email}
                   onChange={(e) => onChangeEmail(e.target.value)}
-                  placeholder={isAdminPortal ? 'Nhập tên đăng nhập admin' : ''}
                   className="login-input"
                 />
               </div>
@@ -164,29 +146,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({
                 disabled={isLoading}
                 className={`login-submit-btn ${isAdminPortal ? 'login-submit-btn--admin' : ''}`}
               >
-                {isLoading ? (
-                  <span className="login-spinner" />
-                ) : isAdminPortal ? (
-                  'Vào Trang Quản trị Công ty'
-                ) : (
-                  'Đăng nhập'
-                )}
+                {isLoading ? <span className="login-spinner" /> : 'Đăng nhập'}
               </button>
             </div>
           </form>
-
-          {isAdminPortal && (
-            <div className="login-portal-switch">
-              <button
-                type="button"
-                onClick={() => onSwitchPortal('company')}
-                className="login-switch-link"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Quay lại Đăng nhập Doanh nghiệp (/login)</span>
-              </button>
-            </div>
-          )}
         </section>
       </main>
 
