@@ -1,12 +1,12 @@
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule, ObserveInstrument } from './app.module.js';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
+import { securityHeadersMiddleware } from './common/middleware/security-headers.middleware.js';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from './config/configuration.js';
 
@@ -26,7 +26,11 @@ async function bootstrap() {
   const isProduction = configService.get('app.isProduction', { infer: true });
   const port = configService.get('app.port', { infer: true });
 
-  // 1. Enable CORS for web and mobile client (chặn phản chiếu domain lạ khi chạy production mà chưa set CORS_ORIGINS)
+  // 1. Bảo mật HTTP cơ bản (ẩn công nghệ máy chủ & thêm OWASP Security Headers)
+  app.disable('x-powered-by');
+  app.use(securityHeadersMiddleware);
+
+  // 2. Enable CORS for web and mobile client (chặn phản chiếu domain lạ khi chạy production mà chưa set CORS_ORIGINS)
   app.enableCors({
     origin:
       corsOrigins.length > 0
@@ -35,14 +39,10 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // 2. configure static assets for uploaded files (documents, images, etc.)
-  app.useStaticAssets(join(process.cwd(), 'uploads'), {
-    prefix: '/uploads/',
-    index: false, // tắt tự động tìm index.html
-    dotfiles: 'deny', // chặn truy cập file .
-  });
+  // 3. KHÔNG mở static /uploads/ công khai để tránh lộ chứng từ chéo giữa 20 doanh nghiệp (Multi-Tenant).
+  // Mọi tài liệu/hóa đơn đều tải an toàn qua GET /api/v1/documents/:id/download có JwtAuthGuard + kiểm tra companyId.
 
-  // 3. Set global prefix api/v1
+  // 4. Set global prefix api/v1
   app.setGlobalPrefix('api/v1');
 
   // 4. Global validation pipe

@@ -2,30 +2,36 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { FilterActivityLogDto } from './dto/filter-activity-log.dto.js';
 import { getVnDayRange } from '../../common/utils/date-vn.util.js';
+import { sanitizeSensitiveText } from '../../common/utils/security-sanitize.util.js';
 
 @Injectable()
 export class ActivityLogsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Hàm dùng chung để ghi activity-log
+   * Hàm dùng chung để ghi activity-log (tự động che thông tin nhạy cảm theo NFR-SEC-09)
    */
   async recordLog(params: {
     userId?: number | null;
     companyId?: number | null;
     action: string;
     entityType: string;
-    entityId: number;
+    entityId?: number | null;
     description?: string;
   }) {
+    const safeDescription =
+      params.description !== undefined
+        ? sanitizeSensitiveText(params.description)
+        : undefined;
+
     return this.prisma.activityLog.create({
       data: {
         userId: params.userId ?? null,
         companyId: params.companyId ?? null,
         action: params.action,
         entityType: params.entityType,
-        entityId: params.entityId,
-        description: params.description,
+        entityId: params.entityId ?? null,
+        description: safeDescription,
       },
     });
   }

@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service.js';
@@ -16,6 +17,7 @@ import { Public } from '../../common/decorators/public.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { UserRole } from '../../common/constants/status.constant.js';
+import { LoginRateLimitGuard } from '../../common/guards/login-rate-limit.guard.js';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -27,6 +29,7 @@ export class AuthController {
    */
   @ApiOperation({ summary: 'Đăng nhập' })
   @Public()
+  @UseGuards(LoginRateLimitGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() loginDto: LoginDto) {
@@ -45,7 +48,10 @@ export class AuthController {
   @Roles(UserRole.SUPER_ADMIN, UserRole.COMPANY_ADMIN)
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout() {
+  async logout(
+    @CurrentUser() user?: { id?: number; companyId?: number | null },
+  ) {
+    await this.authService.logout(user?.id, user?.companyId);
     return {
       success: true,
       message: 'Đăng xuất thành công',
@@ -107,12 +113,13 @@ export class AuthController {
   @ApiOperation({ summary: 'Cập nhật thông tin doanh nghiệp' })
   @Patch('company')
   async updateCompany(
-    @CurrentUser() user: { companyId?: number | null },
+    @CurrentUser() user: { id?: number; companyId?: number | null },
     @Body() updateCompanyDto: UpdateCompanyDto,
   ) {
     const data = await this.authService.updateCompany(
       user?.companyId,
       updateCompanyDto,
+      user?.id,
     );
     return {
       success: true,

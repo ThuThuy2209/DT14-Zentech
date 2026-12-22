@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { sanitizeSensitiveText } from '../utils/security-sanitize.util.js';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -42,14 +43,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
         errorCode = resObj.errorCode || resObj.error || `HTTP_${status}`;
       }
     } else if (exception instanceof Error) {
-      // Ghi log để xem trong Docker
+      // Che thông tin nhạy cảm (DB/SMTP password, JWT, API key) trước khi ghi log (NFR-SEC-09)
+      const safeUrl = sanitizeSensitiveText(request?.url || '');
+      const safeMessage = sanitizeSensitiveText(exception.message);
+      const safeStack = exception.stack
+        ? sanitizeSensitiveText(exception.stack)
+        : undefined;
+
       this.logger.error(
-        `[${request?.method} ${request?.url}] ${exception.message}`,
-        exception.stack,
+        `[${request?.method} ${safeUrl}] ${safeMessage}`,
+        safeStack,
       );
-      // Chỉ trả chi tiết lỗi hệ thống khi đang dev
+      // Chỉ trả chi tiết lỗi hệ thống (đã che bí mật) khi đang dev
       if (!this.isProduction) {
-        message = exception.message;
+        message = safeMessage;
       }
     }
 
