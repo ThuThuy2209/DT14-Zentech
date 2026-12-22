@@ -12,6 +12,12 @@ export interface EmailAccountItem {
   connectionStatus: EmailConnectionStatusType | string;
   lastSyncAt: string | null;
   hasCredentials: boolean;
+  imapHost?: string | null;
+  imapPort?: number | null;
+  imapSecure?: boolean | null;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpSecure?: boolean | null;
   _count?: {
     messages: number;
   };
@@ -24,6 +30,9 @@ export interface ConnectEmailAccountPayload {
   imapHost?: string;
   imapPort?: number;
   imapSecure?: boolean;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
 }
 
 export interface ConnectEmailAccountResult {

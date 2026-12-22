@@ -47,6 +47,9 @@ const EMPTY_ACCOUNT_FORM: EmailAccountFormState = {
   imapHost: 'imap.gmail.com',
   imapPort: '993',
   imapSecure: true,
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: '587',
+  smtpSecure: false,
 };
 
 const INITIAL_SYNC_FORM: EmailSyncFormState = {
@@ -156,11 +159,17 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
   }, []);
 
   useEffect(() => {
-    void fetchAccounts();
+    const timer = window.setTimeout(() => {
+      void fetchAccounts();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchAccounts]);
 
   useEffect(() => {
-    void fetchMessages();
+    const timer = window.setTimeout(() => {
+      void fetchMessages();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchMessages]);
 
   const handleOpenConnectNew = () => {
@@ -183,9 +192,19 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
           ? 'imap.gmail.com'
           : provider === 'OUTLOOK'
             ? 'outlook.office365.com'
-            : '',
-      imapPort: '993',
-      imapSecure: true,
+            : acc.imapHost || '',
+      imapPort:
+        provider === 'CUSTOM' && acc.imapPort != null ? String(acc.imapPort) : '993',
+      imapSecure: acc.imapSecure ?? true,
+      smtpHost:
+        provider === 'GMAIL'
+          ? 'smtp.gmail.com'
+          : provider === 'OUTLOOK'
+            ? 'smtp.office365.com'
+            : acc.smtpHost || '',
+      smtpPort:
+        provider === 'CUSTOM' && acc.smtpPort != null ? String(acc.smtpPort) : '587',
+      smtpSecure: acc.smtpSecure ?? false,
     });
     setIsAccountModalOpen(true);
   };
@@ -194,6 +213,10 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
     e.preventDefault();
     if (accountForm.provider === 'CUSTOM' && !accountForm.imapHost.trim()) {
       void notifyError('Vui lòng nhập máy chủ IMAP (Host) cho nhà cung cấp Custom.');
+      return;
+    }
+    if (accountForm.provider === 'CUSTOM' && !accountForm.smtpHost.trim()) {
+      void notifyError('Vui lòng nhập máy chủ SMTP (Host) cho nhà cung cấp Custom.');
       return;
     }
 
@@ -213,6 +236,16 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
             : undefined,
         imapSecure:
           accountForm.provider === 'CUSTOM' ? accountForm.imapSecure : undefined,
+        smtpHost:
+          accountForm.provider === 'CUSTOM'
+            ? accountForm.smtpHost.trim() || undefined
+            : undefined,
+        smtpPort:
+          accountForm.provider === 'CUSTOM' && accountForm.smtpPort
+            ? Number(accountForm.smtpPort)
+            : undefined,
+        smtpSecure:
+          accountForm.provider === 'CUSTOM' ? accountForm.smtpSecure : undefined,
       };
 
       const res = await connectEmailAccount(payload);
