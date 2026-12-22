@@ -3,7 +3,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   Search,
   Bell,
-  Plus,
   FileText,
   Mail,
   AlertTriangle,
@@ -450,11 +449,6 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
-
-        <button type="button" onClick={onUploadInvoiceClick} className="header-upload-btn">
-          <Plus className="header-icon-16" />
-          <span>Tải lên hóa đơn</span>
-        </button>
       </div>
     </header>
   );
