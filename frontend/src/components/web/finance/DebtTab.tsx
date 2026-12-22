@@ -133,7 +133,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
               ) : debts.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center text-slate-400 py-8">
-                    Không có khoản công nợ nào phù hợp với bộ lọc hiện tại.
+                    {allCount === 0
+                      ? 'Hiện không có khoản công nợ nào cần thu.'
+                      : 'Không có khoản công nợ nào phù hợp với bộ lọc hiện tại.'}
                   </td>
                 </tr>
               ) : (

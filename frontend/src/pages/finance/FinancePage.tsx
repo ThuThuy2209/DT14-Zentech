@@ -420,7 +420,10 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
         setReceivableSummary(summaryRes.value.data);
       }
       if (listRes.status === 'fulfilled' && listRes.value.success && listRes.value.data) {
-        setDebts((listRes.value.data.items || []).map(mapReceivableToDebt));
+        const unpaidDebts = (listRes.value.data.items || [])
+          .filter((item) => item.agingStatus !== 'PAID' && Number(item.outstandingAmount) > 0)
+          .map(mapReceivableToDebt);
+        setDebts(unpaidDebts);
       } else {
         setDebts([]);
       }
@@ -682,6 +685,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         });
         setShowEmailModal(false);
         void fetchDebtsData();
+        window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
       } else {
         setApiNotice({
           type: 'error',
@@ -718,6 +722,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         });
         setShowPaymentModal(false);
         void fetchDebtsData();
+        window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
       } else {
         setApiNotice({
           type: 'error',

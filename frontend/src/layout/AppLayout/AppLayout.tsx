@@ -207,6 +207,17 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     };
   }, [activeTab]);
 
+  useEffect(() => {
+    const handleRefreshBadges = () => {
+      void loadSidebarBadges();
+      void loadNotifications();
+    };
+    window.addEventListener('opc-refresh-sidebar-badges', handleRefreshBadges);
+    return () => {
+      window.removeEventListener('opc-refresh-sidebar-badges', handleRefreshBadges);
+    };
+  }, [loadSidebarBadges, loadNotifications]);
+
   const handleSyncNotifications = async () => {
     setNotifSyncing(true);
     try {
