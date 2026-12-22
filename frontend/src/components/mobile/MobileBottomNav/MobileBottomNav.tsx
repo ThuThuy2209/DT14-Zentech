@@ -19,7 +19,6 @@ import {
   Receipt,
   RefreshCw,
   Tag,
-  User,
   Users,
   X,
 } from 'lucide-react';
@@ -92,7 +91,6 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
     items: [
       { id: 'approvals', label: 'Chờ phê duyệt', icon: CheckSquare },
       { id: 'audit-logs', label: 'Nhật ký hoạt động', icon: History },
-      { id: 'profile', label: 'Hồ sơ cá nhân', icon: User },
     ],
   },
 ];

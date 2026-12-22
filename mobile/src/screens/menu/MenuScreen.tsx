@@ -10,12 +10,13 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { useNavigation, type CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AppButton, AppCard, ScreenHeader, StatusBadge, UserAvatar } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useBadges } from '../../context/BadgeContext';
-import type { MainStackParamList } from '../../navigation/RootNavigator';
+import type { MainStackParamList, MainTabParamList } from '../../navigation/RootNavigator';
 import { getSystemConfig, type SystemConfigData } from '../../services/authService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
@@ -25,9 +26,9 @@ import { getApiBaseUrl, setApiBaseUrlOverride } from '../../utils/storage';
 interface MenuModuleItem {
   label: string;
   subtitle: string;
-  route: Exclude<keyof MainStackParamList, 'MainTabs'>;
+  route: Exclude<keyof MainStackParamList, 'MainTabs'> | 'Approvals';
   icon: keyof typeof Ionicons.glyphMap;
-  showUnread?: boolean;
+  showPendingApprovals?: boolean;
 }
 
 const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
@@ -102,34 +103,31 @@ const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
     title: 'Kiểm soát',
     items: [
       {
+        label: 'Chờ phê duyệt',
+        subtitle: 'Hóa đơn, nhắc nợ & hồ sơ cần duyệt',
+        route: 'Approvals',
+        icon: 'checkbox-outline',
+        showPendingApprovals: true,
+      },
+      {
         label: 'Nhật ký hoạt động',
         subtitle: 'Lịch sử thao tác hệ thống',
         route: 'ActivityLogs',
-        icon: 'list-outline',
-      },
-      {
-        label: 'Thông báo',
-        subtitle: 'Cảnh báo hạn thuế, công nợ',
-        route: 'Notifications',
-        icon: 'notifications-outline',
-        showUnread: true,
-      },
-      {
-        label: 'Cài đặt hệ thống',
-        subtitle: 'Quy tắc duyệt & kết nối',
-        route: 'Settings',
-        icon: 'settings-outline',
+        icon: 'time-outline',
       },
     ],
   },
 ];
 
-type StackNav = NativeStackNavigationProp<MainStackParamList>;
+type MenuNav = CompositeNavigationProp<
+  BottomTabNavigationProp<MainTabParamList, 'Menu'>,
+  NativeStackNavigationProp<MainStackParamList>
+>;
 
 export const MenuScreen: React.FC = () => {
-  const navigation = useNavigation<StackNav>();
+  const navigation = useNavigation<MenuNav>();
   const { user, company, signOut, refreshSession } = useAuth();
-  const { unreadNotifications } = useBadges();
+  const { pendingApprovals } = useBadges();
   const [apiUrl, setApiUrl] = useState<string>('');
   const [editingServer, setEditingServer] = useState<boolean>(false);
   const [draftApiUrl, setDraftApiUrl] = useState<string>('');
@@ -203,7 +201,13 @@ export const MenuScreen: React.FC = () => {
               <TouchableOpacity
                 key={item.route}
                 activeOpacity={0.78}
-                onPress={() => navigation.navigate(item.route)}
+                onPress={() => {
+                  if (item.route === 'Approvals') {
+                    navigation.navigate('Approvals');
+                  } else {
+                    navigation.navigate(item.route);
+                  }
+                }}
                 style={[styles.listRow, idx > 0 && styles.listRowBorder]}
               >
                 <View style={styles.listRowLeft}>
@@ -220,8 +224,8 @@ export const MenuScreen: React.FC = () => {
                   </View>
                 </View>
                 <View style={styles.rowRight}>
-                  {item.showUnread && unreadNotifications > 0 && (
-                    <StatusBadge label={`${unreadNotifications} mới`} tone="danger" />
+                  {item.showPendingApprovals && pendingApprovals > 0 && (
+                    <StatusBadge label={`${pendingApprovals} chờ`} tone="warning" />
                   )}
                   <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
                 </View>
