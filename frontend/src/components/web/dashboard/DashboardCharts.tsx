@@ -245,10 +245,10 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
           <div className="dash-chart-footer">
             <button
               type="button"
-              onClick={() => onNavigate?.('expenses')}
+              onClick={() => onNavigate?.('bank-reconcile')}
               className="dash-chart-link"
             >
-              <span>Xem chi tiết sổ chi phí</span>
+              <span>Xem Sổ Thu–Chi &amp; Sao kê</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>

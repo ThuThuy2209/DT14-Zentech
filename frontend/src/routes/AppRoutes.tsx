@@ -59,7 +59,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
     case 'invoices':
       return <InvoicesPage />;
     case 'expenses':
-      return <FinancePage initialTab="expenses" onNavigate={onNavigate} />;
+      return <FinancePage initialTab="reconcile" onNavigate={onNavigate} />;
     case 'tax-declarations':
       return <TaxCalendarPage initialMode="declarations" onNavigate={onNavigate} />;
     case 'documents':

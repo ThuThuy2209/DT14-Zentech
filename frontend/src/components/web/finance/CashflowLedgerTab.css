@@ -1,0 +1,158 @@
+/* src/components/web/finance/CashflowLedgerTab.css */
+.cashflow-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.cashflow-filter-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cashflow-filter-pill {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.cashflow-filter-pill:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.cashflow-filter-pill--active {
+  background: #197a42;
+  border-color: #197a42;
+  color: #ffffff;
+}
+
+.cashflow-filter-pill--active:hover {
+  background: #145a32;
+  border-color: #145a32;
+  color: #ffffff;
+}
+
+.cashflow-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.cashflow-table thead th {
+  background: #f8fafc;
+  border-top: 1px solid #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 10px 18px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.cashflow-table tbody td {
+  padding: 13px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+
+.cashflow-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cashflow-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.cashflow-channel-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cashflow-channel-pill--bank {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #dbeafe;
+}
+
+.cashflow-channel-pill--cash {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.cashflow-status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cashflow-status-badge--matched {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.cashflow-status-badge--pending {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.cashflow-status-badge--none {
+  background: transparent;
+  color: #64748b;
+  font-weight: 500;
+  padding: 3px 4px;
+}
+
+.cashflow-stmt-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-top: 1px solid #f1f5f9;
+  transition: background-color 0.15s ease;
+}
+
+.cashflow-stmt-row:hover {
+  background: #f8fafc;
+}
+
+@media (max-width: 640px) {
+  .cashflow-stmt-row {
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+  }
+
+  .cashflow-table thead th,
+  .cashflow-table tbody td {
+    padding: 10px 12px;
+  }
+}

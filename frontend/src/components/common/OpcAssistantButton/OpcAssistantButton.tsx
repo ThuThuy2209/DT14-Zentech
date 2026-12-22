@@ -19,7 +19,7 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-40 inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#ECFDF3] border-2 border-[#76E0B2] hover:bg-[#D1ECDC] hover:border-[#197A42] hover:-translate-y-0.5 shadow-lg hover:shadow-xl transition-all cursor-pointer"
+      className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 inline-flex items-center justify-center w-14 h-14 rounded-full bg-[#ECFDF3] border-2 border-[#76E0B2] hover:bg-[#D1ECDC] hover:border-[#197A42] hover:-translate-y-0.5 shadow-lg hover:shadow-xl transition-all cursor-pointer"
     >
       <svg width="32" height="32" viewBox="0 0 28 28" fill="none" aria-hidden="true">
         {/* Ăng-ten trợ lý */}

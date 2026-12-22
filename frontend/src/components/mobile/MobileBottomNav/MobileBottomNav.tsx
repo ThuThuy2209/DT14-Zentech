@@ -21,7 +21,6 @@ import {
   Tag,
   User,
   Users,
-  Wallet,
   X,
 } from 'lucide-react';
 import './MobileBottomNav.css';
@@ -65,14 +64,13 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
     title: 'Tài chính',
     items: [
       { id: 'invoices', label: 'Hóa đơn', icon: Receipt },
-      { id: 'expenses', label: 'Chi phí', icon: Wallet },
       { id: 'debt-reminders', label: 'Công nợ', icon: Clock },
     ],
   },
   {
-    title: 'Ngân hàng',
+    title: 'Ngân hàng và quỹ',
     items: [
-      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
+      { id: 'bank-reconcile', label: 'Thu/Chi & Sao kê', icon: ArrowLeftRight },
     ],
   },
   {
@@ -120,13 +118,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     }
   };
 
-  const isFinanceTab = [
-    'finance',
-    'debt-reminders',
-    'bank-accounts',
-    'bank-reconcile',
-    'expenses',
-  ].includes(activeTab);
+  const pendingApprovalsBadge = badgeCounts?.approvals ?? 0;
 
   return (
     <>
@@ -152,37 +144,44 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
           <button
             type="button"
-            onClick={() => setActiveTab('debt-reminders')}
-            className={`mbn-tab ${isFinanceTab ? 'mbn-tab--active' : ''}`}
-          >
-            <Wallet className="w-5 h-5" />
-            <span className="mbn-tab-label">Tài chính</span>
-          </button>
-
-          <div className="mbn-fab-wrap">
-            <button
-              type="button"
-              disabled={isUploadingInvoice}
-              onClick={() => cameraInputRef.current?.click()}
-              className="mbn-fab"
-              title="Chụp ảnh hóa đơn hoặc tải tệp"
-            >
-              {isUploadingInvoice ? (
-                <RefreshCw className="w-6 h-6 animate-spin" />
-              ) : (
-                <Camera className="w-6 h-6" />
-              )}
-            </button>
-            <span className="mbn-fab-label">{isUploadingInvoice ? 'Đang xử lý' : 'Quét HĐ'}</span>
-          </div>
-
-          <button
-            type="button"
             onClick={() => setActiveTab('invoices')}
             className={`mbn-tab ${activeTab === 'invoices' ? 'mbn-tab--active' : ''}`}
           >
             <Receipt className="w-5 h-5" />
             <span className="mbn-tab-label">Hóa đơn</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isUploadingInvoice}
+            onClick={() => cameraInputRef.current?.click()}
+            className="mbn-tab mbn-tab--capture"
+            title="Chụp ảnh hóa đơn hoặc tải tệp"
+          >
+            <span className="mbn-capture-pill">
+              {isUploadingInvoice ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <Camera className="w-5 h-5" />
+              )}
+            </span>
+            <span className="mbn-tab-label">{isUploadingInvoice ? 'Đang xử lý' : 'Chụp HĐ'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('approvals')}
+            className={`mbn-tab ${activeTab === 'approvals' ? 'mbn-tab--active' : ''}`}
+          >
+            <span className="mbn-icon-wrap">
+              <CheckSquare className="w-5 h-5" />
+              {pendingApprovalsBadge > 0 && (
+                <span className="mbn-tab-badge">
+                  {pendingApprovalsBadge > 99 ? '99+' : pendingApprovalsBadge}
+                </span>
+              )}
+            </span>
+            <span className="mbn-tab-label">Phê duyệt</span>
           </button>
 
           <button

@@ -77,12 +77,26 @@ export type UpdateBankAccountPayload = Partial<CreateBankAccountPayload>;
 export interface BankTransactionItem {
   id: number;
   bankAccountId: number;
+  statementId?: number;
   transactionDate: string;
   amount: number;
+  creditAmount?: number | string;
+  debitAmount?: number | string;
   type: 'CREDIT' | 'DEBIT' | string; // CREDIT: Tiền vào, DEBIT: Tiền ra
   description: string;
   referenceNumber?: string | null;
-  reconciliationStatus: 'UNRECONCILED' | 'RECONCILED' | 'IGNORED' | string;
+  referenceCode?: string | null;
+  reconciliationStatus: 'UNRECONCILED' | 'RECONCILED' | 'PARTIALLY_RECONCILED' | 'IGNORED' | string;
+  statement?: {
+    id?: number;
+    fileName?: string;
+    bankAccount?: {
+      id: number;
+      bankName: string;
+      accountNumber: string;
+    } | null;
+  } | null;
+  reconciliations?: ReconciliationItem[];
 }
 
 export interface BankStatementUploadResponse {
@@ -234,10 +248,21 @@ export async function uploadBankStatement(file: File, accountId: number | string
 export interface BankStatementItem {
   id: number;
   bankAccountId: number;
+  accountId?: number;
   fileName: string;
   uploadedAt: string;
+  importedAt?: string;
   totalTransactions: number;
   status: string;
+  bankAccount?: {
+    id: number;
+    bankName: string;
+    accountNumber: string;
+    accountHolder?: string | null;
+  } | null;
+  _count?: {
+    transactions: number;
+  };
 }
 
 // ==========================================
@@ -248,11 +273,34 @@ export interface ReconciliationItem {
   transactionId: number;
   documentId?: number | null;
   contractId?: number | null;
+  salesInvoiceId?: number | null;
+  purchaseInvoiceId?: number | null;
+  expenseId?: number | null;
   matchedAmount: number;
   status: 'CONFIRMED' | 'PENDING' | 'CANCELLED' | string;
+  matchStatus?: 'CONFIRMED' | 'PENDING' | 'REJECTED' | 'CANCELLED' | string;
   confirmedAt?: string | null;
   note?: string | null;
+  notes?: string | null;
   transaction?: BankTransactionItem;
+  salesInvoice?: {
+    id: number;
+    invoiceNumber: string;
+    totalAmount?: number | string;
+    customer?: { customerName: string } | null;
+  } | null;
+  purchaseInvoice?: {
+    id: number;
+    invoiceNumber: string;
+    totalAmount?: number | string;
+    supplierName?: string | null;
+  } | null;
+  expense?: {
+    id: number;
+    category: string;
+    description?: string | null;
+    amount?: number | string;
+  } | null;
 }
 
 export interface AutoMatchSuggestion {
@@ -260,21 +308,31 @@ export interface AutoMatchSuggestion {
   transactionAmount: number;
   transactionDate: string;
   transactionDescription: string;
+  transaction?: BankTransactionItem;
   suggestions: {
+    type?: 'SALES_INVOICE' | 'PURCHASE_INVOICE' | 'EXPENSE';
+    document?: Record<string, unknown>;
     documentId?: number;
     contractId?: number;
     matchScore: number;
+    confidence?: string;
+    reasons?: string[];
     description: string;
     amount: number;
+    suggestedAmount?: number;
   }[];
 }
 
 export interface ConfirmReconciliationPayload {
   transactionId: number;
+  salesInvoiceId?: number;
+  purchaseInvoiceId?: number;
+  expenseId?: number;
   documentId?: number;
   contractId?: number;
   matchedAmount: number;
   note?: string;
+  notes?: string;
 }
 
 export interface RejectReconciliationPayload {

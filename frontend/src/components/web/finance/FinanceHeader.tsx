@@ -11,6 +11,13 @@ import type { MainTabType } from '../../../pages/finance/finance.types';
 import { Skeleton } from '../../common';
 import './FinanceHeader.css';
 
+export interface LedgerSummary {
+  totalIn: number;
+  totalOut: number;
+  bankNet: number;
+  cashNet: number;
+}
+
 interface FinanceHeaderProps {
   mainTab: MainTabType;
   onChangeTab: (tab: MainTabType) => void;
@@ -18,29 +25,35 @@ interface FinanceHeaderProps {
   expenseStats: ExpenseStatistics | null;
   expensesCount: number;
   receivableSummary?: ReceivableSummary | null;
+  ledgerSummary?: LedgerSummary;
   onOpenCreateExpense: () => void;
   onOpenCreateBankAccount?: () => void;
   onOpenUploadModal?: () => void;
+  onOpenMiscCashModal?: () => void;
   onExportExcel: () => void;
   formatVND: (num: number) => string;
 }
 
-const TAB_META: Record<MainTabType, { group: string; title: string }> = {
+const TAB_META: Record<MainTabType, { group: string; breadcrumb: string; title: string }> = {
   bank: {
-    group: 'TÀI CHÍNH',
+    group: 'NGÂN HÀNG VÀ QUỸ',
+    breadcrumb: 'Tài khoản ngân hàng',
     title: 'Tài khoản ngân hàng',
   },
   reconcile: {
-    group: 'TÀI CHÍNH',
-    title: 'Đối chiếu sao kê',
+    group: 'NGÂN HÀNG VÀ QUỸ',
+    breadcrumb: 'Thu/Chi & Đối chiếu sao kê',
+    title: 'Sổ Thu–Chi & Đối chiếu sao kê',
   },
   debt: {
     group: 'TÀI CHÍNH',
+    breadcrumb: 'Công nợ & Nhắc nợ',
     title: 'Công nợ & Nhắc nợ',
   },
   expenses: {
-    group: 'KẾ TOÁN',
-    title: 'Quản lý Chi phí',
+    group: 'NGÂN HÀNG VÀ QUỸ',
+    breadcrumb: 'Thu/Chi & Đối chiếu sao kê',
+    title: 'Sổ Thu–Chi & Đối chiếu sao kê',
   },
 };
 
@@ -50,9 +63,11 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
   expenseStats,
   expensesCount,
   receivableSummary = null,
+  ledgerSummary = { totalIn: 0, totalOut: 0, bankNet: 0, cashNet: 0 },
   onOpenCreateExpense,
   onOpenCreateBankAccount,
   onOpenUploadModal,
+  onOpenMiscCashModal,
   onExportExcel,
   formatVND,
 }) => {
@@ -64,12 +79,12 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="text-xs font-semibold text-slate-400 mb-1">
-            {meta.group} / <span className="text-slate-700">{meta.title}</span>
+            {meta.group} / <span className="text-slate-700">{meta.breadcrumb}</span>
           </div>
           <h1 className="text-2xl font-bold text-slate-900">{meta.title}</h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {mainTab === 'expenses' && (
             <>
               <button
@@ -92,14 +107,26 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
           )}
 
           {mainTab === 'reconcile' && (
-            <button
-              type="button"
-              onClick={onOpenUploadModal}
-              className="flex items-center gap-2 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] text-white rounded-md text-xs font-bold shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Tải file sao kê (.xlsx/.csv)</span>
-            </button>
+            <>
+              {onOpenMiscCashModal && (
+                <button
+                  type="button"
+                  onClick={onOpenMiscCashModal}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 rounded-md text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Ghi nhận chi khác</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenUploadModal}
+                className="flex items-center gap-2 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] text-white rounded-md text-xs font-bold shadow-sm shadow-[#197a42]/20 transition-all cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Nạp file sao kê (.xlsx/.csv)</span>
+              </button>
+            </>
           )}
 
           {mainTab === 'bank' && (
@@ -127,8 +154,35 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
         </div>
       </div>
 
-      {/* 2. Hàng 3 Thẻ chỉ số riêng theo từng màn hình */}
-      {mainTab === 'expenses' ? (
+      {/* 2. Hàng thẻ chỉ số riêng theo từng màn hình */}
+      {mainTab === 'reconcile' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="finance-kpi-card bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Tổng Thu (Sổ chung)</p>
+            <p className="text-2xl font-extrabold text-emerald-600 mt-1.5 tabular-nums">
+              {isLoading ? <Skeleton width="68%" height={26} /> : `+${formatVND(ledgerSummary.totalIn)}`}
+            </p>
+          </div>
+          <div className="finance-kpi-card bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Tổng Chi (Sổ chung)</p>
+            <p className="text-2xl font-extrabold text-rose-600 mt-1.5 tabular-nums">
+              {isLoading ? <Skeleton width="68%" height={26} /> : `-${formatVND(ledgerSummary.totalOut)}`}
+            </p>
+          </div>
+          <div className="finance-kpi-card bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Dòng tiền Ngân hàng</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">
+              {isLoading ? <Skeleton width="68%" height={26} /> : formatVND(ledgerSummary.bankNet)}
+            </p>
+          </div>
+          <div className="finance-kpi-card bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+            <p className="text-xs font-semibold text-slate-500">Dòng tiền Tiền mặt</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">
+              {isLoading ? <Skeleton width="68%" height={26} /> : formatVND(ledgerSummary.cashNet)}
+            </p>
+          </div>
+        </div>
+      ) : mainTab === 'expenses' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Tổng chi phí ghi sổ</p>

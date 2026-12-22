@@ -11,7 +11,6 @@ import {
   ClipboardCheck,
   ArrowLeftRight,
   Clock,
-  Wallet,
   FileCheck2,
   CalendarDays,
   History,
@@ -84,15 +83,14 @@ const MENU_GROUPS: MenuGroupConfig[] = [
         icon: Receipt,
         badgeVariant: 'red',
       },
-      { id: 'expenses', label: 'Chi phí', icon: Wallet },
       { id: 'debt-reminders', label: 'Công nợ', icon: Clock, badgeVariant: 'red' },
     ],
   },
   {
     key: 'banking',
-    title: 'NGÂN HÀNG',
+    title: 'NGÂN HÀNG VÀ QUỸ',
     items: [
-      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
+      { id: 'bank-reconcile', label: 'Thu/Chi & Sao kê', icon: ArrowLeftRight },
     ],
   },
   {

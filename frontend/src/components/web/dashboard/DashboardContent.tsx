@@ -123,6 +123,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         <MobileDashboardView
           onNavigate={onNavigate}
           representativeName={representativeName}
+          companyName={companyName}
+          currentYear={currentYear}
+          selectedPeriod={selectedPeriod}
           isLoading={isLoading}
           onRefresh={onRefresh}
           onUploadInvoiceFile={onUploadInvoiceFile}
@@ -139,6 +142,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           totalCustomersCount={totalCustomersCount}
           expenseStats={expenseStats}
           legalPeriods={legalPeriods}
+          overviewReport={overviewReport}
         />
       </div>
 

@@ -6,13 +6,12 @@ import {
   FileText,
   Mail,
   RefreshCw,
-  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
 import { BrandLogo, LoadingState, UserAvatar } from '../../common';
 import type { NotificationItemData } from '../../../services/notificationService';
-import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
+import { formatVnDateTime } from '../../../utils/dateVn';
 import { getActiveTenantInfo, TENANT_UPDATED_EVENT } from '../../../utils/tenantContext';
 import './MobileTopBar.css';
 
@@ -33,8 +32,6 @@ interface MobileTopBarProps {
 
 export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   onOpenProfile,
-  onReloadPage,
-  isPageReloading = false,
   notifications = [],
   unreadCount = 0,
   notifLoading = false,
@@ -46,7 +43,6 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
 }) => {
   const [showNotificationModal, setShowNotificationModal] = useState<boolean>(false);
   const [tenant, setTenant] = useState(() => getActiveTenantInfo());
-  const todayText = formatVnDate(new Date());
 
   useEffect(() => {
     const syncTenant = () => setTenant(getActiveTenantInfo());
@@ -61,28 +57,18 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   return (
     <header className="mtb-header">
       <div className="mtb-top-row">
-        <BrandLogo size="sm" subtitle={tenant.shortCompanyLabel} badge="OPC" />
+        <BrandLogo size="sm" theme="dark" subtitle={tenant.shortCompanyLabel} />
 
         <div className="mtb-actions">
-          {onReloadPage && (
-            <button
-              type="button"
-              onClick={onReloadPage}
-              className="mtb-icon-btn"
-              title="Tải lại dữ liệu & cuộn lên đầu trang"
-            >
-              <RefreshCw className={`w-4 h-4 ${isPageReloading ? 'animate-spin' : ''}`} />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => setShowNotificationModal(true)}
             className="mtb-icon-btn"
             title="Xem thông báo & cảnh báo"
+            aria-label="Thông báo"
           >
             <Bell className="w-4 h-4" />
-            {unreadCount > 0 && <span className="mtb-notif-badge">{unreadCount}</span>}
+            {unreadCount > 0 && <span className="mtb-notif-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}
           </button>
 
           <button
@@ -93,22 +79,12 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           >
             <UserAvatar
               size="sm"
+              showOnlineDot
               initials={tenant.initials}
               title={tenant.representative}
             />
           </button>
         </div>
-      </div>
-
-      <div className="mtb-pills no-scrollbar">
-        <span className="mtb-pill mtb-pill--blue">
-          <span className="mtb-pill-dot animate-pulse" />
-          Hôm nay, {todayText}
-        </span>
-        <span className="mtb-pill mtb-pill--slate">
-          <ShieldCheck className="w-3 h-3 text-[#197a42]" />
-          Kiểm soát phê duyệt: Sẵn sàng
-        </span>
       </div>
 
       {showNotificationModal && (
