@@ -323,7 +323,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
 
         {activeTab !== 'profile' && (
           <Header
-            onUploadInvoiceClick={() => setActiveTab('invoices')}
+            hideUploadButton={activeTab === 'invoices'}
+            onUploadInvoiceClick={() => {
+              if (activeTab === 'invoices') {
+                window.dispatchEvent(new Event('opc-open-invoice-upload'));
+                return;
+              }
+              setActiveTab('invoices');
+            }}
             onNavigate={setActiveTab}
             onReloadPage={handleReloadPage}
             isPageReloading={isPageReloading}

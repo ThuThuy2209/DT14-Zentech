@@ -30,6 +30,7 @@ import './Header.css';
 
 interface HeaderProps {
   onUploadInvoiceClick: () => void;
+  hideUploadButton?: boolean;
   onNavigate?: (tab: string) => void;
   onReloadPage?: () => void;
   isPageReloading?: boolean;
@@ -45,6 +46,7 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   onUploadInvoiceClick,
+  hideUploadButton = false,
   onNavigate,
   onReloadPage,
   isPageReloading = false,
@@ -451,10 +453,12 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        <button type="button" onClick={onUploadInvoiceClick} className="header-upload-btn">
-          <Plus className="header-icon-16" />
-          <span>Tải lên hóa đơn</span>
-        </button>
+        {!hideUploadButton && (
+          <button type="button" onClick={onUploadInvoiceClick} className="header-upload-btn">
+            <Plus className="header-icon-16" />
+            <span>Tải lên hóa đơn</span>
+          </button>
+        )}
       </div>
     </header>
   );

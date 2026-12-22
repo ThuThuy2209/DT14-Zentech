@@ -206,21 +206,21 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
-            <p className="text-xs font-semibold text-zinc-500">Tổng công nợ phải thu</p>
-            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {isLoading && !receivableSummary ? <Skeleton width="62%" height={26} /> : formatVND(receivableSummary?.totalOutstanding || 0)}
+            <p className="text-xs font-semibold text-zinc-500">Tổng đã xuất hóa đơn</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5 tabular-nums">
+              {isLoading && !receivableSummary ? <Skeleton width="62%" height={26} /> : formatVND(Number(receivableSummary?.totalInvoiced || 0))}
             </p>
           </div>
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
-            <p className="text-xs font-semibold text-zinc-500">Công nợ quá hạn</p>
-            <p className="text-2xl font-extrabold text-rose-700 mt-1.5">
-              {isLoading && !receivableSummary ? <Skeleton width="58%" height={26} /> : formatVND(receivableSummary?.totalOverdue || 0)}
+            <p className="text-xs font-semibold text-zinc-500">Đã thu về</p>
+            <p className="text-2xl font-extrabold text-emerald-600 mt-1.5 tabular-nums">
+              {isLoading && !receivableSummary ? <Skeleton width="58%" height={26} /> : formatVND(Number(receivableSummary?.totalCollected || 0))}
             </p>
           </div>
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
-            <p className="text-xs font-semibold text-zinc-500">Chi phí đã ghi sổ</p>
-            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {isLoading && !expenseStats ? <Skeleton width="62%" height={26} /> : formatVND(expenseStats?.totalAmount || 0)}
+            <p className="text-xs font-semibold text-zinc-500">Còn phải thu / Quá hạn</p>
+            <p className="text-2xl font-extrabold text-rose-700 mt-1.5 tabular-nums">
+              {isLoading && !receivableSummary ? <Skeleton width="62%" height={26} /> : formatVND(Number(receivableSummary?.totalOutstanding || 0))}
             </p>
           </div>
         </div>

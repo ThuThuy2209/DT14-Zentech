@@ -167,6 +167,11 @@
   border-color: #197a42;
 }
 
+.svc-select {
+  background-color: #ffffff;
+  cursor: pointer;
+}
+
 .svc-form-footer {
   display: flex;
   justify-content: flex-end;
