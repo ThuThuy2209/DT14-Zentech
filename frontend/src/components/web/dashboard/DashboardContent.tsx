@@ -7,6 +7,7 @@ import {
   FileText,
   Mail,
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -708,6 +709,40 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                 Đồng bộ CQT
               </span>
+            </div>
+
+            <div className="dashboard-opc-card bg-white rounded-lg border border-slate-200/80 p-5 shadow-sm">
+              <div className="dashboard-opc-head">
+                <span className="dashboard-opc-label">CHỈ SỐ NĂNG SUẤT OPC</span>
+                <span className="dashboard-opc-tag">Hiệu quả vận hành</span>
+              </div>
+              <div>
+                <p className="dashboard-opc-sub">Thời gian tiết kiệm nhờ tự động hóa</p>
+                <div className="dashboard-opc-number-row">
+                  <span className="dashboard-opc-big">2.8</span>
+                  <span className="dashboard-opc-unit">Ngày</span>
+                  <span className="dashboard-opc-sub">tiết kiệm / tháng</span>
+                </div>
+              </div>
+              <div>
+                <div className="dashboard-opc-progress-row">
+                  <span>Làm thủ tục hành chính</span>
+                  <span className="text-[#197a42]">Giảm 88%</span>
+                </div>
+                <div className="dashboard-opc-progress-track">
+                  <div className="dashboard-opc-progress-fill" />
+                </div>
+                <div className="dashboard-opc-progress-meta">
+                  <span>Trước đây: 3.5 ngày</span>
+                  <span>Hiện tại: 4.5 giờ / tháng</span>
+                </div>
+              </div>
+              <div className="pt-3 border-t border-slate-100 text-xs">
+                <div className="flex items-center space-x-1.5 text-emerald-700 font-bold text-[11px]">
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

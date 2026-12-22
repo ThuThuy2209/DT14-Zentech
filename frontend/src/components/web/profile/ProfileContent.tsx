@@ -1,32 +1,30 @@
 // src/components/web/profile/ProfileContent.tsx
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BadgeCheck,
-  Check,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Eye,
   FileText,
   KeyRound,
-  Monitor,
+  Landmark,
+  LogOut,
   Pencil,
-  Plug,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  X,
+  Plus,
+  Trash2,
 } from 'lucide-react';
-import { SkeletonCardList, SkeletonProfile, UserAvatar } from '../../common';
-import type { SystemConfigData } from '../../../services/authService';
+import { SkeletonProfile, UserAvatar } from '../../common';
 import type { BankAccountItem } from '../../../services/financeService';
+import type { DocumentItem } from '../../../services/documentService';
+import {
+  BANK_ACCOUNT_ROLE_LABELS,
+  getBankAccountRole,
+  type BankAccountRole,
+} from '../../../utils/bankAccountRoles';
 import { getNameInitials } from '../../../utils/format';
+import { ProfileModals, type ProfileBankAccountForm } from './ProfileModals';
 import './ProfileContent.css';
-
-const MODULE_LABELS: Record<string, string> = {
-  customers: 'Khách hàng',
-  quotes: 'Báo giá',
-  contracts: 'Hợp đồng',
-  salesInvoices: 'Hóa đơn bán ra',
-  receivables: 'Công nợ phải thu',
-  digitalSigningSandbox: 'Ký số Sandbox',
-};
 
 interface ProfileContentProps {
   fullName: string;
@@ -43,12 +41,15 @@ interface ProfileContentProps {
   setAddress: (v: string) => void;
   isInitialLoading: boolean;
   isSubmitting: boolean;
+  appVersion: string;
+
   showEditModal: boolean;
   setShowEditModal: (v: boolean) => void;
   showPasswordModal: boolean;
   setShowPasswordModal: (v: boolean) => void;
   showLicenseModal: boolean;
   setShowLicenseModal: (v: boolean) => void;
+
   currentPassword: string;
   setCurrentPassword: (v: string) => void;
   newPassword: string;
@@ -58,12 +59,40 @@ interface ProfileContentProps {
   onUpdateCompany: () => void;
   onChangePassword: () => void;
   onLogout: () => void;
-  systemConfig: SystemConfigData | null;
-  isLoadingSystemConfig: boolean;
-  onReloadSystemConfig: () => void;
-  activeBankAccounts: BankAccountItem[];
-  onOpenBankAccounts?: () => void;
+
+  legalDocuments: DocumentItem[];
+  showLegalUploadModal: boolean;
+  setShowLegalUploadModal: (v: boolean) => void;
+  legalDocName: string;
+  setLegalDocName: (v: string) => void;
+  legalDocFile: File | null;
+  setLegalDocFile: (f: File | null) => void;
+  isUploadingLegalDoc: boolean;
+  onUploadLegalDoc: () => void;
+  onDownloadLegalDoc: (doc: DocumentItem) => void;
+  onDeleteLegalDoc: (doc: DocumentItem) => void;
+
+  bankAccounts: BankAccountItem[];
+  bankRoleMap: Record<string, BankAccountRole>;
+  onChangeBankRole: (account: BankAccountItem, nextRole: BankAccountRole) => void;
+  onOpenCreateBankModal: () => void;
+  onOpenEditBankModal: (account: BankAccountItem) => void;
+  onToggleBankStatus: (account: BankAccountItem) => void;
+  onDeleteBankAccount: (account: BankAccountItem) => void;
+  showBankModal: boolean;
+  setShowBankModal: (v: boolean) => void;
+  editingBankAccount: BankAccountItem | null;
+  bankForm: ProfileBankAccountForm;
+  setBankForm: (next: ProfileBankAccountForm) => void;
+  isSubmittingBank: boolean;
+  onSaveBankAccount: () => void;
 }
+
+const ROLE_BADGE_CLASS: Record<BankAccountRole, string> = {
+  NORMAL: 'profile-role-badge profile-role-badge--normal',
+  DEFAULT_PURCHASE: 'profile-role-badge profile-role-badge--purchase',
+  DEFAULT_SALES: 'profile-role-badge profile-role-badge--sales',
+};
 
 export const ProfileContent: React.FC<ProfileContentProps> = ({
   fullName,
@@ -80,6 +109,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
   setAddress,
   isInitialLoading,
   isSubmitting,
+  appVersion,
   showEditModal,
   setShowEditModal,
   showPasswordModal,
@@ -95,13 +125,35 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
   onUpdateCompany,
   onChangePassword,
   onLogout,
-  systemConfig,
-  isLoadingSystemConfig,
-  onReloadSystemConfig,
-  activeBankAccounts,
-  onOpenBankAccounts,
+  legalDocuments,
+  showLegalUploadModal,
+  setShowLegalUploadModal,
+  legalDocName,
+  setLegalDocName,
+  legalDocFile,
+  setLegalDocFile,
+  isUploadingLegalDoc,
+  onUploadLegalDoc,
+  onDownloadLegalDoc,
+  onDeleteLegalDoc,
+  bankAccounts,
+  bankRoleMap,
+  onChangeBankRole,
+  onOpenCreateBankModal,
+  onOpenEditBankModal,
+  onToggleBankStatus,
+  onDeleteBankAccount,
+  showBankModal,
+  setShowBankModal,
+  editingBankAccount,
+  bankForm,
+  setBankForm,
+  isSubmittingBank,
+  onSaveBankAccount,
 }) => {
-  const systemModules = systemConfig?.modules ? Object.entries(systemConfig.modules) : [];
+  const [isInfoOpen, setIsInfoOpen] = useState(true);
+  const [isLegalOpen, setIsLegalOpen] = useState(true);
+  const [isBankOpen, setIsBankOpen] = useState(true);
 
   if (isInitialLoading) {
     return (
@@ -113,7 +165,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
 
   return (
     <div className="profile-page">
-      {/* 1. Header Banner Thông Tin Cá Nhân */}
+      {/* 1. Banner Thông Tin Chính */}
       <div className="profile-card profile-banner">
         <div className="profile-identity">
           <UserAvatar
@@ -122,406 +174,375 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             initials={getNameInitials(fullName, 'DN')}
             title={fullName}
           />
-
           <div>
-            <div className="profile-name-row">
-              <h1 className="profile-name">{fullName}</h1>
-            </div>
-            <p className="profile-role-text">Chủ sở hữu &amp; Giám đốc tại {companyName}</p>
-
+            <h1 className="profile-name">{fullName}</h1>
             <div className="profile-tags">
-              <span className="profile-tag profile-tag--blue">Chủ doanh nghiệp một thành viên (OPC)</span>
-              <span className="profile-tag profile-tag--violet">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Hệ thống OPC SmartOffice đang hoạt động</span>
+              <span className="profile-tag profile-tag--blue">
+                Chủ doanh nghiệp một thành viên (OPC)
               </span>
             </div>
           </div>
         </div>
 
         <div className="profile-banner-actions">
-          <button type="button" onClick={() => setShowEditModal(true)} className="profile-btn profile-btn--secondary">
-            <Pencil className="w-3.5 h-3.5" />
-            <span>Chỉnh sửa thông tin</span>
-          </button>
-
-          <button type="button" onClick={() => setShowLicenseModal(true)} className="profile-btn profile-btn--primary">
-            <FileText className="w-3.5 h-3.5" />
-            <span>Xem giấy phép ĐKKD điện tử</span>
+          <button
+            type="button"
+            onClick={() => setShowPasswordModal(true)}
+            className="profile-btn profile-btn--primary"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>Chỉnh sửa đăng nhập</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Grid Nội Dung Chính */}
+      {/* 2. Bố cục 2 cột: Trái (Thông tin cá nhân & giấy tờ pháp lý) | Phải (Tài khoản ngân hàng) */}
       <div className="profile-grid">
+        {/* CỘT TRÁI */}
         <div className="profile-col">
-          {/* Khối 1: Thông tin cá nhân */}
+          {/* Khung 1: Thông tin cá nhân */}
           <div className="profile-card profile-card--stack">
             <div className="profile-section-head">
-              <div className="profile-section-title-group">
-                <BadgeCheck className="w-4 h-4 text-[#197a42]" />
-                <h2 className="profile-section-title">Thông tin cá nhân &amp; Người đại diện pháp luật</h2>
-              </div>
-              <span className="profile-badge-emerald">Đã xác thực thông tin</span>
-            </div>
-
-            <div className="profile-fields-2col">
-              <div className="profile-field-box">
-                <label className="profile-field-label">HỌ VÀ TÊN ĐẦY ĐỦ</label>
-                <div className="profile-field-value">{fullName}</div>
-              </div>
-              <div className="profile-field-box">
-                <label className="profile-field-label">CHỨC DANH PHÁP NHÂN</label>
-                <div className="profile-field-value">Người đại diện theo pháp luật kiêm Giám đốc</div>
-              </div>
-            </div>
-
-            <div className="profile-field-box profile-field-box--row">
-              <div>
-                <label className="profile-field-label">ĐỊNH DANH PHÁP LÝ &amp; XÁC THỰC</label>
-                <div className="profile-field-value profile-field-value--mono">
-                  {taxCode ? `MST-${taxCode}` : 'Đã xác thực định danh'}
-                </div>
-              </div>
-              <span className="profile-badge-emerald">Đã xác thực điện tử</span>
-            </div>
-
-            <div className="profile-fields-2col">
-              <div className="profile-field-box">
-                <label className="profile-field-label">SỐ ĐIỆN THOẠI LIÊN LẠC</label>
-                <div className="profile-field-value">{phone}</div>
-              </div>
-              <div className="profile-field-box">
-                <label className="profile-field-label">THƯ ĐIỆN TỬ CÔNG TÁC</label>
-                <div className="profile-field-value">{email}</div>
-              </div>
-            </div>
-
-            <div className="profile-field-box">
-              <label className="profile-field-label">PHÁP NHÂN TRỰC THUỘC</label>
-              <div className="profile-company-row">
-                <span className="profile-field-value">{companyName}</span>
-                <span className="profile-mst-pill">Mã số thuế: {taxCode}</span>
-              </div>
-            </div>
-
-            <div className="profile-field-box">
-              <label className="profile-field-label">ĐỊA CHỈ TRỤ SỞ CÔNG TÁC CHÍNH</label>
-              <div className="profile-field-value--body">{address}</div>
-            </div>
-
-            <div className="profile-field-box">
-              <div className="profile-field-head-row">
-                <label className="profile-field-label">TÀI KHOẢN NGÂN HÀNG ĐANG SỬ DỤNG</label>
-                {onOpenBankAccounts && (
-                  <button
-                    type="button"
-                    onClick={onOpenBankAccounts}
-                    className="profile-inline-link"
-                  >
-                    Quản lý tài khoản
-                  </button>
-                )}
-              </div>
-              {activeBankAccounts.length > 0 ? (
-                <div className="profile-bank-list">
-                  {activeBankAccounts.map((acc) => (
-                    <div key={acc.id} className="profile-company-row">
-                      <span className="profile-field-value">{acc.bankName}</span>
-                      <span className="profile-mst-pill">{acc.accountNumber}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="profile-field-value--body profile-empty-text">
-                  Chưa có tài khoản ngân hàng đang hoạt động
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Khối 2: Bảo mật */}
-          <div className="profile-card profile-card--stack">
-            <div className="profile-section-head">
-              <div className="profile-section-title-group">
-                <ShieldCheck className="w-4 h-4 text-[#197a42]" />
-                <h2 className="profile-section-title">Bảo mật &amp; Phê duyệt tài chính</h2>
-              </div>
-            </div>
-
-            <div className="profile-security-item">
-              <div className="profile-security-left">
-                <span className="profile-security-icon profile-security-icon--slate">
-                  <KeyRound className="w-4 h-4" />
-                </span>
-                <div>
-                  <h4 className="profile-security-title">Mật khẩu tài khoản quản trị</h4>
-                  <p className="profile-security-sub">Đổi mật khẩu định kỳ để bảo vệ tài khoản</p>
-                </div>
-              </div>
               <button
                 type="button"
-                onClick={() => setShowPasswordModal(true)}
-                className="profile-btn profile-btn--secondary"
+                onClick={() => setIsInfoOpen((prev) => !prev)}
+                className="profile-collapse-trigger"
               >
-                Đổi mật khẩu
+                {isInfoOpen ? (
+                  <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                ) : (
+                  <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+                )}
+                <BadgeCheck className="w-4 h-4 text-[#197a42] shrink-0" />
+                <h2 className="profile-section-title">Thông tin cá nhân</h2>
+              </button>
+
+              {isInfoOpen && (
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(true)}
+                  className="profile-btn profile-btn--secondary profile-btn--xs"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>Chỉnh sửa</span>
+                </button>
+              )}
+            </div>
+
+            {isInfoOpen && (
+              <>
+                <div className="profile-fields-2col">
+                  <div className="profile-field-box">
+                    <label className="profile-field-label">HỌ VÀ TÊN ĐẦY ĐỦ</label>
+                    <div className="profile-field-value">{fullName}</div>
+                  </div>
+                  <div className="profile-field-box">
+                    <label className="profile-field-label">CHỨC DANH PHÁP NHÂN</label>
+                    <div className="profile-field-value">Người đại diện theo pháp luật kiêm Giám đốc</div>
+                  </div>
+                </div>
+
+                <div className="profile-field-box profile-field-box--row">
+                  <div>
+                    <label className="profile-field-label">ĐỊNH DANH PHÁP LÝ &amp; XÁC THỰC</label>
+                    <div className="profile-field-value profile-field-value--mono">
+                      {taxCode ? `MST-${taxCode}` : 'Đã xác thực định danh'}
+                    </div>
+                  </div>
+                  <span className="profile-badge-emerald">Đã xác thực điện tử</span>
+                </div>
+
+                <div className="profile-fields-2col">
+                  <div className="profile-field-box">
+                    <label className="profile-field-label">SỐ ĐIỆN THOẠI LIÊN LẠC</label>
+                    <div className="profile-field-value">{phone}</div>
+                  </div>
+                  <div className="profile-field-box">
+                    <label className="profile-field-label">THƯ ĐIỆN TỬ CÔNG TÁC</label>
+                    <div className="profile-field-value">{email}</div>
+                  </div>
+                </div>
+
+                <div className="profile-field-box">
+                  <label className="profile-field-label">PHÁP NHÂN TRỰC THUỘC</label>
+                  <div className="profile-company-row">
+                    <span className="profile-field-value">{companyName}</span>
+                    <span className="profile-mst-pill">Mã số thuế: {taxCode}</span>
+                  </div>
+                </div>
+
+                <div className="profile-field-box">
+                  <label className="profile-field-label">ĐỊA CHỈ TRỤ SỞ CÔNG TÁC CHÍNH</label>
+                  <div className="profile-field-value--body">{address}</div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Khung 2: Giấy tờ pháp lý (tách riêng) */}
+          <div className="profile-card profile-card--stack">
+            <div className="profile-section-head">
+              <button
+                type="button"
+                onClick={() => setIsLegalOpen((prev) => !prev)}
+                className="profile-collapse-trigger"
+              >
+                {isLegalOpen ? (
+                  <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                ) : (
+                  <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+                )}
+                <FileText className="w-4 h-4 text-[#197a42] shrink-0" />
+                <h2 className="profile-section-title">Giấy tờ pháp lý</h2>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowLegalUploadModal(true)}
+                className="profile-btn profile-btn--secondary profile-btn--xs"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Thêm</span>
               </button>
             </div>
 
-            <div className="profile-security-item">
-              <div className="profile-security-left">
-                <span className="profile-security-icon profile-security-icon--blue">
-                  <Monitor className="w-4 h-4" />
-                </span>
-                <div>
-                  <div className="profile-company-row">
-                    <h4 className="profile-security-title">Phiên làm việc hiện tại</h4>
-                    <span className="profile-badge-emerald">Đang hoạt động</span>
+            {isLegalOpen && (
+              <div className="profile-doc-list">
+                <div className="profile-doc-item">
+                  <div className="profile-doc-left">
+                    <FileText className="w-4 h-4 text-[#197a42] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="profile-doc-name">Giấy chứng nhận đăng ký doanh nghiệp (ĐKKD)</p>
+                    </div>
                   </div>
-                  <p className="profile-security-sub">Phiên đăng nhập bảo mật • OPC SmartOffice</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowLicenseModal(true)}
+                    className="profile-btn profile-btn--secondary profile-btn--xs"
+                  >
+                    <Eye className="w-3 h-3" />
+                    <span>Xem</span>
+                  </button>
                 </div>
+
+                {legalDocuments.map((doc) => (
+                  <div key={doc.id} className="profile-doc-item">
+                    <div className="profile-doc-left">
+                      <FileText className="w-4 h-4 text-slate-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="profile-doc-name">{doc.documentName}</p>
+                        <p className="profile-doc-meta">Tài liệu pháp lý đã tải lên</p>
+                      </div>
+                    </div>
+                    <div className="profile-doc-actions">
+                      <button
+                        type="button"
+                        onClick={() => onDownloadLegalDoc(doc)}
+                        className="profile-icon-btn"
+                        title="Tải xuống"
+                        aria-label="Tải xuống"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteLegalDoc(doc)}
+                        className="profile-icon-btn profile-icon-btn--danger"
+                        title="Xóa giấy tờ"
+                        aria-label="Xóa giấy tờ"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <button type="button" onClick={onLogout} className="profile-btn profile-btn--danger">
-                Đăng xuất
-              </button>
-            </div>
+            )}
           </div>
         </div>
 
-        {/* CỘT PHẢI */}
+        {/* CỘT PHẢI: Tài khoản ngân hàng */}
         <div className="profile-col">
           <div className="profile-card profile-card--stack">
-            <div className="profile-kpi-head">
-              <span className="profile-kpi-label">CHỈ SỐ NĂNG SUẤT OPC</span>
-              <span className="profile-kpi-tag">Hiệu quả vận hành</span>
-            </div>
-            <div>
-              <p className="profile-role-text">Thời gian tiết kiệm nhờ tự động hóa</p>
-              <div className="profile-kpi-number-row">
-                <span className="profile-kpi-big">2.8</span>
-                <span className="profile-kpi-unit">Ngày</span>
-                <span className="profile-role-text">tiết kiệm / tháng</span>
-              </div>
-            </div>
-            <div>
-              <div className="profile-progress-row">
-                <span>Làm thủ tục hành chính</span>
-                <span className="text-[#197a42]">Giảm 88%</span>
-              </div>
-              <div className="profile-progress-track">
-                <div className="profile-progress-fill" />
-              </div>
-              <div className="profile-progress-meta">
-                <span>Trước đây: 3.5 ngày</span>
-                <span>Hiện tại: 4.5 giờ / tháng</span>
-              </div>
-            </div>
-            <div className="pt-3 border-t border-slate-100 text-xs">
-              <div className="flex items-center space-x-1.5 text-emerald-700 font-bold text-[11px]">
-                <Check className="w-3.5 h-3.5" />
-                <span>Đạt chuẩn quy trình vận hành OPC SmartOffice</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="profile-card profile-card--stack">
             <div className="profile-section-head">
-              <div className="profile-section-title-group">
-                <Plug className="w-4 h-4 text-[#197a42]" />
-                <h2 className="profile-section-title">Cấu hình hệ thống</h2>
-              </div>
               <button
                 type="button"
-                disabled={isLoadingSystemConfig}
-                onClick={onReloadSystemConfig}
-                className="profile-btn profile-btn--secondary profile-btn--xs"
+                onClick={() => setIsBankOpen((prev) => !prev)}
+                className="profile-collapse-trigger"
               >
-                <RefreshCw className={`w-3 h-3 ${isLoadingSystemConfig ? 'animate-spin' : ''}`} />
-                <span>{isLoadingSystemConfig ? 'Đang kiểm tra...' : 'Làm mới'}</span>
+                {isBankOpen ? (
+                  <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
+                ) : (
+                  <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
+                )}
+                <Landmark className="w-4 h-4 text-[#197a42] shrink-0" />
+                <h2 className="profile-section-title">Tài khoản ngân hàng</h2>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenCreateBankModal}
+                className="profile-btn profile-btn--primary profile-btn--xs"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Thêm</span>
               </button>
             </div>
 
-            {isLoadingSystemConfig && !systemConfig ? (
-              <SkeletonCardList count={2} cols={1} />
-            ) : systemConfig ? (
+            {isBankOpen && (
               <>
-                <div className="profile-sys-meta">
-                  <div className="profile-sys-meta-row">
-                    <span>Hệ thống</span>
-                    <strong>{systemConfig.systemName}</strong>
+                {bankAccounts.length === 0 ? (
+                  <div className="profile-bank-empty">
+                    <p>Chưa có tài khoản ngân hàng nào.</p>
+                    <button
+                      type="button"
+                      onClick={onOpenCreateBankModal}
+                      className="profile-btn profile-btn--secondary profile-btn--xs"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Thêm tài khoản đầu tiên</span>
+                    </button>
                   </div>
-                  <div className="profile-sys-meta-row">
-                    <span>Phiên bản</span>
-                    <strong className="profile-field-value--mono">v{systemConfig.version}</strong>
-                  </div>
-                  <div className="profile-sys-meta-row">
-                    <span>Năm tài chính / Tiền tệ</span>
-                    <strong>
-                      {systemConfig.fiscalYear} • {systemConfig.currency}
-                    </strong>
-                  </div>
-                </div>
+                ) : (
+                  <div className="profile-bank-list">
+                    {bankAccounts.map((acc) => {
+                      const role = getBankAccountRole(acc.id, bankRoleMap);
+                      const isActive = acc.status === 'ACTIVE';
+                      return (
+                        <div key={acc.id} className="profile-bank-item">
+                          <div className="profile-bank-item-top">
+                            <div className="min-w-0">
+                              <div className="profile-company-row">
+                                <span className="profile-field-value">{acc.bankName}</span>
+                                <span className="profile-mst-pill">{acc.accountNumber}</span>
+                              </div>
+                              <p className="profile-doc-meta">{acc.accountHolder}</p>
+                            </div>
+                            <span
+                              className={
+                                isActive ? 'profile-badge-emerald' : 'profile-badge-muted'
+                              }
+                            >
+                              {isActive ? 'Đang dùng' : 'Ngừng'}
+                            </span>
+                          </div>
 
-                {systemModules.length > 0 && (
-                  <div className="profile-sys-modules">
-                    {systemModules.map(([key, status]) => (
-                      <div key={key} className="profile-sys-module-item">
-                        <span>{MODULE_LABELS[key] || key}</span>
-                        <span className="profile-badge-emerald">
-                          {status === 'ENABLED' ? 'Đang bật' : 'Hoạt động'}
-                        </span>
-                      </div>
-                    ))}
+                          <div className="profile-bank-item-controls">
+                            <span className={ROLE_BADGE_CLASS[role]}>
+                              {BANK_ACCOUNT_ROLE_LABELS[role]}
+                            </span>
+
+                            <select
+                              value={role}
+                              onChange={(e) =>
+                                onChangeBankRole(acc, e.target.value as BankAccountRole)
+                              }
+                              className="profile-bank-role-select"
+                              aria-label={`Chọn loại tài khoản cho ${acc.bankName}`}
+                            >
+                              {(Object.keys(BANK_ACCOUNT_ROLE_LABELS) as BankAccountRole[]).map(
+                                (roleKey) => (
+                                  <option key={roleKey} value={roleKey}>
+                                    {BANK_ACCOUNT_ROLE_LABELS[roleKey]}
+                                  </option>
+                                )
+                              )}
+                            </select>
+                          </div>
+
+                          <div className="profile-bank-item-actions">
+                            <button
+                              type="button"
+                              onClick={() => onToggleBankStatus(acc)}
+                              className="profile-inline-link"
+                            >
+                              {isActive ? 'Ngừng sử dụng' : 'Kích hoạt'}
+                            </button>
+                            <div className="profile-doc-actions">
+                              <button
+                                type="button"
+                                onClick={() => onOpenEditBankModal(acc)}
+                                className="profile-icon-btn"
+                                title="Sửa tài khoản"
+                                aria-label="Sửa tài khoản"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteBankAccount(acc)}
+                                className="profile-icon-btn profile-icon-btn--danger"
+                                title="Xóa tài khoản"
+                                aria-label="Xóa tài khoản"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </>
-            ) : (
-              <p className="profile-security-sub">
-                Chưa lấy được thông tin cấu hình từ máy chủ. Bấm &quot;Làm mới&quot; để thử lại.
-              </p>
             )}
           </div>
         </div>
       </div>
 
-      {/* MODAL CHỈNH SỬA THÔNG TIN DOANH NGHIỆP */}
-      {showEditModal && (
-        <div className="profile-modal-overlay">
-          <div className="profile-modal-dialog profile-modal-dialog--md">
-            <div className="profile-modal-head">
-              <div>
-                <h3 className="profile-modal-title">Chỉnh sửa thông tin doanh nghiệp</h3>
-                <p className="profile-modal-sub">Cập nhật thông tin hiển thị trên chứng từ và hóa đơn</p>
-              </div>
-              <button type="button" onClick={() => setShowEditModal(false)} className="profile-modal-close">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="profile-form-stack">
-              <div>
-                <label className="profile-form-label">Tên người đại diện</label>
-                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="profile-form-input" />
-              </div>
-              <div>
-                <label className="profile-form-label">Tên công ty</label>
-                <input type="text" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="profile-form-input" />
-              </div>
-              <div>
-                <label className="profile-form-label">Mã số thuế</label>
-                <input
-                  type="text"
-                  value={taxCode}
-                  onChange={(e) => setTaxCode(e.target.value)}
-                  className="profile-form-input profile-field-value--mono"
-                />
-              </div>
-              <div className="profile-fields-2col">
-                <div>
-                  <label className="profile-form-label">Số điện thoại</label>
-                  <input type="text" value={phone} onChange={(e) => setPhone(e.target.value)} className="profile-form-input" />
-                </div>
-                <div>
-                  <label className="profile-form-label">Email công tác</label>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="profile-form-input" />
-                </div>
-              </div>
-              <div>
-                <label className="profile-form-label">Địa chỉ trụ sở</label>
-                <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} className="profile-form-input" />
-              </div>
-            </div>
-            <div className="profile-modal-footer">
-              <button type="button" onClick={() => setShowEditModal(false)} className="profile-btn profile-btn--ghost">
-                Hủy bỏ
-              </button>
-              <button type="button" disabled={isSubmitting} onClick={onUpdateCompany} className="profile-btn profile-btn--primary">
-                {isSubmitting ? 'Đang lưu...' : 'Lưu thay đổi'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 3. Cuối trang giữa: Đăng xuất + Phiên bản */}
+      <footer className="profile-bottom-footer">
+        <button type="button" onClick={onLogout} className="profile-btn profile-btn--danger profile-logout-btn">
+          <LogOut className="w-4 h-4" />
+          <span>Đăng xuất</span>
+        </button>
+        <p className="profile-version-text">Phiên bản v{appVersion}</p>
+      </footer>
 
-      {/* MODAL ĐỔI MẬT KHẨU */}
-      {showPasswordModal && (
-        <div className="profile-modal-overlay">
-          <div className="profile-modal-dialog profile-modal-dialog--sm">
-            <div className="profile-modal-head">
-              <h3 className="profile-modal-title">Đổi mật khẩu tài khoản quản trị</h3>
-              <button type="button" onClick={() => setShowPasswordModal(false)} className="profile-modal-close">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="profile-form-stack">
-              <div>
-                <label className="profile-form-label">Mật khẩu hiện tại</label>
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu hiện tại"
-                  className="profile-form-input"
-                />
-              </div>
-              <div>
-                <label className="profile-form-label">Mật khẩu mới</label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Tối thiểu 6 ký tự"
-                  className="profile-form-input"
-                />
-              </div>
-              <div>
-                <label className="profile-form-label">Xác nhận mật khẩu mới</label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu mới"
-                  className="profile-form-input"
-                />
-              </div>
-            </div>
-            <div className="profile-modal-footer">
-              <button type="button" onClick={() => setShowPasswordModal(false)} className="profile-btn profile-btn--ghost">
-                Hủy bỏ
-              </button>
-              <button type="button" disabled={isSubmitting} onClick={onChangePassword} className="profile-btn profile-btn--primary">
-                {isSubmitting ? 'Đang xử lý...' : 'Cập nhật mật khẩu'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL GIẤY PHÉP ĐKKD ĐIỆN TỬ */}
-      {showLicenseModal && (
-        <div className="profile-modal-overlay">
-          <div className="profile-modal-dialog profile-modal-dialog--lg">
-            <div className="profile-license-head">
-              <p className="profile-kpi-label">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
-              <p className="profile-modal-sub">Độc lập - Tự do - Hạnh phúc</p>
-              <h3 className="profile-license-title">GIẤY CHỨNG NHẬN ĐĂNG KÝ DOANH NGHIỆP</h3>
-              <p className="profile-modal-sub">CÔNG TY TRÁCH NHIỆM HỮU HẠN MỘT THÀNH VIÊN</p>
-            </div>
-            <div className="profile-license-body">
-              <p><strong>Mã số doanh nghiệp:</strong> {taxCode || 'Đang cập nhật'} (Cơ quan ĐKKD cấp)</p>
-              <p><strong>Tên công ty:</strong> {companyName}</p>
-              <p><strong>Địa chỉ trụ sở:</strong> {address || 'Đang cập nhật'}</p>
-              <p><strong>Người đại diện theo pháp luật:</strong> {fullName} (Giám đốc)</p>
-              <p><strong>Tư cách pháp nhân:</strong> Doanh nghiệp một thành viên hoạt động hợp pháp tại Việt Nam</p>
-            </div>
-            <div className="profile-modal-footer profile-modal-footer--between">
-              <span className="profile-valid-note">Bản sao điện tử hợp lệ từ Cổng Dịch vụ công Quốc gia</span>
-              <button type="button" onClick={() => setShowLicenseModal(false)} className="profile-btn profile-btn--primary">
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ProfileModals
+        fullName={fullName}
+        setFullName={setFullName}
+        companyName={companyName}
+        setCompanyName={setCompanyName}
+        taxCode={taxCode}
+        setTaxCode={setTaxCode}
+        phone={phone}
+        setPhone={setPhone}
+        email={email}
+        setEmail={setEmail}
+        address={address}
+        setAddress={setAddress}
+        isSubmitting={isSubmitting}
+        showEditModal={showEditModal}
+        onCloseEditModal={() => setShowEditModal(false)}
+        onUpdateCompany={onUpdateCompany}
+        showPasswordModal={showPasswordModal}
+        onClosePasswordModal={() => setShowPasswordModal(false)}
+        currentPassword={currentPassword}
+        setCurrentPassword={setCurrentPassword}
+        newPassword={newPassword}
+        setNewPassword={setNewPassword}
+        confirmPassword={confirmPassword}
+        setConfirmPassword={setConfirmPassword}
+        onChangePassword={onChangePassword}
+        showLicenseModal={showLicenseModal}
+        onCloseLicenseModal={() => setShowLicenseModal(false)}
+        showLegalUploadModal={showLegalUploadModal}
+        onCloseLegalUploadModal={() => setShowLegalUploadModal(false)}
+        legalDocName={legalDocName}
+        setLegalDocName={setLegalDocName}
+        legalDocFile={legalDocFile}
+        setLegalDocFile={setLegalDocFile}
+        isUploadingLegalDoc={isUploadingLegalDoc}
+        onUploadLegalDoc={onUploadLegalDoc}
+        showBankModal={showBankModal}
+        onCloseBankModal={() => setShowBankModal(false)}
+        editingBankAccount={editingBankAccount}
+        bankForm={bankForm}
+        setBankForm={setBankForm}
+        isSubmittingBank={isSubmittingBank}
+        onSaveBankAccount={onSaveBankAccount}
+      />
     </div>
   );
 };

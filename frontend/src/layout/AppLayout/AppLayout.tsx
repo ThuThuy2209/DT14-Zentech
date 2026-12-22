@@ -321,20 +321,22 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           />
         </div>
 
-        <Header
-          onUploadInvoiceClick={() => setActiveTab('invoices')}
-          onNavigate={setActiveTab}
-          onReloadPage={handleReloadPage}
-          isPageReloading={isPageReloading}
-          notifications={notifications}
-          unreadCount={unreadCount}
-          notifLoading={notifLoading}
-          notifSyncing={notifSyncing}
-          onSyncNotifications={handleSyncNotifications}
-          onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-          onMarkNotificationRead={handleMarkNotificationRead}
-          onDeleteNotification={handleDeleteNotification}
-        />
+        {activeTab !== 'profile' && (
+          <Header
+            onUploadInvoiceClick={() => setActiveTab('invoices')}
+            onNavigate={setActiveTab}
+            onReloadPage={handleReloadPage}
+            isPageReloading={isPageReloading}
+            notifications={notifications}
+            unreadCount={unreadCount}
+            notifLoading={notifLoading}
+            notifSyncing={notifSyncing}
+            onSyncNotifications={handleSyncNotifications}
+            onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+            onMarkNotificationRead={handleMarkNotificationRead}
+            onDeleteNotification={handleDeleteNotification}
+          />
+        )}
 
         <main ref={mainRef} className="app-main-content flex-1 overflow-y-auto">
           <div key={`${activeTab}-${pageRefreshKey}`} className="app-main-inner">
