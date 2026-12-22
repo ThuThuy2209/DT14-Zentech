@@ -57,7 +57,6 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   overdueCount,
   inTermCount,
   isLoading,
-  summary,
   debtTab,
   onChangeDebtTab,
   selectedDebt,
@@ -113,27 +112,6 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </button>
           </div>
         </div>
-
-        {summary && (
-          <div className="debt-summary-strip">
-            <div className="debt-summary-box">
-              <div className="debt-summary-label">Tổng đã xuất hóa đơn</div>
-              <div className="debt-summary-val">{formatVND(Number(summary.totalInvoiced || 0))}</div>
-            </div>
-            <div className="debt-summary-box">
-              <div className="debt-summary-label">Đã thu về</div>
-              <div className="debt-summary-val debt-summary-val--success">
-                {formatVND(Number(summary.totalCollected || 0))}
-              </div>
-            </div>
-            <div className="debt-summary-box">
-              <div className="debt-summary-label">Còn phải thu / Quá hạn</div>
-              <div className="debt-summary-val debt-summary-val--danger">
-                {formatVND(Number(summary.totalOutstanding || 0))}
-              </div>
-            </div>
-          </div>
-        )}
 
         <div className="debt-table-wrap">
           <table className="debt-table">

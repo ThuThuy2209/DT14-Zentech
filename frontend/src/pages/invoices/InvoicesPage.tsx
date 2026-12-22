@@ -100,6 +100,15 @@ export const InvoicesPage: React.FC = () => {
     setPageInput(String(currentIndex + 1));
   }, [currentIndex]);
 
+  useEffect(() => {
+    const openUpload = () => {
+      setViewMode('purchase');
+      fileInputRef.current?.click();
+    };
+    window.addEventListener('opc-open-invoice-upload', openUpload);
+    return () => window.removeEventListener('opc-open-invoice-upload', openUpload);
+  }, []);
+
   const fetchSalesInvoices = useCallback(async () => {
     setIsLoadingSales(true);
     try {

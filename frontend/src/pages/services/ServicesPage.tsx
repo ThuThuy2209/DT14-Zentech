@@ -6,10 +6,9 @@ import {
   getCatalogServices,
   toggleCatalogServiceStatus,
   updateCatalogService,
-  updateCatalogServicePrice,
   type CatalogServiceItem,
 } from '../../services/serviceCatalogService';
-import { confirmAction, notifyError, notifySuccess, promptInput } from '../../utils/notify';
+import { confirmAction, notifyError, notifyInfo, notifySuccess } from '../../utils/notify';
 import {
   ServicesContent,
   type ServiceFormValues,
@@ -26,7 +25,7 @@ interface ServicesPageProps {
 
 const INITIAL_SERVICE_FORM: ServiceFormValues = {
   serviceName: '',
-  unit: 'Gói',
+  unit: '',
   unitPrice: '',
   description: '',
 };
@@ -83,7 +82,7 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
     setEditing(item);
     setForm({
       serviceName: item.serviceName,
-      unit: item.unit || 'Gói',
+      unit: item.unit || '',
       unitPrice: String(item.unitPrice || ''),
       description: item.description || '',
     });
@@ -92,9 +91,14 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedUnit = form.unit.trim();
+    if (!trimmedUnit) {
+      void notifyError('Vui lòng chọn đơn vị tính.');
+      return;
+    }
     const payload = {
       serviceName: form.serviceName.trim(),
-      unit: form.unit.trim() || 'Gói',
+      unit: trimmedUnit,
       unitPrice: Number(form.unitPrice) || 0,
       description: form.description.trim() || undefined,
     };
@@ -120,34 +124,6 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
     }
   };
 
-  const handleQuickPrice = async (item: CatalogServiceItem) => {
-    const val = await promptInput({
-      title: 'Cập nhật nhanh đơn giá',
-      inputLabel: `Nhập đơn giá mới cho "${item.serviceName}" (VNĐ)`,
-      defaultValue: String(item.unitPrice),
-      inputType: 'number',
-      confirmText: 'Cập nhật',
-    });
-    if (val === null) return;
-    const price = Number(val);
-    if (Number.isNaN(price) || price < 0) {
-      void notifyError('Đơn giá phải là số lớn hơn hoặc bằng 0.');
-      return;
-    }
-
-    try {
-      const res = await updateCatalogServicePrice(item.id, price);
-      if (res.success) {
-        void notifySuccess('Đã cập nhật đơn giá!');
-        await loadServices();
-      } else {
-        void notifyError(res.message || 'Không thể cập nhật đơn giá.');
-      }
-    } catch {
-      void notifyError('Lỗi kết nối khi cập nhật đơn giá.');
-    }
-  };
-
   const handleToggleStatus = async (item: CatalogServiceItem) => {
     try {
       const res = await toggleCatalogServiceStatus(item.id);
@@ -165,8 +141,14 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
   const handleDelete = async (item: CatalogServiceItem) => {
     const ok = await confirmAction({
       title: 'Xóa dịch vụ?',
-      text: `Bạn có chắc chắn muốn xóa dịch vụ "${item.serviceName}"?`,
-      confirmText: 'Xóa dịch vụ',
+      text:
+        item._count?.quotationItems && item._count.quotationItems > 0
+          ? `Dịch vụ "${item.serviceName}" đã được dùng trong báo giá nên hệ thống sẽ chuyển sang Ngừng kinh doanh để bảo toàn dữ liệu.`
+          : `Bạn có chắc chắn muốn xóa dịch vụ "${item.serviceName}"?`,
+      confirmText:
+        item._count?.quotationItems && item._count.quotationItems > 0
+          ? 'Chuyển Ngừng KD'
+          : 'Xóa dịch vụ',
       isDanger: true,
     });
     if (!ok) return;
@@ -174,7 +156,15 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
     try {
       const res = await deleteCatalogService(item.id);
       if (res.success) {
-        void notifySuccess('Đã xóa dịch vụ!');
+        const msg = res.data?.message || res.message;
+        if (res.data?.isSoftDeleted) {
+          void notifyInfo(
+            msg ||
+              `Dịch vụ "${item.serviceName}" đã được dùng trong Báo giá, hệ thống đã chuyển sang Ngừng kinh doanh để bảo toàn dữ liệu.`
+          );
+        } else {
+          void notifySuccess(msg || 'Đã xóa dịch vụ!');
+        }
         await loadServices();
       } else {
         void notifyError(res.message || 'Không thể xóa dịch vụ.');
@@ -202,7 +192,6 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
       onOpenEdit={openEdit}
       onCloseModal={() => setIsModalOpen(false)}
       onSave={handleSave}
-      onQuickPrice={handleQuickPrice}
       onToggleStatus={handleToggleStatus}
       onDelete={handleDelete}
       pageTitle={pageTitle}
