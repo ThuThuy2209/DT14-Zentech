@@ -78,10 +78,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
       {/* 1. Header Trang & Các nút thao tác */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="text-xs font-semibold text-slate-400 mb-1">
-            {meta.group} / <span className="text-slate-700">{meta.breadcrumb}</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">{meta.title}</h1>
+          <h1 className="text-2xl font-bold text-slate-900 uppercase">{meta.title}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

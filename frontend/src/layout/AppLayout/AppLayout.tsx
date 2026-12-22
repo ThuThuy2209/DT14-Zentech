@@ -1,7 +1,6 @@
 // src/layout/AppLayout/AppLayout.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Sidebar } from '../Sidebar/Sidebar';
-import { Header } from '../Header/Header';
 import { MobileTopBar } from '../../components/mobile/MobileTopBar/MobileTopBar';
 import { MobileBottomNav } from '../../components/mobile/MobileBottomNav/MobileBottomNav';
 import { VALID_TABS } from '../../routes/routeConfig';
@@ -301,6 +300,14 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
         onOpenProfile={() => setActiveTab('profile')}
         onLogout={onLogout}
         badgeCounts={badgeCounts}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        notifLoading={notifLoading}
+        notifSyncing={notifSyncing}
+        onSyncNotifications={handleSyncNotifications}
+        onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+        onMarkNotificationRead={handleMarkNotificationRead}
+        onDeleteNotification={handleDeleteNotification}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -320,30 +327,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
             onDeleteNotification={handleDeleteNotification}
           />
         </div>
-
-        {activeTab !== 'profile' && (
-          <Header
-            hideUploadButton={activeTab === 'invoices'}
-            onUploadInvoiceClick={() => {
-              if (activeTab === 'invoices') {
-                window.dispatchEvent(new Event('opc-open-invoice-upload'));
-                return;
-              }
-              setActiveTab('invoices');
-            }}
-            onNavigate={setActiveTab}
-            onReloadPage={handleReloadPage}
-            isPageReloading={isPageReloading}
-            notifications={notifications}
-            unreadCount={unreadCount}
-            notifLoading={notifLoading}
-            notifSyncing={notifSyncing}
-            onSyncNotifications={handleSyncNotifications}
-            onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-            onMarkNotificationRead={handleMarkNotificationRead}
-            onDeleteNotification={handleDeleteNotification}
-          />
-        )}
 
         <main ref={mainRef} className="app-main-content flex-1 overflow-y-auto">
           <div key={`${activeTab}-${pageRefreshKey}`} className="app-main-inner">

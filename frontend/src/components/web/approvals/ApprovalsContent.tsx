@@ -3,32 +3,22 @@ import React from 'react';
 import {
   CheckCircle2,
   Eye,
-  Mail,
   Pencil,
   Search,
   Send,
-  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { Button, Modal, Skeleton, SkeletonTableRows } from '../../common';
+import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type {
-  ApprovalEmailLogItem,
-  ApprovalRequestItem,
-} from '../../../services/approvalService';
-import type {
-  ApprovalsMainTab,
   ApprovalStatusFilter,
   ApprovalTypeFilter,
-  EmailSendStatusFilter,
   SendApprovalEmailForm,
 } from '../../../pages/approvals/approvals.types';
 import { formatVnDate } from '../../../utils/dateVn';
 import './ApprovalsContent.css';
 
 interface ApprovalsContentProps {
-  mainTab: ApprovalsMainTab;
-  onChangeMainTab: (tab: ApprovalsMainTab) => void;
-
   approvals: ApprovalRequestItem[];
   pendingCount: number;
   totalApprovals: number;
@@ -72,25 +62,6 @@ interface ApprovalsContentProps {
   onCloseSendEmail: () => void;
   onChangeEmailForm: (form: SendApprovalEmailForm) => void;
   onSubmitSendEmail: (e: React.FormEvent) => void;
-
-  emailLogs: ApprovalEmailLogItem[];
-  totalEmailLogs: number;
-  emailLogPage: number;
-  emailLogTotalPages: number;
-  isLoadingLogs: boolean;
-  logSearch: string;
-  onChangeLogSearch: (value: string) => void;
-  sendStatusFilter: EmailSendStatusFilter;
-  onChangeSendStatusFilter: (value: EmailSendStatusFilter) => void;
-  fromDate: string;
-  toDate: string;
-  onChangeFromDate: (value: string) => void;
-  onChangeToDate: (value: string) => void;
-  onChangeEmailLogPage: (page: number) => void;
-  onRefreshLogs?: () => void;
-  selectedLog: ApprovalEmailLogItem | null;
-  onSelectLog: (item: ApprovalEmailLogItem) => void;
-  onCloseLogDetail: () => void;
 }
 
 const getApprovalTypeLabel = (type: string): string => {
@@ -119,20 +90,7 @@ const getApprovalStatusMeta = (status: string) => {
   }
 };
 
-const getEmailStatusMeta = (status?: string) => {
-  switch (status) {
-    case 'SENT':
-      return { label: 'Đã gửi thành công', cls: 'apr-badge apr-badge--emerald' };
-    case 'FAILED':
-      return { label: 'Gửi thất bại', cls: 'apr-badge apr-badge--rose' };
-    default:
-      return { label: 'Đang chờ gửi', cls: 'apr-badge apr-badge--amber' };
-  }
-};
-
 export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
-  mainTab,
-  onChangeMainTab,
   approvals,
   pendingCount,
   totalApprovals,
@@ -172,23 +130,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   onCloseSendEmail,
   onChangeEmailForm,
   onSubmitSendEmail,
-  emailLogs,
-  totalEmailLogs,
-  emailLogPage,
-  emailLogTotalPages,
-  isLoadingLogs,
-  logSearch,
-  onChangeLogSearch,
-  sendStatusFilter,
-  onChangeSendStatusFilter,
-  fromDate,
-  toDate,
-  onChangeFromDate,
-  onChangeToDate,
-  onChangeEmailLogPage,
-  selectedLog,
-  onSelectLog,
-  onCloseLogDetail,
 }) => {
   const approvedInPage = approvals.filter((a) => a.status === 'APPROVED').length;
 
@@ -196,10 +137,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
     <div className="apr-page">
       <div className="apr-header">
         <div>
-          <div className="apr-breadcrumb">
-            HỆ THỐNG / <span className="apr-breadcrumb-curr">Phê duyệt &amp; Nhật ký Email</span>
-          </div>
-          <h1 className="apr-title">Trung tâm Phê duyệt &amp; Nhật ký Email</h1>
+          <h1 className="apr-title">Trung tâm Phê duyệt</h1>
         </div>
       </div>
 
@@ -225,44 +163,18 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
           </div>
         </div>
         <div className="apr-kpi-card apr-kpi-card--green">
-          <div className="apr-kpi-label">
-            {mainTab === 'requests' ? 'Đã duyệt (trang này)' : 'Tổng lượt gửi Email'}
-          </div>
+          <div className="apr-kpi-label">Đã duyệt (trang này)</div>
           <div className="apr-kpi-value">
-            {(mainTab === 'requests'
-              ? isLoadingApprovals && approvals.length === 0
-              : isLoadingLogs && emailLogs.length === 0) ? (
+            {isLoadingApprovals && approvals.length === 0 ? (
               <Skeleton width="55%" height={24} />
-            ) : mainTab === 'requests' ? (
-              `${approvedInPage} đã duyệt`
             ) : (
-              `${totalEmailLogs} email`
+              `${approvedInPage} đã duyệt`
             )}
           </div>
         </div>
       </div>
 
-      <div className="apr-tabs">
-        <button
-          type="button"
-          onClick={() => onChangeMainTab('requests')}
-          className={`apr-tab-btn ${mainTab === 'requests' ? 'apr-tab-btn--active' : ''}`}
-        >
-          <ShieldCheck className="w-4 h-4" />
-          <span>Yêu cầu phê duyệt ({pendingCount} chờ)</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeMainTab('email-logs')}
-          className={`apr-tab-btn ${mainTab === 'email-logs' ? 'apr-tab-btn--active' : ''}`}
-        >
-          <Mail className="w-4 h-4" />
-          <span>Nhật ký gửi Email</span>
-        </button>
-      </div>
-
-      {mainTab === 'requests' ? (
-        <div className="apr-panel">
+      <div className="apr-panel">
           <div className="apr-toolbar">
             <div className="apr-search-box">
               <Search className="w-4 h-4 apr-search-icon" />
@@ -437,135 +349,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             </div>
           </div>
         </div>
-      ) : (
-        <div className="apr-panel">
-          <div className="apr-toolbar">
-            <div className="apr-search-box">
-              <Search className="w-4 h-4 apr-search-icon" />
-              <input
-                type="text"
-                value={logSearch}
-                onChange={(e) => onChangeLogSearch(e.target.value)}
-                placeholder="Tìm theo email người nhận hoặc tiêu đề..."
-                className="apr-search-input"
-              />
-            </div>
-
-            <div className="apr-filter-group">
-              <select
-                value={sendStatusFilter}
-                onChange={(e) => onChangeSendStatusFilter(e.target.value as EmailSendStatusFilter)}
-                className="apr-select"
-              >
-                <option value="ALL">Tất cả trạng thái gửi</option>
-                <option value="SENT">Đã gửi thành công</option>
-                <option value="PENDING">Đang chờ gửi</option>
-                <option value="FAILED">Gửi thất bại</option>
-              </select>
-
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => onChangeFromDate(e.target.value)}
-                className="apr-date-input"
-                title="Từ ngày"
-              />
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => onChangeToDate(e.target.value)}
-                className="apr-date-input"
-                title="Đến ngày"
-              />
-            </div>
-          </div>
-
-          <div className="apr-table-wrap">
-            <table className="apr-table">
-              <thead>
-                <tr>
-                  <th>Mã log</th>
-                  <th>Người nhận</th>
-                  <th>Tiêu đề Email</th>
-                  <th>Yêu cầu liên quan</th>
-                  <th>Trạng thái</th>
-                  <th>Thời gian gửi</th>
-                  <th className="text-right">Chi tiết</th>
-                </tr>
-              </thead>
-              <tbody>
-                {isLoadingLogs ? (
-                  <SkeletonTableRows rows={5} cols={7} />
-                ) : emailLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="apr-empty">
-                      Chưa có nhật ký gửi email nào phù hợp.
-                    </td>
-                  </tr>
-                ) : (
-                  emailLogs.map((log) => {
-                    const st = getEmailStatusMeta(log.sendStatus);
-                    return (
-                      <tr key={log.id}>
-                        <td className="font-semibold text-slate-700">#{log.id}</td>
-                        <td className="font-medium text-slate-900">{log.recipient || '—'}</td>
-                        <td>{log.subject || '—'}</td>
-                        <td>
-                          {log.approvalRequest ? (
-                            <span className="apr-badge apr-badge--slate">
-                              #{log.approvalRequest.id} • {getApprovalTypeLabel(log.approvalRequest.approvalType)}
-                            </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td>
-                          <span className={st.cls}>{st.label}</span>
-                        </td>
-                        <td>{formatVnDate(log.sentAt || log.createdAt) || '—'}</td>
-                        <td className="text-right">
-                          <button
-                            type="button"
-                            onClick={() => onSelectLog(log)}
-                            className="apr-btn-xs"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Xem nội dung</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="apr-pagination">
-            <span>
-              Trang {emailLogPage} / {emailLogTotalPages} • Tổng {totalEmailLogs} bản ghi
-            </span>
-            <div className="apr-page-btns">
-              <button
-                type="button"
-                disabled={emailLogPage <= 1}
-                onClick={() => onChangeEmailLogPage(emailLogPage - 1)}
-                className="apr-page-btn"
-              >
-                Trang trước
-              </button>
-              <button
-                type="button"
-                disabled={emailLogPage >= emailLogTotalPages}
-                onClick={() => onChangeEmailLogPage(emailLogPage + 1)}
-                className="apr-page-btn"
-              >
-                Trang sau
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Modal xem chi tiết phê duyệt */}
       <Modal
@@ -713,25 +496,6 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             </Button>
           </div>
         </form>
-      </Modal>
-
-      {/* Modal xem nội dung Email Log */}
-      <Modal
-        isOpen={!!selectedLog}
-        onClose={onCloseLogDetail}
-        title={selectedLog?.subject || 'Nội dung Email đã gửi'}
-        subtitle={selectedLog ? `Người nhận: ${selectedLog.recipient || '—'}` : undefined}
-      >
-        <div className="apr-modal-form">
-          <div className="apr-detail-box">
-            {selectedLog?.content || 'Không có nội dung văn bản.'}
-          </div>
-          <div className="apr-modal-footer">
-            <Button variant="secondary" onClick={onCloseLogDetail}>
-              Đóng
-            </Button>
-          </div>
-        </div>
       </Modal>
     </div>
   );

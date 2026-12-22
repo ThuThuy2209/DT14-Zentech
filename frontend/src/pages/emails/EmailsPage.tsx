@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  getApprovalEmailLogs,
+  type ApprovalEmailLogItem,
+} from '../../services/approvalService';
+import {
   connectEmailAccount,
   deleteEmailAccount,
   disconnectEmailAccount,
@@ -22,6 +26,8 @@ import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
   EmailAccountFormState,
   EmailFiltersState,
+  EmailSendStatusFilter,
+  EmailsMainTab,
   EmailSyncFormState,
 } from './emails.types';
 import { EmailsContent } from '../../components/web/emails/EmailsContent';
@@ -56,6 +62,8 @@ const INITIAL_SYNC_FORM: EmailSyncFormState = {
 };
 
 export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
+  const [mainTab, setMainTab] = useState<EmailsMainTab>('inbox');
+
   const [accounts, setAccounts] = useState<EmailAccountItem[]>([]);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState<boolean>(false);
 
@@ -87,6 +95,44 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
   const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null);
   const [savingDocAttachmentId, setSavingDocAttachmentId] = useState<number | null>(null);
   const [importingInvoiceAttachmentId, setImportingInvoiceAttachmentId] = useState<number | null>(null);
+
+  // Nhật ký gửi Email (chuyển từ Trung tâm phê duyệt sang)
+  const [emailLogs, setEmailLogs] = useState<ApprovalEmailLogItem[]>([]);
+  const [totalEmailLogs, setTotalEmailLogs] = useState<number>(0);
+  const [emailLogPage, setEmailLogPage] = useState<number>(1);
+  const [emailLogTotalPages, setEmailLogTotalPages] = useState<number>(1);
+  const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(false);
+  const [logSearch, setLogSearch] = useState<string>('');
+  const [sendStatusFilter, setSendStatusFilter] = useState<EmailSendStatusFilter>('ALL');
+  const [logFromDate, setLogFromDate] = useState<string>('');
+  const [logToDate, setLogToDate] = useState<string>('');
+  const [selectedLog, setSelectedLog] = useState<ApprovalEmailLogItem | null>(null);
+
+  const fetchEmailLogs = useCallback(async () => {
+    setIsLoadingLogs(true);
+    try {
+      const res = await getApprovalEmailLogs({
+        page: emailLogPage,
+        limit: 15,
+        sendStatus: sendStatusFilter === 'ALL' ? undefined : sendStatusFilter,
+        search: logSearch.trim() || undefined,
+        fromDate: logFromDate || undefined,
+        toDate: logToDate || undefined,
+      });
+
+      if (res.success && res.data) {
+        setEmailLogs(res.data.items || []);
+        setTotalEmailLogs(res.data.total || 0);
+        setEmailLogTotalPages(Math.max(1, res.data.totalPages || 1));
+      } else {
+        void notifyError(res.message || 'Không thể tải nhật ký gửi email.');
+      }
+    } catch {
+      void notifyError('Không thể kết nối máy chủ khi tải nhật ký gửi email.');
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  }, [emailLogPage, sendStatusFilter, logSearch, logFromDate, logToDate]);
 
   const fetchAccounts = useCallback(async () => {
     setIsLoadingAccounts(true);
@@ -162,6 +208,10 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
   useEffect(() => {
     void fetchMessages();
   }, [fetchMessages]);
+
+  useEffect(() => {
+    void fetchEmailLogs();
+  }, [fetchEmailLogs]);
 
   const handleOpenConnectNew = () => {
     setEditingAccount(null);
@@ -429,6 +479,8 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
   return (
     <EmailsContent
       onNavigate={onNavigate}
+      mainTab={mainTab}
+      onChangeMainTab={setMainTab}
       accounts={accounts}
       isLoadingAccounts={isLoadingAccounts}
       messages={messages}
@@ -443,6 +495,7 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
       onRefreshAll={() => {
         void fetchAccounts();
         void fetchMessages();
+        void fetchEmailLogs();
       }}
       selectedMessageId={selectedMessageId}
       detailMessage={detailMessage}
@@ -466,6 +519,35 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
       onDownloadAttachment={(id, name) => void handleDownloadAttachment(id, name)}
       onSaveAttachmentAsDocument={(id) => void handleSaveAttachmentAsDocument(id)}
       onImportAttachmentAsInvoice={(id) => void handleImportAttachmentAsInvoice(id)}
+      emailLogs={emailLogs}
+      totalEmailLogs={totalEmailLogs}
+      emailLogPage={emailLogPage}
+      emailLogTotalPages={emailLogTotalPages}
+      isLoadingLogs={isLoadingLogs}
+      logSearch={logSearch}
+      onChangeLogSearch={(v) => {
+        setLogSearch(v);
+        setEmailLogPage(1);
+      }}
+      sendStatusFilter={sendStatusFilter}
+      onChangeSendStatusFilter={(v) => {
+        setSendStatusFilter(v);
+        setEmailLogPage(1);
+      }}
+      logFromDate={logFromDate}
+      logToDate={logToDate}
+      onChangeLogFromDate={(v) => {
+        setLogFromDate(v);
+        setEmailLogPage(1);
+      }}
+      onChangeLogToDate={(v) => {
+        setLogToDate(v);
+        setEmailLogPage(1);
+      }}
+      onChangeEmailLogPage={setEmailLogPage}
+      selectedLog={selectedLog}
+      onSelectLog={setSelectedLog}
+      onCloseLogDetail={() => setSelectedLog(null)}
       modalProps={{
         isAccountModalOpen,
         editingAccount,

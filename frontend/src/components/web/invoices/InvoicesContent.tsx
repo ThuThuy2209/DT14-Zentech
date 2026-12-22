@@ -130,10 +130,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
     <div className="inv-page">
       <div className="inv-mode-bar">
         <div>
-          <div className="text-xs font-semibold text-slate-400 mb-1">
-            KẾ TOÁN / <span className="text-slate-700">Hóa đơn &amp; Chứng từ</span>
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Hóa đơn &amp; Chứng từ</h1>
+          <h1 className="text-2xl font-bold text-slate-900 uppercase">Hóa đơn &amp; Chứng từ</h1>
         </div>
 
         <div className="inv-mode-tabs">

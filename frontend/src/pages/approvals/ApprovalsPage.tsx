@@ -2,20 +2,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   approveRequest,
-  getApprovalEmailLogs,
   getApprovals,
   rejectRequest,
   sendApprovalEmail,
   updateApproval,
-  type ApprovalEmailLogItem,
   type ApprovalRequestItem,
 } from '../../services/approvalService';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
-  ApprovalsMainTab,
   ApprovalStatusFilter,
   ApprovalTypeFilter,
-  EmailSendStatusFilter,
   SendApprovalEmailForm,
 } from './approvals.types';
 import { ApprovalsContent } from '../../components/web/approvals/ApprovalsContent';
@@ -25,9 +21,7 @@ interface ApprovalsPageProps {
 }
 
 export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
-  const [mainTab, setMainTab] = useState<ApprovalsMainTab>('requests');
-
-  // Tab 1: Yêu cầu phê duyệt
+  // Danh sách yêu cầu phê duyệt
   const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [totalApprovals, setTotalApprovals] = useState<number>(0);
@@ -60,18 +54,6 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
   });
   const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
 
-  // Tab 2: Nhật ký gửi Email
-  const [emailLogs, setEmailLogs] = useState<ApprovalEmailLogItem[]>([]);
-  const [totalEmailLogs, setTotalEmailLogs] = useState<number>(0);
-  const [emailLogPage, setEmailLogPage] = useState<number>(1);
-  const [emailLogTotalPages, setEmailLogTotalPages] = useState<number>(1);
-  const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(false);
-  const [logSearch, setLogSearch] = useState<string>('');
-  const [sendStatusFilter, setSendStatusFilter] = useState<EmailSendStatusFilter>('ALL');
-  const [fromDate, setFromDate] = useState<string>('');
-  const [toDate, setToDate] = useState<string>('');
-  const [selectedLog, setSelectedLog] = useState<ApprovalEmailLogItem | null>(null);
-
   const fetchApprovals = useCallback(async () => {
     setIsLoadingApprovals(true);
     try {
@@ -98,39 +80,9 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
     }
   }, [approvalPage, statusFilter, typeFilter, approvalSearch]);
 
-  const fetchEmailLogs = useCallback(async () => {
-    setIsLoadingLogs(true);
-    try {
-      const res = await getApprovalEmailLogs({
-        page: emailLogPage,
-        limit: 15,
-        sendStatus: sendStatusFilter === 'ALL' ? undefined : sendStatusFilter,
-        search: logSearch.trim() || undefined,
-        fromDate: fromDate || undefined,
-        toDate: toDate || undefined,
-      });
-
-      if (res.success && res.data) {
-        setEmailLogs(res.data.items || []);
-        setTotalEmailLogs(res.data.total || 0);
-        setEmailLogTotalPages(res.data.totalPages || 1);
-      } else {
-        void notifyError(res.message || 'Không thể tải nhật ký gửi email');
-      }
-    } catch {
-      void notifyError('Không thể kết nối tới máy chủ để tải nhật ký email.');
-    } finally {
-      setIsLoadingLogs(false);
-    }
-  }, [emailLogPage, sendStatusFilter, logSearch, fromDate, toDate]);
-
   useEffect(() => {
-    if (mainTab === 'requests') {
-      void fetchApprovals();
-    } else {
-      void fetchEmailLogs();
-    }
-  }, [mainTab, fetchApprovals, fetchEmailLogs]);
+    void fetchApprovals();
+  }, [fetchApprovals]);
 
   const handleApprove = async (item: ApprovalRequestItem) => {
     const ok = await confirmAction({
@@ -264,8 +216,6 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
 
   return (
     <ApprovalsContent
-      mainTab={mainTab}
-      onChangeMainTab={setMainTab}
       approvals={approvals}
       pendingCount={pendingCount}
       totalApprovals={totalApprovals}
@@ -317,38 +267,6 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
       onCloseSendEmail={() => setEmailTarget(null)}
       onChangeEmailForm={setEmailForm}
       onSubmitSendEmail={handleSubmitSendEmail}
-      emailLogs={emailLogs}
-      totalEmailLogs={totalEmailLogs}
-      emailLogPage={emailLogPage}
-      emailLogTotalPages={emailLogTotalPages}
-      isLoadingLogs={isLoadingLogs}
-      logSearch={logSearch}
-      onChangeLogSearch={(v) => {
-        setLogSearch(v);
-        setEmailLogPage(1);
-      }}
-      sendStatusFilter={sendStatusFilter}
-      onChangeSendStatusFilter={(v) => {
-        setSendStatusFilter(v);
-        setEmailLogPage(1);
-      }}
-      fromDate={fromDate}
-      toDate={toDate}
-      onChangeFromDate={(v) => {
-        setFromDate(v);
-        setEmailLogPage(1);
-      }}
-      onChangeToDate={(v) => {
-        setToDate(v);
-        setEmailLogPage(1);
-      }}
-      onChangeEmailLogPage={setEmailLogPage}
-      onRefreshLogs={() => {
-        void fetchEmailLogs();
-      }}
-      selectedLog={selectedLog}
-      onSelectLog={setSelectedLog}
-      onCloseLogDetail={() => setSelectedLog(null)}
     />
   );
 };

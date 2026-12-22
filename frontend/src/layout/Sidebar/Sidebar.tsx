@@ -20,9 +20,17 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
+  Bell,
+  RefreshCw,
+  AlertTriangle,
+  ShieldCheck,
+  Trash2,
+  ArrowRight,
 } from 'lucide-react';
 import { BrandLogo, UserAvatar } from '../../components/common';
 import { logout } from '../../services/authService';
+import type { NotificationItemData } from '../../services/notificationService';
+import { formatVnDateTime } from '../../utils/dateVn';
 import { getActiveTenantInfo, TENANT_UPDATED_EVENT } from '../../utils/tenantContext';
 import { confirmAction, notifySuccess } from '../../utils/notify';
 import './Sidebar.css';
@@ -33,6 +41,14 @@ interface SidebarProps {
   onOpenProfile: () => void;
   onLogout?: () => void;
   badgeCounts?: Record<string, number>;
+  notifications?: NotificationItemData[];
+  unreadCount?: number;
+  notifLoading?: boolean;
+  notifSyncing?: boolean;
+  onSyncNotifications?: () => void;
+  onMarkAllNotificationsRead?: () => void;
+  onMarkNotificationRead?: (item: NotificationItemData) => void;
+  onDeleteNotification?: (id: number) => void;
 }
 
 type BadgeVariant = 'blue' | 'amber' | 'red';
@@ -137,11 +153,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenProfile,
   onLogout,
   badgeCounts,
+  notifications = [],
+  unreadCount = 0,
+  notifLoading = false,
+  notifSyncing = false,
+  onSyncNotifications,
+  onMarkAllNotificationsRead,
+  onMarkNotificationRead,
+  onDeleteNotification,
 }) => {
   const [showLogoutMenu, setShowLogoutMenu] = useState<boolean>(false);
+  const [isNotifOpen, setIsNotifOpen] = useState<boolean>(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [tenant, setTenant] = useState(() => getActiveTenantInfo());
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const notifRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const syncTenant = () => setTenant(getActiveTenantInfo());
@@ -163,6 +189,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showLogoutMenu]);
+
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsNotifOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isNotifOpen]);
 
   const toggleGroup = (groupKey: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
@@ -206,18 +250,167 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className="layout-sidebar hidden md:flex flex-col justify-between h-screen sticky top-0 z-30 select-none">
       <div className="flex flex-col flex-1 min-h-0">
-        {/* Logo thương hiệu & nút thu gọn nhóm */}
-        <div className="sidebar-header flex items-center justify-between gap-1.5 border-b border-white/10">
+        {/* Logo thương hiệu, thông báo & nút thu gọn nhóm */}
+        <div className="sidebar-header flex items-center justify-between gap-2 border-b border-white/10">
           <BrandLogo size="md" theme="dark" subtitle={tenant.shortCompanyLabel} />
 
-          <button
-            type="button"
-            onClick={handleToggleAllGroups}
-            className="sidebar-collapse-btn font-medium text-emerald-100/80 hover:text-white hover:bg-white/10 border border-white/20 rounded transition-colors cursor-pointer shrink-0 flex items-center gap-1"
-            title={areAllGroupsCollapsed ? 'Mở rộng tất cả nhóm' : 'Thu gọn tất cả nhóm'}
-          >
-            <span>{areAllGroupsCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
-          </button>
+          <div className="sidebar-header-actions">
+            <div className="relative" ref={notifRef}>
+              <button
+                type="button"
+                onClick={() => setIsNotifOpen((prev) => !prev)}
+                className={`sidebar-bell-btn ${isNotifOpen ? 'sidebar-bell-btn--open' : ''}`}
+                title="Xem danh sách thông báo & cảnh báo"
+                aria-label="Thông báo"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                {unreadCount > 0 && (
+                  <span className="sidebar-bell-badge">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {isNotifOpen && (
+                <div className="sidebar-notif-dropdown" role="dialog" aria-label="Thông báo">
+                  <div className="sidebar-notif-head">
+                    <div className="sidebar-notif-title-group">
+                      <h3 className="sidebar-notif-heading">Thông báo</h3>
+                      <span
+                        className={`sidebar-notif-count ${
+                          unreadCount > 0 ? 'sidebar-notif-count--unread' : 'sidebar-notif-count--done'
+                        }`}
+                      >
+                        {unreadCount > 0 ? `${unreadCount} mới` : 'Đã đọc hết'}
+                      </span>
+                    </div>
+
+                    <div className="sidebar-notif-actions">
+                      {onSyncNotifications && (
+                        <button
+                          type="button"
+                          disabled={notifSyncing}
+                          onClick={onSyncNotifications}
+                          className="sidebar-notif-action-btn"
+                          title="Quét và đồng bộ cảnh báo mới"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${notifSyncing ? 'sidebar-spin' : ''}`} />
+                          <span>Đồng bộ</span>
+                        </button>
+                      )}
+
+                      {unreadCount > 0 && onMarkAllNotificationsRead && (
+                        <button
+                          type="button"
+                          onClick={onMarkAllNotificationsRead}
+                          className="sidebar-notif-action-btn"
+                        >
+                          Đọc hết
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="sidebar-notif-list">
+                    {notifLoading ? (
+                      <div className="sidebar-notif-empty">Đang tải thông báo...</div>
+                    ) : notifications.length === 0 ? (
+                      <div className="sidebar-notif-empty">
+                        Chưa có thông báo nào. Nhấn <strong>Đồng bộ</strong> để quét cảnh báo hạn thuế &amp; công nợ.
+                      </div>
+                    ) : (
+                      notifications.map((notif) => {
+                        const iconVariant =
+                          notif.notificationType === 'INVOICE_WARNING'
+                            ? 'sidebar-notif-icon--rose'
+                            : notif.notificationType === 'OVERDUE_RECEIVABLE'
+                              ? 'sidebar-notif-icon--amber'
+                              : 'sidebar-notif-icon--blue';
+
+                        return (
+                          <div
+                            key={notif.id}
+                            onClick={() => {
+                              setIsNotifOpen(false);
+                              onMarkNotificationRead?.(notif);
+                            }}
+                            className={`sidebar-notif-item ${
+                              !notif.isRead ? 'sidebar-notif-item--unread' : ''
+                            }`}
+                          >
+                            <div className={`sidebar-notif-icon ${iconVariant}`}>
+                              {notif.notificationType === 'INVOICE_WARNING' ? (
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                              ) : notif.notificationType === 'OVERDUE_RECEIVABLE' ? (
+                                <Mail className="w-3.5 h-3.5" />
+                              ) : (
+                                <ShieldCheck className="w-3.5 h-3.5" />
+                              )}
+                            </div>
+
+                            <div className="sidebar-notif-body">
+                              <div className="sidebar-notif-row">
+                                <p
+                                  className={`sidebar-notif-item-title ${
+                                    !notif.isRead ? 'sidebar-notif-item-title--unread' : ''
+                                  }`}
+                                >
+                                  {notif.title}
+                                </p>
+                                {!notif.isRead && <span className="sidebar-notif-dot" />}
+                              </div>
+                              {notif.content && (
+                                <p className="sidebar-notif-desc">{notif.content}</p>
+                              )}
+                              <div className="sidebar-notif-meta">
+                                <span>{formatVnDateTime(notif.createdAt)}</span>
+                                {onDeleteNotification && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onDeleteNotification(notif.id);
+                                    }}
+                                    className="sidebar-notif-del-btn"
+                                    title="Xóa thông báo"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="sidebar-notif-footer">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNotifOpen(false);
+                        setActiveTab('dashboard');
+                      }}
+                      className="sidebar-notif-action-btn"
+                    >
+                      <span>Xem tất cả cảnh báo trên Tổng quan</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleToggleAllGroups}
+              className="sidebar-collapse-btn font-medium text-emerald-100/80 hover:text-white hover:bg-white/10 border border-white/20 rounded transition-colors cursor-pointer shrink-0 flex items-center gap-1"
+              title={areAllGroupsCollapsed ? 'Mở rộng tất cả nhóm' : 'Thu gọn tất cả nhóm'}
+            >
+              <span>{areAllGroupsCollapsed ? 'Mở rộng' : 'Thu gọn'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Danh sách 7 nhóm điều hướng */}
@@ -322,11 +515,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               initials={tenant.initials}
               title={tenant.representative}
             />
-            <div className="text-left truncate">
+            <div className="text-left min-w-0 flex-1">
               <p className="text-xs font-bold text-white group-hover:text-green-200 transition-colors truncate">
                 {tenant.representative}
               </p>
-              <p className="text-[11px] text-emerald-100/70 truncate max-w-[110px]">
+              <p className="text-[11px] text-emerald-100/70 truncate">
                 {tenant.shortCompanyLabel}
               </p>
             </div>

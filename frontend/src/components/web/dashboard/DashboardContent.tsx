@@ -150,10 +150,7 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
         {/* Header Dashboard */}
         <div className="dashboard-header">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-slate-400 mb-1">
-              TỔNG QUAN / <span className="text-slate-600">Bảng điều khiển</span>
-            </div>
-            <h1 className="text-2xl font-bold text-slate-900">
+            <h1 className="text-2xl font-bold text-slate-900 uppercase">
               Xin chào, {representativeName}!
             </h1>
             {companyName && <p className="text-xs text-slate-500 mt-0.5">{companyName}</p>}
