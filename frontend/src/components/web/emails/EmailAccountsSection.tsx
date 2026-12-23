@@ -80,7 +80,7 @@ export const EmailAccountsSection: React.FC<EmailAccountsSectionProps> = ({
                 Chưa có tài khoản email doanh nghiệp nào được kết nối
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
-                Bấm “Thiết lập ngay” để nhập tài khoản IMAP hoặc dùng nhanh cấu hình mặc định của hệ thống.
+                Bấm “Thiết lập ngay” để nhập tài khoản dùng chung cho nhận (IMAP) &amp; gửi (SMTP) trước khi đồng bộ hoặc gửi email.
               </div>
             </div>
           </div>

@@ -119,7 +119,7 @@ export const EmailSentLogsSection: React.FC<EmailSentLogsSectionProps> = ({
           <table className="eml-logs-table">
             <thead>
               <tr>
-                <th>Mã log</th>
+                <th>STT</th>
                 <th>Người nhận</th>
                 <th>Tiêu đề Email</th>
                 <th>Yêu cầu liên quan</th>
@@ -138,17 +138,25 @@ export const EmailSentLogsSection: React.FC<EmailSentLogsSectionProps> = ({
                   </td>
                 </tr>
               ) : (
-                emailLogs.map((log) => {
+                emailLogs.map((log, idx) => {
                   const st = getEmailStatusMeta(log.sendStatus);
                   return (
                     <tr key={log.id}>
-                      <td className="font-semibold text-slate-700 whitespace-nowrap">#{log.id}</td>
+                      <td
+                        className="font-semibold text-slate-700 whitespace-nowrap"
+                        title={`ID hệ thống: #${log.id}`}
+                      >
+                        #{(emailLogPage - 1) * 15 + idx + 1}
+                      </td>
                       <td className="font-medium text-slate-900">{log.recipient || '—'}</td>
                       <td>{log.subject || '—'}</td>
                       <td>
                         {log.approvalRequest ? (
-                          <span className="eml-badge eml-badge--slate">
-                            #{log.approvalRequest.id} • {getApprovalTypeLabel(log.approvalRequest.approvalType)}
+                          <span
+                            className="eml-badge eml-badge--slate"
+                            title={`Yêu cầu #${log.approvalRequest.id}`}
+                          >
+                            {getApprovalTypeLabel(log.approvalRequest.approvalType)}
                           </span>
                         ) : (
                           '—'

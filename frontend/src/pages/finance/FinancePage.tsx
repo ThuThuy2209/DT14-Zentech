@@ -92,7 +92,9 @@ function buildInitials(name: string): string {
 }
 
 function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
-  const companyName = item.customer?.customerName || `Khách hàng #${item.id}`;
+  const companyName =
+    item.customer?.customerName ||
+    (item.invoiceNumber ? `Khách hàng (${item.invoiceNumber})` : 'Khách hàng công nợ');
   const isOverdue =
     item.agingStatus === 'OVERDUE' ||
     item.paymentStatus === 'OVERDUE' ||
@@ -157,11 +159,12 @@ function normalizeAutoMatchSuggestions(raw: unknown): AutoMatchSuggestion[] {
         let fallbackDesc = String(sObj.description || '');
         if (!fallbackDesc && doc) {
           if (type === 'SALES_INVOICE') {
-            fallbackDesc = `HĐ bán ${String(doc.invoiceNumber || `#${doc.id ?? ''}`)}`;
+            fallbackDesc = doc.invoiceNumber ? `HĐ bán ${String(doc.invoiceNumber)}` : 'Hóa đơn bán ra';
           } else if (type === 'PURCHASE_INVOICE') {
-            fallbackDesc = `HĐ mua ${String(doc.invoiceNumber || `#${doc.id ?? ''}`)}`;
+            fallbackDesc = doc.invoiceNumber ? `HĐ mua ${String(doc.invoiceNumber)}` : 'Hóa đơn mua vào';
           } else if (type === 'EXPENSE') {
-            fallbackDesc = `Chi phí #${String(doc.id ?? '')} (${String(doc.category || doc.description || '')})`;
+            const expLabel = String(doc.description || doc.category || '').trim();
+            fallbackDesc = expLabel ? `Chi phí: ${expLabel}` : 'Khoản chi phí';
           }
         }
         return {
@@ -471,7 +474,9 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
 
     receivableItems.forEach((item) => {
       const labelCode = item.contract?.contractCode || item.invoiceNumber;
-      const customerName = item.customer?.customerName || `Khách hàng #${item.id}`;
+      const customerName =
+        item.customer?.customerName ||
+        (item.invoiceNumber ? `Khách hàng (${item.invoiceNumber})` : 'Khách hàng công nợ');
       const isSalesMatched = matchedSalesInvoiceIds.has(item.id);
       const validPayments = (item.payments || []).filter(
         (p) => p.status !== 'CANCELLED' && p.status !== 'REJECTED'
@@ -521,7 +526,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
         source: 'EXPENSE',
         numericId: exp.id,
         direction: 'EXPENSE',
-        title: `Chi phí #${exp.id} (${exp.category})`,
+        title: `Chi phí (${exp.category})`,
         description: exp.description || exp.category,
         dateIso: exp.expenseDate || exp.createdAt || '',
         dateDisplay: formatVnDate(exp.expenseDate || exp.createdAt),
@@ -751,7 +756,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     const { isMoneyIn, amount } = getTxAmountInfo(tx);
     if (isMoneyIn) return;
     setLinkedBankTxId(tx.id);
-    setLinkedBankTxLabel(`${tx.description || `GD #${tx.id}`} (-${formatVND(amount)})`);
+    setLinkedBankTxLabel(`${tx.description || 'Giao dịch ngân hàng'} (-${formatVND(amount)})`);
     setMiscForm({
       channel: 'BANK',
       category: EXPENSE_CATEGORIES[0],
@@ -795,7 +800,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           linkedBankTxLabels: linkedBankTxId
             ? {
                 ...ledgerExtras.linkedBankTxLabels,
-                [String(linkedBankTxId)]: `Chi phí #${res.data.id}`,
+                [String(linkedBankTxId)]: `Chi phí: ${trimmedDesc}`,
               }
             : ledgerExtras.linkedBankTxLabels,
         };
@@ -821,7 +826,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     try {
       const res = await updateExpense(id, { status: 'PAID' });
       if (res.success) {
-        void notifySuccess(`Đã cập nhật trạng thái Đã thanh toán cho Chi phí #${id}.`);
+        void notifySuccess('Đã cập nhật trạng thái Đã thanh toán cho khoản chi.');
         await fetchReconcileData();
       } else {
         void notifyError(res.message || 'Không thể cập nhật trạng thái chi phí.');
@@ -1148,7 +1153,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         };
         saveCashLedgerExtras(nextExtras);
         setLedgerExtras(nextExtras);
-        setApiNotice({ type: 'success', message: `Đã xóa khoản chi phí #${id}` });
+        setApiNotice({ type: 'success', message: 'Đã xóa khoản chi phí.' });
         if (mainTab === 'reconcile') await fetchReconcileData();
         else await fetchExpensesData();
       } else {

@@ -407,3 +407,52 @@ export async function getReconciliationHistory(params?: {
   const endpoint = queryString ? `/bank-reconciliations?${queryString}` : '/bank-reconciliations';
   return get<{ items: ReconciliationItem[]; total: number }>(endpoint);
 }
+
+// ==========================================
+// 10. UI Display Helpers
+// ==========================================
+
+export function resolveStatementAccountLabel(
+  stmt: Pick<BankStatementItem, 'accountId' | 'bankAccountId' | 'bankAccount'>,
+  bankAccounts: BankAccountItem[]
+): string {
+  if (stmt.bankAccount) {
+    return `${stmt.bankAccount.bankName} · ${stmt.bankAccount.accountNumber}`;
+  }
+  const targetAccountId = stmt.accountId ?? stmt.bankAccountId;
+  const matched = bankAccounts.find((acc) => acc.id === targetAccountId);
+  if (matched) {
+    return `${matched.bankName} · ${matched.accountNumber}`;
+  }
+  return 'Tài khoản ngân hàng';
+}
+
+export function getBankStatementStatusLabel(status?: string | null): string {
+  switch (String(status || '').toUpperCase()) {
+    case 'SUCCESS':
+    case 'COMPLETED':
+    case 'IMPORTED':
+      return 'Đã nhập';
+    case 'PENDING':
+    case 'PROCESSING':
+      return 'Đang xử lý';
+    case 'FAILED':
+    case 'ERROR':
+      return 'Lỗi nhập liệu';
+    default:
+      return status || 'Đã nhập';
+  }
+}
+
+export function getReconciliationTargetLabel(
+  rec: ReconciliationItem,
+  fallbackLabel = 'Chứng từ đã đối chiếu'
+): string {
+  if (rec.salesInvoice?.invoiceNumber) return `HĐ ${rec.salesInvoice.invoiceNumber}`;
+  if (rec.purchaseInvoice?.invoiceNumber) return `HĐ mua ${rec.purchaseInvoice.invoiceNumber}`;
+  if (rec.expense) {
+    const desc = rec.expense.description?.trim();
+    return desc ? `Chi phí: ${desc}` : `Chi phí (${rec.expense.category})`;
+  }
+  return fallbackLabel;
+}

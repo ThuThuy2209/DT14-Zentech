@@ -10,12 +10,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type {
-  AutoMatchSuggestion,
-  BankAccountItem,
-  BankStatementItem,
-  BankTransactionItem,
-  ReconciliationItem,
+import {
+  getReconciliationTargetLabel,
+  resolveStatementAccountLabel,
+  type AutoMatchSuggestion,
+  type BankAccountItem,
+  type BankStatementItem,
+  type BankTransactionItem,
+  type ReconciliationItem,
 } from '../../../services/financeService';
 import {
   EXPENSE_CATEGORIES,
@@ -102,13 +104,6 @@ function getTxAmounts(tx: BankTransactionItem): { credit: number; debit: number 
   if (String(tx.type).toUpperCase() === 'CREDIT') return { credit: fallback, debit: 0 };
   if (String(tx.type).toUpperCase() === 'DEBIT') return { credit: 0, debit: fallback };
   return { credit: 0, debit: 0 };
-}
-
-function getReconciliationLabel(rec: ReconciliationItem): string {
-  if (rec.salesInvoice?.invoiceNumber) return `HĐ ${rec.salesInvoice.invoiceNumber}`;
-  if (rec.purchaseInvoice?.invoiceNumber) return `HĐ mua ${rec.purchaseInvoice.invoiceNumber}`;
-  if (rec.expense?.id) return `Chi phí #${rec.expense.id}`;
-  return `Đối chiếu #${rec.id}`;
 }
 
 export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
@@ -365,7 +360,7 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                 <div key={tx.id} className="cashflow-stmt-row">
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-slate-900 break-words">
-                      {tx.description || `Giao dịch ngân hàng #${tx.id}`}
+                      {tx.description || 'Giao dịch ngân hàng'}
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {formatVnDate(tx.transactionDate)} · Mã: {refCode}
@@ -408,7 +403,7 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                     {confirmedRec ? (
                       <div className="inline-flex items-center gap-2">
                         <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">
-                          Khớp với {getReconciliationLabel(confirmedRec)}
+                          Khớp với {getReconciliationTargetLabel(confirmedRec)}
                         </span>
                         <button
                           type="button"
@@ -468,9 +463,7 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
               {bankStatements.map((stmt) => {
                 const txCount = stmt._count?.transactions ?? stmt.totalTransactions ?? 0;
                 const dateRaw = stmt.importedAt || stmt.uploadedAt;
-                const accountLabel = stmt.bankAccount
-                  ? `${stmt.bankAccount.bankName} · ${stmt.bankAccount.accountNumber}`
-                  : `TK #${stmt.accountId ?? stmt.bankAccountId}`;
+                const accountLabel = resolveStatementAccountLabel(stmt, bankAccounts);
                 return (
                   <div
                     key={stmt.id}

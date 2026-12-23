@@ -27,6 +27,9 @@ export interface EmailAccountFormState {
   imapHost: string;
   imapPort: string;
   imapSecure: boolean;
+  smtpHost: string;
+  smtpPort: string;
+  smtpSecure: boolean;
 }
 
 export interface EmailSyncFormState {

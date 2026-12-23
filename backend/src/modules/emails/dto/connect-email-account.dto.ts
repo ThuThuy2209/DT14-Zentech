@@ -3,6 +3,7 @@ import {
   IsEmail,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
@@ -10,7 +11,7 @@ import {
   Min,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const EmailProvider = {
   GMAIL: 'GMAIL',
@@ -57,16 +58,16 @@ function trimToUndefined(value: unknown): unknown {
 }
 
 export class ConnectEmailAccountDto {
-  @ApiPropertyOptional({
+  @ApiProperty({
     description:
       'Địa chỉ email hộp thư doanh nghiệp dùng chung cho cả nhận (IMAP) và gửi (SMTP)',
     example: 'ketoan@gmail.com',
   })
   @Transform(({ value }) => trimToUndefined(value))
-  @IsOptional()
+  @IsNotEmpty({ message: 'Vui lòng nhập địa chỉ email của doanh nghiệp!' })
   @IsEmail({}, { message: 'Địa chỉ email không hợp lệ' })
   @MaxLength(150, { message: 'Địa chỉ email tối đa 150 ký tự' })
-  emailAddress?: string;
+  emailAddress!: string;
 
   @ApiPropertyOptional({
     description:
@@ -80,15 +81,15 @@ export class ConnectEmailAccountDto {
   })
   provider?: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description:
-      'Mật khẩu ứng dụng (App Password) dùng chung cho cả IMAP & SMTP. Bỏ trống khi cập nhật để giữ mật khẩu cũ',
+      'Mật khẩu ứng dụng (App Password) dùng chung cho cả IMAP & SMTP (bắt buộc nhập khi kết nối hoặc cập nhật)',
   })
   @Transform(({ value }) => trimToUndefined(value))
-  @IsOptional()
+  @IsNotEmpty({ message: 'Vui lòng nhập mật khẩu ứng dụng email của doanh nghiệp!' })
   @IsString({ message: 'Mật khẩu phải là chuỗi' })
   @MaxLength(120, { message: 'Mật khẩu tối đa 120 ký tự' })
-  password?: string;
+  password!: string;
 
   @ApiPropertyOptional({
     description:
@@ -143,7 +144,8 @@ export class ConnectEmailAccountDto {
   smtpPort?: number;
 
   @ApiPropertyOptional({
-    description: 'Sử dụng SSL/TLS trực tiếp cho SMTP (mặc định true khi port 465)',
+    description:
+      'Sử dụng SSL/TLS trực tiếp cho SMTP (mặc định true khi port 465)',
   })
   @IsOptional()
   @IsBoolean({ message: 'smtpSecure phải là true hoặc false' })

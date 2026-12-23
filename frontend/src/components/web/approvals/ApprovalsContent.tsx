@@ -217,7 +217,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             <table className="apr-table">
               <thead>
                 <tr>
-                  <th>Mã</th>
+                  <th>STT</th>
                   <th>Loại nghiệp vụ</th>
                   <th>Tiêu đề yêu cầu</th>
                   <th>Ngày tạo</th>
@@ -235,14 +235,19 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  approvals.map((item) => {
+                  approvals.map((item, idx) => {
                     const st = getApprovalStatusMeta(item.status);
                     const isPending = item.status === 'PENDING';
                     const isApproved = item.status === 'APPROVED';
 
                     return (
                       <tr key={item.id}>
-                        <td className="font-semibold text-slate-700">#{item.id}</td>
+                        <td
+                          className="font-semibold text-slate-700"
+                          title={`ID hệ thống: #${item.id}`}
+                        >
+                          #{(approvalPage - 1) * 15 + idx + 1}
+                        </td>
                         <td>
                           <span className="apr-badge apr-badge--blue">
                             {getApprovalTypeLabel(item.approvalType)}
