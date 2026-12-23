@@ -139,7 +139,7 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
                   </td>
                 </tr>
               ) : (
-                documents.map((doc) => {
+                documents.map((doc, idx) => {
                   const typeMeta = getDocumentTypeMeta(doc.documentType);
                   const dateText = formatVnDate(doc.uploadedAt || doc.createdAt);
                   const uploaderName = doc.uploader?.fullName || doc.uploader?.username || 'Hệ thống';
@@ -153,7 +153,9 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
                           </div>
                           <div>
                             <div className="doc-name-text">{doc.documentName}</div>
-                            <div className="doc-sub-meta">Mã hồ sơ #{doc.id}</div>
+                            <div className="doc-sub-meta" title={`ID hệ thống: #${doc.id}`}>
+                              Hồ sơ #{(page - 1) * 15 + idx + 1}
+                            </div>
                           </div>
                         </div>
                       </td>

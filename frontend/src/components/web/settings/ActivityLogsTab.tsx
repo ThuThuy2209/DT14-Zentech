@@ -1,22 +1,18 @@
 // src/components/web/settings/ActivityLogsTab.tsx
 import React from 'react';
-import { Button, Modal, SkeletonTableRows } from '../../common';
+import { Button, SkeletonTableRows } from '../../common';
 import type { ActivityLogItem } from '../../../services/activityLogService';
 import { formatVnDateTime } from '../../../utils/dateVn';
+import {
+  ENTITY_TYPE_LABELS,
+  formatActivityDescription,
+  getActionBadgeClass,
+  getActionLabel,
+  getEntityLabel,
+} from './activityLogLabels';
 import './ActivityLogsTab.css';
 
-const ENTITY_TYPE_LABELS: Record<string, string> = {
-  APPROVAL_REQUEST: 'Phê duyệt / Tờ khai',
-  LEGAL_OBLIGATION: 'Nghĩa vụ pháp lý',
-  LEGAL_OBLIGATION_PERIOD: 'Kỳ nghĩa vụ',
-  BANK_RECONCILIATION: 'Đối chiếu ngân hàng',
-  EXPENSE: 'Chi phí',
-  PURCHASE_INVOICE: 'Hóa đơn đầu vào',
-  SALES_INVOICE: 'Hóa đơn đầu ra',
-};
-
-const getEntityLabel = (entityType: string): string =>
-  ENTITY_TYPE_LABELS[entityType] || entityType;
+const ENTITY_FILTER_OPTIONS = Object.entries(ENTITY_TYPE_LABELS);
 
 export interface ActivityLogsTabProps {
   logs: ActivityLogItem[];
@@ -35,9 +31,6 @@ export interface ActivityLogsTabProps {
   totalPages: number;
   onChangePage: (p: number) => void;
   onRefresh?: () => void;
-  selectedLog: ActivityLogItem | null;
-  onSelectLog: (id: number) => void;
-  onCloseDetail: () => void;
 }
 
 export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
@@ -56,9 +49,6 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
   total,
   totalPages,
   onChangePage,
-  selectedLog,
-  onSelectLog,
-  onCloseDetail,
 }) => {
   const formatTime = (iso: string) => formatVnDateTime(iso);
 
@@ -84,13 +74,11 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
           className="logs-input"
         >
           <option value="">Tất cả đối tượng</option>
-          <option value="APPROVAL_REQUEST">Phê duyệt / Tờ khai</option>
-          <option value="LEGAL_OBLIGATION">Nghĩa vụ pháp lý</option>
-          <option value="LEGAL_OBLIGATION_PERIOD">Kỳ nghĩa vụ</option>
-          <option value="BANK_RECONCILIATION">Đối chiếu ngân hàng</option>
-          <option value="EXPENSE">Chi phí</option>
-          <option value="PURCHASE_INVOICE">Hóa đơn đầu vào</option>
-          <option value="SALES_INVOICE">Hóa đơn đầu ra</option>
+          {ENTITY_FILTER_OPTIONS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
         <input
           type="date"
@@ -132,14 +120,16 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
               </tr>
             ) : (
               logs.map((log) => (
-                <tr key={log.id} onClick={() => onSelectLog(log.id)}>
+                <tr key={log.id}>
                   <td>
-                    <span className="logs-badge">{log.action}</span>
+                    <span className={getActionBadgeClass(log.action)}>
+                      {getActionLabel(log.action)}
+                    </span>
                   </td>
                   <td className="logs-entity">
-                    {getEntityLabel(log.entityType)} #{log.entityId}
+                    {getEntityLabel(log.entityType)}
                   </td>
-                  <td className="logs-desc">{log.description || '—'}</td>
+                  <td className="logs-desc">{formatActivityDescription(log.description)}</td>
                   <td>{log.user?.fullName || log.user?.username || 'Hệ thống'}</td>
                   <td className="logs-time">{formatTime(log.createdAt)}</td>
                 </tr>
@@ -170,42 +160,6 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
           </Button>
         </div>
       </div>
-
-      <Modal
-        isOpen={Boolean(selectedLog)}
-        onClose={onCloseDetail}
-        title={selectedLog ? `Chi tiết nhật ký #${selectedLog.id}` : ''}
-        subtitle={selectedLog ? selectedLog.action : ''}
-      >
-        {selectedLog && (
-          <div className="logs-detail-grid">
-            <div className="logs-detail-row">
-              <span className="logs-detail-label">Đối tượng:</span>
-              <span className="logs-detail-value">
-                {getEntityLabel(selectedLog.entityType)} #{selectedLog.entityId}
-              </span>
-            </div>
-            <div className="logs-detail-row">
-              <span className="logs-detail-label">Người thực hiện:</span>
-              <span className="logs-detail-value">
-                {selectedLog.user?.fullName || selectedLog.user?.username || 'Hệ thống'}
-              </span>
-            </div>
-            <div className="logs-detail-row">
-              <span className="logs-detail-label">Thời gian:</span>
-              <span className="logs-detail-value">{formatTime(selectedLog.createdAt)}</span>
-            </div>
-            <div className="logs-detail-desc">
-              {selectedLog.description || 'Không có mô tả chi tiết.'}
-            </div>
-            <div className="logs-detail-footer">
-              <Button variant="secondary" onClick={onCloseDetail}>
-                Đóng
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 };

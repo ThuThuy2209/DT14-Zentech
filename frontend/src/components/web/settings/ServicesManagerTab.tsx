@@ -185,7 +185,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
           <table className="svc-mgr-table">
             <thead className="svc-mgr-thead">
               <tr>
-                <th className="svc-mgr-cell-center w-16">ID</th>
+                <th className="svc-mgr-cell-center w-16">STT</th>
                 <th>Tên dịch vụ &amp; Mô tả</th>
                 <th className="svc-mgr-cell-center">Loại / ĐVT</th>
                 <th className="svc-mgr-cell-right">Đơn giá (VNĐ)</th>
@@ -208,12 +208,14 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                   </td>
                 </tr>
               ) : (
-                services.map((item) => {
+                services.map((item, idx) => {
                   const isActive = item.status === 'ACTIVE';
                   const numericPrice = Number(item.unitPrice) || 0;
                   return (
                     <tr key={item.id}>
-                      <td className="svc-mgr-id-cell">#{item.id}</td>
+                      <td className="svc-mgr-id-cell" title={`ID hệ thống: #${item.id}`}>
+                        #{(page - 1) * 10 + idx + 1}
+                      </td>
                       <td>
                         <p className="svc-mgr-name">{item.serviceName}</p>
                         <p className="svc-mgr-desc">
@@ -317,7 +319,11 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
       <Modal
         isOpen={isFormOpen}
         onClose={onCloseForm}
-        title={editingService ? `Cập nhật dịch vụ #${editingService.id}` : 'Thêm dịch vụ mới'}
+        title={
+          editingService
+            ? `Cập nhật dịch vụ: ${editingService.serviceName}`
+            : 'Thêm dịch vụ mới'
+        }
         subtitle={
           editingService
             ? 'Chỉnh sửa tên, loại đơn vị tính, đơn giá hoặc trạng thái kinh doanh'
