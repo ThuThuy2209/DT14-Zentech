@@ -28,7 +28,10 @@ import {
   RecordStatus,
 } from '../../common/constants/status.constant.js';
 import { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
-import { OutboundSmtpResolverService } from '../mailer/outbound-smtp.resolver.service.js';
+import {
+  EmailAccountNotConnectedException,
+  OutboundSmtpResolverService,
+} from '../mailer/outbound-smtp.resolver.service.js';
 import type { QuoteEmailInput } from './quote-email.util.js';
 import {
   buildQuotePlainText,
@@ -648,7 +651,7 @@ export class QuotesService {
       quote.status === QuoteStatus.DRAFT ? QuoteStatus.SENT : quote.status;
 
     try {
-      // Phân giải SMTP theo doanh nghiệp (all-or-nothing nếu công ty đã khai báo SMTP)
+      // Phân giải cấu hình SMTP từ tài khoản email đã kết nối của doanh nghiệp
       const smtp =
         await this.outboundSmtpResolver.resolveOutboundSmtp(resolvedCompanyId);
 
@@ -659,7 +662,7 @@ export class QuotesService {
         text,
         html,
         companyName: company.companyName,
-        ...(smtp ? { smtp } : {}),
+        smtp,
       });
 
       const sentAt = new Date();
@@ -706,6 +709,10 @@ export class QuotesService {
         messageId: sendResult.messageId,
       };
     } catch (error) {
+      if (error instanceof EmailAccountNotConnectedException) {
+        throw error;
+      }
+
       // Ghi nhận trạng thái gửi thất bại để dễ theo dõi
       const errorMessage =
         error instanceof Error

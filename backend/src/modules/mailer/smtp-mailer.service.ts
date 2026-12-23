@@ -1,10 +1,8 @@
 import { lookup } from 'node:dns/promises';
-import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createTransport } from 'nodemailer';
-import { DEFAULT_COMPANY_INFO } from '../../common/utils/company-info.util.js';
+import { renderStandardEmailHtml } from './email-template.util.js';
 
 export interface SmtpConfigOverride {
   host?: string;
@@ -22,92 +20,27 @@ export interface SendMailPayload {
   html?: string;
   companyName?: string;
   footerNote?: string;
-  /** Cấu hình SMTP theo tài khoản doanh nghiệp (ưu tiên hơn .env) */
-  smtp?: SmtpConfigOverride;
+  /** Cấu hình SMTP từ tài khoản email đã kết nối của doanh nghiệp */
+  smtp: SmtpConfigOverride;
 }
 
 export interface SendMailResult {
   messageId: string | null;
 }
 
-// tham số utf- ép chuỗi dl đọc -> string
-const STANDARD_EMAIL_TEMPLATE = readFileSync(
-  new URL('./templates/standard-email.html', import.meta.url),
-  'utf-8',
-);
-
-// 2 hàm dưới chỉ có tác dụng chống vỡ layout email
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function formatBodyHtml(content: string): string {
-  const normalized = content.replace(/\r\n/g, '\n').trim();
-  if (!normalized) return '';
-
-  return normalized
-    .split(/\n{2,}/)
-    .map(
-      (paragraph) =>
-        `<p style="margin: 0 0 14px 0;">${escapeHtml(paragraph).replace(/\n/g, '<br />')}</p>`,
-    )
-    .join('');
-}
-
 @Injectable()
 export class SmtpMailerService {
-  constructor(private readonly configService: ConfigService) {}
-
-  private getSmtpConfig(override?: SmtpConfigOverride) {
-    // [Nhánh 1] Doanh nghiệp đã cấu hình email riêng -> bắt buộc dùng trọn bộ của doanh nghiệp (all-or-nothing),
-    // tuyệt đối không trộn email công ty với mật khẩu trong .env hệ thống.
-    if (override !== undefined) {
-      const host = override.host?.trim();
-      const rawPort = override.port != null ? String(override.port) : undefined;
-      const user = override.user?.trim();
-      const pass = override.pass;
-      const from = override.from?.trim() || user;
-
-      if (!host || !user || !pass) {
-        throw new Error(
-          'Cấu hình SMTP riêng của doanh nghiệp chưa đầy đủ (cần smtpHost, emailAddress và password)',
-        );
-      }
-
-      const port = rawPort ? Number(rawPort) : 587;
-      if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error(`Cổng SMTP_PORT không hợp lệ: "${rawPort}"`);
-      }
-
-      const secure = override.secure ?? port === 465;
-
-      return {
-        host,
-        port,
-        secure,
-        user,
-        pass,
-        from: from!,
-      };
-    }
-
-    // [Nhánh 2] Doanh nghiệp chưa cấu hình email riêng -> dùng hộp thư mặc định của server trong .env (phục vụ demo)
-    const host = this.configService.get<string>('SMTP_HOST')?.trim();
-    const rawPort = this.configService.get<string>('SMTP_PORT')?.trim();
-    const rawSecure = this.configService.get<string>('SMTP_SECURE')?.trim();
-
-    const user = this.configService.get<string>('MAIL_USER')?.trim();
-    const pass = this.configService.get<string>('MAIL_PASSWORD')?.trim();
-    const from = this.configService.get<string>('MAIL_FROM')?.trim() || user;
+  private getSmtpConfig(smtp: SmtpConfigOverride) {
+    // Bắt buộc dùng cấu hình SMTP từ tài khoản email đã kết nối của doanh nghiệp (không fallback sang .env).
+    const host = smtp?.host?.trim();
+    const rawPort = smtp?.port != null ? String(smtp.port) : undefined;
+    const user = smtp?.user?.trim();
+    const pass = smtp?.pass;
+    const from = smtp?.from?.trim() || user;
 
     if (!host || !user || !pass) {
       throw new Error(
-        'Chưa cấu hình đầy đủ thông tin máy chủ gửi email (SMTP_HOST, MAIL_USER, MAIL_PASSWORD)',
+        'Cấu hình SMTP của doanh nghiệp chưa đầy đủ (cần smtpHost, emailAddress và password)',
       );
     }
 
@@ -116,10 +49,7 @@ export class SmtpMailerService {
       throw new Error(`Cổng SMTP_PORT không hợp lệ: "${rawPort}"`);
     }
 
-    const secure =
-      rawSecure !== undefined && rawSecure !== ''
-        ? rawSecure.toLowerCase() === 'true'
-        : port === 465;
+    const secure = smtp.secure ?? port === 465;
 
     return {
       host,
@@ -140,19 +70,7 @@ export class SmtpMailerService {
     companyName?: string;
     footerNote?: string;
   }): string {
-    const companyName =
-      payload.companyName?.trim() || DEFAULT_COMPANY_INFO.companyName;
-    const footerNote =
-      payload.footerNote?.trim() ||
-      `Email này được gửi từ hệ thống ${companyName}.`;
-
-    return STANDARD_EMAIL_TEMPLATE.replaceAll(
-      '{{companyName}}',
-      escapeHtml(companyName),
-    )
-      .replaceAll('{{subject}}', escapeHtml(payload.subject.trim()))
-      .replaceAll('{{body}}', formatBodyHtml(payload.text))
-      .replaceAll('{{footerNote}}', escapeHtml(footerNote));
+    return renderStandardEmailHtml(payload);
   }
 
   /**

@@ -255,7 +255,7 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
         } else {
           void notifyError(
             res.message ||
-              `Đã lưu cấu hình nhưng kiểm tra IMAP thất bại: ${res.data.errorMessage || ''}`
+              'Cấu hình chưa đúng hoặc kết nối thất bại, vui lòng kiểm tra lại.'
           );
         }
         setIsAccountModalOpen(false);

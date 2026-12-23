@@ -211,10 +211,7 @@ describe('EmailsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock = createPrismaMock();
-    configMock = createConfigMock('zentech-email-test-secret-key', {
-      MAIL_USER: 'company.default@gmail.com',
-      MAIL_PASSWORD: 'env-app-password-16ch',
-    });
+    configMock = createConfigMock('zentech-email-test-secret-key');
     emailCrypto = new EmailCryptoUtil(configMock);
     imapClientMock = {
       testConnection: vi.fn(),

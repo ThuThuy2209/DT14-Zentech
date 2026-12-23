@@ -106,7 +106,7 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
               onChange={(e) =>
                 onChangeAccountForm({ ...accountForm, emailAddress: e.target.value })
               }
-              placeholder="Ví dụ: ketoan@congty.vn (hoặc bỏ trống nếu dùng mặc định .env)"
+              placeholder="Ví dụ: ketoan@congty.vn"
               className="eml-field-input"
             />
           </div>
@@ -122,7 +122,7 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
               placeholder={
                 editingAccount
                   ? 'Để trống để giữ lại mật khẩu cũ đã mã hóa'
-                  : 'Nhập App Password hoặc bỏ trống nếu dùng mặc định .env'
+                  : 'Nhập mật khẩu ứng dụng (App Password)'
               }
               className="eml-field-input"
             />

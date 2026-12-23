@@ -421,7 +421,7 @@ export class EmailsService {
       });
 
       throw new BadGatewayException(
-        `Kiểm tra kết nối email thất bại: ${errorMessage}`,
+        'Kiểm tra kết nối email thất bại, vui lòng kiểm tra lại cấu hình!',
       );
     }
   }
@@ -604,7 +604,9 @@ export class EmailsService {
         });
       });
 
-      throw new BadGatewayException(`Đồng bộ email thất bại: ${errorMessage}`);
+      throw new BadGatewayException(
+        'Đồng bộ email thất bại, vui lòng kiểm tra lại cấu hình tài khoản email!',
+      );
     }
 
     // lấy ra danh sách toàn bộ mã ID của các email vừa quét trong hộp thư

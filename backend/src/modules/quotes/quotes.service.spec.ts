@@ -1,5 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { EmailAccountNotConnectedException } from '../mailer/outbound-smtp.resolver.service.js';
 import { QuotesService } from './quotes.service.js';
 
 describe('QuotesService (BUG-05 & BUG-07: Discount & Date validation)', () => {
@@ -453,6 +454,7 @@ describe('QuotesService.sendQuote (FR-34: gửi báo giá qua email)', () => {
   const createSendQuoteMocks = (overrides: {
     quote?: any;
     smtp?: any;
+    resolveError?: Error;
     sendResult?: any;
     sendError?: Error;
   } = {}) => {
@@ -495,7 +497,18 @@ describe('QuotesService.sendQuote (FR-34: gửi báo giá qua email)', () => {
     };
 
     const outboundSmtpResolver = {
-      resolveOutboundSmtp: vi.fn().mockResolvedValue(overrides.smtp ?? undefined),
+      resolveOutboundSmtp: overrides.resolveError
+        ? vi.fn().mockRejectedValue(overrides.resolveError)
+        : vi.fn().mockResolvedValue(
+            overrides.smtp ?? {
+              host: 'smtp.lanstudio.example',
+              port: 587,
+              secure: false,
+              user: 'contact@lanstudio.example',
+              pass: 'secret',
+              from: 'contact@lanstudio.example',
+            },
+          ),
     };
 
     const service = new QuotesService(
@@ -536,9 +549,18 @@ describe('QuotesService.sendQuote (FR-34: gửi báo giá qua email)', () => {
         to: 'partner@abc.example',
         subject: '[Lan Creative Studio] Báo giá dịch vụ BG-202612-0001',
         companyName: 'Lan Creative Studio',
+        html: expect.stringContaining('BẢNG BÁO GIÁ DỊCH VỤ / PHẦN MỀM'),
         smtp: expect.objectContaining({ host: 'smtp.lanstudio.example' }),
       }),
     );
+    const sentPayload = smtpMailerService.sendMail.mock.calls[0][0] as {
+      html: string;
+    };
+    expect(sentPayload.html).toContain('Lan Creative Studio');
+    expect(sentPayload.html).toContain('BG-202612-0001');
+    expect(sentPayload.html).toContain('ĐẠI DIỆN BÊN BÁO GIÁ');
+    expect(sentPayload.html).toContain('background-color: #145a32');
+    expect(sentPayload.html).not.toContain('display: flex');
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.quotation.update).toHaveBeenCalledWith({
@@ -567,6 +589,19 @@ describe('QuotesService.sendQuote (FR-34: gửi báo giá qua email)', () => {
 
     await expect(service.sendQuote(10, 7, 2)).rejects.toThrow(BadRequestException);
     expect(smtpMailerService.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('từ chối gửi (400 BadRequest) khi doanh nghiệp chưa kết nối tài khoản email', async () => {
+    const { prisma, tx, smtpMailerService, service } = createSendQuoteMocks({
+      resolveError: new EmailAccountNotConnectedException(),
+    });
+
+    await expect(service.sendQuote(10, 7, 2)).rejects.toThrow(
+      EmailAccountNotConnectedException,
+    );
+    expect(smtpMailerService.sendMail).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.emailLog.create).not.toHaveBeenCalled();
   });
 
   it('ghi email_logs FAILED rồi ném lại lỗi khi SMTP gửi thất bại', async () => {

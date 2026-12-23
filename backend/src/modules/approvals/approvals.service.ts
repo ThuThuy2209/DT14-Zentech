@@ -22,7 +22,10 @@ import { UpdateApprovalDto } from './dto/update-approval.dto.js';
 import { RejectApprovalDto } from './dto/reject-approval.dto.js';
 import { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
 import { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
-import { OutboundSmtpResolverService } from '../mailer/outbound-smtp.resolver.service.js';
+import {
+  EmailAccountNotConnectedException,
+  OutboundSmtpResolverService,
+} from '../mailer/outbound-smtp.resolver.service.js';
 
 // yêu cầu phê duyệt cần thêm thông tin sau
 const APPROVAL_DETAIL_INCLUDE = {
@@ -667,9 +670,10 @@ export class ApprovalsService {
       resolvedCompanyId,
     );
 
-    // cấu hình SMTP theo doanh nghiệp (all-or-nothing nếu công ty đã khai báo SMTP)
+    // Phân giải cấu hình SMTP từ tài khoản email đã kết nối của doanh nghiệp
     try {
-      const smtp = await this.outboundSmtpResolver.resolveOutboundSmtp(resolvedCompanyId);
+      const smtp =
+        await this.outboundSmtpResolver.resolveOutboundSmtp(resolvedCompanyId);
 
       // gửi mail
       const sendResult = await this.smtpMailerService.sendMail({
@@ -677,7 +681,7 @@ export class ApprovalsService {
         subject,
         text: content,
         companyName: company.companyName,
-        ...(smtp ? { smtp } : {}),
+        smtp,
       });
 
       const sentAt = new Date();
@@ -728,6 +732,10 @@ export class ApprovalsService {
         messageId: sendResult.messageId,
       };
     } catch (error) {
+      if (error instanceof EmailAccountNotConnectedException) {
+        throw error;
+      }
+
       // phần catch này bắt lỗi vd k gửi sai mk smtp, rớt mạng,..
       const errorMessage =
         error instanceof Error
