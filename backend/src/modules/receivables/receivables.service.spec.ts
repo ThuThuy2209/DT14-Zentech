@@ -1,7 +1,16 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReceivablesService } from './receivables.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
+import {
+  EmailAccountNotConnectedException,
+  type OutboundSmtpResolverService,
+} from '../mailer/outbound-smtp.resolver.service.js';
 import {
   ApprovalStatus,
   EmailSendStatus,
@@ -59,11 +68,32 @@ function createMockPrisma() {
 describe('ReceivablesService (AI Reminder Email Integration)', () => {
   let service: ReceivablesService;
   let prismaMock: ReturnType<typeof createMockPrisma>;
+  let smtpMailerMock: { sendMail: ReturnType<typeof vi.fn> };
+  let outboundSmtpResolverMock: {
+    resolveOutboundSmtp: ReturnType<typeof vi.fn>;
+  };
   const originalAiUrl = process.env.AI_SERVICE_URL;
 
   beforeEach(() => {
     prismaMock = createMockPrisma();
-    service = new ReceivablesService(prismaMock as unknown as PrismaService);
+    smtpMailerMock = {
+      sendMail: vi.fn().mockResolvedValue({ messageId: '<msg-rec@mail>' }),
+    };
+    outboundSmtpResolverMock = {
+      resolveOutboundSmtp: vi.fn().mockResolvedValue({
+        host: 'smtp.gmail.com',
+        port: 587,
+        secure: false,
+        user: 'ketoan@minhsoftware.example',
+        pass: 'app-pass',
+        from: 'ketoan@minhsoftware.example',
+      }),
+    };
+    service = new ReceivablesService(
+      prismaMock as unknown as PrismaService,
+      smtpMailerMock as unknown as SmtpMailerService,
+      outboundSmtpResolverMock as unknown as OutboundSmtpResolverService,
+    );
     delete process.env.AI_SERVICE_URL;
   });
 
@@ -241,9 +271,10 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('approveReminder kiểm tra người nhận và cập nhật trạng thái đã duyệt', async () => {
+  it('approveReminder gửi email thật qua MailerModule và cập nhật trạng thái đã duyệt', async () => {
     prismaMock.approvalRequest.findUnique.mockResolvedValue({
       id: 99,
+      companyId: 1,
       approvalType: 'DEBT_REMINDER',
       title: 'Nhắc nợ',
       content: 'Nội dung mẫu',
@@ -266,6 +297,16 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
     );
 
     expect(result.success).toBe(true);
+    expect(result.messageId).toBe('<msg-rec@mail>');
+    expect(outboundSmtpResolverMock.resolveOutboundSmtp).toHaveBeenCalledWith(1);
+    expect(smtpMailerMock.sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'ketoan@daiviet.vn',
+        subject: 'Tiêu đề đã sửa',
+        text: 'Nội dung đã sửa',
+        companyName: 'Công ty TNHH Một thành viên Minh Software',
+      }),
+    );
     expect(prismaMock.emailLog.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { approvalId: 99 },
@@ -274,6 +315,73 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
           content: 'Nội dung đã sửa',
           recipient: 'ketoan@daiviet.vn',
           sendStatus: EmailSendStatus.SENT,
+        }),
+      }),
+    );
+  });
+
+  it('approveReminder chặn (400) khi doanh nghiệp chưa kết nối tài khoản email', async () => {
+    prismaMock.approvalRequest.findUnique.mockResolvedValue({
+      id: 100,
+      companyId: 1,
+      approvalType: 'DEBT_REMINDER',
+      title: 'Nhắc nợ',
+      content: 'Nội dung mẫu',
+      status: ApprovalStatus.PENDING,
+      emailLogs: [
+        {
+          id: 102,
+          recipient: 'ketoan@daiviet.vn',
+          subject: 'Nhắc thanh toán',
+          content: 'Nội dung mẫu',
+          sendStatus: EmailSendStatus.PENDING,
+        },
+      ],
+    });
+    outboundSmtpResolverMock.resolveOutboundSmtp.mockRejectedValueOnce(
+      new EmailAccountNotConnectedException(),
+    );
+
+    await expect(service.approveReminder(100, {}, 7)).rejects.toThrow(
+      EmailAccountNotConnectedException,
+    );
+    expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+    expect(prismaMock.approvalRequest.update).not.toHaveBeenCalled();
+    expect(prismaMock.emailLog.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('approveReminder ghi EmailLog FAILED và giữ PENDING khi gửi SMTP thất bại', async () => {
+    prismaMock.approvalRequest.findUnique.mockResolvedValue({
+      id: 101,
+      companyId: 1,
+      approvalType: 'DEBT_REMINDER',
+      title: 'Nhắc nợ',
+      content: 'Nội dung mẫu',
+      status: ApprovalStatus.PENDING,
+      emailLogs: [
+        {
+          id: 103,
+          recipient: 'ketoan@daiviet.vn',
+          subject: 'Nhắc thanh toán',
+          content: 'Nội dung mẫu',
+          sendStatus: EmailSendStatus.PENDING,
+        },
+      ],
+    });
+    smtpMailerMock.sendMail.mockRejectedValueOnce(
+      new Error('SMTP authentication failed'),
+    );
+
+    await expect(service.approveReminder(101, {}, 7)).rejects.toThrow(
+      BadGatewayException,
+    );
+    expect(prismaMock.approvalRequest.update).not.toHaveBeenCalled();
+    expect(prismaMock.emailLog.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { approvalId: 101 },
+        data: expect.objectContaining({
+          sendStatus: EmailSendStatus.FAILED,
+          errorMessage: 'SMTP authentication failed',
         }),
       }),
     );

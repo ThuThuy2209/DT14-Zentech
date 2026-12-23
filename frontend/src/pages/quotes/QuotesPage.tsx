@@ -7,6 +7,7 @@ import {
   getQuoteById,
   getQuoteHistory,
   getQuotes,
+  sendQuoteEmail,
   updateQuote,
   updateQuoteStatus,
   type CreateQuotePayload,
@@ -52,9 +53,9 @@ const STATUS_CONFIRM_COPY: Record<
     confirmText: 'Chuyển bản nháp',
   },
   SENT: {
-    title: 'Đánh dấu đã gửi khách?',
+    title: 'Đánh dấu đã gửi email?',
     getText: (code) =>
-      `Ghi nhận báo giá ${code} đã được trao đổi hoặc gửi tới khách hàng (chưa gửi email tự động).`,
+      `Ghi nhận báo giá ${code} đã được trao đổi hoặc gửi email tới khách hàng (thao tác này chỉ đổi trạng thái, không gửi email; dùng nút "Gửi email" để gửi thật).`,
     confirmText: 'Đánh dấu đã gửi',
   },
   ACCEPTED: {
@@ -96,6 +97,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
   const [isLoadingEdit, setIsLoadingEdit] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
+  const [sendingEmailId, setSendingEmailId] = useState<number | null>(null);
 
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [catalogServices, setCatalogServices] = useState<CatalogServiceItem[]>([]);
@@ -403,6 +405,52 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
     }
   };
 
+  const handleSendEmail = async (q: QuotationItem) => {
+    const recipient = q.customer?.email?.trim();
+    if (!recipient) {
+      void notifyError(
+        `Khách hàng "${q.customer?.customerName || q.quotationCode}" chưa có email, vui lòng bổ sung email trước khi gửi.`
+      );
+      return;
+    }
+
+    const ok = await confirmAction({
+      title: 'Gửi báo giá qua email?',
+      text: `Hệ thống sẽ gửi email báo giá ${q.quotationCode} tới ${recipient}.`,
+      confirmText: 'Gửi email',
+    });
+    if (!ok) return;
+
+    setSendingEmailId(q.id);
+    try {
+      const res = await sendQuoteEmail(q.id);
+      if (res.success) {
+        void notifySuccess(
+          res.message || `Đã gửi email báo giá ${q.quotationCode} tới ${recipient}.`
+        );
+        await loadQuotes();
+        if (detailQuote?.id === q.id) {
+          const refreshed = await getQuoteById(q.id);
+          if (refreshed.success && refreshed.data) {
+            setDetailQuote(refreshed.data);
+          }
+        }
+        if (historyQuote?.id === q.id) {
+          const histRes = await getQuoteHistory(q.id);
+          if (histRes.success && Array.isArray(histRes.data)) {
+            setHistoryEntries(histRes.data);
+          }
+        }
+      } else {
+        void notifyError(res.message || 'Không thể gửi email báo giá.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi gửi email báo giá.');
+    } finally {
+      setSendingEmailId(null);
+    }
+  };
+
   const handleConvertToContract = async (q: QuotationItem) => {
     const ok = await confirmAction({
       title: 'Chuyển báo giá thành hợp đồng?',
@@ -482,6 +530,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       isLoadingEdit={isLoadingEdit}
       isSubmitting={isSubmitting}
       updatingStatusId={updatingStatusId}
+      sendingEmailId={sendingEmailId}
       customers={customers}
       catalogServices={catalogServices}
       quoteForm={quoteForm}
@@ -491,6 +540,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       onCloseForm={handleCloseForm}
       onSubmitForm={(e) => void handleSubmitForm(e)}
       onUpdateStatus={(q, status) => void handleUpdateStatus(q, status)}
+      onSendEmail={(q) => void handleSendEmail(q)}
       onConvertToContract={(q) => void handleConvertToContract(q)}
       onDeleteQuote={(q) => void handleDeleteQuote(q)}
       detailQuote={detailQuote}

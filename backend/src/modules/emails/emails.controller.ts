@@ -36,7 +36,7 @@ export class EmailsController {
     summary:
       'Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (dùng chung IMAP & SMTP)',
     description:
-      'Doanh nghiệp cần nhập emailAddress và password (có thể nhập trùng tài khoản trong .env để test). Khi cập nhật tài khoản đã lưu, có thể bỏ trống password để giữ lại mật khẩu cũ.',
+      'Doanh nghiệp bắt buộc nhập emailAddress và password (App Password) mỗi lần kết nối hoặc cập nhật cấu hình để dùng chung cho chiều nhận (IMAP) và gửi (SMTP).',
   })
   @Post('accounts')
   @HttpCode(HttpStatus.CREATED)
@@ -53,7 +53,7 @@ export class EmailsController {
       success: true,
       message: data.connected
         ? 'Kết nối tài khoản email thành công'
-        : `Đã lưu cấu hình nhưng kết nối IMAP thất bại: ${data.errorMessage}`,
+        : 'Cấu hình chưa đúng hoặc kết nối thất bại, vui lòng kiểm tra lại',
       data,
     };
   }

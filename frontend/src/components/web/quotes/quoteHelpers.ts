@@ -13,7 +13,7 @@ export interface QuoteStatusMeta {
 
 export const QUOTE_STATUS_OPTIONS: QuoteStatusMeta[] = [
   { value: 'DRAFT', label: 'Bản nháp', tone: 'slate' },
-  { value: 'SENT', label: 'Đã gửi khách', tone: 'amber' },
+  { value: 'SENT', label: 'Đã gửi email', tone: 'amber' },
   { value: 'ACCEPTED', label: 'Khách đồng ý', tone: 'green' },
   { value: 'REJECTED', label: 'Khách từ chối', tone: 'rose' },
   { value: 'EXPIRED', label: 'Hết hạn', tone: 'slate' },

@@ -6,7 +6,7 @@
 #   thu-muc-deploy/
 #   ├── docker-compose.prod.yml
 #   ├── .env                 (DATABASE_NAME, DATABASE_USER, DATABASE_PASSWORD, DOCKER_REGISTRY, IMAGE_TAG)
-#   ├── backend/.env         (JWT_SECRET, CORS_ORIGINS, SMTP_*, ...)
+#   ├── backend/.env         (JWT_SECRET, CORS_ORIGINS, AI_SERVICE_URL, ...)
 #   └── ai_service/.env      (GEMINI_API_KEY, USE_MOCK_AI, ...)
 #
 # --- Lần đầu triển khai trên Server mới ---

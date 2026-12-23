@@ -44,6 +44,7 @@ interface QuotesContentProps {
   isLoadingEdit: boolean;
   isSubmitting: boolean;
   updatingStatusId: number | null;
+  sendingEmailId: number | null;
   customers: CustomerItem[];
   catalogServices: CatalogServiceItem[];
   quoteForm: QuoteFormState;
@@ -53,6 +54,7 @@ interface QuotesContentProps {
   onCloseForm: () => void;
   onSubmitForm: (e: React.FormEvent) => void;
   onUpdateStatus: (q: QuotationItem, status: QuoteStatusType) => void;
+  onSendEmail: (q: QuotationItem) => void;
   onConvertToContract: (q: QuotationItem) => void;
   onDeleteQuote: (q: QuotationItem) => void;
   detailQuote: QuotationItem | null;
@@ -73,7 +75,7 @@ interface QuotesContentProps {
 const QUOTE_FILTER_OPTIONS: PageFilterOption[] = [
   { key: 'ALL', label: 'Tất cả' },
   { key: 'DRAFT', label: 'Bản nháp' },
-  { key: 'SENT', label: 'Đã gửi' },
+  { key: 'SENT', label: 'Đã gửi email' },
   { key: 'ACCEPTED', label: 'Khách đồng ý' },
   { key: 'CONTRACTED', label: 'Đã lập HĐ' },
   { key: 'CLOSED', label: 'Từ chối / Hết hạn' },
@@ -92,6 +94,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
   isLoadingEdit,
   isSubmitting,
   updatingStatusId,
+  sendingEmailId,
   customers,
   catalogServices,
   quoteForm,
@@ -101,6 +104,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
   onCloseForm,
   onSubmitForm,
   onUpdateStatus,
+  onSendEmail,
   onConvertToContract,
   onDeleteQuote,
   detailQuote,
@@ -177,6 +181,9 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                   const canEdit = !hasContract;
                   const canDelete = !hasContract;
                   const isUpdatingRow = updatingStatusId === q.id;
+                  const canSendEmail =
+                    !hasContract && (q.status === 'DRAFT' || q.status === 'SENT');
+                  const isSendingEmail = sendingEmailId === q.id;
 
                   return (
                     <tr key={q.id}>
@@ -230,6 +237,21 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                       </td>
                       <td className="qt-td-right">
                         <div className="qt-action-group">
+                          {canSendEmail && (
+                            <button
+                              type="button"
+                              onClick={() => onSendEmail(q)}
+                              disabled={isSendingEmail}
+                              className="qt-action-link"
+                              title={
+                                isSendingEmail
+                                  ? 'Đang gửi email...'
+                                  : `Gửi email báo giá tới ${q.customer?.email || 'khách hàng'}`
+                              }
+                            >
+                              {isSendingEmail ? 'Đang gửi...' : 'Gửi email'}
+                            </button>
+                          )}
                           {canConvert && (
                             <button
                               type="button"

@@ -7,8 +7,12 @@ import type { ConfigService } from '@nestjs/config';
 import { vi } from 'vitest';
 import { ApprovalsService } from './approvals.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import type { SmtpMailerService } from './smtp-mailer.service.js';
-import { EmailCryptoUtil } from '../emails/utils/email-crypto.util.js';
+import type { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
+import { EmailCryptoUtil } from '../mailer/email-crypto.util.js';
+import {
+  EmailAccountNotConnectedException,
+  OutboundSmtpResolverService,
+} from '../mailer/outbound-smtp.resolver.service.js';
 import {
   ApprovalStatus,
   EmailSendStatus,
@@ -88,7 +92,10 @@ describe('ApprovalsService', () => {
     service = new ApprovalsService(
       prismaMock as unknown as PrismaService,
       smtpMailerMock as unknown as SmtpMailerService,
-      emailCrypto,
+      new OutboundSmtpResolverService(
+        prismaMock as unknown as PrismaService,
+        emailCrypto,
+      ),
     );
   });
 
@@ -325,8 +332,10 @@ describe('ApprovalsService', () => {
     });
 
     it('gửi SMTP thành công -> lưu EmailLog SENT và ghi ActivityLog', async () => {
+      const encryptedPassword = emailCrypto.encryptPassword('company1-app-pass');
       prismaMock.approvalRequest.findUnique.mockResolvedValue({
         id: 32,
+        companyId: 1,
         approvalType: 'DEBT_REMINDER',
         title: 'Nhắc nợ HĐ-005',
         content: 'Nội dung nhắc nợ',
@@ -340,6 +349,14 @@ describe('ApprovalsService', () => {
             sendStatus: EmailSendStatus.PENDING,
           },
         ],
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
+        id: 8,
+        emailAddress: 'ketoan@minhsoftware.vn',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpSecure: false,
+        encryptedPassword,
       });
 
       smtpMailerMock.sendMail.mockResolvedValue({ messageId: '<msg-123@smtp>' });
@@ -356,6 +373,14 @@ describe('ApprovalsService', () => {
         subject: '[Nhắc thanh toán] HĐ-005',
         text: 'Nội dung nhắc nợ',
         companyName: 'Công ty TNHH Minh Software',
+        smtp: {
+          host: 'smtp.gmail.com',
+          port: 587,
+          secure: false,
+          user: 'ketoan@minhsoftware.vn',
+          pass: 'company1-app-pass',
+          from: 'ketoan@minhsoftware.vn',
+        },
       });
       expect(txMock.emailLog.update).toHaveBeenCalledWith({
         where: { id: 18 },
@@ -375,9 +400,38 @@ describe('ApprovalsService', () => {
       expect(result.messageId).toBe('<msg-123@smtp>');
     });
 
+    it('chặn gửi email (400 BadRequest) khi doanh nghiệp chưa kết nối tài khoản email', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 34,
+        companyId: 1,
+        approvalType: 'DEBT_REMINDER',
+        title: 'Nhắc nợ HĐ-007',
+        content: 'Nội dung nhắc nợ',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [
+          {
+            id: 20,
+            recipient: 'customer@example.com',
+            subject: '[Nhắc thanh toán] HĐ-007',
+            content: 'Nội dung nhắc nợ',
+            sendStatus: EmailSendStatus.PENDING,
+          },
+        ],
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValueOnce(null);
+
+      await expect(service.sendApprovedEmail(34, {}, 5)).rejects.toThrow(
+        EmailAccountNotConnectedException,
+      );
+      expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+      expect(txMock.emailLog.update).not.toHaveBeenCalled();
+    });
+
     it('khi SMTP thất bại -> lưu EmailLog FAILED + errorMessage, ghi ActivityLog lỗi và ném BadGatewayException', async () => {
+      const encryptedPassword = emailCrypto.encryptPassword('company1-app-pass');
       prismaMock.approvalRequest.findUnique.mockResolvedValue({
         id: 33,
+        companyId: 1,
         approvalType: 'DEBT_REMINDER',
         title: 'Nhắc nợ HĐ-006',
         content: 'Nội dung nhắc nợ',
@@ -391,6 +445,14 @@ describe('ApprovalsService', () => {
             sendStatus: EmailSendStatus.PENDING,
           },
         ],
+      });
+      prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
+        id: 8,
+        emailAddress: 'ketoan@minhsoftware.vn',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpSecure: false,
+        encryptedPassword,
       });
 
       smtpMailerMock.sendMail.mockRejectedValue(
@@ -515,6 +577,14 @@ describe('ApprovalsService', () => {
       prismaMock.company.findFirst.mockResolvedValueOnce({
         companyName: 'Lan Creative Studio',
       });
+      prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
+        id: 9,
+        emailAddress: 'ketoan@lan.vn',
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+        smtpSecure: false,
+        encryptedPassword: emailCrypto.encryptPassword('company2-app-pass'),
+      });
       smtpMailerMock.sendMail.mockResolvedValueOnce({ messageId: '<ok-2>' });
       txMock.emailLog.update.mockResolvedValueOnce({
         id: 21,
@@ -588,6 +658,14 @@ describe('ApprovalsService', () => {
             pass: 'company2-app-pass',
             from: 'ketoan@lan.vn',
           },
+        }),
+      );
+      expect(prismaMock.emailAccount.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            companyId: 2,
+            connectionStatus: 'CONNECTED',
+          }),
         }),
       );
       expect(txMock.emailLog.update).toHaveBeenCalledWith({
