@@ -495,15 +495,24 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
         - Email: {company_email or 'Không cung cấp (không tự bịa)'}
         - Người đại diện: {representative or 'Bộ phận Kế toán'}
 
-        YÊU CẦU NỘI DUNG:
+        YÊU CẦU NỘI DUNG & BỐ CỤC BẮT BUỘC (PHẢI XUỐNG DÒNG RÕ RÀNG):
         1. Giọng văn: Lịch sự, trang trọng, chuyên nghiệp nhưng rõ ràng và dứt khoát về nghĩa vụ thanh toán.
-        2. Nêu rõ mã số hóa đơn, ngày đến hạn, số tiền cần thanh toán và tình trạng công nợ.
-        3. Chỉ ghi thông tin tài khoản ngân hàng nếu được cung cấp ở trên; tuyệt đối không tự bịa số tài khoản hay tên công ty khác.
-        4. Đề nghị khách hàng phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán.
-        5. Trạng thái hành động luôn là "DRAFT" (bản nháp).
-        6. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
+        2. `email_body` BẮT BUỘC trình bày tách đoạn, xuống dòng (`\\n`) theo đúng bố cục chuẩn sau (tuyệt đối không viết gộp thành một đoạn văn dài):
+           - Đoạn 1: Lời chào `Kính gửi: Quý khách hàng {request.customer_name},` + 1 câu chào hỏi lịch sự từ `{company_name}`.
+           - Đoạn 2: Liệt kê chi tiết công nợ bằng gạch đầu dòng riêng từng dòng:
+             • Số hóa đơn: {request.invoice_no}
+             • Ngày phát hành: {request.issue_date or 'N/A'}
+             • Ngày đến hạn: {request.due_date or 'N/A'}
+             • Tình trạng: {status_text}
+             • Số tiền còn phải thanh toán: {formatted_amount} VND
+           - Đoạn 3: Thông tin thanh toán (mỗi ý 1 dòng riêng; chỉ ghi STK ngân hàng nếu được cung cấp ở trên, tuyệt đối không tự bịa số tài khoản hay tên công ty khác).
+           - Đoạn 4: Đề nghị phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán.
+           - Đoạn 5 (nếu có Hotline/Email): Thông tin liên hệ mỗi ý 1 dòng.
+           - Đoạn 6: Lời chúc & chữ ký (`Trân trọng,` xuống dòng tên người đại diện/bộ phận kế toán và `{company_name}`).
+        3. Trạng thái hành động luôn là "DRAFT" (bản nháp).
+        4. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
         """
-        cleaned_text = _call_gemini_structured(prompt, ReminderEmailData, temperature=0.3)
+        cleaned_text = _call_gemini_structured(prompt, ReminderEmailData, temperature=0.1)
         if cleaned_text:
             try:
                 data = ReminderEmailData.model_validate_json(cleaned_text)
