@@ -5,9 +5,7 @@ import { EmailCryptoUtil } from './email-crypto.util.js';
 import type { SmtpConfigOverride } from './smtp-mailer.service.js';
 
 export class EmailAccountNotConnectedException extends BadRequestException {
-  constructor(
-    message = 'Doanh nghiệp chưa kết nối tài khoản email. Vui lòng vào mục Email để kết nối tài khoản trước khi gửi!',
-  ) {
+  constructor(message = 'Chưa kết nối tài khoản email.') {
     super(message);
   }
 }
@@ -35,15 +33,14 @@ export class OutboundSmtpResolverService {
       );
     }
 
-    // [Bước 1] Tìm tài khoản email đầu tiên còn hoạt động có cấu hình gửi SMTP của đúng công ty
+    // [Bước 1] Chỉ lấy tài khoản đang kết nối thành công (CONNECTED) của đúng công ty,
+    // bỏ qua các tài khoản DISCONNECTED hoặc ERROR để tránh gửi bằng cấu hình sai/hỏng.
     const account = await this.prisma.emailAccount.findFirst({
       where: {
         companyId,
-        connectionStatus: { not: EmailConnectionStatus.DISCONNECTED },
-        OR: [
-          { smtpHost: { not: null } },
-          { encryptedPassword: { not: null } },
-        ],
+        connectionStatus: EmailConnectionStatus.CONNECTED,
+        smtpHost: { not: null },
+        encryptedPassword: { not: null },
       },
       orderBy: { id: 'asc' },
     });

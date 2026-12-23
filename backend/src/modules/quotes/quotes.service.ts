@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -733,7 +734,9 @@ export class QuotesService {
         });
       });
 
-      throw error;
+      throw new BadGatewayException(
+        'Gửi email báo giá thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',
+      );
     }
   }
 

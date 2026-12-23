@@ -660,6 +660,14 @@ describe('ApprovalsService', () => {
           },
         }),
       );
+      expect(prismaMock.emailAccount.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            companyId: 2,
+            connectionStatus: 'CONNECTED',
+          }),
+        }),
+      );
       expect(txMock.emailLog.update).toHaveBeenCalledWith({
         where: { id: 21 },
         data: expect.objectContaining({

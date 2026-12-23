@@ -785,8 +785,10 @@ export class ApprovalsService {
         });
       });
 
-      // Không báo thành công giả khi kết nối hoặc gửi email lỗi
-      throw new BadGatewayException(`Gửi email thất bại: ${errorMessage}`);
+      // Không báo thành công giả khi kết nối hoặc gửi email lỗi (chi tiết lỗi đã lưu trong email_logs & activity_logs)
+      throw new BadGatewayException(
+        'Gửi email thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',
+      );
     }
   }
 }

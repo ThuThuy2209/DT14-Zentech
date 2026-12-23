@@ -992,7 +992,9 @@ ${params.companyName}`;
         }),
       ]);
 
-      throw new BadGatewayException(`Gửi email nhắc nợ thất bại: ${errorMessage}`);
+      throw new BadGatewayException(
+        'Gửi email nhắc nợ thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',
+      );
     }
   }
 

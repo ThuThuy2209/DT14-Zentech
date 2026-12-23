@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { EmailAccountNotConnectedException } from '../mailer/outbound-smtp.resolver.service.js';
 import { QuotesService } from './quotes.service.js';
@@ -609,7 +613,9 @@ describe('QuotesService.sendQuote (FR-34: gửi báo giá qua email)', () => {
       sendError: new Error('SMTP connection refused'),
     });
 
-    await expect(service.sendQuote(10, 7, 2)).rejects.toThrow('SMTP connection refused');
+    await expect(service.sendQuote(10, 7, 2)).rejects.toThrow(
+      BadGatewayException,
+    );
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.emailLog.create).toHaveBeenCalledWith({
