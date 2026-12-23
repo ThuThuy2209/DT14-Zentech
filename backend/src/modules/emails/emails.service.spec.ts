@@ -356,7 +356,7 @@ describe('EmailsService', () => {
       expect(imapClientMock.testConnection).not.toHaveBeenCalled();
     });
 
-    it('giữ nguyên mật khẩu cũ trong DB khi cập nhật tài khoản mà không truyền password', async () => {
+    it('bắt buộc nhập password cả khi cập nhật tài khoản đã tồn tại (không tái sử dụng mật khẩu cũ trong DB)', async () => {
       const oldToken = emailCrypto.encryptPassword('saved-old-password');
       prismaMock.emailAccount.findFirst.mockResolvedValue({
         id: 4,
@@ -371,46 +371,28 @@ describe('EmailsService', () => {
         smtpPort: 587,
         smtpSecure: false,
       });
-      imapClientMock.testConnection.mockResolvedValue({
-        totalMessages: 8,
-        unseenMessages: 0,
-      });
-      prismaMock.emailAccount.update.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => ({
-          id: 4,
-          ...data,
-          lastSyncAt: null,
-        }),
-      );
 
-      const result = await service.connectAccount({
-        emailAddress: 'other.box@gmail.com',
-      });
-
-      expect(imapClientMock.testConnection).toHaveBeenCalledWith({
-        emailAddress: 'other.box@gmail.com',
-        host: 'imap.gmail.com',
-        port: 993,
-        secure: true,
-        password: 'saved-old-password',
-      });
-      expect(prismaMock.emailAccount.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            encryptedPassword: oldToken,
-          }),
-        }),
-      );
-      expect(result.connected).toBe(true);
+      await expect(
+        service.connectAccount(
+          {
+            emailAddress: 'other.box@gmail.com',
+          },
+          2,
+          2,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(imapClientMock.testConnection).not.toHaveBeenCalled();
+      expect(prismaMock.emailAccount.update).not.toHaveBeenCalled();
     });
 
-    it('báo lỗi rõ ràng thay vì xóa mật khẩu cũ khi đổi khóa mã hóa và không nhập lại password', async () => {
+    it('cập nhật đúng bản ghi cũ theo emailAddress và mã hóa lại mật khẩu mới khi nhập đủ thông tin', async () => {
+      const oldToken = emailCrypto.encryptPassword('saved-old-password');
       prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
         id: 11,
         companyId: 2,
         emailAddress: 'ketoan@lan.vn',
         provider: EmailProvider.GMAIL,
-        encryptedPassword: 'encrypted-with-old-key',
+        encryptedPassword: oldToken,
         imapHost: 'imap.gmail.com',
         imapPort: 993,
         imapSecure: true,
@@ -418,18 +400,49 @@ describe('EmailsService', () => {
         smtpPort: 587,
         smtpSecure: false,
       });
+      imapClientMock.testConnection.mockResolvedValueOnce({
+        totalMessages: 8,
+        unseenMessages: 0,
+      });
+      prismaMock.emailAccount.update.mockImplementationOnce(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 11,
+          companyId: 2,
+          ...data,
+          lastSyncAt: null,
+        }),
+      );
 
-      await expect(
-        service.connectAccount(
-          {
-            emailAddress: 'ketoan@lan.vn',
-            provider: EmailProvider.GMAIL,
-          },
-          2,
-          2,
-        ),
-      ).rejects.toThrow(BadRequestException);
-      expect(prismaMock.emailAccount.update).not.toHaveBeenCalled();
+      const result = await service.connectAccount(
+        {
+          emailAddress: 'ketoan@lan.vn',
+          provider: EmailProvider.GMAIL,
+          password: 'new-app-password',
+        },
+        2,
+        2,
+      );
+
+      expect(imapClientMock.testConnection).toHaveBeenCalledWith({
+        emailAddress: 'ketoan@lan.vn',
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        password: 'new-app-password',
+      });
+      expect(prismaMock.emailAccount.create).not.toHaveBeenCalled();
+      expect(prismaMock.emailAccount.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 11 },
+          data: expect.objectContaining({
+            encryptedPassword: expect.any(String),
+          }),
+        }),
+      );
+      const updatedToken = prismaMock.emailAccount.update.mock.calls[0][0].data
+        .encryptedPassword as string;
+      expect(emailCrypto.decryptPassword(updatedToken)).toBe('new-app-password');
+      expect(result.connected).toBe(true);
     });
   });
 

@@ -99,10 +99,11 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
           </div>
 
           <div className="eml-form-group">
-            <label className="eml-field-label">Địa chỉ Email</label>
+            <label className="eml-field-label">Địa chỉ Email *</label>
             <input
               type="email"
               value={accountForm.emailAddress}
+              disabled={Boolean(editingAccount)}
               onChange={(e) =>
                 onChangeAccountForm({ ...accountForm, emailAddress: e.target.value })
               }
@@ -112,18 +113,14 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
           </div>
 
           <div className="eml-form-group">
-            <label className="eml-field-label">Mật khẩu ứng dụng (App Password)</label>
+            <label className="eml-field-label">Mật khẩu ứng dụng (App Password) *</label>
             <input
               type="password"
               value={accountForm.password}
               onChange={(e) =>
                 onChangeAccountForm({ ...accountForm, password: e.target.value })
               }
-              placeholder={
-                editingAccount
-                  ? 'Để trống để giữ lại mật khẩu cũ đã mã hóa'
-                  : 'Nhập mật khẩu ứng dụng (App Password)'
-              }
+              placeholder="Nhập mật khẩu ứng dụng (App Password)"
               className="eml-field-input"
             />
           </div>

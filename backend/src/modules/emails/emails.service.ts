@@ -76,31 +76,16 @@ export class EmailsService {
     };
   }
 
-  /*
-   * Giải mã mật khẩu cũ trong DB; nếu lỗi (ví dụ đã đổi EMAIL_ENCRYPTION_KEY)
-   * thì trả null để tầng gọi yêu cầu người dùng nhập lại thay vì làm sập API.
-   */
-  private safeDecryptPassword(
-    encryptedPassword?: string | null,
-  ): string | null {
-    if (!encryptedPassword) return null;
-    try {
-      return this.emailCrypto.decryptPassword(encryptedPassword);
-    } catch {
-      return null;
-    }
-  }
-
   /**
    * Chuẩn hóa toàn bộ thông số kết nối dùng chung 1 tài khoản/mật khẩu cho IMAP (nhận) & SMTP (gửi).
-   * Thứ tự ưu tiên:
+   * Thứ tự ưu tiên cấu hình máy chủ:
    *   1. Dữ liệu người dùng vừa nhập (dto)
    *   2. Mặc định theo nhà cung cấp GMAIL / OUTLOOK (host, port, secure)
-   *   3. Cấu hình cũ đã lưu trong DB
-   * Không đọc .env ở đây vì mọi tài khoản email doanh nghiệp đều do từng công ty tự nhập.
+   *   3. Cấu hình máy chủ cũ đã lưu trong DB (khi cập nhật cùng emailAddress)
+   * Luôn bắt buộc nhập emailAddress và password (App Password) mỗi lần kết nối/cập nhật.
    */
   private async resolveConnectInput(
-    dto: ConnectEmailAccountDto,
+    dto: Partial<ConnectEmailAccountDto>,
     companyId?: number,
   ) {
     // [Bước 1] Kiểm tra địa chỉ email người dùng nhập vào
@@ -111,7 +96,15 @@ export class EmailsService {
       );
     }
 
-    // [Bước 2] Tìm xem email này đã từng lưu trong DB của công ty hiện tại chưa (không phân biệt hoa/thường)
+    // [Bước 2] Kiểm tra mật khẩu ứng dụng bắt buộc nhập (không lấy lại mật khẩu cũ trong DB hay .env)
+    const password = dto.password?.trim() || '';
+    if (!password) {
+      throw new BadRequestException(
+        'Vui lòng nhập mật khẩu ứng dụng email của doanh nghiệp!',
+      );
+    }
+
+    // [Bước 3] Tìm bản ghi cùng emailAddress trong công ty để cập nhật lại thay vì tạo trùng dòng mới
     const existing = await this.prisma.emailAccount.findFirst({
       where: {
         emailAddress: { equals: emailAddress, mode: 'insensitive' },
@@ -119,36 +112,13 @@ export class EmailsService {
       },
     });
 
-    // [Bước 3] Xác định mật khẩu dùng chung cho cả IMAP và SMTP:
-    // - Người dùng có nhập mật khẩu mới -> dùng mật khẩu mới
-    // - Không nhập -> thử giải mã mật khẩu cũ đã lưu trong DB
-    const explicitPassword = dto.password?.trim();
-    const existingPassword = explicitPassword
-      ? null
-      : this.safeDecryptPassword(existing?.encryptedPassword);
-    const password = explicitPassword || existingPassword || '';
-
-    if (!password) {
-      throw new BadRequestException(
-        existing?.encryptedPassword
-          ? 'Không giải mã được mật khẩu đã lưu, vui lòng nhập lại mật khẩu ứng dụng email của doanh nghiệp!'
-          : 'Vui lòng nhập mật khẩu ứng dụng email của doanh nghiệp!',
-      );
-    }
-
-    // [Bước 4] Nếu user không đổi mật khẩu và mật khẩu cũ vẫn giải mã được -> giữ nguyên chuỗi mã hóa cũ trong DB
-    const keepExistingPassword =
-      !explicitPassword &&
-      Boolean(existing?.encryptedPassword) &&
-      existingPassword === password;
-
-    // [Bước 5] Lấy bộ mặc định IMAP/SMTP theo nhà cung cấp (GMAIL / OUTLOOK; CUSTOM thì tự nhập)
+    // [Bước 4] Lấy bộ mặc định IMAP/SMTP theo nhà cung cấp (GMAIL / OUTLOOK; CUSTOM thì tự nhập)
     const provider =
       dto.provider?.trim() || existing?.provider || EmailProvider.GMAIL;
     const imapDefaults = PROVIDER_IMAP_DEFAULTS[provider];
     const smtpDefaults = PROVIDER_SMTP_DEFAULTS[provider];
 
-    // [Bước 6] Chuẩn hóa thông số chiều NHẬN (IMAP): host, port, secure
+    // [Bước 5] Chuẩn hóa thông số chiều NHẬN (IMAP): host, port, secure
     const host =
       dto.imapHost?.trim() || imapDefaults?.host || existing?.imapHost;
 
@@ -165,8 +135,8 @@ export class EmailsService {
       existing?.imapSecure ??
       port === 993;
 
-    // [Bước 7] Chuẩn hóa thông số chiều GỬI (SMTP): host, port, secure
-    // (đăng nhập SMTP dùng chung emailAddress + password đã chốt ở Bước 1 & 3)
+    // [Bước 6] Chuẩn hóa thông số chiều GỬI (SMTP): host, port, secure
+    // (đăng nhập SMTP dùng chung emailAddress + password đã kiểm tra ở Bước 1 & 2)
     const smtpHost = (
       dto.smtpHost?.trim() ||
       smtpDefaults?.host ||
@@ -194,7 +164,6 @@ export class EmailsService {
       port,
       secure,
       password,
-      keepExistingPassword,
       smtpHost,
       smtpPort,
       smtpSecure,
@@ -204,11 +173,11 @@ export class EmailsService {
    * Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (dùng chung cho IMAP & SMTP)
    */
   async connectAccount(
-    dto: ConnectEmailAccountDto = {},
+    dto: Partial<ConnectEmailAccountDto> = {},
     userId?: number,
     companyId?: number,
   ) {
-    // [Bước 1] Chuẩn bị đủ thông số kết nối (input -> defaults -> DB cũ)
+    // [Bước 1] Chuẩn bị đủ thông số kết nối (input -> defaults -> host/port cũ nếu có)
     const {
       existing,
       emailAddress,
@@ -217,16 +186,13 @@ export class EmailsService {
       port,
       secure,
       password,
-      keepExistingPassword,
       smtpHost,
       smtpPort,
       smtpSecure,
     } = await this.resolveConnectInput(dto, companyId);
 
-    // [Bước 2] Mã hóa mật khẩu AES-256-GCM trước khi lưu (hoặc giữ nguyên token cũ nếu không đổi mật khẩu)
-    const encryptedPassword = keepExistingPassword
-      ? (existing?.encryptedPassword ?? null)
-      : this.emailCrypto.encryptPassword(password);
+    // [Bước 2] Mã hóa mật khẩu AES-256-GCM trước khi lưu
+    const encryptedPassword = this.emailCrypto.encryptPassword(password);
 
     // [Bước 3] Thử đăng nhập thật vào máy chủ IMAP để biết trạng thái CONNECTED hay ERROR
     let connected = false;

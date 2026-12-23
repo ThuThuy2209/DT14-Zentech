@@ -211,6 +211,17 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
 
   const handleSubmitAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    const emailAddress = accountForm.emailAddress.trim();
+    const password = accountForm.password.trim();
+
+    if (!emailAddress) {
+      void notifyError('Vui lòng nhập địa chỉ email doanh nghiệp.');
+      return;
+    }
+    if (!password) {
+      void notifyError('Vui lòng nhập mật khẩu ứng dụng (App Password).');
+      return;
+    }
     if (accountForm.provider === 'CUSTOM' && !accountForm.imapHost.trim()) {
       void notifyError('Vui lòng nhập máy chủ IMAP (Host) cho nhà cung cấp Custom.');
       return;
@@ -223,9 +234,9 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
     setIsSavingAccount(true);
     try {
       const payload = {
-        emailAddress: accountForm.emailAddress.trim() || undefined,
+        emailAddress,
         provider: accountForm.provider,
-        password: accountForm.password.trim() || undefined,
+        password,
         imapHost:
           accountForm.provider === 'CUSTOM'
             ? accountForm.imapHost.trim() || undefined

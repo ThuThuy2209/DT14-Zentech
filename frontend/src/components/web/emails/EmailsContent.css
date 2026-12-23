@@ -850,6 +850,12 @@
   border-color: #197a42;
 }
 
+.eml-field-input:disabled {
+  background-color: #f8fafc;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
 .eml-checkbox-row {
   display: flex;
   align-items: center;

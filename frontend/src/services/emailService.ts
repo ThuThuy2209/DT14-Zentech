@@ -24,9 +24,9 @@ export interface EmailAccountItem {
 }
 
 export interface ConnectEmailAccountPayload {
-  emailAddress?: string;
+  emailAddress: string;
   provider?: EmailProviderType;
-  password?: string;
+  password: string;
   imapHost?: string;
   imapPort?: number;
   imapSecure?: boolean;
