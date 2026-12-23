@@ -35,7 +35,6 @@ interface PageShellProps {
 }
 
 export const PageShell: React.FC<PageShellProps> = ({
-  groupLabel: _groupLabel,
   title,
   subtitle,
   headerTabs = [],
