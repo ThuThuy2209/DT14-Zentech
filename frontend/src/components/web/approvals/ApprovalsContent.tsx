@@ -305,7 +305,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             <table className="apr-table">
               <thead>
                 <tr>
-                  <th>Mã</th>
+                  <th>STT</th>
                   <th>Loại nghiệp vụ</th>
                   <th>Tiêu đề yêu cầu</th>
                   <th>Ngày tạo</th>
@@ -323,14 +323,19 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  approvals.map((item) => {
+                  approvals.map((item, idx) => {
                     const st = getApprovalStatusMeta(item.status);
                     const isPending = item.status === 'PENDING';
                     const isApproved = item.status === 'APPROVED';
 
                     return (
                       <tr key={item.id}>
-                        <td className="font-semibold text-slate-700">#{item.id}</td>
+                        <td
+                          className="font-semibold text-slate-700"
+                          title={`ID hệ thống: #${item.id}`}
+                        >
+                          #{(approvalPage - 1) * 15 + idx + 1}
+                        </td>
                         <td>
                           <span className="apr-badge apr-badge--blue">
                             {getApprovalTypeLabel(item.approvalType)}
@@ -484,7 +489,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             <table className="apr-table">
               <thead>
                 <tr>
-                  <th>Mã log</th>
+                  <th>STT</th>
                   <th>Người nhận</th>
                   <th>Tiêu đề Email</th>
                   <th>Yêu cầu liên quan</th>
@@ -503,17 +508,25 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  emailLogs.map((log) => {
+                  emailLogs.map((log, idx) => {
                     const st = getEmailStatusMeta(log.sendStatus);
                     return (
                       <tr key={log.id}>
-                        <td className="font-semibold text-slate-700">#{log.id}</td>
+                        <td
+                          className="font-semibold text-slate-700"
+                          title={`ID hệ thống: #${log.id}`}
+                        >
+                          #{(emailLogPage - 1) * 15 + idx + 1}
+                        </td>
                         <td className="font-medium text-slate-900">{log.recipient || '—'}</td>
                         <td>{log.subject || '—'}</td>
                         <td>
                           {log.approvalRequest ? (
-                            <span className="apr-badge apr-badge--slate">
-                              #{log.approvalRequest.id} • {getApprovalTypeLabel(log.approvalRequest.approvalType)}
+                            <span
+                              className="apr-badge apr-badge--slate"
+                              title={`Yêu cầu #${log.approvalRequest.id}`}
+                            >
+                              {getApprovalTypeLabel(log.approvalRequest.approvalType)}
                             </span>
                           ) : (
                             '—'

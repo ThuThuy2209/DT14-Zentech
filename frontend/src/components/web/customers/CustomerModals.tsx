@@ -193,7 +193,7 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
 
     {editingCustomer && (
       <CustomerFormModal
-        title={`Chỉnh sửa khách hàng #${editingCustomer.id}`}
+        title={`Chỉnh sửa: ${editingCustomer.customerName}`}
         submitLabel="Lưu thay đổi"
         icon={<Edit className="w-4 h-4" />}
         form={editCustomerForm}
@@ -213,7 +213,10 @@ export const CustomerModals: React.FC<CustomerModalsProps> = ({
             </div>
             <div>
               <h3 className="cm-title">Xác nhận ngừng hoạt động</h3>
-              <p className="cm-subtitle">Khách hàng #{deletingCustomer.id}</p>
+              <p className="cm-subtitle">
+                {deletingCustomer.customerName}
+                {deletingCustomer.taxCode ? ` · MST: ${deletingCustomer.taxCode}` : ''}
+              </p>
             </div>
           </div>
 

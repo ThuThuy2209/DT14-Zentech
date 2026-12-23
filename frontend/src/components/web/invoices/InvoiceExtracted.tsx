@@ -106,10 +106,12 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           </div>
           <div>
             <div className="inv-ext-field-head">
-              <label className="inv-ext-label">Mã chứng từ / ID</label>
+              <label className="inv-ext-label">Tệp chứng từ gốc</label>
               <span className="inv-ext-tag inv-ext-tag--blue">Đã lưu</span>
             </div>
-            <div className="inv-ext-box inv-ext-box--mono">PINV-#{inv.id}</div>
+            <div className="inv-ext-box" title={`ID hệ thống: PINV-#${inv.id}`}>
+              {inv.document?.documentName || `HĐ ${inv.invoiceNumber || 'mua vào'}`}
+            </div>
           </div>
         </div>
 

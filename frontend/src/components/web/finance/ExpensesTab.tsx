@@ -46,7 +46,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-400 font-bold uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">ID</th>
+                  <th className="py-3 px-4">STT</th>
                   <th className="py-3 px-4">DANH MỤC CHI PHÍ</th>
                   <th className="py-3 px-4">DIỄN GIẢI NỘI DUNG</th>
                   <th className="py-3 px-4 text-right">SỐ TIỀN</th>
@@ -67,9 +67,14 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  expenses.map((exp) => (
+                  expenses.map((exp, idx) => (
                     <tr key={exp.id} className="expenses-table-row transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-400">#{exp.id}</td>
+                      <td
+                        className="py-3.5 px-4 font-mono font-bold text-slate-400"
+                        title={`ID hệ thống: #${exp.id}`}
+                      >
+                        #{idx + 1}
+                      </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900">{exp.category}</td>
                       <td className="py-3.5 px-4 text-slate-600">{exp.description || '—'}</td>
                       <td className="py-3.5 px-4 text-right font-extrabold text-[#145a32] text-sm whitespace-nowrap">

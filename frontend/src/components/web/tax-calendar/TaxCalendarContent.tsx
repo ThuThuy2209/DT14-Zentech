@@ -858,25 +858,25 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <p className="tax-quick-strip-hint">
                     {selectedDraftId && selectedDraftStatus === ApprovalStatus.APPROVED ? (
                       <>
-                        Kỳ này đã <strong>phê duyệt chính thức (#{selectedDraftId})</strong> — số
-                        liệu in A4 và xuất Excel đồng nhất theo bản đã chốt.
+                        Kỳ này đã <strong>phê duyệt chính thức</strong> — số liệu in A4 và xuất
+                        Excel đồng nhất theo bản đã chốt.
                       </>
                     ) : approvedDraftForPeriodId ? (
                       <>
                         Đang xem số liệu <strong>đối chiếu hóa đơn hiện tại</strong> (chưa lưu) — Kỳ
-                        này đã chốt hồ sơ #{approvedDraftForPeriodId}.{' '}
+                        này đã chốt hồ sơ chính thức.{' '}
                         <button
                           type="button"
                           onClick={() => onSelectDraft(approvedDraftForPeriodId)}
                           className="tax-link-btn"
                         >
-                          Quay lại bản đã duyệt (#{approvedDraftForPeriodId})
+                          Quay lại bản đã duyệt
                         </button>
                       </>
                     ) : selectedDraftId ? (
                       <>
-                        Đang xem bản nháp đã lưu (#{selectedDraftId}) — bấm{' '}
-                        <strong>Tính lại số liệu</strong> để cập nhật theo hóa đơn mới nhất.
+                        Đang xem bản nháp đã lưu — bấm <strong>Tính lại số liệu</strong> để cập
+                        nhật theo hóa đơn mới nhất.
                       </>
                     ) : (
                       <>
@@ -962,7 +962,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <p className="tax-drafts-empty">Chưa có bản nháp nào được lưu cho năm {taxYear}.</p>
               ) : (
                 <div className="tax-drafts-grid">
-                  {taxDrafts.map((draft) => {
+                  {taxDrafts.map((draft, idx) => {
                     const draftMeta = DRAFT_STATUS_UI[draft.status];
                     return (
                       <div
@@ -971,8 +971,8 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         className={`tax-draft-card ${selectedDraftId === draft.id ? 'tax-draft-card--active' : ''}`}
                       >
                         <div className="tax-min-w-0">
-                          <p className="tax-draft-title">
-                            #{draft.id} • {draft.title}
+                          <p className="tax-draft-title" title={`ID hệ thống: #${draft.id}`}>
+                            #{idx + 1} • {draft.title}
                           </p>
                           <p className="tax-draft-meta">
                             Phải nộp [40]: {formatVND(draft.item40_taxPayable)} • Khấu trừ [43]:{' '}
