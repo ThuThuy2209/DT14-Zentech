@@ -109,9 +109,6 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
     <div className="rep-page">
       <div className="rep-header">
         <div>
-          <div className="rep-breadcrumb">
-            TỔNG QUAN / <span className="rep-breadcrumb-curr">Báo cáo &amp; Thống kê</span>
-          </div>
           <h1 className="rep-title">Báo cáo Tài chính &amp; Vận hành</h1>
         </div>
 

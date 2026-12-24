@@ -54,6 +54,7 @@
   font-size: 22px;
   font-weight: 700;
   color: #0f172a;
+  text-transform: uppercase;
 }
 
 @media (min-width: 640px) {
@@ -252,6 +253,7 @@
   padding: 13px 14px;
   border-radius: 6px;
   border: 1px solid #f1f5f9;
+  min-width: 0;
 }
 
 .profile-field-box--row {
@@ -276,6 +278,8 @@
   font-size: 14px;
   font-weight: 700;
   color: #0f172a;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .profile-field-value--mono {
@@ -287,6 +291,8 @@
   font-weight: 500;
   color: #1e293b;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .profile-company-row {

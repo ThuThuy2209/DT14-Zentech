@@ -4,9 +4,11 @@ import type {
   EmailSyncStatusType,
 } from '../../services/emailService';
 
+export type EmailsMainTab = 'inbox' | 'sent-logs';
 export type EmailCategoryFilter = 'ALL' | EmailCategoryType;
 export type EmailSyncStatusFilter = 'ALL' | EmailSyncStatusType;
 export type EmailAttachmentFilter = 'ALL' | 'WITH' | 'WITHOUT';
+export type EmailSendStatusFilter = 'ALL' | 'SENT' | 'PENDING' | 'FAILED';
 
 export interface EmailFiltersState {
   emailAccountId: string;

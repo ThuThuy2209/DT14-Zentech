@@ -239,6 +239,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   // ================= 1. State Quản lý Công nợ =================
   const [debtTab, setDebtTab] = useState<DebtTabType>('all');
   const [debts, setDebts] = useState<DebtRecord[]>([]);
+  const [sentReminderInvoiceIds, setSentReminderInvoiceIds] = useState<number[]>([]);
   const [receivableSummary, setReceivableSummary] = useState<ReceivableSummary | null>(null);
   const [isLoadingDebts, setIsLoadingDebts] = useState<boolean>(false);
 
@@ -413,17 +414,37 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   const fetchDebtsData = useCallback(async () => {
     setIsLoadingDebts(true);
     try {
-      const [listRes, summaryRes] = await Promise.all([
+      const [listRes, summaryRes, sentRes] = await Promise.allSettled([
         getReceivables({ page: 1, limit: 50 }),
         getReceivableSummary(),
+        getApprovals({ approvalType: 'DEBT_REMINDER', status: 'APPROVED', limit: 100 }),
       ]);
-      if (summaryRes.success && summaryRes.data) {
-        setReceivableSummary(summaryRes.data);
+      if (summaryRes.status === 'fulfilled' && summaryRes.value.success && summaryRes.value.data) {
+        setReceivableSummary(summaryRes.value.data);
       }
-      if (listRes.success && listRes.data) {
-        setDebts((listRes.data.items || []).map(mapReceivableToDebt));
+      if (listRes.status === 'fulfilled' && listRes.value.success && listRes.value.data) {
+        const unpaidDebts = (listRes.value.data.items || [])
+          .filter((item) => item.agingStatus !== 'PAID' && Number(item.outstandingAmount) > 0)
+          .map(mapReceivableToDebt);
+        setDebts(unpaidDebts);
       } else {
         setDebts([]);
+      }
+      if (sentRes.status === 'fulfilled' && sentRes.value.success && sentRes.value.data) {
+        const sentIds = Array.from(
+          new Set(
+            (sentRes.value.data.items || [])
+              .filter(
+                (item) =>
+                  item.referenceId != null &&
+                  Array.isArray(item.emailLogs) &&
+                  item.emailLogs.some((log) => log.sendStatus === 'SENT')
+              )
+              .map((item) => Number(item.referenceId))
+              .filter((id) => Number.isFinite(id) && id > 0)
+          )
+        );
+        setSentReminderInvoiceIds((prev) => Array.from(new Set([...prev, ...sentIds])));
       }
     } catch {
       setDebts([]);
@@ -637,6 +658,10 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
   const handleSendEmail = async () => {
     if (!selectedDebt) return;
     if (!emailDraft.approvalId) {
+      if (selectedDebt.salesInvoiceId) {
+        const invId = selectedDebt.salesInvoiceId;
+        setSentReminderInvoiceIds((prev) => (prev.includes(invId) ? prev : [...prev, invId]));
+      }
       setApiNotice({
         type: 'success',
         message: `Đã ghi nhận mô phỏng gửi email nhắc nợ tới ${selectedDebt.companyName}.`,
@@ -653,6 +678,10 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         content: emailDraft.content.trim(),
       });
       if (res.success) {
+        if (selectedDebt.salesInvoiceId) {
+          const invId = selectedDebt.salesInvoiceId;
+          setSentReminderInvoiceIds((prev) => (prev.includes(invId) ? prev : [...prev, invId]));
+        }
         setApiNotice({
           type: 'success',
           message:
@@ -661,6 +690,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         });
         setShowEmailModal(false);
         void fetchDebtsData();
+        window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
       } else {
         setApiNotice({
           type: 'error',
@@ -697,6 +727,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         });
         setShowPaymentModal(false);
         void fetchDebtsData();
+        window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
       } else {
         setApiNotice({
           type: 'error',
@@ -1223,6 +1254,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           inTermCount={inTermDebtsCount}
           isLoading={isLoadingDebts}
           summary={receivableSummary}
+          sentReminderInvoiceIds={sentReminderInvoiceIds}
           debtTab={debtTab}
           onChangeDebtTab={setDebtTab}
           onRefresh={fetchDebtsData}

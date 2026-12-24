@@ -1,6 +1,6 @@
 /* src/layout/Sidebar/Sidebar.css */
 .layout-sidebar {
-  width: 224px;
+  width: 264px;
   flex-shrink: 0;
   background-color: #145a32;
   border-right: 1px solid #1b6b3d;
@@ -58,7 +58,7 @@
 
 @media (min-width: 992px) {
   .layout-sidebar {
-    width: 236px;
+    width: 276px;
   }
 
   .sidebar-header {
@@ -73,11 +73,11 @@
 
 @media (min-width: 1200px) {
   .layout-sidebar {
-    width: 248px;
+    width: 288px;
   }
 
   .sidebar-header {
-    padding: 16px;
+    padding: 16px 14px;
   }
 
   .sidebar-collapse-btn {
@@ -90,19 +90,323 @@
   }
 
   .layout-sidebar .brand-logo-icon--md {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 
   .layout-sidebar .brand-logo--md .brand-logo-opc,
   .layout-sidebar .brand-logo--md .brand-logo-smart {
-    font-size: 14.5px;
+    font-size: 14px;
   }
 }
 
 @media (min-width: 1300px) {
   .layout-sidebar {
-    width: 256px;
+    width: 296px;
+  }
+}
+
+/* Thông báo cạnh nút Thu gọn trong Sidebar */
+.sidebar-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sidebar-bell-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: rgba(209, 250, 229, 0.9);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-bell-btn:hover,
+.sidebar-bell-btn--open {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+
+.sidebar-bell-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background-color: #ef4444;
+  border: 1.5px solid #145a32;
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sidebar-notif-dropdown {
+  position: fixed;
+  top: 12px;
+  left: 274px;
+  width: 360px;
+  max-width: calc(100vw - 292px);
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 20px 38px rgba(15, 23, 42, 0.2);
+  z-index: 60;
+  overflow: hidden;
+  color: #1e293b;
+}
+
+@media (min-width: 992px) {
+  .sidebar-notif-dropdown {
+    left: 286px;
+    max-width: calc(100vw - 304px);
+  }
+}
+
+@media (min-width: 1200px) {
+  .sidebar-notif-dropdown {
+    left: 298px;
+    max-width: calc(100vw - 316px);
+  }
+}
+
+@media (min-width: 1300px) {
+  .sidebar-notif-dropdown {
+    left: 306px;
+    max-width: calc(100vw - 324px);
+  }
+}
+
+.sidebar-notif-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sidebar-notif-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sidebar-notif-heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.sidebar-notif-count {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sidebar-notif-count--unread {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.sidebar-notif-count--done {
+  background-color: #ecfdf5;
+  color: #047857;
+}
+
+.sidebar-notif-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sidebar-notif-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #197a42;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sidebar-notif-action-btn:hover {
+  background-color: #ecfdf5;
+}
+
+.sidebar-notif-action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sidebar-notif-list {
+  max-height: min(420px, calc(100vh - 140px));
+  overflow-y: auto;
+}
+
+.sidebar-notif-empty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.sidebar-notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.sidebar-notif-item:last-child {
+  border-bottom: none;
+}
+
+.sidebar-notif-item:hover {
+  background-color: #f8fafc;
+}
+
+.sidebar-notif-item--unread {
+  background-color: rgba(232, 245, 238, 0.55);
+}
+
+.sidebar-notif-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sidebar-notif-icon--rose {
+  background-color: #fff1f2;
+  color: #e11d48;
+}
+
+.sidebar-notif-icon--amber {
+  background-color: #fffbeb;
+  color: #d97706;
+}
+
+.sidebar-notif-icon--blue {
+  background-color: #eff6ff;
+  color: #2563eb;
+}
+
+.sidebar-notif-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-notif-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sidebar-notif-item-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+  line-height: 1.35;
+}
+
+.sidebar-notif-item-title--unread {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sidebar-notif-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #197a42;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+
+.sidebar-notif-desc {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sidebar-notif-meta {
+  margin-top: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.sidebar-notif-del-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  padding: 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sidebar-notif-del-btn:hover {
+  color: #e11d48;
+  background-color: #fff1f2;
+}
+
+.sidebar-notif-footer {
+  padding: 8px 14px;
+  border-top: 1px solid #f1f5f9;
+  background-color: #f8fafc;
+  display: flex;
+  justify-content: center;
+}
+
+.sidebar-spin {
+  animation: sidebar-spin-kf 0.8s linear infinite;
+}
+
+@keyframes sidebar-spin-kf {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 

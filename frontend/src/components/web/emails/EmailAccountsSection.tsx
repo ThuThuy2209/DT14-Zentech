@@ -67,14 +67,6 @@ export const EmailAccountsSection: React.FC<EmailAccountsSectionProps> = ({
 }) => {
   return (
     <section className="eml-panel">
-      <div className="eml-panel-head">
-        <h2 className="eml-panel-title">Tài khoản Email</h2>
-        <Button variant="primary" onClick={onOpenConnectNew}>
-          <PlugZap className="w-3.5 h-3.5" />
-          <span>Kết nối tài khoản email</span>
-        </Button>
-      </div>
-
       {isLoading && accounts.length === 0 ? (
         <div className="p-4">
           <SkeletonCardList count={2} cols={2} />
@@ -88,7 +80,7 @@ export const EmailAccountsSection: React.FC<EmailAccountsSectionProps> = ({
                 Chưa có tài khoản email doanh nghiệp nào được kết nối
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
-                Bấm “Kết nối tài khoản email” để nhập tài khoản dùng chung cho nhận (IMAP) &amp; gửi (SMTP) trước khi đồng bộ hoặc gửi email.
+                Bấm “Thiết lập ngay” để nhập tài khoản dùng chung cho nhận (IMAP) &amp; gửi (SMTP) trước khi đồng bộ hoặc gửi email.
               </div>
             </div>
           </div>

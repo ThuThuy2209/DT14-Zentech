@@ -252,12 +252,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
     <div className="tax-page">
       <div className="tax-header">
         <div>
-          <div className="text-xs font-semibold text-slate-400 mb-1">
-            {mode === 'declarations' ? 'KẾ TOÁN / ' : 'PHÁP LÝ / '}
-            <span className="text-slate-700">
-              {mode === 'declarations' ? 'Tờ khai thuế' : 'Lịch nghĩa vụ pháp lý'}
-            </span>
-          </div>
           <h1 className="tax-title">
             {mode === 'declarations' ? 'Tờ khai thuế' : 'Lịch nghĩa vụ pháp lý'}
           </h1>

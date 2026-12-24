@@ -1,6 +1,4 @@
 // src/pages/approvals/approvals.types.ts
-export type ApprovalsMainTab = 'requests' | 'email-logs';
-
 export type ApprovalStatusFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
 export type ApprovalTypeFilter =
   | 'ALL'
@@ -8,8 +6,6 @@ export type ApprovalTypeFilter =
   | 'PURCHASE_INVOICE'
   | 'CONTRACT'
   | 'TAX_DECLARATION';
-
-export type EmailSendStatusFilter = 'ALL' | 'SENT' | 'PENDING' | 'FAILED';
 
 export interface SendApprovalEmailForm {
   recipient: string;
