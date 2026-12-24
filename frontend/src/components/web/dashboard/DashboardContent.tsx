@@ -1,5 +1,5 @@
 // src/components/web/dashboard/DashboardContent.tsx
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calendar,
   Download,
@@ -110,6 +110,18 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   legalPeriods,
   overviewReport = null,
 }) => {
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767.98px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767.98px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
   const realPendingTotal =
     needsReviewInvoices.length + (pendingApprovalsCount || pendingApprovals.length);
   const pendingAiCount = realPendingTotal;
@@ -117,9 +129,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   const upcomingLegal = legalPeriods.filter((p) => p.computedStatus !== 'COMPLETED').slice(0, 3);
   const nearestLegal = upcomingLegal[0];
 
-  return (
-    <div className="space-y-5 md:space-y-6">
-      <div className="block md:hidden">
+  if (isMobileViewport) {
+    return (
+      <div className="space-y-5">
         <MobileDashboardView
           onNavigate={onNavigate}
           representativeName={representativeName}
@@ -145,8 +157,12 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           overviewReport={overviewReport}
         />
       </div>
+    );
+  }
 
-      <div className="hidden md:block space-y-6">
+  return (
+    <div className="space-y-6">
+      <div className="space-y-6">
         {/* Header Dashboard */}
         <div className="dashboard-header">
           <div className="min-w-0">
