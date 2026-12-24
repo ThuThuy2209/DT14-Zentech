@@ -30,6 +30,9 @@ import type {
 } from './invoices.types';
 import { InvoicesContent } from '../../components/web/invoices/InvoicesContent';
 
+const PURCHASE_PAGE_LIMIT = 20;
+const SALES_PAGE_LIMIT = 15;
+
 const INITIAL_SALES_FORM: SalesInvoiceFormState = {
   customerId: '',
   contractId: '',
@@ -44,6 +47,9 @@ export const InvoicesPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<InvoiceViewMode>('purchase');
   const [activeTab, setActiveTab] = useState<InvoiceTabKey>('NEEDS_REVIEW');
   const [invoicesList, setInvoicesList] = useState<PurchaseInvoiceItem[]>([]);
+  const [purchasePage, setPurchasePage] = useState<number>(1);
+  const [purchaseTotal, setPurchaseTotal] = useState<number>(0);
+  const [purchaseTotalPages, setPurchaseTotalPages] = useState<number>(1);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [pageInput, setPageInput] = useState<string>('1');
   const [newlyUploadedId, setNewlyUploadedId] = useState<string | null>(null);
@@ -76,6 +82,10 @@ export const InvoicesPage: React.FC = () => {
     invoiceNumber: '',
     sellerTaxCode: '',
     buyerTaxCode: '',
+    invoiceDate: '',
+    dueDate: '',
+    subtotal: undefined,
+    taxAmount: undefined,
     totalAmount: 0,
   });
 
@@ -84,6 +94,8 @@ export const InvoicesPage: React.FC = () => {
   // ================= State Hóa đơn bán ra (Sales Invoices) =================
   const [salesInvoices, setSalesInvoices] = useState<SalesInvoiceItem[]>([]);
   const [totalSalesInvoices, setTotalSalesInvoices] = useState<number>(0);
+  const [salesPage, setSalesPage] = useState<number>(1);
+  const [salesTotalPages, setSalesTotalPages] = useState<number>(1);
   const [isLoadingSales, setIsLoadingSales] = useState<boolean>(false);
   const [salesSearch, setSalesSearch] = useState<string>('');
   const [salesStatusFilter, setSalesStatusFilter] = useState<string>('');
@@ -96,9 +108,11 @@ export const InvoicesPage: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [contracts, setContracts] = useState<ApiContractItem[]>([]);
 
+  const currentPosition = (purchasePage - 1) * PURCHASE_PAGE_LIMIT + currentIndex;
+
   useEffect(() => {
-    setPageInput(String(currentIndex + 1));
-  }, [currentIndex]);
+    setPageInput(String(currentPosition + 1));
+  }, [currentPosition]);
 
   useEffect(() => {
     const openUpload = () => {
@@ -113,19 +127,20 @@ export const InvoicesPage: React.FC = () => {
     setIsLoadingSales(true);
     try {
       const res = await getSalesInvoices({
-        page: 1,
-        limit: 50,
+        page: salesPage,
+        limit: SALES_PAGE_LIMIT,
         search: salesSearch.trim() || undefined,
         invoiceStatus: salesStatusFilter || undefined,
       });
       if (res.success && res.data) {
         setSalesInvoices(res.data.items || []);
         setTotalSalesInvoices(res.data.total ?? res.data.items?.length ?? 0);
+        setSalesTotalPages(Math.max(1, res.data.totalPages || 1));
       }
     } finally {
       setIsLoadingSales(false);
     }
-  }, [salesSearch, salesStatusFilter]);
+  }, [salesPage, salesSearch, salesStatusFilter]);
 
   useEffect(() => {
     void fetchSalesInvoices();
@@ -288,71 +303,138 @@ export const InvoicesPage: React.FC = () => {
     }
   };
 
-  const fetchInvoices = useCallback(async (targetInvoiceId?: string, selectLast?: boolean, overrideTab?: InvoiceTabKey) => {
-    setIsLoading(true);
-    try {
-      const res = await getPurchaseInvoices({
-        tab: overrideTab ?? activeTab,
-        page: 1,
-        limit: 100,
-      });
+  const fetchInvoices = useCallback(
+    async (options?: {
+      page?: number;
+      selectIndex?: number;
+      selectLast?: boolean;
+      selectLastPage?: boolean;
+      targetInvoiceId?: string;
+      overrideTab?: InvoiceTabKey;
+    }) => {
+      const tabToFetch = options?.overrideTab ?? activeTab;
+      const requestedPage = options?.page ?? purchasePage;
 
-      if (res.success && res.data) {
-        const items = res.data.items || [];
-        setInvoicesList(items);
-        if (res.data.tabCounts) {
-          setTabCounts(res.data.tabCounts);
-        }
+      setIsLoading(true);
+      try {
+        let res = await getPurchaseInvoices({
+          tab: tabToFetch,
+          page: requestedPage,
+          limit: PURCHASE_PAGE_LIMIT,
+        });
 
-        if (targetInvoiceId) {
-          const foundIdx = items.findIndex(
-            (inv: PurchaseInvoiceItem) =>
-              String(inv.id) === String(targetInvoiceId) || inv.invoiceNumber === String(targetInvoiceId)
-          );
-          if (foundIdx !== -1) {
-            setCurrentIndex(foundIdx);
-            setNewlyUploadedIndex(foundIdx);
-          } else if (selectLast && items.length > 0) {
+        if (res.success && res.data) {
+          let resolvedPage = requestedPage;
+          const totalPages = Math.max(1, res.data.totalPages || 1);
+
+          if (options?.selectLastPage && totalPages > requestedPage) {
+            resolvedPage = totalPages;
+            res = await getPurchaseInvoices({
+              tab: tabToFetch,
+              page: resolvedPage,
+              limit: PURCHASE_PAGE_LIMIT,
+            });
+          } else if (requestedPage > totalPages && totalPages >= 1) {
+            resolvedPage = totalPages;
+            res = await getPurchaseInvoices({
+              tab: tabToFetch,
+              page: resolvedPage,
+              limit: PURCHASE_PAGE_LIMIT,
+            });
+          }
+
+          if (!res.success || !res.data) return;
+
+          const items = res.data.items || [];
+          setInvoicesList(items);
+          setPurchasePage(resolvedPage);
+          setPurchaseTotal(res.data.total ?? items.length);
+          setPurchaseTotalPages(Math.max(1, res.data.totalPages || 1));
+          if (res.data.tabCounts) {
+            setTabCounts(res.data.tabCounts);
+          }
+
+          if (options?.targetInvoiceId) {
+            const foundIdx = items.findIndex(
+              (inv: PurchaseInvoiceItem) =>
+                String(inv.id) === String(options.targetInvoiceId) ||
+                inv.invoiceNumber === String(options.targetInvoiceId)
+            );
+            if (foundIdx !== -1) {
+              setCurrentIndex(foundIdx);
+              setNewlyUploadedIndex((resolvedPage - 1) * PURCHASE_PAGE_LIMIT + foundIdx);
+              return;
+            }
+          }
+
+          if (options?.selectLast && items.length > 0) {
             const lastIdx = items.length - 1;
             setCurrentIndex(lastIdx);
-            setNewlyUploadedIndex(lastIdx);
+            if (options.targetInvoiceId) {
+              setNewlyUploadedIndex((resolvedPage - 1) * PURCHASE_PAGE_LIMIT + lastIdx);
+            }
+          } else if (options?.selectIndex !== undefined) {
+            setCurrentIndex(Math.min(Math.max(0, options.selectIndex), Math.max(0, items.length - 1)));
+          } else {
+            setCurrentIndex((prev) => (prev < items.length ? prev : Math.max(0, items.length - 1)));
           }
-        } else if (selectLast && items.length > 0) {
-          const lastIdx = items.length - 1;
-          setCurrentIndex(lastIdx);
-          setNewlyUploadedIndex(lastIdx);
         } else {
-          setCurrentIndex((prev) => (prev < items.length ? prev : 0));
+          setApiNotice({
+            type: 'error',
+            message: res.message || 'Không thể tải danh sách hóa đơn từ máy chủ',
+          });
         }
-      } else {
+      } catch {
         setApiNotice({
           type: 'error',
-          message: res.message || 'Không thể tải danh sách hóa đơn từ máy chủ',
+          message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
         });
+      } finally {
+        setIsLoading(false);
       }
-    } catch {
-      setApiNotice({
-        type: 'error',
-        message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeTab]);
+    },
+    [activeTab, purchasePage]
+  );
 
   useEffect(() => {
-    fetchInvoices();
-  }, [fetchInvoices]);
+    void fetchInvoices({ page: purchasePage });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   const currentInvoice = invoicesList[currentIndex] || null;
-  const totalInvoices = invoicesList.length;
+  const totalInvoices = purchaseTotal;
+  const isFirstItem = purchasePage <= 1 && currentIndex <= 0;
+  const isLastItem =
+    purchasePage >= purchaseTotalPages && currentIndex >= Math.max(0, invoicesList.length - 1);
+
+  const handlePrev = () => {
+    if (currentIndex > 0) {
+      setCurrentIndex((i) => i - 1);
+    } else if (purchasePage > 1) {
+      void fetchInvoices({ page: purchasePage - 1, selectLast: true });
+    }
+  };
+
+  const handleNext = () => {
+    if (currentIndex < invoicesList.length - 1) {
+      setCurrentIndex((i) => i + 1);
+    } else if (purchasePage < purchaseTotalPages) {
+      void fetchInvoices({ page: purchasePage + 1, selectIndex: 0 });
+    }
+  };
 
   const handlePageJump = () => {
     const pageNum = parseInt(pageInput, 10);
     if (!isNaN(pageNum) && pageNum >= 1 && pageNum <= totalInvoices) {
-      setCurrentIndex(pageNum - 1);
+      const targetPage = Math.ceil(pageNum / PURCHASE_PAGE_LIMIT);
+      const targetIdx = (pageNum - 1) % PURCHASE_PAGE_LIMIT;
+      if (targetPage === purchasePage) {
+        setCurrentIndex(targetIdx);
+      } else {
+        void fetchInvoices({ page: targetPage, selectIndex: targetIdx });
+      }
     } else {
-      setPageInput(String(currentIndex + 1));
+      setPageInput(String(currentPosition + 1));
     }
   };
 
@@ -374,7 +456,13 @@ export const InvoicesPage: React.FC = () => {
         const targetTab: InvoiceTabKey =
           alerts?.isDuplicate || alerts?.isTaxMismatched ? 'NEEDS_REVIEW' : 'ALL';
         setActiveTab(targetTab);
-        await fetchInvoices(uploadedId, true, targetTab);
+        await fetchInvoices({
+          page: 1,
+          overrideTab: targetTab,
+          selectLastPage: true,
+          selectLast: true,
+          targetInvoiceId: uploadedId,
+        });
         const warningNotes: string[] = [];
         if (alerts?.isDuplicate) warningNotes.push('cảnh báo trùng hóa đơn');
         if (alerts?.isTaxMismatched) warningNotes.push('cảnh báo sai MST người mua');
@@ -417,7 +505,7 @@ export const InvoicesPage: React.FC = () => {
           type: 'success',
           message: 'Đã khôi phục bộ 25 hóa đơn mẫu ban đầu thành công!',
         });
-        fetchInvoices();
+        void fetchInvoices({ page: 1, selectIndex: 0 });
       } else {
         void notifyError(res.message || 'Khôi phục dữ liệu mẫu thất bại.');
       }
@@ -438,7 +526,7 @@ export const InvoicesPage: React.FC = () => {
           type: 'success',
           message: `Đã phê duyệt và ghi sổ hóa đơn số ${currentInvoice.invoiceNumber}!`,
         });
-        fetchInvoices();
+        void fetchInvoices({ page: purchasePage });
       } else {
         void notifyError(res.message || 'Phê duyệt thất bại');
       }
@@ -467,7 +555,7 @@ export const InvoicesPage: React.FC = () => {
           type: 'success',
           message: `Đã từ chối hóa đơn số ${currentInvoice.invoiceNumber}!`,
         });
-        fetchInvoices();
+        void fetchInvoices({ page: purchasePage });
       } else {
         void notifyError(res.message || 'Từ chối thất bại');
       }
@@ -480,13 +568,18 @@ export const InvoicesPage: React.FC = () => {
 
   const handleOpenEdit = () => {
     if (!currentInvoice) return;
+    const toDateInput = (iso?: string | null) => (iso ? iso.slice(0, 10) : '');
     setEditingInvoice(currentInvoice);
     setEditForm({
       supplierName: currentInvoice.supplierName,
       invoiceNumber: currentInvoice.invoiceNumber,
       sellerTaxCode: currentInvoice.sellerTaxCode || '',
       buyerTaxCode: currentInvoice.buyerTaxCode || '',
-      totalAmount: currentInvoice.totalAmount,
+      invoiceDate: toDateInput(currentInvoice.invoiceDate),
+      dueDate: toDateInput(currentInvoice.dueDate),
+      subtotal: currentInvoice.subtotal != null ? Number(currentInvoice.subtotal) : undefined,
+      taxAmount: currentInvoice.taxAmount != null ? Number(currentInvoice.taxAmount) : undefined,
+      totalAmount: Number(currentInvoice.totalAmount) || 0,
     });
   };
 
@@ -501,16 +594,20 @@ export const InvoicesPage: React.FC = () => {
         invoiceNumber: editForm.invoiceNumber,
         sellerTaxCode: editForm.sellerTaxCode,
         buyerTaxCode: editForm.buyerTaxCode,
+        invoiceDate: editForm.invoiceDate || undefined,
+        dueDate: editForm.dueDate || undefined,
+        subtotal: editForm.subtotal !== undefined ? Number(editForm.subtotal) : undefined,
+        taxAmount: editForm.taxAmount !== undefined ? Number(editForm.taxAmount) : undefined,
         totalAmount: Number(editForm.totalAmount),
       });
 
       if (res.success) {
         setApiNotice({
           type: 'success',
-          message: `Cập nhật thông tin hóa đơn #${editingInvoice.id} thành công!`,
+          message: `Cập nhật thông tin hóa đơn ${editForm.invoiceNumber || editingInvoice.invoiceNumber || ''} thành công!`,
         });
         setEditingInvoice(null);
-        fetchInvoices();
+        void fetchInvoices({ page: purchasePage });
       } else {
         void notifyError(res.message || 'Cập nhật thất bại');
       }
@@ -535,19 +632,22 @@ export const InvoicesPage: React.FC = () => {
       activeTab={activeTab}
       onChangeTab={(tab) => {
         setActiveTab(tab);
+        setPurchasePage(1);
         setCurrentIndex(0);
       }}
       tabCounts={tabCounts}
       currentInvoice={currentInvoice}
-      currentIndex={currentIndex}
+      currentPosition={currentPosition}
       totalInvoices={totalInvoices}
+      isFirstItem={isFirstItem}
+      isLastItem={isLastItem}
       pageInput={pageInput}
       onChangePageInput={setPageInput}
       onPageJump={handlePageJump}
-      onPrev={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-      onNext={() => setCurrentIndex((i) => Math.min(totalInvoices - 1, i + 1))}
+      onPrev={handlePrev}
+      onNext={handleNext}
       isLoading={isLoading}
-      onRefresh={() => fetchInvoices()}
+      onRefresh={() => void fetchInvoices({ page: purchasePage })}
       onAccept={handleAccept}
       onReject={handleReject}
       onOpenEdit={handleOpenEdit}
@@ -560,12 +660,20 @@ export const InvoicesPage: React.FC = () => {
       salesTabProps={{
         salesInvoices,
         totalSalesInvoices,
+        page: salesPage,
+        totalPages: salesTotalPages,
+        onChangePage: setSalesPage,
         isLoading: isLoadingSales,
         search: salesSearch,
-        onChangeSearch: setSalesSearch,
+        onChangeSearch: (v) => {
+          setSalesSearch(v);
+          setSalesPage(1);
+        },
         statusFilter: salesStatusFilter,
-        onChangeStatusFilter: setSalesStatusFilter,
-        onRefresh: () => void fetchSalesInvoices(),
+        onChangeStatusFilter: (v) => {
+          setSalesStatusFilter(v);
+          setSalesPage(1);
+        },
         onOpenCreate: handleOpenCreateSales,
         onOpenEdit: (inv) => void handleOpenEditSales(inv),
         onIssueInvoice: (inv) => void handleIssueSalesInvoice(inv),
