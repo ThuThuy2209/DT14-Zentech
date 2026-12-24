@@ -564,7 +564,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  greeting: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
+  greeting: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    textTransform: 'uppercase',
+  },
   companyName: { fontSize: FONT_SIZE.sm, color: COLORS.textSecondary, marginTop: 2 },
   metaRow: {
     flexDirection: 'row',
