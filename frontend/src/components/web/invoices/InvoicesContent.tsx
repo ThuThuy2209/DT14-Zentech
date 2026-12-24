@@ -44,8 +44,10 @@ interface InvoicesContentProps {
   onChangeTab: (tab: InvoiceTabKey) => void;
   tabCounts: InvoiceTabCounts;
   currentInvoice: PurchaseInvoiceItem | null;
-  currentIndex: number;
+  currentPosition: number;
   totalInvoices: number;
+  isFirstItem: boolean;
+  isLastItem: boolean;
   pageInput: string;
   onChangePageInput: (val: string) => void;
   onPageJump: () => void;
@@ -79,8 +81,10 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   onChangeTab,
   tabCounts,
   currentInvoice,
-  currentIndex,
+  currentPosition,
   totalInvoices,
+  isFirstItem,
+  isLastItem,
   pageInput,
   onChangePageInput,
   onPageJump,
@@ -100,9 +104,14 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   salesTabProps,
 }) => {
   const [preferOriginalFile, setPreferOriginalFile] = useState<boolean>(true);
+  const [zoomPercent, setZoomPercent] = useState<number>(100);
   const currentHasIssue =
     currentInvoice?.duplicateStatus === 'DUPLICATE' ||
     currentInvoice?.buyerTaxStatus === 'MISMATCHED';
+
+  const handleZoomIn = () => setZoomPercent((z) => Math.min(180, z + 15));
+  const handleZoomOut = () => setZoomPercent((z) => Math.max(60, z - 15));
+  const handleZoomReset = () => setZoomPercent(100);
 
   const handleDownloadOriginal = async () => {
     if (!currentInvoice) return;
@@ -193,10 +202,10 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
             onClick={onSyncDemo}
             disabled={isSyncing}
             className="inv-btn inv-btn--secondary"
-            title="Xóa hóa đơn tải thủ công và khôi phục lại 25 hóa đơn mẫu ban đầu"
+            title="Cảnh báo: sẽ xóa hóa đơn tải thủ công và đặt lại 25 hóa đơn mẫu để kiểm thử"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>{isSyncing ? 'Đang khôi phục...' : 'Khôi phục dữ liệu mẫu'}</span>
+            <span>{isSyncing ? 'Đang đặt lại mẫu...' : 'Đặt lại 25 mẫu thử'}</span>
           </button>
         </div>
       </div>
@@ -237,7 +246,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
             <span className="inv-nav-supplier" title={currentInvoice.supplierName}>
               ({currentInvoice.supplierName})
             </span>
-            {(String(currentInvoice.id) === String(newlyUploadedId) || currentIndex === newlyUploadedIndex) && (
+            {(String(currentInvoice.id) === String(newlyUploadedId) || currentPosition === newlyUploadedIndex) && (
               <span className="inv-new-pill">Vừa tải lên</span>
             )}
 
@@ -245,7 +254,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
               <button
                 type="button"
                 onClick={onPrev}
-                disabled={currentIndex === 0}
+                disabled={isFirstItem}
                 className="inv-pager-btn"
                 title="Hóa đơn trước"
               >
@@ -279,7 +288,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
               <button
                 type="button"
                 onClick={onNext}
-                disabled={currentIndex >= totalInvoices - 1}
+                disabled={isLastItem}
                 className="inv-pager-btn"
                 title="Hóa đơn tiếp theo"
               >
@@ -298,16 +307,35 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
           <div className="inv-viewer-card">
             <div className="inv-viewer-bar">
               <div className="inv-viewer-tools">
-                <button type="button" className="inv-tool-btn" title="Phóng to">
+                <button
+                  type="button"
+                  onClick={handleZoomIn}
+                  disabled={zoomPercent >= 180}
+                  className="inv-tool-btn disabled:opacity-40"
+                  title="Phóng to"
+                >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
-                <button type="button" className="inv-tool-btn" title="Thu nhỏ">
+                <button
+                  type="button"
+                  onClick={handleZoomOut}
+                  disabled={zoomPercent <= 60}
+                  className="inv-tool-btn disabled:opacity-40"
+                  title="Thu nhỏ"
+                >
                   <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleZoomReset}
+                  className="inv-tool-btn text-[10px] font-semibold"
+                  title="Đặt lại tỉ lệ 100%"
+                >
+                  {zoomPercent}%
                 </button>
                 <button type="button" onClick={onRefresh} className="inv-tool-btn" title="Tải lại">
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
-                <span className="text-[11px] text-slate-500 font-medium ml-1">Trang 1/1</span>
               </div>
               <div className="inv-viewer-tools">
                 {currentInvoice.document?.id && (
@@ -350,7 +378,15 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
             </div>
 
             <div className="inv-viewer-body">
-              <InvoiceDocument inv={currentInvoice} preferOriginalFile={preferOriginalFile} />
+              <div
+                style={{
+                  width: `${zoomPercent}%`,
+                  minWidth: zoomPercent < 100 ? undefined : '100%',
+                  margin: zoomPercent < 100 ? '0 auto' : undefined,
+                }}
+              >
+                <InvoiceDocument inv={currentInvoice} preferOriginalFile={preferOriginalFile} />
+              </div>
             </div>
           </div>
 
@@ -386,9 +422,10 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
               onClick={onSyncDemo}
               disabled={isSyncing}
               className="inv-btn inv-btn--secondary"
+              title="Cảnh báo: sẽ xóa hóa đơn tải thủ công và đặt lại 25 hóa đơn mẫu để kiểm thử"
             >
               <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>{isSyncing ? 'Đang khôi phục...' : 'Khôi phục dữ liệu mẫu'}</span>
+              <span>{isSyncing ? 'Đang đặt lại mẫu...' : 'Đặt lại 25 mẫu thử'}</span>
             </button>
           </div>
         </div>

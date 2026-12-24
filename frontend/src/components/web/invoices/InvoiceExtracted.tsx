@@ -35,6 +35,20 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
   const hasError = isDuplicate || isTaxMismatched;
   const tenant = getActiveTenantInfo();
 
+  const ocrStatusMeta = (() => {
+    switch (inv.ocrStatus) {
+      case 'COMPLETED':
+      case 'SUCCESS':
+        return { label: 'Đã bóc tách', cls: 'inv-ext-accuracy--ok' };
+      case 'FAILED':
+        return { label: 'Thất bại', cls: 'inv-ext-accuracy--err' };
+      case 'PENDING':
+        return { label: 'Đang xử lý', cls: 'inv-ext-accuracy--err' };
+      default:
+        return { label: 'Chưa xác định', cls: 'inv-ext-accuracy--err' };
+    }
+  })();
+
   const total = Number(inv.totalAmount) || 0;
   const beforeTax = inv.subtotal != null ? Number(inv.subtotal) : Math.round(total / 1.1);
   const vat = inv.taxAmount != null ? Number(inv.taxAmount) : Math.max(0, total - beforeTax);
@@ -63,12 +77,16 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
       <div className="inv-ext-meta-bar">
         <div className="inv-ext-meta-left">
           <Sparkles className="w-3.5 h-3.5 text-[#197a42]" />
-          <span>AI trích xuất tự động: Độ chính xác</span>
-          <span className={hasError ? 'inv-ext-accuracy--err' : 'inv-ext-accuracy--ok'}>
-            {inv.ocrStatus === 'FAILED' ? 'Thất bại' : hasError ? '72.0%' : '99.4%'}
-          </span>
+          <span>Trạng thái OCR:</span>
+          <span className={ocrStatusMeta.cls}>{ocrStatusMeta.label}</span>
         </div>
-        <span className="inv-ext-engine">OCR Engine • Tự động trích xuất</span>
+        <span className="inv-ext-engine">
+          {inv.paymentStatus === 'REJECTED'
+            ? 'Đã từ chối'
+            : hasError
+              ? 'Cần kiểm tra'
+              : 'Đủ điều kiện ghi sổ'}
+        </span>
       </div>
 
       <div className="inv-ext-card">
@@ -81,17 +99,17 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
               </span>
             </div>
             <div className={`inv-ext-box inv-ext-box--row inv-ext-box--lg ${isDuplicate ? 'inv-ext-box--error' : ''}`}>
-              <span>{inv.invoiceNumber}</span>
+              <span>{inv.invoiceNumber || 'Chưa có số HĐ'}</span>
               {isDuplicate && <AlertTriangle className="w-4 h-4 text-rose-500" />}
             </div>
           </div>
 
           <div>
             <div className="inv-ext-field-head">
-              <label className="inv-ext-label">Ký hiệu hóa đơn</label>
+              <label className="inv-ext-label">Hạn thanh toán</label>
             </div>
             <div className="inv-ext-box inv-ext-box--row inv-ext-box--lg">
-              <span className="text-slate-500">Chưa trích xuất</span>
+              <span>{inv.dueDate ? formatVnDate(inv.dueDate) : 'Chưa cập nhật'}</span>
             </div>
           </div>
         </div>
@@ -100,7 +118,6 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <div>
             <div className="inv-ext-field-head">
               <label className="inv-ext-label">Ngày lập hóa đơn</label>
-              <span className="inv-ext-tag inv-ext-tag--emerald">Chính xác</span>
             </div>
             <div className="inv-ext-box">{formatVnDate(inv.invoiceDate)}</div>
           </div>
@@ -172,22 +189,6 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
             </div>
           </div>
         </div>
-
-        <div className="inv-ext-category-section">
-          <div className="inv-ext-field-head">
-            <label className="inv-ext-label">Phân loại chi phí</label>
-            <span className="inv-ext-tag inv-ext-tag--purple">
-              <Sparkles className="w-2.5 h-2.5" />
-              AI gợi ý chuẩn xác
-            </span>
-          </div>
-          <select className="inv-ext-select">
-            <option>Chi phí dịch vụ mua ngoài (TK 6427)</option>
-            <option>Chi phí công cụ dụng cụ (TK 6423)</option>
-            <option>Chi phí hạ tầng máy chủ &amp; Internet (TK 6427)</option>
-            <option>Chi phí bản quyền phần mềm (TK 6428)</option>
-          </select>
-        </div>
       </div>
 
       <div className="inv-ext-actions">
@@ -214,7 +215,12 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
         <button
           type="button"
           onClick={onAccept}
-          disabled={isProcessingAction || inv.paymentStatus === 'REJECTED'}
+          disabled={isProcessingAction || inv.paymentStatus === 'REJECTED' || hasError}
+          title={
+            hasError
+              ? 'Vui lòng sửa lỗi trùng lặp hoặc sai MST người mua trước khi xác nhận'
+              : undefined
+          }
           className="inv-ext-btn inv-ext-btn--accept"
         >
           {isProcessingAction ? (
@@ -222,7 +228,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           ) : (
             <CheckSquare className="w-3.5 h-3.5" />
           )}
-          <span>Chấp nhận &amp; Ghi sổ</span>
+          <span>{hasError ? 'Cần sửa lỗi' : 'Xác nhận hợp lệ'}</span>
         </button>
       </div>
     </div>

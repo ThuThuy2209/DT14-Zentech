@@ -342,7 +342,7 @@
 
 .inv-viewer-body {
   padding: 16px;
-  overflow-y: auto;
+  overflow: auto;
   max-height: 600px;
 }
 
