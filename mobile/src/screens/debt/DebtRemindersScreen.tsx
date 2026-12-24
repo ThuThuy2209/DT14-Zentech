@@ -23,7 +23,8 @@ import {
   StatusBadge,
   type BadgeTone,
 } from '../../components/common';
-import type { ApprovalRequestItem } from '../../services/approvalService';
+import { useBadges } from '../../context/BadgeContext';
+import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import {
   approveReminder,
   createReminderDraft,
@@ -41,7 +42,7 @@ import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate, getTodayIso } from '../../utils/dateVn';
 import { formatCompactVND, formatVND } from '../../utils/format';
 
-type DebtFilter = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'PAID';
+type DebtFilter = 'ALL' | 'OVERDUE' | 'DUE_SOON';
 
 const getAgingBadge = (item: ReceivableItem): { label: string; tone: BadgeTone } => {
   if (item.agingStatus === 'PAID' || Number(item.outstandingAmount) <= 0) {
@@ -58,9 +59,11 @@ const getAgingBadge = (item: ReceivableItem): { label: string; tone: BadgeTone }
 
 export const DebtRemindersScreen: React.FC = () => {
   const navigation = useNavigation();
+  const { refreshBadges } = useBadges();
 
   const [summary, setSummary] = useState<ReceivableSummary | null>(null);
   const [items, setItems] = useState<ReceivableItem[]>([]);
+  const [sentReminderInvoiceIds, setSentReminderInvoiceIds] = useState<number[]>([]);
   const [filter, setFilter] = useState<DebtFilter>('ALL');
   const [search, setSearch] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -77,6 +80,7 @@ export const DebtRemindersScreen: React.FC = () => {
   // Reminder approval modal
   const [draftReminder, setDraftReminder] = useState<{
     approval: ApprovalRequestItem;
+    salesInvoiceId: number;
     recipient: string;
     subject: string;
     content: string;
@@ -92,7 +96,7 @@ export const DebtRemindersScreen: React.FC = () => {
     async (isPull = false) => {
       if (!isPull) setIsLoading(true);
       try {
-        const [sumRes, listRes] = await Promise.all([
+        const [sumRes, listRes, sentRes] = await Promise.allSettled([
           getReceivableSummary(),
           getReceivables({
             page: 1,
@@ -100,9 +104,33 @@ export const DebtRemindersScreen: React.FC = () => {
             status: filter === 'ALL' ? undefined : filter,
             search: search.trim() || undefined,
           }),
+          getApprovals({ approvalType: 'DEBT_REMINDER', status: 'APPROVED', limit: 100 }),
         ]);
-        if (sumRes.success && sumRes.data) setSummary(sumRes.data);
-        if (listRes.success && listRes.data) setItems(listRes.data.items || []);
+        if (sumRes.status === 'fulfilled' && sumRes.value.success && sumRes.value.data) {
+          setSummary(sumRes.value.data);
+        }
+        if (listRes.status === 'fulfilled' && listRes.value.success && listRes.value.data) {
+          const unpaid = (listRes.value.data.items || []).filter(
+            (inv) => inv.agingStatus !== 'PAID' && Number(inv.outstandingAmount) > 0
+          );
+          setItems(unpaid);
+        }
+        if (sentRes.status === 'fulfilled' && sentRes.value.success && sentRes.value.data) {
+          const sentIds = Array.from(
+            new Set(
+              (sentRes.value.data.items || [])
+                .filter(
+                  (a) =>
+                    a.referenceId != null &&
+                    Array.isArray(a.emailLogs) &&
+                    a.emailLogs.some((l) => l.sendStatus === 'SENT')
+                )
+                .map((a) => Number(a.referenceId))
+                .filter((id) => Number.isFinite(id) && id > 0)
+            )
+          );
+          setSentReminderInvoiceIds((prev) => Array.from(new Set([...prev, ...sentIds])));
+        }
       } finally {
         setIsLoading(false);
         setRefreshing(false);
@@ -146,6 +174,7 @@ export const DebtRemindersScreen: React.FC = () => {
           `Đã ghi nhận thu ${formatVND(amount)} cho ${payTarget.invoiceNumber}!`
         );
         await loadData(true);
+        void refreshBadges();
       } else {
         Alert.alert('Lỗi', res.message || 'Không thể ghi nhận thanh toán.');
       }
@@ -161,6 +190,7 @@ export const DebtRemindersScreen: React.FC = () => {
       if (res.success && res.data) {
         setDraftReminder({
           approval: res.data,
+          salesInvoiceId: item.id,
           recipient: item.customer?.email || '',
           subject: res.data.title || `Nhắc thanh toán công nợ ${item.invoiceNumber}`,
           content: res.data.content || '',
@@ -187,8 +217,13 @@ export const DebtRemindersScreen: React.FC = () => {
         content: draftReminder.content.trim() || undefined,
       });
       if (res.success) {
+        const sentInvId = draftReminder.salesInvoiceId;
+        setSentReminderInvoiceIds((prev) =>
+          prev.includes(sentInvId) ? prev : [...prev, sentInvId]
+        );
         setDraftReminder(null);
         Alert.alert('Thành công', res.message || 'Đã phê duyệt và gửi email nhắc nợ!');
+        void refreshBadges();
       } else {
         Alert.alert('Lỗi', res.message || 'Không thể gửi email nhắc nợ.');
       }
@@ -292,7 +327,6 @@ export const DebtRemindersScreen: React.FC = () => {
               { key: 'ALL', label: 'Tất cả' },
               { key: 'OVERDUE', label: 'Quá hạn' },
               { key: 'DUE_SOON', label: 'Sắp đến hạn' },
-              { key: 'PAID', label: 'Đã thu đủ' },
             ] as { key: DebtFilter; label: string }[]
           ).map((chip) => {
             const active = filter === chip.key;
@@ -420,17 +454,21 @@ export const DebtRemindersScreen: React.FC = () => {
                         </Text>
                       </TouchableOpacity>
 
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        disabled={draftingId === item.id}
-                        onPress={() => void handleCreateReminder(item)}
-                        style={[styles.miniBtn, styles.miniBtnSoft]}
-                      >
-                        <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
-                        <Text style={[styles.miniBtnText, { color: COLORS.primary }]} numberOfLines={1}>
-                          {draftingId === item.id ? 'Đang soạn...' : 'Nhắc nợ'}
-                        </Text>
-                      </TouchableOpacity>
+                      {sentReminderInvoiceIds.includes(item.id) ? (
+                        <StatusBadge label="Đã gửi email nhắc nợ" tone="success" />
+                      ) : (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          disabled={draftingId === item.id}
+                          onPress={() => void handleCreateReminder(item)}
+                          style={[styles.miniBtn, styles.miniBtnSoft]}
+                        >
+                          <Ionicons name="mail-outline" size={14} color={COLORS.primary} />
+                          <Text style={[styles.miniBtnText, { color: COLORS.primary }]} numberOfLines={1}>
+                            {draftingId === item.id ? 'Đang soạn...' : 'Nhắc nợ'}
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </>
                   )}
                 </View>

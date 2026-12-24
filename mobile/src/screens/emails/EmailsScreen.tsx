@@ -25,6 +25,10 @@ import {
   type BadgeTone,
 } from '../../components/common';
 import {
+  getApprovalEmailLogs,
+  type ApprovalEmailLogItem,
+} from '../../services/approvalService';
+import {
   connectEmailAccount,
   deleteEmailAccount,
   disconnectEmailAccount,
@@ -47,7 +51,20 @@ import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDateTime } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
 
+type MainTab = 'inbox' | 'sent-logs';
 type CategoryFilter = 'ALL' | EmailCategoryType;
+type EmailLogFilter = 'ALL' | 'SENT' | 'PENDING' | 'FAILED';
+
+const getEmailLogBadge = (status?: string): { label: string; tone: BadgeTone } => {
+  switch (status) {
+    case 'SENT':
+      return { label: 'Đã gửi', tone: 'success' };
+    case 'FAILED':
+      return { label: 'Lỗi gửi', tone: 'danger' };
+    default:
+      return { label: 'Chờ gửi', tone: 'warning' };
+  }
+};
 
 const CATEGORY_TABS: { key: CategoryFilter; label: string }[] = [
   { key: 'ALL', label: 'Tất cả' },
@@ -88,9 +105,18 @@ const formatFileBytes = (bytes?: number | null): string => {
 export const EmailsScreen: React.FC = () => {
   const navigation = useNavigation();
 
+  const [mainTab, setMainTab] = useState<MainTab>('inbox');
   const [accounts, setAccounts] = useState<EmailAccountItem[]>([]);
   const [messages, setMessages] = useState<EmailMessageItem[]>([]);
   const [totalMessages, setTotalMessages] = useState<number>(0);
+
+  // Nhật ký gửi Email (chuyển từ Phê duyệt sang)
+  const [emailLogs, setEmailLogs] = useState<ApprovalEmailLogItem[]>([]);
+  const [totalEmailLogs, setTotalEmailLogs] = useState<number>(0);
+  const [emailLogFilter, setEmailLogFilter] = useState<EmailLogFilter>('ALL');
+  const [logSearch, setLogSearch] = useState<string>('');
+  const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(false);
+  const [selectedLog, setSelectedLog] = useState<ApprovalEmailLogItem | null>(null);
 
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
   const [search, setSearch] = useState<string>('');
@@ -146,9 +172,35 @@ export const EmailsScreen: React.FC = () => {
     [categoryFilter, search]
   );
 
+  const loadEmailLogs = useCallback(
+    async (isPull = false) => {
+      if (!isPull) setIsLoadingLogs(true);
+      try {
+        const res = await getApprovalEmailLogs({
+          page: 1,
+          limit: 50,
+          sendStatus: emailLogFilter === 'ALL' ? undefined : emailLogFilter,
+          search: logSearch.trim() || undefined,
+        });
+        if (res.success && res.data) {
+          setEmailLogs(res.data.items || []);
+          setTotalEmailLogs(res.data.total || res.data.items?.length || 0);
+        }
+      } finally {
+        setIsLoadingLogs(false);
+        setRefreshing(false);
+      }
+    },
+    [emailLogFilter, logSearch]
+  );
+
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    void loadEmailLogs();
+  }, [loadEmailLogs]);
 
   const openConnectModal = (acc?: EmailAccountItem) => {
     if (acc) {
@@ -384,19 +436,65 @@ export const EmailsScreen: React.FC = () => {
     <View style={styles.root}>
       <ScreenHeader
         title="Hộp thư Email"
-        subtitle={`${totalMessages} email đã đồng bộ`}
+        subtitle={
+          mainTab === 'inbox'
+            ? `${totalMessages} email đã đồng bộ`
+            : `${totalEmailLogs} lượt gửi email`
+        }
         onPressBack={() => navigation.goBack()}
         rightSlot={
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => openConnectModal()}
-            style={styles.headerAddBtn}
-          >
-            <Ionicons name="add" size={20} color={COLORS.textInverse} />
-          </TouchableOpacity>
+          mainTab === 'inbox' ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => openConnectModal()}
+              style={styles.headerAddBtn}
+            >
+              <Ionicons name="add" size={20} color={COLORS.textInverse} />
+            </TouchableOpacity>
+          ) : undefined
         }
       />
 
+      {/* Tab Hộp thư đến / Nhật ký gửi Email */}
+      <View style={styles.tabSwitch}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => setMainTab('inbox')}
+          style={[styles.tabBtn, mainTab === 'inbox' && styles.tabBtnActive]}
+        >
+          <Ionicons
+            name="mail-outline"
+            size={15}
+            color={mainTab === 'inbox' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text
+            numberOfLines={1}
+            style={[styles.tabBtnText, mainTab === 'inbox' && styles.tabBtnTextActive]}
+          >
+            Hộp thư đến
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => setMainTab('sent-logs')}
+          style={[styles.tabBtn, mainTab === 'sent-logs' && styles.tabBtnActive]}
+        >
+          <Ionicons
+            name="send-outline"
+            size={15}
+            color={mainTab === 'sent-logs' ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text
+            numberOfLines={1}
+            style={[styles.tabBtnText, mainTab === 'sent-logs' && styles.tabBtnTextActive]}
+          >
+            Nhật ký gửi ({totalEmailLogs})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {mainTab === 'inbox' ? (
       <FlatList
         data={isLoading ? [] : messages}
         keyExtractor={(item) => String(item.id)}
@@ -426,7 +524,7 @@ export const EmailsScreen: React.FC = () => {
                 <SkeletonBox width="100%" height={56} />
               ) : accounts.length === 0 ? (
                 <Text style={styles.mutedSmall}>
-                  Chưa có hộp thư kết nối. Chạm “+ Kết nối” để cấu hình IMAP hoặc dùng mặc định hệ thống.
+                  Chưa có hộp thư kết nối. Chạm “+ Kết nối” để cấu hình tài khoản dùng chung cho nhận (IMAP) &amp; gửi (SMTP).
                 </Text>
               ) : (
                 accounts.map((acc) => {
@@ -592,6 +690,101 @@ export const EmailsScreen: React.FC = () => {
           )
         }
       />
+      ) : (
+      <FlatList
+        data={isLoadingLogs ? [] : emailLogs}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void loadEmailLogs(true);
+            }}
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.headerBlocks}>
+            <View style={styles.searchWrap}>
+              <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
+              <TextInput
+                value={logSearch}
+                onChangeText={setLogSearch}
+                placeholder="Tìm email người nhận, tiêu đề..."
+                placeholderTextColor={COLORS.textMuted}
+                style={styles.searchInput}
+              />
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}
+            >
+              {(
+                [
+                  { key: 'ALL', label: 'Tất cả' },
+                  { key: 'SENT', label: 'Đã gửi' },
+                  { key: 'PENDING', label: 'Chờ gửi' },
+                  { key: 'FAILED', label: 'Lỗi gửi' },
+                ] as { key: EmailLogFilter; label: string }[]
+              ).map((tab) => {
+                const active = emailLogFilter === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    onPress={() => setEmailLogFilter(tab.key)}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
+                  >
+                    <Text style={[styles.filterText, active && styles.filterTextActive]}>
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        }
+        renderItem={({ item, index }) => {
+          const st = getEmailLogBadge(item.sendStatus);
+          const timeStamp = item.sentAt || item.createdAt;
+          return (
+            <TouchableOpacity activeOpacity={0.82} onPress={() => setSelectedLog(item)}>
+              <AppCard style={styles.msgCard}>
+                <View style={styles.msgTop}>
+                  <Text style={styles.msgSender} numberOfLines={1}>
+                    #{index + 1} • {item.recipient || 'Chưa có email'}
+                  </Text>
+                  <StatusBadge label={st.label} tone={st.tone} />
+                </View>
+                <Text style={styles.msgSubject} numberOfLines={1}>
+                  {item.subject || '(Không có tiêu đề)'}
+                </Text>
+                {Boolean(timeStamp) && (
+                  <Text style={styles.msgTime}>{formatVnDateTime(timeStamp)}</Text>
+                )}
+              </AppCard>
+            </TouchableOpacity>
+          );
+        }}
+        ListEmptyComponent={
+          isLoadingLogs ? (
+            <View style={{ gap: 10 }}>
+              <SkeletonBox width="100%" height={78} />
+              <SkeletonBox width="100%" height={78} />
+            </View>
+          ) : (
+            <EmptyState
+              icon="mail-open-outline"
+              title="Chưa có nhật ký gửi email"
+              description="Email gửi từ hồ sơ đã duyệt sẽ hiển thị tại đây."
+            />
+          )
+        }
+      />
+      )}
 
       {/* Modal Kết nối / Cấu hình IMAP */}
       <AppModal
@@ -788,6 +981,28 @@ export const EmailsScreen: React.FC = () => {
           </View>
         ) : null}
       </AppModal>
+
+      {/* Modal Xem nội dung Nhật ký gửi Email */}
+      <AppModal
+        visible={Boolean(selectedLog)}
+        title={selectedLog?.subject || 'Nội dung Email đã gửi'}
+        subtitle={selectedLog ? `Tới: ${selectedLog.recipient || '—'}` : undefined}
+        onClose={() => setSelectedLog(null)}
+        footer={
+          <AppButton
+            title="Đóng"
+            variant="secondary"
+            fullWidth
+            onPress={() => setSelectedLog(null)}
+          />
+        }
+      >
+        <View style={styles.emailBodyBox}>
+          <Text style={styles.emailBodyText}>
+            {(selectedLog?.content || 'Không có nội dung.').trim().replace(/\n{3,}/g, '\n\n')}
+          </Text>
+        </View>
+      </AppModal>
     </View>
   );
 };
@@ -795,6 +1010,40 @@ export const EmailsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.background },
   flex1: { flex: 1 },
+  tabSwitch: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.sm,
+    gap: SPACING.sm,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  tabBtnActive: {
+    borderColor: COLORS.primaryBorder,
+    backgroundColor: COLORS.primarySoft,
+  },
+  tabBtnText: {
+    fontSize: FONT_SIZE.xs,
+    fontWeight: '700',
+    color: COLORS.textMuted,
+  },
+  tabBtnTextActive: {
+    color: COLORS.primary,
+  },
   headerAddBtn: {
     width: 34,
     height: 34,

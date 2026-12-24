@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: FONT_SIZE.xs, color: COLORS.primary, fontWeight: '700', marginTop: 4 },
   listCard: { paddingVertical: SPACING.md },
   listTitle: {
-    fontSize: FONT_SIZE.xs,
+    fontSize: 12.5,
     fontWeight: '700',
     color: COLORS.textMuted,
     textTransform: 'uppercase',
