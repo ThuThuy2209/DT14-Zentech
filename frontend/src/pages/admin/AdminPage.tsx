@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { LogOut, Plus, RefreshCw, Search } from 'lucide-react';
+import { LogOut, Plus, Search } from 'lucide-react';
 import { BrandLogo, Button } from '../../components/common';
 import { AdminOverviewCards } from '../../components/web/admin/AdminOverviewCards';
 import { AdminCompanyTable } from '../../components/web/admin/AdminCompanyTable';
@@ -233,14 +233,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onLogout }) => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => void reloadData()}
-              disabled={isLoading}
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-              Làm mới
-            </Button>
             <Button onClick={() => setIsCreateOpen(true)}>
               <Plus className="w-4 h-4" />
               Tạo doanh nghiệp

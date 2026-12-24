@@ -19,6 +19,7 @@ import { getCatalogServices, type CatalogServiceItem } from '../../services/serv
 import type { QuoteStatusType } from '../../constants/status.constant';
 import { getTodayVnIso, toApiDate } from '../../utils/dateVn';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import { QuotesContent, type QuoteFilterKey } from '../../components/web/quotes/QuotesContent';
 import {
   createEmptyLineItem,
@@ -311,6 +312,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         );
         const updatedId = editingQuote?.id;
         handleCloseForm();
+        refreshSidebarBadges();
         await loadQuotes();
         if (updatedId && detailQuote?.id === updatedId) {
           const refreshed = await getQuoteById(updatedId);
@@ -385,6 +387,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         void notifySuccess(
           `Đã cập nhật ${q.quotationCode} sang trạng thái "${getQuoteStatusMeta(nextStatus).label}".`
         );
+        refreshSidebarBadges();
         await loadQuotes();
         if (detailQuote?.id === q.id && res.data) {
           setDetailQuote((prev) => (prev ? { ...prev, status: res.data!.status } : prev));
@@ -464,6 +467,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       if (res.success) {
         void notifySuccess(res.message || `Đã tạo hợp đồng mới từ báo giá ${q.quotationCode}!`);
         setDetailQuote(null);
+        refreshSidebarBadges();
         await loadQuotes();
         onNavigate?.('contracts');
       } else {
@@ -489,6 +493,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         void notifySuccess(res.message || `Đã xóa báo giá ${q.quotationCode}.`);
         if (detailQuote?.id === q.id) setDetailQuote(null);
         if (historyQuote?.id === q.id) setHistoryQuote(null);
+        refreshSidebarBadges();
         await loadQuotes();
       } else {
         void notifyError(res.message || 'Không thể xóa báo giá này.');

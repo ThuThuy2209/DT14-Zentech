@@ -112,16 +112,16 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
         activeFilter={filter}
         onFilterChange={(k) => onChangeFilter(k as 'ALL' | 'ACTIVE' | 'INACTIVE')}
       >
-        <div className="svc-table-wrap">
-          <table className="svc-table">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[640px]">
             <thead>
               <tr>
-                <th>Mã DV</th>
+                <th className="opc-th-center">STT</th>
                 <th>Tên dịch vụ &amp; Mô tả</th>
                 <th>Đơn vị tính</th>
                 <th>Đơn giá chuẩn</th>
                 <th>Trạng thái</th>
-                <th className="svc-th-right">Thao tác</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -136,15 +136,15 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
               ) : (
                 services.map((s, index) => (
                   <tr key={s.id}>
-                    <td className="svc-id" title={`ID hệ thống: #${s.id}`}>
+                    <td className="opc-stt" title={`ID hệ thống: #${s.id}`}>
                       #{index + 1}
                     </td>
                     <td>
                       <p className="svc-name">{s.serviceName}</p>
                       {s.description && <p className="svc-desc">{s.description}</p>}
                     </td>
-                    <td className="svc-nowrap">{s.unit || '—'}</td>
-                    <td className="svc-id">{formatVND(Number(s.unitPrice))}</td>
+                    <td className="opc-nowrap">{s.unit || '—'}</td>
+                    <td className="opc-code">{formatVND(Number(s.unitPrice))}</td>
                     <td>
                       <button
                         type="button"
@@ -156,16 +156,15 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                         {s.status === 'ACTIVE' ? 'Đang KD' : 'Ngừng KD'}
                       </button>
                     </td>
-                    <td className="svc-td-right">
-                      <div className="svc-action-group">
-                        <button type="button" onClick={() => onOpenEdit(s)} className="svc-action-link">
+                    <td className="opc-td-right">
+                      <div className="opc-actions">
+                        <button type="button" onClick={() => onOpenEdit(s)} className="opc-link opc-link--muted">
                           Sửa
                         </button>
-                        <span className="svc-sep">|</span>
                         <button
                           type="button"
                           onClick={() => onDelete(s)}
-                          className="svc-action-link svc-action-link--danger"
+                          className="opc-link opc-link--danger"
                         >
                           Xóa
                         </button>

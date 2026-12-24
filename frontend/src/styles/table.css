@@ -1,0 +1,155 @@
+/* src/styles/table.css */
+/* Style bảng danh sách dùng chung toàn hệ thống — đồng bộ font, cỡ chữ, header, STT, link thao tác */
+
+.opc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.opc-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: #334155;
+}
+
+.opc-table thead tr {
+  background-color: #f8fafc;
+  color: #64748b;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.opc-table th,
+.opc-table td {
+  padding: 12px 14px;
+  vertical-align: middle;
+  font-family: var(--font-sans);
+}
+
+.opc-table th {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.opc-table td {
+  font-size: var(--text-xs);
+  color: #334155;
+}
+
+.opc-table tbody tr {
+  border-bottom: 1px solid #f1f5f9;
+  transition: background-color 0.12s ease;
+}
+
+.opc-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.opc-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.opc-th-center,
+.opc-td-center {
+  text-align: center;
+}
+
+.opc-th-right,
+.opc-td-right {
+  text-align: right;
+}
+
+.opc-nowrap {
+  white-space: nowrap;
+}
+
+.opc-stt {
+  width: 56px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.opc-code {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.opc-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.opc-actions--center {
+  justify-content: center;
+}
+
+.opc-link {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 0 0 2px;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--brand-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.opc-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.22s ease;
+  pointer-events: none;
+}
+
+.opc-link:hover:not(:disabled)::after,
+.opc-link:focus-visible:not(:disabled)::after {
+  transform: scaleX(1);
+}
+
+.opc-link:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.opc-link--muted {
+  color: #475569;
+}
+
+.opc-link--muted:hover:not(:disabled) {
+  color: var(--brand-primary);
+}
+
+.opc-link--danger {
+  color: #be123c;
+}
+
+.opc-link--danger:hover:not(:disabled) {
+  color: #9f1239;
+}

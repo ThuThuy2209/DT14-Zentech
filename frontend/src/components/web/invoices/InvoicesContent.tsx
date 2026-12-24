@@ -91,7 +91,6 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   onPrev,
   onNext,
   isLoading,
-  onRefresh,
   onAccept,
   onReject,
   onOpenEdit,
@@ -332,9 +331,6 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                   title="Đặt lại tỉ lệ 100%"
                 >
                   {zoomPercent}%
-                </button>
-                <button type="button" onClick={onRefresh} className="inv-tool-btn" title="Tải lại">
-                  <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
               <div className="inv-viewer-tools">

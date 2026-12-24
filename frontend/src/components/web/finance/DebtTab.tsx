@@ -4,9 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
-  Eye,
-  Mail,
-  Plus,
   RefreshCw,
   Search,
   Send,
@@ -269,31 +266,32 @@ export const DebtTab: React.FC<DebtTabProps> = ({
           </div>
         </div>
 
-        <div className="debt-table-wrap">
-          <table className="debt-table">
-            <thead className="debt-thead">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[960px]">
+            <thead>
               <tr>
+                <th className="opc-th-center">STT</th>
                 <th>Số hóa đơn</th>
                 <th>Khách hàng</th>
-                <th className="text-right">Tổng tiền</th>
-                <th className="text-right">Đã thu</th>
-                <th className="text-right">Còn lại</th>
+                <th className="opc-th-right">Tổng tiền</th>
+                <th className="opc-th-right">Đã thu</th>
+                <th className="opc-th-right">Còn lại</th>
                 <th>Hạn thanh toán</th>
-                <th className="text-center">Trạng thái</th>
-                <th className="text-right">Thao tác</th>
+                <th className="opc-th-center">Trạng thái</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="debt-tbody">
+            <tbody>
               {isLoading ? (
-                <SkeletonTableRows rows={5} cols={8} />
+                <SkeletonTableRows rows={5} cols={9} />
               ) : debts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center text-slate-400 py-10 cursor-default">
+                  <td colSpan={9} className="text-center text-slate-400 py-10">
                     Không có hóa đơn công nợ phù hợp.
                   </td>
                 </tr>
               ) : (
-                debts.map((item) => {
+                debts.map((item, idx) => {
                   const statusMeta = getStatusDisplay(item);
                   const reminderHint = getLatestReminderHint(item.latestReminder);
                   const canRemind = !item.isPaid && (item.isOverdue || item.isDueSoon);
@@ -303,8 +301,14 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       key={item.id}
                       className={item.isOverdue ? 'debt-row-overdue' : ''}
                     >
+                      <td
+                        className="opc-stt"
+                        title={item.salesInvoiceId ? `ID hệ thống: #${item.salesInvoiceId}` : undefined}
+                      >
+                        #{(page - 1) * 10 + idx + 1}
+                      </td>
                       <td>
-                        <div className="debt-inv-code">{item.invoiceNumber}</div>
+                        <div className="opc-code">{item.invoiceNumber}</div>
                         {item.contractCode && item.contractCode !== item.invoiceNumber && (
                           <div className="debt-sub">{item.contractCode}</div>
                         )}
@@ -315,13 +319,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           {item.recipientEmail || item.phone || 'Chưa có email'}
                         </div>
                       </td>
-                      <td className="text-right font-medium text-slate-800 tabular-nums whitespace-nowrap">
+                      <td className="opc-td-right font-medium text-slate-800 tabular-nums opc-nowrap">
                         {formatVND(item.totalValue)}
                       </td>
-                      <td className="text-right font-medium text-slate-600 tabular-nums whitespace-nowrap">
+                      <td className="opc-td-right font-medium text-slate-600 tabular-nums opc-nowrap">
                         {formatVND(item.paidValue)}
                       </td>
-                      <td className="text-right tabular-nums whitespace-nowrap">
+                      <td className="opc-td-right tabular-nums opc-nowrap">
                         <span
                           className={`font-bold ${
                             item.isPaid
@@ -334,7 +338,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           {formatVND(item.remainingDebt)}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap">
+                      <td className="opc-nowrap">
                         <div>{item.dueDate ? formatVnDate(item.dueDate) : '—'}</div>
                         {item.isOverdue && item.overdueDays > 0 && (
                           <div className="debt-due-overdue">Quá hạn {item.overdueDays} ngày</div>
@@ -343,28 +347,26 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           <div className="debt-due-soon">Sắp đến hạn</div>
                         )}
                       </td>
-                      <td className="text-center">
+                      <td className="opc-td-center">
                         <span className={statusMeta.cls}>{statusMeta.label}</span>
                         {reminderHint && <div className={reminderHint.cls}>{reminderHint.text}</div>}
                       </td>
-                      <td className="text-right">
-                        <div className="debt-actions">
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
                           <button
                             type="button"
                             onClick={() => onOpenDetail(item)}
-                            className="debt-action-btn debt-action-btn--detail"
+                            className="opc-link opc-link--muted"
                           >
-                            <Eye className="w-3 h-3" />
-                            <span>Chi tiết</span>
+                            Chi tiết
                           </button>
                           {!item.isPaid && item.salesInvoiceId && (
                             <button
                               type="button"
                               onClick={() => onOpenPaymentModal(item)}
-                              className="debt-action-btn debt-action-btn--pay"
+                              className="opc-link"
                             >
-                              <Plus className="w-3 h-3" />
-                              <span>Thu tiền</span>
+                              Thu tiền
                             </button>
                           )}
                           {canRemind && item.salesInvoiceId && (
@@ -374,18 +376,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                 setIsEditingDraft(false);
                                 onOpenEmailModal(item);
                               }}
-                              className={`debt-action-btn ${
-                                item.isOverdue
-                                  ? 'debt-action-btn--remind-urgent'
-                                  : 'debt-action-btn--remind'
+                              className={`opc-link ${
+                                item.isOverdue ? 'opc-link--danger' : ''
                               }`}
                             >
-                              <Mail className="w-3 h-3" />
-                              <span>
-                                {item.latestReminder?.status === 'PENDING'
-                                  ? 'Xem bản nháp'
-                                  : 'AI soạn nhắc nợ'}
-                              </span>
+                              AI soạn nhắc nợ
                             </button>
                           )}
                         </div>

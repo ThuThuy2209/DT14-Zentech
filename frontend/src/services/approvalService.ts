@@ -97,7 +97,7 @@ export async function getApprovalById(id: number): Promise<ApiResponse<ApprovalR
 
 export async function updateApproval(
   id: number,
-  payload: { title?: string; content?: string }
+  payload: { title?: string; content?: string; recipient?: string; subject?: string }
 ): Promise<ApiResponse<ApprovalRequestItem>> {
   return patch<ApprovalRequestItem>(`/approvals/${id}`, payload);
 }

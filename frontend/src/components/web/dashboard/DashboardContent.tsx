@@ -11,7 +11,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  RefreshCw,
 } from 'lucide-react';
 import type { BankAccountItem, ExpenseStatistics } from '../../../services/financeService';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
@@ -157,19 +156,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           </div>
 
           <div className="dashboard-header-actions">
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={isLoading}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 rounded-md text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
-              title="Làm mới số liệu"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
-              />
-              <span>Làm mới</span>
-            </button>
-
             <div className="relative shrink-0">
               <button
                 type="button"

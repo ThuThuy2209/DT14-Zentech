@@ -7,8 +7,13 @@ export type ApprovalTypeFilter =
   | 'CONTRACT'
   | 'TAX_DECLARATION';
 
-export interface SendApprovalEmailForm {
+export interface EditApprovalForm {
+  title: string;
+  content: string;
   recipient: string;
   subject: string;
-  content: string;
+}
+
+export interface SendApprovalEmailForm {
+  recipient: string;
 }

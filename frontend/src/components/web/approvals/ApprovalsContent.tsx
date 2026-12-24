@@ -1,21 +1,21 @@
 // src/components/web/approvals/ApprovalsContent.tsx
 import React from 'react';
+import { RefreshCw } from 'lucide-react';
 import {
-  CheckCircle2,
-  Eye,
-  Pencil,
-  Search,
-  Send,
-  XCircle,
-} from 'lucide-react';
-import { Button, Modal, Skeleton, SkeletonTableRows } from '../../common';
+  Button,
+  Modal,
+  PageShell,
+  SkeletonTableRows,
+  type PageFilterOption,
+} from '../../common';
 import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type {
   ApprovalStatusFilter,
   ApprovalTypeFilter,
+  EditApprovalForm,
   SendApprovalEmailForm,
 } from '../../../pages/approvals/approvals.types';
-import { formatVnDate } from '../../../utils/dateVn';
+import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
 import './ApprovalsContent.css';
 
 interface ApprovalsContentProps {
@@ -34,17 +34,19 @@ interface ApprovalsContentProps {
   onChangeApprovalPage: (page: number) => void;
   onRefreshApprovals?: () => void;
   processingId: number | null;
+  sendingId: number | null;
   onApprove: (item: ApprovalRequestItem) => void;
+  onSendEmailClick: (item: ApprovalRequestItem) => void;
   detailTarget: ApprovalRequestItem | null;
   onOpenDetail: (item: ApprovalRequestItem) => void;
   onCloseDetail: () => void;
 
   editTarget: ApprovalRequestItem | null;
-  editForm: { title: string; content: string };
+  editForm: EditApprovalForm;
   isUpdatingApproval: boolean;
   onOpenEdit: (item: ApprovalRequestItem) => void;
   onCloseEdit: () => void;
-  onChangeEditForm: (form: { title: string; content: string }) => void;
+  onChangeEditForm: (form: EditApprovalForm) => void;
   onSubmitEdit: (e: React.FormEvent) => void;
 
   rejectTarget: ApprovalRequestItem | null;
@@ -55,14 +57,21 @@ interface ApprovalsContentProps {
   onChangeRejectionReason: (value: string) => void;
   onSubmitReject: (e: React.FormEvent) => void;
 
+  // Chỉ mở khi bản đã duyệt chưa có sẵn email người nhận
   emailTarget: ApprovalRequestItem | null;
   emailForm: SendApprovalEmailForm;
   isSendingEmail: boolean;
-  onOpenSendEmail: (item: ApprovalRequestItem) => void;
   onCloseSendEmail: () => void;
   onChangeEmailForm: (form: SendApprovalEmailForm) => void;
   onSubmitSendEmail: (e: React.FormEvent) => void;
 }
+
+const STATUS_FILTERS: PageFilterOption[] = [
+  { key: 'ALL', label: 'Tất cả' },
+  { key: 'PENDING', label: 'Chờ duyệt' },
+  { key: 'APPROVED', label: 'Đã duyệt' },
+  { key: 'REJECTED', label: 'Đã từ chối' },
+];
 
 const getApprovalTypeLabel = (type: string): string => {
   switch (type) {
@@ -82,12 +91,18 @@ const getApprovalTypeLabel = (type: string): string => {
 const getApprovalStatusMeta = (status: string) => {
   switch (status) {
     case 'APPROVED':
-      return { label: 'Đã phê duyệt', cls: 'apr-badge apr-badge--emerald' };
+      return { label: 'Đã duyệt', cls: 'apr-badge apr-badge--emerald' };
     case 'REJECTED':
       return { label: 'Đã từ chối', cls: 'apr-badge apr-badge--rose' };
     default:
-      return { label: 'Chờ phê duyệt', cls: 'apr-badge apr-badge--amber' };
+      return { label: 'Chờ duyệt', cls: 'apr-badge apr-badge--amber' };
   }
+};
+
+const getSendStatusLabel = (status?: string | null): string => {
+  if (status === 'SENT') return 'Đã gửi';
+  if (status === 'FAILED') return 'Gửi lỗi';
+  return 'Chưa gửi';
 };
 
 export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
@@ -104,8 +119,11 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   typeFilter,
   onChangeTypeFilter,
   onChangeApprovalPage,
+  onRefreshApprovals,
   processingId,
+  sendingId,
   onApprove,
+  onSendEmailClick,
   detailTarget,
   onOpenDetail,
   onCloseDetail,
@@ -126,273 +144,292 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   emailTarget,
   emailForm,
   isSendingEmail,
-  onOpenSendEmail,
   onCloseSendEmail,
   onChangeEmailForm,
   onSubmitSendEmail,
 }) => {
   const approvedInPage = approvals.filter((a) => a.status === 'APPROVED').length;
+  const detailEmailLog = detailTarget?.emailLogs?.[0];
+  const editHasEmailFields = Boolean(
+    editTarget &&
+      (editTarget.approvalType === 'DEBT_REMINDER' || (editTarget.emailLogs?.length ?? 0) > 0)
+  );
 
   return (
-    <div className="apr-page">
-      <div className="apr-header">
-        <div>
-          <h1 className="apr-title">Trung tâm Phê duyệt</h1>
-        </div>
-      </div>
-
-      <div className="apr-kpi-grid">
-        <div className="apr-kpi-card apr-kpi-card--blue">
-          <div className="apr-kpi-label">Tổng yêu cầu phê duyệt</div>
-          <div className="apr-kpi-value">
-            {isLoadingApprovals && approvals.length === 0 ? (
-              <Skeleton width="55%" height={24} />
-            ) : (
-              `${totalApprovals} hồ sơ`
-            )}
-          </div>
-        </div>
-        <div className="apr-kpi-card apr-kpi-card--amber">
-          <div className="apr-kpi-label">Đang chờ xử lý</div>
-          <div className="apr-kpi-value">
-            {isLoadingApprovals && approvals.length === 0 ? (
-              <Skeleton width="55%" height={24} />
-            ) : (
-              `${pendingCount} yêu cầu`
-            )}
-          </div>
-        </div>
-        <div className="apr-kpi-card apr-kpi-card--green">
-          <div className="apr-kpi-label">Đã duyệt (trang này)</div>
-          <div className="apr-kpi-value">
-            {isLoadingApprovals && approvals.length === 0 ? (
-              <Skeleton width="55%" height={24} />
-            ) : (
-              `${approvedInPage} đã duyệt`
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="apr-panel">
-          <div className="apr-toolbar">
-            <div className="apr-search-box">
-              <Search className="w-4 h-4 apr-search-icon" />
-              <input
-                type="text"
-                value={approvalSearch}
-                onChange={(e) => onChangeApprovalSearch(e.target.value)}
-                placeholder="Tìm theo tiêu đề yêu cầu..."
-                className="apr-search-input"
-              />
-            </div>
-
-            <div className="apr-filter-group">
-              <select
-                value={statusFilter}
-                onChange={(e) => onChangeStatusFilter(e.target.value as ApprovalStatusFilter)}
-                className="apr-select"
+    <>
+      <PageShell
+        groupLabel="VẬN HÀNH"
+        title="Phê duyệt"
+        primaryAction={
+          <>
+            <select
+              aria-label="Lọc theo nghiệp vụ"
+              value={typeFilter}
+              onChange={(e) => onChangeTypeFilter(e.target.value as ApprovalTypeFilter)}
+              className="apr-type-select"
+            >
+              <option value="ALL">Tất cả nghiệp vụ</option>
+              <option value="DEBT_REMINDER">Nhắc công nợ</option>
+              <option value="PURCHASE_INVOICE">Hóa đơn mua vào</option>
+              <option value="CONTRACT">Hợp đồng</option>
+              <option value="TAX_DECLARATION">Tờ khai thuế</option>
+            </select>
+            {onRefreshApprovals && (
+              <Button
+                variant="secondary"
+                onClick={onRefreshApprovals}
+                disabled={isLoadingApprovals}
               >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="PENDING">Chờ phê duyệt</option>
-                <option value="APPROVED">Đã phê duyệt</option>
-                <option value="REJECTED">Đã từ chối</option>
-              </select>
-
-              <select
-                value={typeFilter}
-                onChange={(e) => onChangeTypeFilter(e.target.value as ApprovalTypeFilter)}
-                className="apr-select"
-              >
-                <option value="ALL">Tất cả nghiệp vụ</option>
-                <option value="DEBT_REMINDER">Nhắc công nợ</option>
-                <option value="PURCHASE_INVOICE">Hóa đơn mua vào</option>
-                <option value="CONTRACT">Hợp đồng</option>
-                <option value="TAX_DECLARATION">Tờ khai thuế</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="apr-table-wrap">
-            <table className="apr-table">
-              <thead>
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${isLoadingApprovals ? 'animate-spin' : ''}`}
+                />
+                <span>Làm mới</span>
+              </Button>
+            )}
+          </>
+        }
+        kpis={[
+          { label: 'Tổng yêu cầu', value: `${totalApprovals} hồ sơ`, accent: 'blue' },
+          { label: 'Đang chờ duyệt', value: `${pendingCount} yêu cầu`, accent: 'amber' },
+          { label: 'Đã duyệt (trang này)', value: `${approvedInPage} đã duyệt`, accent: 'green' },
+        ]}
+        isLoadingKpis={isLoadingApprovals && approvals.length === 0}
+        searchValue={approvalSearch}
+        onSearchChange={onChangeApprovalSearch}
+        searchPlaceholder="Tìm theo tiêu đề yêu cầu..."
+        filters={STATUS_FILTERS}
+        activeFilter={statusFilter}
+        onFilterChange={(key) => onChangeStatusFilter(key as ApprovalStatusFilter)}
+      >
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[780px]">
+            <thead>
+              <tr>
+                <th className="opc-th-center">STT</th>
+                <th>Loại nghiệp vụ</th>
+                <th>Tiêu đề yêu cầu</th>
+                <th>Ngày tạo</th>
+                <th>Trạng thái</th>
+                <th className="opc-th-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoadingApprovals ? (
+                <SkeletonTableRows rows={5} cols={6} />
+              ) : approvals.length === 0 ? (
                 <tr>
-                  <th>STT</th>
-                  <th>Loại nghiệp vụ</th>
-                  <th>Tiêu đề yêu cầu</th>
-                  <th>Ngày tạo</th>
-                  <th>Trạng thái</th>
-                  <th className="text-right">Thao tác</th>
+                  <td colSpan={6} className="apr-empty">
+                    Không có yêu cầu phê duyệt nào phù hợp.
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {isLoadingApprovals ? (
-                  <SkeletonTableRows rows={5} cols={6} />
-                ) : approvals.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="apr-empty">
-                      Không có yêu cầu phê duyệt nào phù hợp bộ lọc.
-                    </td>
-                  </tr>
-                ) : (
-                  approvals.map((item, idx) => {
-                    const st = getApprovalStatusMeta(item.status);
-                    const isPending = item.status === 'PENDING';
-                    const isApproved = item.status === 'APPROVED';
+              ) : (
+                approvals.map((item, idx) => {
+                  const st = getApprovalStatusMeta(item.status);
+                  const latestLog = item.emailLogs?.[0];
+                  const isSent = item.emailLogs?.some((l) => l.sendStatus === 'SENT') ?? false;
+                  const isFailed = !isSent && latestLog?.sendStatus === 'FAILED';
+                  const isPending = item.status === 'PENDING';
+                  const isApproved = item.status === 'APPROVED';
+                  const canEdit = (isPending || isApproved) && !isSent;
+                  const canSendEmail = isApproved && !isSent;
 
-                    return (
-                      <tr key={item.id}>
-                        <td
-                          className="font-semibold text-slate-700"
-                          title={`ID hệ thống: #${item.id}`}
-                        >
-                          #{(approvalPage - 1) * 15 + idx + 1}
-                        </td>
-                        <td>
-                          <span className="apr-badge apr-badge--blue">
-                            {getApprovalTypeLabel(item.approvalType)}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="font-semibold text-slate-900">{item.title}</div>
-                          {item.rejectionReason && (
-                            <div className="text-[11px] text-rose-600 mt-0.5">
-                              Lý do từ chối: {item.rejectionReason}
-                            </div>
-                          )}
-                        </td>
-                        <td>{formatVnDate(item.createdAt) || '—'}</td>
-                        <td>
-                          <span className={st.cls}>{st.label}</span>
-                        </td>
-                        <td>
-                          <div className="apr-row-actions">
+                  return (
+                    <tr key={item.id}>
+                      <td className="opc-stt" title={`ID hệ thống: #${item.id}`}>
+                        #{(approvalPage - 1) * 15 + idx + 1}
+                      </td>
+                      <td>
+                        <span className="apr-badge apr-badge--brand">
+                          {getApprovalTypeLabel(item.approvalType)}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="apr-title-cell">{item.title}</div>
+                        {latestLog?.recipient && (
+                          <div className="apr-sub">Tới: {latestLog.recipient}</div>
+                        )}
+                        {item.rejectionReason && (
+                          <div className="apr-sub apr-sub--error">
+                            Lý do: {item.rejectionReason}
+                          </div>
+                        )}
+                      </td>
+                      <td className="opc-nowrap">{formatVnDate(item.createdAt) || '—'}</td>
+                      <td>
+                        <span className={st.cls}>{st.label}</span>
+                        {isSent && <div className="apr-sub apr-sub--sent">Đã gửi mail</div>}
+                        {isFailed && <div className="apr-sub apr-sub--error">Gửi mail lỗi</div>}
+                      </td>
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
+                          <button
+                            type="button"
+                            onClick={() => onOpenDetail(item)}
+                            className="opc-link opc-link--muted"
+                          >
+                            Chi tiết
+                          </button>
+
+                          {canEdit && (
                             <button
                               type="button"
-                              onClick={() => onOpenDetail(item)}
-                              className="apr-btn-xs"
+                              onClick={() => onOpenEdit(item)}
+                              className="opc-link opc-link--muted"
                             >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>Xem</span>
+                              Sửa
                             </button>
+                          )}
 
-                            {(isPending || isApproved) && (
+                          {isPending && (
+                            <>
                               <button
                                 type="button"
-                                onClick={() => onOpenEdit(item)}
-                                className="apr-btn-xs"
-                                title="Chỉnh sửa bản nháp phê duyệt"
+                                disabled={processingId === item.id}
+                                onClick={() => onApprove(item)}
+                                className="opc-link"
                               >
-                                <Pencil className="w-3.5 h-3.5" />
-                                <span>Sửa</span>
+                                {processingId === item.id ? 'Đang duyệt...' : 'Duyệt'}
                               </button>
-                            )}
-
-                            {isPending && (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={processingId === item.id}
-                                  onClick={() => onApprove(item)}
-                                  className="apr-btn-xs apr-btn-xs--approve"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  <span>{processingId === item.id ? 'Đang duyệt...' : 'Duyệt'}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenReject(item)}
-                                  className="apr-btn-xs apr-btn-xs--reject"
-                                >
-                                  <XCircle className="w-3.5 h-3.5" />
-                                  <span>Từ chối</span>
-                                </button>
-                              </>
-                            )}
-
-                            {isApproved && (
                               <button
                                 type="button"
-                                onClick={() => onOpenSendEmail(item)}
-                                className="apr-btn-xs apr-btn-xs--email"
+                                onClick={() => onOpenReject(item)}
+                                className="opc-link opc-link--danger"
                               >
-                                <Send className="w-3.5 h-3.5" />
-                                <span>Gửi Email</span>
+                                Từ chối
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                            </>
+                          )}
 
-          <div className="apr-pagination">
-            <span>
-              Trang {approvalPage} / {approvalTotalPages} • Tổng {totalApprovals} yêu cầu
-            </span>
-            <div className="apr-page-btns">
-              <button
-                type="button"
-                disabled={approvalPage <= 1}
-                onClick={() => onChangeApprovalPage(approvalPage - 1)}
-                className="apr-page-btn"
-              >
-                Trang trước
-              </button>
-              <button
-                type="button"
-                disabled={approvalPage >= approvalTotalPages}
-                onClick={() => onChangeApprovalPage(approvalPage + 1)}
-                className="apr-page-btn"
-              >
-                Trang sau
-              </button>
-            </div>
-          </div>
+                          {canSendEmail && (
+                            <button
+                              type="button"
+                              disabled={sendingId === item.id}
+                              onClick={() => onSendEmailClick(item)}
+                              className="opc-link"
+                            >
+                              {sendingId === item.id ? 'Đang gửi...' : 'Gửi email'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
 
-      {/* Modal xem chi tiết phê duyệt */}
+        <div className="apr-pagination">
+          <span>
+            Trang <strong>{approvalPage}</strong> / <strong>{Math.max(1, approvalTotalPages)}</strong> • Tổng{' '}
+            <strong>{totalApprovals}</strong> yêu cầu
+          </span>
+          <div className="apr-page-btns">
+            <button
+              type="button"
+              disabled={approvalPage <= 1 || isLoadingApprovals}
+              onClick={() => onChangeApprovalPage(approvalPage - 1)}
+              className="apr-page-btn"
+            >
+              Trước
+            </button>
+            <button
+              type="button"
+              disabled={approvalPage >= approvalTotalPages || isLoadingApprovals}
+              onClick={() => onChangeApprovalPage(approvalPage + 1)}
+              className="apr-page-btn"
+            >
+              Sau
+            </button>
+          </div>
+        </div>
+      </PageShell>
+
+      {/* Modal xem chi tiết (chỉ xem) */}
       <Modal
         isOpen={!!detailTarget}
         onClose={onCloseDetail}
         title={detailTarget?.title || 'Chi tiết yêu cầu phê duyệt'}
-        subtitle={
-          detailTarget
-            ? `Loại: ${getApprovalTypeLabel(detailTarget.approvalType)} • Ngày tạo: ${formatVnDate(detailTarget.createdAt)}`
-            : undefined
-        }
+        maxWidthClass="max-w-2xl"
       >
-        <div className="apr-modal-form">
-          <div className="apr-detail-box">
-            {detailTarget?.content || 'Không có nội dung chi tiết đính kèm.'}
-          </div>
-          {detailTarget?.rejectionReason && (
-            <div className="text-xs text-rose-600 font-medium">
-              Lý do từ chối: {detailTarget.rejectionReason}
+        {detailTarget && (
+          <div className="apr-modal-form">
+            <div className="apr-meta-grid">
+              <div>
+                <div className="apr-meta-label">Loại nghiệp vụ</div>
+                <div className="apr-meta-value">
+                  {getApprovalTypeLabel(detailTarget.approvalType)}
+                </div>
+              </div>
+              <div>
+                <div className="apr-meta-label">Ngày tạo</div>
+                <div className="apr-meta-value">
+                  {formatVnDateTime(detailTarget.createdAt) || '—'}
+                </div>
+              </div>
+              {detailTarget.reviewer?.fullName && (
+                <div>
+                  <div className="apr-meta-label">Người duyệt</div>
+                  <div className="apr-meta-value">{detailTarget.reviewer.fullName}</div>
+                </div>
+              )}
+              {detailEmailLog?.recipient && (
+                <div>
+                  <div className="apr-meta-label">Email người nhận</div>
+                  <div className="apr-meta-value">
+                    {detailEmailLog.recipient} ({getSendStatusLabel(detailEmailLog.sendStatus)})
+                  </div>
+                </div>
+              )}
+              {detailEmailLog?.subject && (
+                <div className="sm:col-span-2">
+                  <div className="apr-meta-label">Tiêu đề email</div>
+                  <div className="apr-meta-value">{detailEmailLog.subject}</div>
+                </div>
+              )}
             </div>
-          )}
-          <div className="apr-modal-footer">
-            <Button variant="secondary" onClick={onCloseDetail}>
-              Đóng
-            </Button>
+
+            <div>
+              <div className="apr-field-label">Bản nháp / Nội dung</div>
+              <div className="apr-detail-box">
+                {detailEmailLog?.content ||
+                  detailTarget.content ||
+                  'Không có nội dung chi tiết đính kèm.'}
+              </div>
+            </div>
+
+            {detailTarget.rejectionReason && (
+              <div className="text-xs text-rose-600 font-medium">
+                Lý do từ chối: {detailTarget.rejectionReason}
+              </div>
+            )}
+            {detailEmailLog?.errorMessage && (
+              <div className="text-xs text-rose-600 font-medium">
+                Lỗi gửi email: {detailEmailLog.errorMessage}
+              </div>
+            )}
+
+            <div className="apr-modal-footer">
+              <Button variant="secondary" onClick={onCloseDetail}>
+                Đóng
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </Modal>
 
-      {/* Modal chỉnh sửa bản nháp phê duyệt */}
+      {/* Modal chỉnh sửa bản nháp */}
       <Modal
         isOpen={!!editTarget}
         onClose={onCloseEdit}
-        title="Chỉnh sửa bản nháp yêu cầu phê duyệt"
+        title="Chỉnh sửa bản nháp"
         subtitle={
           editTarget?.status === 'APPROVED'
-            ? 'Lưu ý: Chỉnh sửa nội dung sau khi duyệt sẽ tự động chuyển trạng thái về Chờ phê duyệt lại.'
-            : editTarget?.title
+            ? 'Lưu thay đổi sau khi đã duyệt sẽ chuyển về Chờ duyệt lại.'
+            : undefined
         }
+        maxWidthClass="max-w-2xl"
       >
         <form onSubmit={onSubmitEdit} className="apr-modal-form">
           <div>
@@ -405,18 +442,43 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
               className="apr-input"
             />
           </div>
+
+          {editHasEmailFields && (
+            <div className="apr-meta-grid">
+              <div>
+                <label className="apr-field-label">Email người nhận</label>
+                <input
+                  type="email"
+                  value={editForm.recipient}
+                  onChange={(e) => onChangeEditForm({ ...editForm, recipient: e.target.value })}
+                  placeholder="khachhang@doanhnghiep.vn"
+                  className="apr-input"
+                />
+              </div>
+              <div>
+                <label className="apr-field-label">Tiêu đề email</label>
+                <input
+                  type="text"
+                  value={editForm.subject}
+                  onChange={(e) => onChangeEditForm({ ...editForm, subject: e.target.value })}
+                  className="apr-input"
+                />
+              </div>
+            </div>
+          )}
+
           <div>
-            <label className="apr-field-label">Nội dung chi tiết</label>
+            <label className="apr-field-label">Nội dung</label>
             <textarea
-              rows={5}
+              rows={12}
               value={editForm.content}
               onChange={(e) => onChangeEditForm({ ...editForm, content: e.target.value })}
-              className="apr-textarea"
+              className="apr-textarea apr-textarea--draft"
             />
           </div>
           <div className="apr-modal-footer">
             <Button variant="secondary" onClick={onCloseEdit}>
-              Hủy bỏ
+              Hủy
             </Button>
             <Button type="submit" variant="primary" isLoading={isUpdatingApproval}>
               {isUpdatingApproval ? 'Đang lưu...' : 'Lưu thay đổi'}
@@ -425,11 +487,11 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
         </form>
       </Modal>
 
-      {/* Modal nhập lý do từ chối */}
+      {/* Modal từ chối */}
       <Modal
         isOpen={!!rejectTarget}
         onClose={onCloseReject}
-        title="Từ chối yêu cầu phê duyệt"
+        title="Từ chối yêu cầu"
         subtitle={rejectTarget?.title}
       >
         <form onSubmit={onSubmitReject} className="apr-modal-form">
@@ -438,7 +500,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
             <textarea
               rows={4}
               required
-              placeholder="Nhập rõ lý do cần điều chỉnh để bộ phận liên quan xử lý..."
+              placeholder="Nhập lý do từ chối..."
               value={rejectionReason}
               onChange={(e) => onChangeRejectionReason(e.target.value)}
               className="apr-textarea"
@@ -446,20 +508,20 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
           </div>
           <div className="apr-modal-footer">
             <Button variant="secondary" onClick={onCloseReject}>
-              Hủy bỏ
+              Hủy
             </Button>
             <Button type="submit" variant="danger" isLoading={isRejecting}>
-              {isRejecting ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+              {isRejecting ? 'Đang xử lý...' : 'Từ chối'}
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Modal gửi Email thông báo từ yêu cầu đã duyệt */}
+      {/* Chỉ hiện khi yêu cầu đã duyệt CHƯA có sẵn email người nhận */}
       <Modal
         isOpen={!!emailTarget}
         onClose={onCloseSendEmail}
-        title="Gửi Email thông báo đã phê duyệt"
+        title="Gửi email"
         subtitle={emailTarget?.title}
       >
         <form onSubmit={onSubmitSendEmail} className="apr-modal-form">
@@ -470,38 +532,20 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
               required
               placeholder="khachhang@doanhnghiep.vn"
               value={emailForm.recipient}
-              onChange={(e) => onChangeEmailForm({ ...emailForm, recipient: e.target.value })}
+              onChange={(e) => onChangeEmailForm({ recipient: e.target.value })}
               className="apr-input"
-            />
-          </div>
-          <div>
-            <label className="apr-field-label">Tiêu đề Email</label>
-            <input
-              type="text"
-              value={emailForm.subject}
-              onChange={(e) => onChangeEmailForm({ ...emailForm, subject: e.target.value })}
-              className="apr-input"
-            />
-          </div>
-          <div>
-            <label className="apr-field-label">Nội dung Email</label>
-            <textarea
-              rows={5}
-              value={emailForm.content}
-              onChange={(e) => onChangeEmailForm({ ...emailForm, content: e.target.value })}
-              className="apr-textarea"
             />
           </div>
           <div className="apr-modal-footer">
             <Button variant="secondary" onClick={onCloseSendEmail}>
-              Hủy bỏ
+              Hủy
             </Button>
             <Button type="submit" variant="primary" isLoading={isSendingEmail}>
-              {isSendingEmail ? 'Đang gửi...' : 'Gửi Email ngay'}
+              {isSendingEmail ? 'Đang gửi...' : 'Gửi email'}
             </Button>
           </div>
         </form>
       </Modal>
-    </div>
+    </>
   );
 };

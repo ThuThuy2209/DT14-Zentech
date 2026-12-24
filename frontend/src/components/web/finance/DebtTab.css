@@ -49,6 +49,13 @@
   max-width: 340px;
 }
 
+@media (max-width: 639px) {
+  .debt-search-wrap {
+    max-width: none;
+    width: 100%;
+  }
+}
+
 .debt-search-icon {
   position: absolute;
   left: 10px;
@@ -207,12 +214,12 @@
   vertical-align: middle;
 }
 
-.debt-row-overdue {
+.opc-table tbody tr.debt-row-overdue {
   background-color: rgba(255, 241, 242, 0.35);
 }
 
-.debt-row-overdue:hover {
-  background-color: rgba(255, 241, 242, 0.6) !important;
+.opc-table tbody tr.debt-row-overdue:hover {
+  background-color: rgba(255, 241, 242, 0.6);
 }
 
 .debt-inv-code {
@@ -470,6 +477,7 @@
   color: #0f172a;
   line-height: 1.65;
   white-space: pre-line;
+  overflow-wrap: anywhere;
   min-height: 180px;
 }
 
@@ -634,6 +642,17 @@
 }
 
 @media (max-width: 480px) {
+  .debt-email-modal {
+    padding: 16px;
+  }
+
+  .debt-drawer-head,
+  .debt-drawer-body,
+  .debt-drawer-foot {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
   .debt-detail-grid {
     grid-template-columns: 1fr;
   }
@@ -659,7 +678,7 @@
   gap: 8px;
 }
 
-@media (min-width: 480px) {
+@media (min-width: 640px) {
   .debt-drawer-kpis {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -769,6 +788,7 @@
   font-size: 12px;
   line-height: 1.55;
   white-space: pre-line;
+  overflow-wrap: anywhere;
   color: #1e293b;
 }
 

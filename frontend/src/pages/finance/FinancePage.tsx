@@ -78,6 +78,7 @@ import {
   notifySuccess,
   promptInput,
 } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 
 interface FinancePageProps {
   initialTab?: MainTabType;
@@ -687,6 +688,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
       if (draftRes.success && draftRes.data) {
         applyApprovalToDraft(draftRes.data, debt.recipientEmail || '');
         void fetchDebtsData();
+        refreshSidebarBadges();
       } else {
         setEmailDraft((prev) => ({
           ...prev,
@@ -744,7 +746,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
         });
         setShowEmailModal(false);
         void fetchDebtsData();
-        window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
+        refreshSidebarBadges();
         if (isDetailOpen && detailInvoiceId === selectedDebt.salesInvoiceId) {
           void loadReceivableDetailData(selectedDebt.salesInvoiceId);
         }
@@ -800,7 +802,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
         });
         setShowPaymentModal(false);
         void fetchDebtsData();
-        window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
+        refreshSidebarBadges();
         if (isDetailOpen && detailInvoiceId === selectedDebt.salesInvoiceId) {
           void loadReceivableDetailData(selectedDebt.salesInvoiceId);
         }

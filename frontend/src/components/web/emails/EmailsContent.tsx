@@ -3,7 +3,6 @@ import {
   Inbox,
   Mail,
   Paperclip,
-  RefreshCw,
   RotateCcw,
   Search,
   Send,
@@ -26,7 +25,7 @@ import type {
   EmailSyncStatusFilter,
 } from '../../../pages/emails/emails.types';
 import { formatVnDateTime } from '../../../utils/dateVn';
-import { Button, Skeleton, SkeletonCardList } from '../../common';
+import { Skeleton, SkeletonCardList } from '../../common';
 import { EmailAccountsSection } from './EmailAccountsSection';
 import { EmailDetailPanel } from './EmailDetailPanel';
 import { EmailModals } from './EmailModals';
@@ -140,7 +139,6 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
   onChangeFilters,
   onResetFilters,
   onChangePage,
-  onRefreshAll,
   selectedMessageId,
   detailMessage,
   isLoadingDetail,
@@ -197,19 +195,6 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
       <div className="eml-header">
         <div>
           <h1 className="eml-title">Hộp thư Email Doanh nghiệp</h1>
-        </div>
-
-        <div className="eml-header-actions">
-          <Button
-            variant="primary"
-            onClick={onRefreshAll}
-            isLoading={isLoadingAccounts || isLoadingMessages || isLoadingLogs}
-          >
-            {!(isLoadingAccounts || isLoadingMessages || isLoadingLogs) && (
-              <RefreshCw className="w-3.5 h-3.5" />
-            )}
-            <span>Làm mới dữ liệu</span>
-          </Button>
         </div>
       </div>
 
