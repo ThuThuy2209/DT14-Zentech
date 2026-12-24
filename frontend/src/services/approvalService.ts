@@ -17,6 +17,7 @@ export interface ApprovalEmailLogItem {
   content?: string | null;
   sendStatus?: 'PENDING' | 'SENT' | 'FAILED' | string;
   sentAt?: string | null;
+  errorMessage?: string | null;
   createdAt?: string;
   approvalRequest?: {
     id: number;
@@ -52,6 +53,12 @@ export interface ApprovalRequestItem {
   content?: string | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
   rejectionReason?: string | null;
+  reviewedAt?: string | null;
+  reviewer?: {
+    id: number;
+    fullName?: string | null;
+    email?: string | null;
+  } | null;
   createdAt: string;
   updatedAt?: string;
   emailLogs?: ApprovalEmailLogItem[];

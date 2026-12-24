@@ -43,13 +43,15 @@ import type {
 import {
   getReceivables,
   getReceivableSummary,
+  getReceivableDetail,
+  getReminderHistory,
   createReminderDraft,
   approveReminder,
   recordReceivablePayment,
   type ReceivableItem,
   type ReceivableSummary,
 } from '../../services/receivableService';
-import { getApprovals } from '../../services/approvalService';
+import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import { FinanceHeader, type LedgerSummary } from '../../components/web/finance/FinanceHeader';
 import { DebtTab } from '../../components/web/finance/DebtTab';
 import {
@@ -62,7 +64,6 @@ import { ExpensesTab } from '../../components/web/finance/ExpensesTab';
 import { BankTab } from '../../components/web/finance/BankTab';
 import { formatVND } from '../../utils/format';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
-import { getActiveTenantInfo } from '../../utils/tenantContext';
 import {
   EXPENSE_CATEGORIES,
   loadCashLedgerExtras,
@@ -83,46 +84,44 @@ interface FinancePageProps {
   onNavigate?: (tab: string) => void;
 }
 
-function buildInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[parts.length - 2][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase() || 'KH';
-}
+const DEBT_PAGE_LIMIT = 10;
+const TRANSACTION_REF_REGEX = /^[A-Za-z0-9\-_/]+$/;
 
 function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
   const companyName =
     item.customer?.customerName ||
     (item.invoiceNumber ? `Khách hàng (${item.invoiceNumber})` : 'Khách hàng công nợ');
+  const outstanding = Number(item.outstandingAmount) || 0;
+  const isPaid = item.agingStatus === 'PAID' || outstanding <= 0;
   const isOverdue =
-    item.agingStatus === 'OVERDUE' ||
-    item.paymentStatus === 'OVERDUE' ||
-    (item.overdueDays ?? 0) > 0;
-  const isPaid = item.agingStatus === 'PAID' || Number(item.outstandingAmount) <= 0;
+    !isPaid &&
+    (item.agingStatus === 'OVERDUE' ||
+      item.paymentStatus === 'OVERDUE' ||
+      (item.overdueDays ?? 0) > 0);
+  const isDueSoon = !isPaid && !isOverdue && item.agingStatus === 'DUE_SOON';
 
   return {
     id: String(item.id),
     salesInvoiceId: item.id,
     invoiceNumber: item.invoiceNumber,
-    recipientEmail: item.customer?.email || 'ketoan@doitac.example',
-    avatarText: buildInitials(companyName),
-    avatarBg: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-[#d1ecdc] text-[#145a32]',
+    invoiceDate: item.invoiceDate,
+    dueDate: item.dueDate,
+    recipientEmail: item.customer?.email || undefined,
     companyName,
     taxId: item.customer?.taxCode || '—',
-    city: item.customer?.address || item.customer?.phone || '—',
-    contractCode: item.contract?.contractCode || item.invoiceNumber,
-    contractName: item.contract?.contractName || `Hóa đơn ${item.invoiceNumber}`,
+    phone: item.customer?.phone || undefined,
+    contractCode: item.contract?.contractCode,
+    contractName: item.contract?.contractName || undefined,
     totalValue: Number(item.totalAmount) || 0,
     paidValue: Number(item.paidAmount) || 0,
-    remainingDebt: Number(item.outstandingAmount) || 0,
+    remainingDebt: outstanding,
+    paymentStatus: item.paymentStatus,
+    agingStatus: item.agingStatus,
     isOverdue,
+    isDueSoon,
+    isPaid,
     overdueDays: item.overdueDays || 0,
-    dueDateText: isPaid
-      ? 'Đã thanh toán'
-      : isOverdue
-        ? `Quá hạn (${item.overdueDays || 0} ngày - ${formatVnDate(item.dueDate)})`
-        : `Trong hạn (Hạn: ${formatVnDate(item.dueDate)})`,
+    latestReminder: item.latestReminder ?? null,
   };
 }
 
@@ -221,7 +220,13 @@ function buildDefaultMiscForm(): MiscCashFormState {
 
 export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', onNavigate }) => {
   const [mainTab, setMainTab] = useState<MainTabType>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState<MainTabType>(initialTab);
   const [apiNotice, setApiNotice] = useState<ApiNoticeState | null>(null);
+
+  if (prevInitialTab !== initialTab) {
+    setPrevInitialTab(initialTab);
+    setMainTab(initialTab);
+  }
 
   useEffect(() => {
     if (!apiNotice) return;
@@ -232,16 +237,21 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
     }
   }, [apiNotice]);
 
-  useEffect(() => {
-    setMainTab(initialTab);
-  }, [initialTab]);
-
   // ================= 1. State Quản lý Công nợ =================
-  const [debtTab, setDebtTab] = useState<DebtTabType>('all');
+  const [debtTab, setDebtTab] = useState<DebtTabType>('ALL');
+  const [debtSearch, setDebtSearch] = useState<string>('');
+  const [debtPage, setDebtPage] = useState<number>(1);
+  const [debtTotalItems, setDebtTotalItems] = useState<number>(0);
+  const [debtTotalPages, setDebtTotalPages] = useState<number>(1);
   const [debts, setDebts] = useState<DebtRecord[]>([]);
-  const [sentReminderInvoiceIds, setSentReminderInvoiceIds] = useState<number[]>([]);
   const [receivableSummary, setReceivableSummary] = useState<ReceivableSummary | null>(null);
   const [isLoadingDebts, setIsLoadingDebts] = useState<boolean>(false);
+
+  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
+  const [detailInvoiceId, setDetailInvoiceId] = useState<number | null>(null);
+  const [detailItem, setDetailItem] = useState<ReceivableItem | null>(null);
+  const [reminderHistory, setReminderHistory] = useState<ApprovalRequestItem[]>([]);
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
 
   const [showEmailModal, setShowEmailModal] = useState<boolean>(false);
   const [selectedDebt, setSelectedDebt] = useState<DebtRecord | null>(null);
@@ -257,18 +267,10 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   const [isSubmittingPayment, setIsSubmittingPayment] = useState<boolean>(false);
   const [paymentForm, setPaymentForm] = useState<DebtPaymentFormState>({
     amount: '',
+    paymentDate: getTodayVnIso(),
     paymentMethod: 'BANK_TRANSFER',
     transactionReference: '',
     note: '',
-  });
-
-  const overdueDebtsCount = debts.filter((d) => d.isOverdue).length;
-  const inTermDebtsCount = debts.filter((d) => !d.isOverdue).length;
-
-  const filteredDebts = debts.filter((d) => {
-    if (debtTab === 'overdue') return d.isOverdue;
-    if (debtTab === 'in_term') return !d.isOverdue;
-    return true;
   });
 
   // ================= 2. State Sổ Thu–Chi & Đối chiếu sao kê =================
@@ -414,51 +416,54 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   const fetchDebtsData = useCallback(async () => {
     setIsLoadingDebts(true);
     try {
-      const [listRes, summaryRes, sentRes] = await Promise.allSettled([
-        getReceivables({ page: 1, limit: 50 }),
+      const [listRes, summaryRes] = await Promise.allSettled([
+        getReceivables({
+          page: debtPage,
+          limit: DEBT_PAGE_LIMIT,
+          status: debtTab === 'ALL' ? undefined : debtTab,
+          search: debtSearch.trim() || undefined,
+        }),
         getReceivableSummary(),
-        getApprovals({ approvalType: 'DEBT_REMINDER', status: 'APPROVED', limit: 100 }),
       ]);
       if (summaryRes.status === 'fulfilled' && summaryRes.value.success && summaryRes.value.data) {
         setReceivableSummary(summaryRes.value.data);
       }
       if (listRes.status === 'fulfilled' && listRes.value.success && listRes.value.data) {
-        const unpaidDebts = (listRes.value.data.items || [])
-          .filter((item) => item.agingStatus !== 'PAID' && Number(item.outstandingAmount) > 0)
-          .map(mapReceivableToDebt);
-        setDebts(unpaidDebts);
+        setDebts((listRes.value.data.items || []).map(mapReceivableToDebt));
+        setDebtTotalItems(listRes.value.data.total ?? 0);
+        setDebtTotalPages(Math.max(1, listRes.value.data.totalPages || 1));
       } else {
         setDebts([]);
-      }
-      if (sentRes.status === 'fulfilled' && sentRes.value.success && sentRes.value.data) {
-        const sentIds = Array.from(
-          new Set(
-            (sentRes.value.data.items || [])
-              .filter(
-                (item) =>
-                  item.referenceId != null &&
-                  Array.isArray(item.emailLogs) &&
-                  item.emailLogs.some((log) => log.sendStatus === 'SENT')
-              )
-              .map((item) => Number(item.referenceId))
-              .filter((id) => Number.isFinite(id) && id > 0)
-          )
-        );
-        setSentReminderInvoiceIds((prev) => Array.from(new Set([...prev, ...sentIds])));
+        setDebtTotalItems(0);
+        setDebtTotalPages(1);
       }
     } catch {
       setDebts([]);
+      setDebtTotalItems(0);
+      setDebtTotalPages(1);
     } finally {
       setIsLoadingDebts(false);
     }
-  }, []);
+  }, [debtPage, debtTab, debtSearch]);
 
   useEffect(() => {
-    if (mainTab === 'debt') void fetchDebtsData();
-    if (mainTab === 'expenses') void fetchExpensesData();
-    if (mainTab === 'bank') void fetchBankData();
-    if (mainTab === 'reconcile') void fetchReconcileData();
-  }, [mainTab, fetchDebtsData, fetchExpensesData, fetchBankData, fetchReconcileData]);
+    if (mainTab !== 'debt') return;
+    const delay = debtSearch.trim() ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      void fetchDebtsData();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [mainTab, fetchDebtsData, debtSearch]);
+
+  useEffect(() => {
+    if (mainTab === 'debt') return;
+    const timer = window.setTimeout(() => {
+      if (mainTab === 'expenses') void fetchExpensesData();
+      if (mainTab === 'bank') void fetchBankData();
+      if (mainTab === 'reconcile') void fetchReconcileData();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [mainTab, fetchExpensesData, fetchBankData, fetchReconcileData]);
 
   // ================= 6. Unified Cashflow Ledger Computation =================
   const { unifiedLedgerEntries, ledgerSummary } = useMemo(() => {
@@ -580,38 +585,87 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   }, [unifiedLedgerEntries, ledgerFilter]);
 
   // ================= 7. Action Handlers: Công nợ =================
-  const buildDefaultEmailDraft = (debt: DebtRecord): DebtDraftFormState => {
-    const tenant = getActiveTenantInfo();
-    const primaryBank = bankAccounts[0];
-    const bankLine = primaryBank
-      ? `${primaryBank.accountNumber} - ${primaryBank.bankName}`
-      : 'Tài khoản ngân hàng doanh nghiệp';
+  const detailRecord = useMemo(
+    () => (detailItem ? mapReceivableToDebt(detailItem) : null),
+    [detailItem]
+  );
 
-    return {
-      recipient: debt.recipientEmail || 'ketoan@doitac.example',
-      subject: `[${tenant.shortCompanyLabel}] Nhắc thanh toán công nợ hợp đồng ${debt.contractCode}`,
-      content: `Kính gửi: Ban Giám đốc & Phòng Kế toán ${debt.companyName},
+  const loadReceivableDetailData = useCallback(async (invoiceId: number) => {
+    setIsLoadingDetail(true);
+    try {
+      const detailRes = await getReceivableDetail(invoiceId);
+      if (detailRes.success && detailRes.data) {
+        setDetailItem(detailRes.data);
+        if (Array.isArray(detailRes.data.reminderHistory)) {
+          setReminderHistory(detailRes.data.reminderHistory);
+        } else {
+          const historyRes = await getReminderHistory(invoiceId);
+          setReminderHistory(
+            historyRes.success && Array.isArray(historyRes.data) ? historyRes.data : []
+          );
+        }
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: detailRes.message || 'Không thể tải chi tiết công nợ.',
+        });
+        setReminderHistory([]);
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi tải chi tiết công nợ.' });
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }, []);
 
-Lời đầu tiên, ${tenant.companyName} xin gửi lời chào trân trọng đến Quý công ty.
-Theo hợp đồng/hóa đơn ${debt.contractCode} (${debt.contractName}), số tiền công nợ còn lại là ${formatVND(debt.remainingDebt)} đã quá hạn thanh toán${debt.overdueDays ? ` ${debt.overdueDays} ngày` : ''}.
-
-Kính đề nghị Quý công ty sắp xếp thanh toán vào tài khoản:
-• Tên TK: ${tenant.companyName.toUpperCase()}
-• Số TK: ${bankLine}
-• Nội dung CK: ${debt.contractCode} thanh toan cong no
-
-Trân trọng cảm ơn sự hợp tác của Quý công ty!
-Đại diện ${tenant.shortCompanyLabel} - ${tenant.representative}`,
-    };
+  const handleOpenDebtDetail = (debt: DebtRecord) => {
+    if (!debt.salesInvoiceId) return;
+    setDetailInvoiceId(debt.salesInvoiceId);
+    setDetailItem(null);
+    setReminderHistory([]);
+    setIsDetailOpen(true);
+    void loadReceivableDetailData(debt.salesInvoiceId);
   };
 
-  const handleOpenEmailModal = async (debt: DebtRecord) => {
+  const handleCloseDebtDetail = () => {
+    setIsDetailOpen(false);
+    setDetailInvoiceId(null);
+    setDetailItem(null);
+    setReminderHistory([]);
+  };
+
+  const applyApprovalToDraft = (
+    approval: ApprovalRequestItem,
+    fallbackRecipient: string
+  ) => {
+    const log = approval.emailLogs?.[0];
+    setEmailDraft({
+      approvalId: approval.id,
+      recipient: log?.recipient || fallbackRecipient,
+      subject: log?.subject || approval.title || '',
+      content: log?.content || approval.content || '',
+      errorMessage: undefined,
+    });
+  };
+
+  const handleOpenEmailModal = async (
+    debt: DebtRecord,
+    existingApproval?: ApprovalRequestItem
+  ) => {
+    if (!debt.salesInvoiceId) return;
     setSelectedDebt(debt);
-    const baseDraft = buildDefaultEmailDraft(debt);
-    setEmailDraft(baseDraft);
+    setEmailDraft({
+      recipient: debt.recipientEmail || '',
+      subject: '',
+      content: '',
+      errorMessage: undefined,
+    });
     setShowEmailModal(true);
 
-    if (!debt.salesInvoiceId) return;
+    if (existingApproval) {
+      applyApprovalToDraft(existingApproval, debt.recipientEmail || '');
+      return;
+    }
 
     setIsCreatingDraft(true);
     try {
@@ -624,21 +678,26 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         ? existingRes.data?.items?.find((a) => a.referenceId === debt.salesInvoiceId)
         : undefined;
 
-      const approval = existing
-        ? existing
-        : (await createReminderDraft(debt.salesInvoiceId)).data;
+      if (existing) {
+        applyApprovalToDraft(existing, debt.recipientEmail || '');
+        return;
+      }
 
-      if (approval) {
-        const log = approval.emailLogs?.[0];
-        setEmailDraft({
-          approvalId: approval.id,
-          recipient: log?.recipient || baseDraft.recipient,
-          subject: log?.subject || approval.title || baseDraft.subject,
-          content: log?.content || approval.content || baseDraft.content,
-        });
+      const draftRes = await createReminderDraft(debt.salesInvoiceId);
+      if (draftRes.success && draftRes.data) {
+        applyApprovalToDraft(draftRes.data, debt.recipientEmail || '');
+        void fetchDebtsData();
+      } else {
+        setEmailDraft((prev) => ({
+          ...prev,
+          errorMessage: draftRes.message || 'Không thể tạo bản nháp email nhắc nợ.',
+        }));
       }
     } catch {
-      // Giữ bản nháp mặc định nếu backend AI/approval lỗi
+      setEmailDraft((prev) => ({
+        ...prev,
+        errorMessage: 'Lỗi kết nối khi tạo bản nháp email nhắc nợ.',
+      }));
     } finally {
       setIsCreatingDraft(false);
     }
@@ -648,49 +707,47 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     setSelectedDebt(debt);
     setPaymentForm({
       amount: String(debt.remainingDebt > 0 ? debt.remainingDebt : ''),
+      paymentDate: getTodayVnIso(),
       paymentMethod: 'BANK_TRANSFER',
       transactionReference: '',
-      note: `Thu tiền công nợ ${debt.contractCode}`,
+      note: `Thu tiền công nợ ${debt.invoiceNumber}`,
     });
     setShowPaymentModal(true);
   };
 
   const handleSendEmail = async () => {
-    if (!selectedDebt) return;
-    if (!emailDraft.approvalId) {
-      if (selectedDebt.salesInvoiceId) {
-        const invId = selectedDebt.salesInvoiceId;
-        setSentReminderInvoiceIds((prev) => (prev.includes(invId) ? prev : [...prev, invId]));
-      }
-      setApiNotice({
-        type: 'success',
-        message: `Đã ghi nhận mô phỏng gửi email nhắc nợ tới ${selectedDebt.companyName}.`,
-      });
-      setShowEmailModal(false);
+    if (!selectedDebt || !emailDraft.approvalId) return;
+    const recipient = emailDraft.recipient.trim();
+    const subject = emailDraft.subject.trim();
+    const content = emailDraft.content.trim();
+
+    if (!recipient) {
+      setApiNotice({ type: 'error', message: 'Vui lòng nhập email người nhận.' });
+      return;
+    }
+    if (!content) {
+      setApiNotice({ type: 'error', message: 'Nội dung email không được để trống.' });
       return;
     }
 
     setIsSendingEmail(true);
     try {
       const res = await approveReminder(emailDraft.approvalId, {
-        recipient: emailDraft.recipient.trim(),
-        subject: emailDraft.subject.trim(),
-        content: emailDraft.content.trim(),
+        recipient,
+        subject: subject || undefined,
+        content,
       });
       if (res.success) {
-        if (selectedDebt.salesInvoiceId) {
-          const invId = selectedDebt.salesInvoiceId;
-          setSentReminderInvoiceIds((prev) => (prev.includes(invId) ? prev : [...prev, invId]));
-        }
         setApiNotice({
           type: 'success',
-          message:
-            res.data?.message ||
-            `Đã phê duyệt và gửi email nhắc nợ thành công tới ${emailDraft.recipient}!`,
+          message: res.message || `Đã phê duyệt và gửi email nhắc nợ tới ${recipient}.`,
         });
         setShowEmailModal(false);
         void fetchDebtsData();
         window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
+        if (isDetailOpen && detailInvoiceId === selectedDebt.salesInvoiceId) {
+          void loadReceivableDetailData(selectedDebt.salesInvoiceId);
+        }
       } else {
         setApiNotice({
           type: 'error',
@@ -711,23 +768,42 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     e.preventDefault();
     if (!selectedDebt?.salesInvoiceId || !paymentForm.amount) return;
 
+    const amount = Number(paymentForm.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setApiNotice({ type: 'error', message: 'Số tiền thanh toán phải lớn hơn 0.' });
+      return;
+    }
+
+    const txRef = paymentForm.transactionReference.trim();
+    if (txRef && (txRef.length < 3 || !TRANSACTION_REF_REGEX.test(txRef))) {
+      setApiNotice({
+        type: 'error',
+        message: 'Mã giao dịch tối thiểu 3 ký tự, chỉ gồm chữ không dấu, số và -, _, /.',
+      });
+      return;
+    }
+
     setIsSubmittingPayment(true);
     try {
       const res = await recordReceivablePayment({
         salesInvoiceId: selectedDebt.salesInvoiceId,
-        amount: Number(paymentForm.amount),
+        amount,
+        paymentDate: paymentForm.paymentDate || undefined,
         paymentMethod: paymentForm.paymentMethod,
-        transactionReference: paymentForm.transactionReference.trim() || undefined,
+        transactionReference: txRef || undefined,
         note: paymentForm.note.trim() || undefined,
       });
       if (res.success) {
         setApiNotice({
           type: 'success',
-          message: `Đã ghi nhận thu ${formatVND(Number(paymentForm.amount))} cho ${selectedDebt.companyName}!`,
+          message: `Đã ghi nhận thu ${formatVND(amount)} cho ${selectedDebt.companyName}.`,
         });
         setShowPaymentModal(false);
         void fetchDebtsData();
         window.dispatchEvent(new Event('opc-refresh-sidebar-badges'));
+        if (isDetailOpen && detailInvoiceId === selectedDebt.salesInvoiceId) {
+          void loadReceivableDetailData(selectedDebt.salesInvoiceId);
+        }
       } else {
         setApiNotice({
           type: 'error',
@@ -1248,32 +1324,52 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
 
       {mainTab === 'debt' && (
         <DebtTab
-          debts={filteredDebts}
-          allCount={debts.length}
-          overdueCount={overdueDebtsCount}
-          inTermCount={inTermDebtsCount}
+          debts={debts}
+          totalItems={debtTotalItems}
+          page={debtPage}
+          totalPages={debtTotalPages}
           isLoading={isLoadingDebts}
           summary={receivableSummary}
-          sentReminderInvoiceIds={sentReminderInvoiceIds}
           debtTab={debtTab}
-          onChangeDebtTab={setDebtTab}
-          onRefresh={fetchDebtsData}
+          search={debtSearch}
+          onChangeSearch={(value) => {
+            setDebtSearch(value);
+            setDebtPage(1);
+          }}
+          onChangeDebtTab={(tab) => {
+            setDebtTab(tab);
+            setDebtPage(1);
+          }}
+          onChangePage={setDebtPage}
+          onRefresh={() => void fetchDebtsData()}
+          detailItem={detailItem}
+          detailRecord={detailRecord}
+          reminderHistory={reminderHistory}
+          isLoadingDetail={isLoadingDetail}
+          isDetailOpen={isDetailOpen}
+          onOpenDetail={handleOpenDebtDetail}
+          onCloseDetail={handleCloseDebtDetail}
           selectedDebt={selectedDebt}
           showEmailModal={showEmailModal}
           isCreatingDraft={isCreatingDraft}
           isSendingEmail={isSendingEmail}
           emailDraft={emailDraft}
           onChangeEmailDraft={setEmailDraft}
-          onOpenEmailModal={handleOpenEmailModal}
+          onOpenEmailModal={(debt, existingApproval) =>
+            void handleOpenEmailModal(debt, existingApproval)
+          }
+          onRetryDraft={() => {
+            if (selectedDebt) void handleOpenEmailModal(selectedDebt);
+          }}
           onCloseEmailModal={() => setShowEmailModal(false)}
-          onSendEmail={handleSendEmail}
+          onSendEmail={() => void handleSendEmail()}
           showPaymentModal={showPaymentModal}
           isSubmittingPayment={isSubmittingPayment}
           paymentForm={paymentForm}
           onChangePaymentForm={setPaymentForm}
           onOpenPaymentModal={handleOpenPaymentModal}
           onClosePaymentModal={() => setShowPaymentModal(false)}
-          onSubmitPayment={handleSubmitDebtPayment}
+          onSubmitPayment={(e) => void handleSubmitDebtPayment(e)}
           formatVND={formatVND}
         />
       )}

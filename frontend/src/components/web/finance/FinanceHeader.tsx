@@ -200,6 +200,55 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
             </p>
           </div>
         </div>
+      ) : mainTab === 'debt' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Tổng công nợ phải thu</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5 tabular-nums">
+              {isLoading && !receivableSummary ? (
+                <Skeleton width="62%" height={26} />
+              ) : (
+                formatVND(Number(receivableSummary?.totalInvoiced || 0))
+              )}
+            </p>
+          </div>
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Đã thu</p>
+            <p className="text-2xl font-extrabold text-emerald-600 mt-1.5 tabular-nums">
+              {isLoading && !receivableSummary ? (
+                <Skeleton width="58%" height={26} />
+              ) : (
+                formatVND(Number(receivableSummary?.totalCollected || 0))
+              )}
+            </p>
+          </div>
+          <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
+            <p className="text-xs font-semibold text-zinc-500">Chưa đến hạn</p>
+            <p className="text-2xl font-extrabold text-zinc-900 mt-1.5 tabular-nums">
+              {isLoading && !receivableSummary ? (
+                <Skeleton width="62%" height={26} />
+              ) : (
+                formatVND(
+                  Math.max(
+                    0,
+                    Number(receivableSummary?.totalOutstanding || 0) -
+                      Number(receivableSummary?.totalOverdue || 0)
+                  )
+                )
+              )}
+            </p>
+          </div>
+          <div className="finance-kpi-card bg-rose-50/40 p-4 rounded-lg border border-rose-200 shadow-xs">
+            <p className="text-xs font-semibold text-rose-700">Quá hạn</p>
+            <p className="text-2xl font-extrabold text-rose-600 mt-1.5 tabular-nums">
+              {isLoading && !receivableSummary ? (
+                <Skeleton width="62%" height={26} />
+              ) : (
+                formatVND(Number(receivableSummary?.totalOverdue || 0))
+              )}
+            </p>
+          </div>
+        </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
