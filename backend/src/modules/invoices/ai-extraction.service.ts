@@ -87,9 +87,9 @@ export class AiExtractionService {
             // 1. Trường hợp AI Service đã trả về đầy đủ các trường cấu trúc (Bản mới của SV05)
             if (d.supplier_name || d.supplierName) {
               return {
-                supplierName:
-                  String(d.supplier_name || d.supplierName || '').trim() ||
-                  'Chưa nhận diện được (cần kiểm tra)',
+                supplierName: String(
+                  d.supplier_name || d.supplierName || '',
+                ).trim(),
                 invoiceNumber: String(
                   d.invoice_number || d.invoiceNumber || '',
                 ).trim(),
@@ -155,10 +155,10 @@ export class AiExtractionService {
       try {
         return formatVnDate(rawDate, 'iso');
       } catch {
-        // Bỏ qua chuỗi ngày OCR lỗi và dùng ngày hiện tại theo giờ VN
+        // Bỏ qua chuỗi ngày OCR lỗi và trả rỗng để lưu null
       }
     }
-    return formatVnDate(new Date(), 'iso');
+    return '';
   }
 
   /**
@@ -201,9 +201,7 @@ export class AiExtractionService {
 
     if (sellerMatch || invNumMatch) {
       return {
-        supplierName: sellerMatch
-          ? sellerMatch[1].trim()
-          : 'Chưa nhận diện được (cần kiểm tra)',
+        supplierName: sellerMatch ? sellerMatch[1].trim() : '',
         invoiceNumber: invNumMatch ? invNumMatch[1].trim() : '',
         sellerTaxCode: sellerTaxMatch ? sellerTaxMatch[1].trim() : '',
         buyerTaxCode: buyerTaxMatch ? buyerTaxMatch[1].trim() : '',
@@ -268,11 +266,11 @@ export class AiExtractionService {
     }
 
     return {
-      supplierName: 'Chưa nhận diện được (OCR lỗi - vui lòng nhập tay)',
+      supplierName: '',
       invoiceNumber: '',
       sellerTaxCode: '',
       buyerTaxCode: '',
-      invoiceDate: formatVnDate(new Date(), 'iso'),
+      invoiceDate: '',
       subtotal: 0,
       taxAmount: 0,
       totalAmount: 0,
