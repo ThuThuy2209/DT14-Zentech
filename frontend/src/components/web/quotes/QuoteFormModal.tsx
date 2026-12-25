@@ -2,6 +2,7 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button, LoadingState, Modal } from '../../common';
+import { PaymentScheduleEditor } from '../../common/PaymentScheduleEditor/PaymentScheduleEditor';
 import type { CustomerItem } from '../../../services/customerService';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
 import type { QuotationItem } from '../../../services/quoteService';
@@ -335,6 +336,13 @@ export const QuoteFormModal: React.FC<QuoteFormModalProps> = ({
               <span>{formatVND(totals.totalAmount)}</span>
             </div>
           </div>
+
+          {/* Đợt thanh toán (lưu tạm FE chờ BE) */}
+          <PaymentScheduleEditor
+            totalAmount={totals.totalAmount}
+            value={form.paymentSchedule}
+            onChange={(paymentSchedule) => onChangeForm({ ...form, paymentSchedule })}
+          />
 
           {/* Ghi chú */}
           <div>
