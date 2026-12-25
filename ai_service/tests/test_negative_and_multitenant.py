@@ -208,26 +208,157 @@ def test_ocr_service_supports_paddleocr_v2_and_v3_outputs():
 def test_tax_declaration_draft_multitenant_formulas(monkeypatch):
     monkeypatch.setattr(settings, "USE_MOCK_AI", True)
     payload = {
-        "company_name": "Công ty TNHH MTV Lan Creative Studio",
-        "period": "Q4/2026",
-        "code_22_carried_forward": 1000000,
-        "purchase_value_23": 30000000,
-        "purchase_vat_24": 3000000,
-        "sales_value_32a": 50000000,
-        "sales_vat_33": 5000000,
-        "valid_purchase_count": 23,
-        "excluded_purchase_count": 2,
-        "valid_sales_count": 5,
+        "company": {
+            "name": "Công ty TNHH MTV Lan Creative Studio",
+            "tax_code": "0319002002",
+            "address": "142 Điện Biên Phủ, Quận 3, TP.HCM",
+            "representative": "Nguyễn Thị Lan",
+        },
+        "period_name": "Quý 4/2026",
+        "start_date": "2026-10-01",
+        "end_date": "2026-12-31",
+        "item22_previous_deduction": 1000000,
+        "sales_invoices": [
+            {
+                "id": 1,
+                "invoice_number": "HD-202612-0001",
+                "customer_name": "Công ty ABC",
+                "invoice_date": "2026-10-15",
+                "invoice_status": "ISSUED",
+                "subtotal": 50000000,
+                "tax_amount": 5000000,
+                "total_amount": 55000000,
+            }
+        ],
+        "purchase_invoices": [
+            {
+                "id": 10,
+                "invoice_number": "000001",
+                "supplier_name": "NCC Hợp Lệ",
+                "seller_tax_code": "9900000001",
+                "buyer_tax_code": "0319002002",
+                "invoice_date": "2026-10-20",
+                "subtotal": 30000000,
+                "tax_amount": 3000000,
+                "total_amount": 33000000,
+                "duplicate_status": "VALID",
+                "buyer_tax_status": "MATCHED",
+                "ocr_status": "COMPLETED",
+                "payment_status": "UNPAID",
+            },
+            {
+                "id": 11,
+                "invoice_number": "000002",
+                "supplier_name": "NCC Trùng Lặp",
+                "seller_tax_code": "9900000002",
+                "buyer_tax_code": "0319002002",
+                "invoice_date": "2026-10-21",
+                "subtotal": 10000000,
+                "tax_amount": 1000000,
+                "total_amount": 11000000,
+                "duplicate_status": "DUPLICATE",
+                "buyer_tax_status": "MATCHED",
+                "ocr_status": "COMPLETED",
+                "payment_status": "UNPAID",
+            },
+            {
+                "id": 12,
+                "invoice_number": "000003",
+                "supplier_name": "NCC Sai MST",
+                "seller_tax_code": "9900000003",
+                "buyer_tax_code": "0319002099",
+                "invoice_date": "2026-10-22",
+                "subtotal": 5000000,
+                "tax_amount": 500000,
+                "total_amount": 5500000,
+                "duplicate_status": "VALID",
+                "buyer_tax_status": "MISMATCHED",
+                "ocr_status": "COMPLETED",
+                "payment_status": "UNPAID",
+            },
+        ],
     }
     response = client.post("/api/v1/ai/agent/tax-declaration-draft", json=payload)
     assert response.status_code == 200
     data = response.json()["data"]
     assert data["status"] == "DRAFT"
     assert data["action_type"] == "DRAFT_TAX_DECLARATION"
-    assert data["indicators"]["code_25"] == 3000000.0
-    assert data["indicators"]["code_36"] == 2000000.0
-    assert data["indicators"]["code_40"] == 1000000.0
-    assert data["indicators"]["code_43"] == 0.0
+    assert data["periodName"] == "Quý 4/2026"
+    assert data["indicators"]["item21_noTransactions"] is False
+    assert data["indicators"]["item22_previousVatDeduction"] == 1000000
+    assert data["indicators"]["item23_inputPreTaxAmount"] == 30000000
+    assert data["indicators"]["item25_deductibleInputTax"] == 3000000
+    assert data["indicators"]["item32_tenPercentRevenue"] == 50000000
+    assert data["indicators"]["item33_tenPercentTax"] == 5000000
+    assert data["indicators"]["item36_taxDifference"] == 2000000
+    assert data["indicators"]["item40_taxPayable"] == 1000000
+    assert data["indicators"]["item43_taxCarriedForward"] == 0
+    assert data["input_invoices_summary"]["valid_invoices_count"] == 1
+    assert data["input_invoices_summary"]["invalid_invoices_count"] == 2
+    assert data["output_invoices_summary"]["total_invoices_count"] == 1
     assert "Lan Creative Studio" in data["executive_explanation"]
     assert "FR-107" in data["disclaimer"]
-    assert len(data["warnings"]) >= 1
+    assert len(data["warnings"]) >= 2
+
+
+def test_heuristic_fallback_leaves_unmatched_fields_blank():
+    from app.services.ai_agent import parse_invoice_heuristically
+
+    res = parse_invoice_heuristically("Van ban hoa don khong theo mau chuan")
+    assert res is not None
+    assert res.invoice_number == ""
+    assert res.invoice_date == ""
+    assert res.supplier_name == ""
+    assert res.supplier_tax_id == ""
+    assert res.buyer_name == ""
+    assert res.buyer_tax_id == ""
+    assert res.subtotal == 0.0
+    assert res.vat_amount == 0.0
+    assert res.total_amount == 0.0
+
+
+def test_extract_invoice_blank_image_returns_err_not_an_invoice(monkeypatch):
+    from PIL import Image
+    import io
+
+    monkeypatch.setattr("app.api.v1.invoice.parse_image_to_text", lambda _b: "")
+    buf = io.BytesIO()
+    Image.new("RGB", (100, 100), color="white").save(buf, format="PNG")
+
+    response = client.post(
+        "/api/v1/ai/invoices/extract-ocr",
+        files={"file": ("cat.png", buf.getvalue(), "image/png")},
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["success"] is False
+    assert body["errorCode"] == "ERR_NOT_AN_INVOICE"
+    assert body["message"] == "Tài liệu tải lên không phải hóa đơn GTGT"
+    assert body["data"]["invoice_number"] == ""
+    assert body["data"]["total_amount"] == 0.0
+    assert "ERROR_NOT_INVOICE" in body["data"]["flags"]
+
+
+def test_extract_invoice_non_invoice_text_returns_err_not_an_invoice(monkeypatch):
+    from PIL import Image
+    import io
+
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    monkeypatch.setattr(
+        "app.api.v1.invoice.parse_image_to_text",
+        lambda _b: "Day la anh chup tin nhan chat thong thuong khong phai hoa don",
+    )
+    buf = io.BytesIO()
+    Image.new("RGB", (100, 100), color="white").save(buf, format="PNG")
+
+    response = client.post(
+        "/api/v1/ai/invoices/extract-ocr",
+        files={"file": ("chat.png", buf.getvalue(), "image/png")},
+    )
+    assert response.status_code == 400
+    body = response.json()
+    assert body["success"] is False
+    assert body["errorCode"] == "ERR_NOT_AN_INVOICE"
+    assert body["message"] == "Tài liệu tải lên không phải hóa đơn GTGT"
+    assert body["data"]["supplier_tax_id"] == ""
+    assert body["data"]["subtotal"] == 0.0

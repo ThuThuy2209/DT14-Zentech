@@ -54,7 +54,7 @@ export class AiExtractionService {
         // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
         const controller = new AbortController();
         // thời gian chờ AI trả lời (tối đa 30s)
-        const timeoutId = setTimeout(() => controller.abort(), 30_000);
+        const timeoutId = setTimeout(() => controller.abort(), 90_000);
 
         try {
           const formData = new FormData();

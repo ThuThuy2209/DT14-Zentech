@@ -86,6 +86,13 @@ def parse_image_to_text(file_bytes: bytes) -> str:
 
     # Chuẩn hóa ảnh về hệ màu RGB trước khi đưa vào PaddleOCR
     image = Image.open(io.BytesIO(file_bytes)).convert("RGB")
+    if max(image.size) > 1024:
+        resample = (
+            Image.Resampling.LANCZOS
+            if hasattr(Image, "Resampling")
+            else Image.LANCZOS
+        )
+        image.thumbnail((1024, 1024), resample)
     image_np = np.array(image)
 
     ocr_params = inspect.signature(engine.ocr).parameters
