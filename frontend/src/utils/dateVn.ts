@@ -120,10 +120,6 @@ export const buildMonthGridCells = (
       day,
       isCurrentMonth: true,
       isToday: year === todayYear && month === todayMonth && day === todayDay,
-      isInfo: day === 15,
-      isUrgent: day === 20,
-      hasInsurance: day === 20,
-      isDue: (month === 11 || [1, 4, 7, 10].includes(month)) && day === 30,
     });
   }
 

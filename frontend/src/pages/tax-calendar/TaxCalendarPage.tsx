@@ -5,7 +5,6 @@ import type { TaxPreviewTab } from "../../components/web/tax-calendar/TaxDeclara
 import type {
   FilingHistoryItem,
   InsuranceConfig,
-  InsuranceHistoryItem,
 } from "./tax.types";
 import {
   buildMonthGridCells,
@@ -46,36 +45,6 @@ interface TaxCalendarPageProps {
   initialMode?: "calendar" | "declarations";
   onNavigate?: (tab: string) => void;
 }
-
-const INSURANCE_HISTORY: InsuranceHistoryItem[] = [
-  {
-    id: "BH-10",
-    period: "Tháng 10/2026",
-    amount: "1.920.000 đ",
-    payDate: "19/10/2026 10:15",
-    bankRef: "FT2629391024",
-    status: "Cơ quan BHXH đã ghi nhận",
-    agency: "BHXH TP.HCM",
-  },
-  {
-    id: "BH-09",
-    period: "Tháng 09/2026",
-    amount: "1.920.000 đ",
-    payDate: "20/09/2026 09:30",
-    bankRef: "FT2626490192",
-    status: "Cơ quan BHXH đã ghi nhận",
-    agency: "BHXH TP.HCM",
-  },
-  {
-    id: "BH-08",
-    period: "Tháng 08/2026",
-    amount: "1.920.000 đ",
-    payDate: "18/08/2026 14:05",
-    bankRef: "FT2623110293",
-    status: "Cơ quan BHXH đã ghi nhận",
-    agency: "BHXH TP.HCM",
-  },
-];
 
 export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   initialMode = "calendar",
@@ -150,7 +119,6 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
         getLegalObligationPeriods({
           month: viewMonth,
           year: viewYear,
-          status: legalFilterStatus || undefined,
         }),
         getLegalObligationTypes(),
       ]);
@@ -163,7 +131,11 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     } finally {
       setLegalLoading(false);
     }
-  }, [viewMonth, viewYear, legalFilterStatus]);
+  }, [viewMonth, viewYear]);
+
+  const filteredLegalPeriods = legalFilterStatus
+    ? legalPeriods.filter((p) => p.computedStatus === legalFilterStatus)
+    : legalPeriods;
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -601,15 +573,15 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   const [insuranceConfig, setInsuranceConfig] = useState<InsuranceConfig>({
     deadlineDay: 20,
     remindDaysBefore: 3,
-    baseSalary: 6000000,
-    employeesCount: 1,
-    unitCode: "TZ0192A",
-    agencyName: "Bảo hiểm Xã hội TP. Hồ Chí Minh",
-    bankAccount: "0071000998877 - Vietcombank CN TP.HCM",
+    baseSalary: 0,
+    employeesCount: 0,
+    unitCode: "",
+    agencyName: "",
+    bankAccount: "",
     isPaid: false,
     paidDate: "",
-    autoRemindEnabled: true,
-    notifyEmail: true,
+    autoRemindEnabled: false,
+    notifyEmail: false,
     notifyInApp: true,
   });
 
@@ -636,6 +608,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   const isInsuranceReminderActive =
     !insuranceConfig.isPaid &&
     insuranceConfig.autoRemindEnabled &&
+    totalInsuranceAmount > 0 &&
     daysUntilInsurance >= 0 &&
     daysUntilInsurance <= insuranceConfig.remindDaysBefore;
 
@@ -648,15 +621,15 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   };
 
   const handleMarkAsPaid = () => {
-    const d = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} 10:30`;
+    const paidAt = formatVnDateTime(new Date());
     setInsuranceConfig((prev) => ({
       ...prev,
       isPaid: true,
-      paidDate: d,
+      paidDate: paidAt,
     }));
     setShowPaymentModal(false);
     void notifySuccess(
-      `Đã xác nhận nộp thành công ${totalInsuranceAmount.toLocaleString("vi-VN")} đ tiền BHXH Tháng ${viewMonth}/${viewYear}!`,
+      `Đã đánh dấu tạm đã nộp BHXH Tháng ${viewMonth}/${viewYear} (${formatVND(totalInsuranceAmount)}) trên phiên làm việc hiện tại.`,
     );
   };
 
@@ -693,7 +666,8 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       showHistoryModal={showHistoryModal}
       onOpenHistoryModal={() => setShowHistoryModal(true)}
       onCloseHistoryModal={() => setShowHistoryModal(false)}
-      legalPeriods={legalPeriods}
+      legalPeriods={filteredLegalPeriods}
+      calendarLegalPeriods={legalPeriods}
       legalTypes={legalTypes}
       legalFilterStatus={legalFilterStatus}
       onChangeLegalFilterStatus={setLegalFilterStatus}
@@ -712,7 +686,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       onCloseEditLegalPeriod={() => setEditingLegalPeriod(null)}
       onChangeEditLegalPeriodForm={setEditLegalPeriodForm}
       onSubmitEditLegalPeriod={handleSubmitEditLegalPeriod}
-      insuranceHistory={INSURANCE_HISTORY}
+      insuranceHistory={[]}
       filingHistory={filingHistory}
       taxPeriodType={taxPeriodType}
       taxPeriodValue={taxPeriodValue}

@@ -655,6 +655,14 @@
   background-color: #f59e0b;
 }
 
+.tax-dot--purple {
+  background-color: #9333ea;
+}
+
+.tax-dot--emerald {
+  background-color: #10b981;
+}
+
 .tax-calendar-legend {
   margin-top: 16px;
   padding-top: 12px;
@@ -699,6 +707,10 @@
 
 .tax-legend-dot--blue {
   background-color: #197a42;
+}
+
+.tax-legend-dot--emerald {
+  background-color: #10b981;
 }
 
 .tax-pulse-dot {
