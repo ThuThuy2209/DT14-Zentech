@@ -755,7 +755,7 @@ export const EmailsScreen: React.FC = () => {
               <AppCard style={styles.msgCard}>
                 <View style={styles.msgTop}>
                   <Text style={styles.msgSender} numberOfLines={1}>
-                    #{index + 1} • {item.recipient || 'Chưa có email'}
+                    {index + 1} • {item.recipient || 'Chưa có email'}
                   </Text>
                   <StatusBadge label={st.label} tone={st.tone} />
                 </View>

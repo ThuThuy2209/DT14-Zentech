@@ -111,13 +111,13 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'tax-legal',
     title: 'THUẾ VÀ PHÁP LÝ',
     items: [
-      { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
       {
         id: 'tax-calendar',
         label: 'Lịch nghĩa vụ pháp lý',
         icon: CalendarDays,
         badgeVariant: 'amber',
       },
+      { id: 'tax-declarations', label: 'Tờ khai thuế', icon: FileCheck2 },
     ],
   },
   {

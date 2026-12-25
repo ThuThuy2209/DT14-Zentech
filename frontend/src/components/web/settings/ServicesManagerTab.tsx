@@ -208,7 +208,7 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                   return (
                     <tr key={item.id}>
                       <td className="opc-stt" title={`ID hệ thống: #${item.id}`}>
-                        #{(page - 1) * 10 + idx + 1}
+                        {(page - 1) * 10 + idx + 1}
                       </td>
                       <td>
                         <p className="svc-mgr-name">{item.serviceName}</p>

@@ -89,7 +89,7 @@ export const buildAcceptanceDocumentInnerHtml = (
     ? quotation!.items!
         .map((item, idx) => {
           const itemTitle =
-            item.service?.serviceName || item.description || `Hạng mục #${idx + 1}`;
+            item.service?.serviceName || item.description || `Hạng mục ${idx + 1}`;
           const itemDesc =
             item.description &&
             item.service?.serviceName &&

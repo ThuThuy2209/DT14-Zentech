@@ -189,7 +189,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                   return (
                     <tr key={q.id}>
                       <td className="opc-stt" title={`ID hệ thống: #${q.id}`}>
-                        #{idx + 1}
+                        {idx + 1}
                       </td>
                       <td>
                         <div className="opc-code">{q.quotationCode}</div>

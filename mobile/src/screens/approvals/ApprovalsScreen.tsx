@@ -499,7 +499,7 @@ export const ApprovalsScreen: React.FC = () => {
                   <AppCard style={styles.itemCard}>
                     <View style={styles.itemTop}>
                       <View style={styles.itemTopLeft}>
-                        <Text style={styles.itemId}>#{index + 1}</Text>
+                        <Text style={styles.itemId}>{index + 1}</Text>
                         <StatusBadge label={getTypeLabel(item.approvalType)} tone="info" />
                         {Boolean(dateStamp) && (
                           <Text style={styles.inlineDate}>{formatVnDate(dateStamp)}</Text>

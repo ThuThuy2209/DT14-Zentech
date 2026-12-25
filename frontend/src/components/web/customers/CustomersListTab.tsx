@@ -63,7 +63,7 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
               customers.map((c, index) => (
                 <tr key={c.id}>
                   <td className="opc-stt" title={`ID hệ thống: #${c.id}`}>
-                    #{(page - 1) * 10 + index + 1}
+                    {(page - 1) * 10 + index + 1}
                   </td>
                   <td>
                     <div className="clt-company-cell">

@@ -28,6 +28,7 @@ import {
   CreditCard,
   Check,
   Eye,
+  Pencil,
 } from 'lucide-react';
 import type {
   CalendarDayCell,
@@ -35,7 +36,7 @@ import type {
   InsuranceConfig,
   InsuranceHistoryItem,
 } from '../../../pages/tax-calendar/tax.types';
-import { getDaysRemainingText } from '../../../utils/dateVn';
+import { formatVnDate, getTodayVnIso } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
 import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import { TaxCalendarModals } from './TaxCalendarModals';
@@ -45,7 +46,11 @@ import {
 } from './TaxDeclarationPreviewModal';
 import { OfficialVat01Form, printOfficialVat01Element } from './OfficialVat01Form';
 import { Button, SkeletonCardList, SkeletonTableRows } from '../../common';
-import { ApprovalStatus } from '../../../constants/status.constant';
+import {
+  ApprovalStatus,
+  LegalPeriodComputedStatus,
+  LegalPeriodStatus,
+} from '../../../constants/status.constant';
 import type {
   TaxDeclarationCalculationResult,
   TaxDeclarationStatus,
@@ -93,6 +98,7 @@ interface TaxCalendarContentProps {
   onOpenHistoryModal: () => void;
   onCloseHistoryModal: () => void;
   legalPeriods: LegalObligationPeriodData[];
+  calendarLegalPeriods: LegalObligationPeriodData[];
   legalTypes: LegalObligationTypeItem[];
   legalFilterStatus: string;
   onChangeLegalFilterStatus: (status: string) => void;
@@ -182,6 +188,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   onOpenHistoryModal,
   onCloseHistoryModal,
   legalPeriods,
+  calendarLegalPeriods,
   legalTypes,
   legalFilterStatus,
   onChangeLegalFilterStatus,
@@ -247,6 +254,32 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   const auditProgress =
     totalInputCount > 0 ? Math.round((validInputCount / totalInputCount) * 100) : 100;
   const selectedStatusMeta = selectedDraftStatus ? DRAFT_STATUS_UI[selectedDraftStatus] : null;
+  const tenantInfo = getActiveTenantInfo();
+
+  const periodsByDay = new Map<number, LegalObligationPeriodData[]>();
+  for (const period of calendarLegalPeriods) {
+    if (!period.dueDate) continue;
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(period.dueDate)
+      ? period.dueDate
+      : getTodayVnIso(new Date(period.dueDate));
+    const [yrStr, moStr, dayStr] = iso.split('-');
+    if (Number(yrStr) === viewYear && Number(moStr) === viewMonth) {
+      const dayNum = Number(dayStr);
+      const list = periodsByDay.get(dayNum) ?? [];
+      list.push(period);
+      periodsByDay.set(dayNum, list);
+    }
+  }
+  const selectedDayPeriods = periodsByDay.get(selectedDay) ?? [];
+
+  const getPeriodRemainingLabel = (p: LegalObligationPeriodData): string => {
+    if (p.computedStatus === LegalPeriodStatus.COMPLETED) {
+      return p.completedDate ? `Xong ngày ${formatVnDate(p.completedDate)}` : 'Đã hoàn thành';
+    }
+    if (p.daysRemaining < 0) return `Quá hạn ${Math.abs(p.daysRemaining)} ngày`;
+    if (p.daysRemaining === 0) return 'Đến hạn hôm nay';
+    return `Còn ${p.daysRemaining} ngày`;
+  };
 
   return (
     <div className="tax-page">
@@ -261,7 +294,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
           {mode === 'calendar' ? (
             <button type="button" onClick={onOpenInsuranceModal} className="tax-btn-amber-outline">
               <HeartPulse className="w-3.5 h-3.5 text-amber-600" />
-              <span>Nghĩa vụ Bảo hiểm (BHXH)</span>
+              <span>Ước tính BHXH</span>
             </button>
           ) : (
             <>
@@ -289,22 +322,27 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   </div>
                   <div>
                     <div className="tax-reminder-tags">
-                      <span className="tax-tag-urgent">CẢNH BÁO NGHĨA VỤ PHÁP LÝ ĐẾN HẠN</span>
+                      <span className="tax-tag-urgent">NHẮC NHỞ BHXH (CẤU HÌNH TẠM)</span>
                       <span className="tax-badge tax-badge--rose">
                         <Clock className="w-3 h-3" />
-                        Còn {daysUntilInsurance} ngày nữa (Hạn chót: {insuranceConfig.deadlineDay}/{viewMonth}/{viewYear})
+                        Còn {daysUntilInsurance} ngày nữa (Hạn: {insuranceConfig.deadlineDay}/{viewMonth}/{viewYear})
                       </span>
                       <span className="tax-badge tax-badge--amber">
-                        Kích hoạt chu kỳ nhắc: Trước hạn {insuranceConfig.remindDaysBefore} ngày → Ngày hạn
+                        Nhắc trước {insuranceConfig.remindDaysBefore} ngày
                       </span>
                     </div>
                     <h2 className="tax-reminder-title">
-                      Nhắc đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN) Tháng {viewMonth}/{viewYear}
+                      Ước tính đóng BHXH - BHYT - BHTN Tháng {viewMonth}/{viewYear}
                     </h2>
                     <p className="tax-reminder-desc">
-                      Đã bước vào khung giờ nhắc nhở trước hạn 3 ngày. Doanh nghiệp cần hoàn tất nộp tiền bảo hiểm bắt buộc số tiền{' '}
-                      <strong>{totalInsuranceAmount.toLocaleString('vi-VN')} đ</strong> (cho {insuranceConfig.employeesCount} nhân sự/chủ OPC) về tài khoản{' '}
-                      <strong>{insuranceConfig.agencyName}</strong> để không bị phạt lãi chậm đóng theo quy định.
+                      Ước tính cho {insuranceConfig.employeesCount} lao động với số tiền{' '}
+                      <strong>{totalInsuranceAmount.toLocaleString('vi-VN')} đ</strong>
+                      {insuranceConfig.agencyName ? (
+                        <>
+                          {' '}tại <strong>{insuranceConfig.agencyName}</strong>
+                        </>
+                      ) : null}
+                      . Thông số này chỉ lưu tạm trong phiên hiện tại.
                     </p>
                   </div>
                 </div>
@@ -312,12 +350,12 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div className="tax-reminder-actions">
                   <button type="button" onClick={onOpenPaymentModal} className="tax-btn-amber-solid">
                     <CreditCard className="w-4 h-4" />
-                    <span>Nộp tiền / Ủy nhiệm chi ngay</span>
+                    <span>Xem thông tin nộp tiền</span>
                   </button>
 
                   <Button variant="secondary" onClick={onMarkAsPaid}>
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Đã nộp</span>
+                    <span>Đánh dấu đã nộp</span>
                   </Button>
 
                   <Button variant="secondary" onClick={onOpenInsuranceModal} title="Cài đặt thông số nhắc nhở" className="tax-btn-icon-pad">
@@ -334,10 +372,12 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 </div>
                 <div>
                   <p className="tax-paid-title">
-                    Đã hoàn tất nghĩa vụ đóng BHXH, BHYT &amp; BHTN Tháng {viewMonth}/{viewYear} ({totalInsuranceAmount.toLocaleString('vi-VN')} đ)
+                    Đã đánh dấu tạm đã nộp BHXH Tháng {viewMonth}/{viewYear}
+                    {totalInsuranceAmount > 0 ? ` (${totalInsuranceAmount.toLocaleString('vi-VN')} đ)` : ''}
                   </p>
                   <p className="tax-paid-meta">
-                    Xác nhận nộp lúc {insuranceConfig.paidDate || '17/11/2026 10:30'} • Mã tham chiếu kho bạc: FT2632201991 • Doanh nghiệp tuân thủ pháp luật 100%.
+                    {insuranceConfig.paidDate ? `Đánh dấu lúc ${insuranceConfig.paidDate} • ` : ''}
+                    Trạng thái lưu tạm trên phiên làm việc hiện tại (chưa đồng bộ DB hoặc sổ quỹ).
                   </p>
                 </div>
               </div>
@@ -350,7 +390,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   Hủy đánh dấu
                 </button>
                 <Button variant="secondary" onClick={onOpenInsuranceModal}>
-                  Xem lịch sử
+                  Cấu hình BHXH
                 </Button>
               </div>
             </div>
@@ -386,12 +426,29 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   ))}
                   {calendarDays.map((d, index) => {
                     const isSelected = d.isCurrentMonth && selectedDay === d.day;
+                    const dayPeriods = d.isCurrentMonth ? periodsByDay.get(d.day) ?? [] : [];
+                    const hasOverdue = dayPeriods.some(
+                      (p) => p.computedStatus === LegalPeriodComputedStatus.OVERDUE
+                    );
+                    const hasUpcoming = dayPeriods.some(
+                      (p) =>
+                        p.computedStatus === LegalPeriodComputedStatus.UPCOMING ||
+                        p.computedStatus === LegalPeriodComputedStatus.IN_PROGRESS ||
+                        p.computedStatus === LegalPeriodComputedStatus.NEEDS_VERIFICATION
+                    );
+                    const hasPending = dayPeriods.some(
+                      (p) => p.computedStatus === LegalPeriodComputedStatus.PENDING
+                    );
+                    const hasCompleted = dayPeriods.some(
+                      (p) => p.computedStatus === LegalPeriodComputedStatus.COMPLETED
+                    );
+
                     const dayStateClass = [
-                      d.isUrgent
+                      hasOverdue
                         ? 'tax-calendar-day--urgent'
-                        : d.isDue
+                        : hasPending
                           ? 'tax-calendar-day--due'
-                          : d.isInfo
+                          : hasUpcoming || hasCompleted
                             ? 'tax-calendar-day--info'
                             : d.isToday
                               ? 'tax-calendar-day--today'
@@ -412,8 +469,14 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         <span className={`tax-calendar-day ${dayStateClass}`}>{d.day}</span>
                         <div className="tax-calendar-dots">
                           {d.isToday && <span className="tax-dot tax-dot--blue" title="Hôm nay" />}
-                          {d.isUrgent && <span className="tax-dot tax-dot--rose" title="Hạn nộp thuế GTGT & TNCN" />}
-                          {d.hasInsurance && <span className="tax-dot tax-dot--amber" title="Hạn đóng BHXH, BHYT (Trước hạn 3 ngày)" />}
+                          {hasOverdue && <span className="tax-dot tax-dot--rose" title="Có nghĩa vụ quá hạn" />}
+                          {hasUpcoming && (
+                            <span className="tax-dot tax-dot--amber" title="Sắp đến hạn / Đang thực hiện" />
+                          )}
+                          {hasPending && <span className="tax-dot tax-dot--purple" title="Chưa đến hạn" />}
+                          {hasCompleted && (
+                            <span className="tax-dot tax-dot--emerald" title="Đã hoàn thành" />
+                          )}
                         </div>
                       </button>
                     );
@@ -423,15 +486,19 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div className="tax-calendar-legend">
                   <div className="tax-legend-item">
                     <span className="tax-legend-dot tax-legend-dot--rose" />
-                    <span>Thuế GTGT, TNCN (20/{viewMonth})</span>
+                    <span>Quá hạn</span>
                   </div>
                   <div className="tax-legend-item">
                     <span className="tax-legend-dot tax-legend-dot--amber" />
-                    <span className="tax-legend-highlight">Đóng BHXH, BHYT (Trước hạn 3 ngày)</span>
+                    <span className="tax-legend-highlight">Sắp đến hạn / Đang xử lý</span>
                   </div>
                   <div className="tax-legend-item">
                     <span className="tax-legend-dot tax-legend-dot--purple" />
-                    <span>Tạm nộp TNDN (30/{viewMonth})</span>
+                    <span>Chưa đến hạn</span>
+                  </div>
+                  <div className="tax-legend-item">
+                    <span className="tax-legend-dot tax-legend-dot--emerald" />
+                    <span>Đã hoàn thành</span>
                   </div>
                   <div className="tax-legend-item">
                     <span className="tax-legend-dot tax-legend-dot--blue" />
@@ -441,136 +508,96 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               </div>
 
               <div className="tax-col-stack">
-                {selectedDay === 20 && (
-                  <>
-                    <div className={`tax-event-card ${insuranceConfig.isPaid ? 'tax-event-card--emerald' : 'tax-event-card--amber'}`}>
-                      <div className={`tax-icon-box ${insuranceConfig.isPaid ? 'tax-icon-box--emerald-solid' : 'tax-icon-box--amber-solid'}`}>
-                        <HeartPulse className="w-4 h-4" />
-                      </div>
-                      <div className="tax-flex-1">
-                        <div className="tax-event-header">
-                          <div className="tax-row-inline tax-row-inline--wrap">
-                            <h3 className="tax-event-title">
-                              Ngày 20/{viewMonth}/{viewYear}: Hạn đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN)
-                            </h3>
-                            <span className="tax-badge tax-badge--amber">Mã ĐV: {insuranceConfig.unitCode}</span>
-                          </div>
-                          <span className={`tax-badge ${insuranceConfig.isPaid ? 'tax-badge--emerald' : 'tax-badge--rose'}`}>
-                            {insuranceConfig.isPaid ? '✔ Đã hoàn thành' : getDaysRemainingText(viewYear, viewMonth, 20)}
-                          </span>
+                {selectedDayPeriods.length > 0 ? (
+                  selectedDayPeriods.map((period) => {
+                    const isCompleted = period.computedStatus === LegalPeriodStatus.COMPLETED;
+                    const isOverdue = period.computedStatus === LegalPeriodComputedStatus.OVERDUE;
+                    const isUpcoming =
+                      period.computedStatus === LegalPeriodComputedStatus.UPCOMING ||
+                      period.computedStatus === LegalPeriodComputedStatus.IN_PROGRESS ||
+                      period.computedStatus === LegalPeriodComputedStatus.NEEDS_VERIFICATION;
+
+                    const cardTone = isCompleted
+                      ? 'tax-event-card--emerald'
+                      : isOverdue
+                        ? 'tax-event-card--rose'
+                        : isUpcoming
+                          ? 'tax-event-card--amber'
+                          : 'tax-event-card--purple';
+                    const iconTone = isCompleted
+                      ? 'tax-icon-box--emerald-solid'
+                      : isOverdue
+                        ? 'tax-icon-box--rose-solid'
+                        : isUpcoming
+                          ? 'tax-icon-box--amber-solid'
+                          : 'tax-icon-box--purple-solid';
+                    const badgeTone = isCompleted
+                      ? 'tax-badge--emerald'
+                      : isOverdue
+                        ? 'tax-badge--rose'
+                        : isUpcoming
+                          ? 'tax-badge--amber'
+                          : 'tax-badge--purple';
+
+                    return (
+                      <div key={period.id} className={`tax-event-card ${cardTone}`}>
+                        <div className={`tax-icon-box ${iconTone}`}>
+                          {isCompleted ? (
+                            <Check className="w-4 h-4" />
+                          ) : isOverdue ? (
+                            <AlertTriangle className="w-4 h-4" />
+                          ) : (
+                            <Clock className="w-4 h-4" />
+                          )}
                         </div>
-
-                        <p className="tax-event-desc">
-                          Căn cứ theo Luật BHXH và Quyết định 595/QĐ-BHXH. Doanh nghiệp cần đóng bảo hiểm cho {insuranceConfig.employeesCount} lao động/chủ OPC với mức lương căn cứ {insuranceConfig.baseSalary.toLocaleString('vi-VN')} đ.
-                        </p>
-
-                        <div className="tax-ins-breakdown">
-                          <div className="tax-ins-box-grid">
-                            <div className="tax-ins-box">
-                              <span className="tax-ins-box-label">BHXH (25.5%)</span>
-                              <span className="tax-ins-box-value">{Math.round(insuranceConfig.baseSalary * 0.255).toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub">DN 17.5% + NLĐ 8%</span>
-                            </div>
-                            <div className="tax-ins-box">
-                              <span className="tax-ins-box-label">BHYT (4.5%)</span>
-                              <span className="tax-ins-box-value">{Math.round(insuranceConfig.baseSalary * 0.045).toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub">DN 3% + NLĐ 1.5%</span>
-                            </div>
-                            <div className="tax-ins-box">
-                              <span className="tax-ins-box-label">BHTN (2.0%)</span>
-                              <span className="tax-ins-box-value">{Math.round(insuranceConfig.baseSalary * 0.02).toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub">DN 1% + NLĐ 1%</span>
-                            </div>
-                            <div className="tax-ins-box--total">
-                              <span className="tax-ins-box-label--total">Tổng nộp (32%)</span>
-                              <span className="tax-ins-box-value--total">{totalInsuranceAmount.toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub--total">
-                                DN: {employerAmount.toLocaleString('vi-VN')} đ | NLĐ: {employeeAmount.toLocaleString('vi-VN')} đ
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="tax-ins-footer">
-                            <span>
-                              TK nhận: <span className="tax-ins-account">{insuranceConfig.bankAccount}</span> ({insuranceConfig.agencyName})
-                            </span>
-                            <div className="tax-row-inline">
-                              {!insuranceConfig.isPaid ? (
-                                <>
-                                  <button type="button" onClick={onOpenPaymentModal} className="tax-btn-amber-sm">
-                                    Tạo lệnh thanh toán
-                                  </button>
-                                  <Button variant="secondary" onClick={onMarkAsPaid}>
-                                    Đánh dấu đã nộp
-                                  </Button>
-                                </>
-                              ) : (
-                                <span className="tax-ins-paid-text">
-                                  <CheckCircle2 className="w-3.5 h-3.5" /> Đã nộp ngày {insuranceConfig.paidDate || '17/11/2026'}
+                        <div className="tax-flex-1">
+                          <div className="tax-event-header">
+                            <div className="tax-row-inline tax-row-inline--wrap">
+                              <h3 className="tax-event-title">{period.obligation.obligationName}</h3>
+                              {period.obligation.obligationType?.typeName && (
+                                <span className="tax-badge tax-badge--blue">
+                                  {period.obligation.obligationType.typeName}
                                 </span>
                               )}
                             </div>
+                            <span className={`tax-badge ${badgeTone}`}>
+                              {getPeriodRemainingLabel(period)}
+                            </span>
                           </div>
+                          <p className="tax-event-desc">
+                            Kỳ: {period.periodName} • Hạn chót: {formatVnDate(period.dueDate)}
+                            {period.obligation.legalBasis
+                              ? ` • Căn cứ: ${period.obligation.legalBasis}`
+                              : ''}
+                          </p>
+                          {period.note && (
+                            <p className="tax-event-desc">Ghi chú: {period.note}</p>
+                          )}
+                          {!isCompleted && (
+                            <div className="tax-row-inline mt-2">
+                              <Button
+                                variant="ghost"
+                                disabled={legalSubmitting}
+                                onClick={() => onOpenEditLegalPeriod(period)}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Cập nhật</span>
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                isLoading={legalSubmitting}
+                                onClick={() => onCompleteLegalPeriod(period.id)}
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Hoàn thành</span>
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       </div>
-                    </div>
-
-                    <div className="tax-event-card tax-event-card--rose">
-                      <div className="tax-icon-box tax-icon-box--rose-solid">!</div>
-                      <div className="tax-flex-1">
-                        <div className="tax-event-header">
-                          <h3 className="tax-event-title">
-                            Ngày 20/{viewMonth}/{viewYear}: Hạn nộp tờ khai &amp; tiền thuế GTGT, TNCN kỳ trước
-                          </h3>
-                          <span className="tax-badge tax-badge--rose">{getDaysRemainingText(viewYear, viewMonth, 20)}</span>
-                        </div>
-                        <p className="tax-event-desc">
-                          Áp dụng cho kỳ khai thuế định kỳ tháng. Hệ thống tự động tạo mã nộp tiền điện tử vào Kho bạc Nhà nước.
-                        </p>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {selectedDay === 30 && (
-                  <div className="tax-event-card tax-event-card--purple">
-                    <div className="tax-icon-box tax-icon-box--purple-solid">
-                      <Clock className="w-4 h-4" />
-                    </div>
-                    <div className="tax-flex-1">
-                      <div className="tax-event-header">
-                        <h3 className="tax-event-title">
-                          Ngày 30/{viewMonth}/{viewYear}: Hạn tạm nộp thuế TNDN tạm tính Quý {currentQuarter}
-                        </h3>
-                        <span className="tax-badge tax-badge--purple">{getDaysRemainingText(viewYear, viewMonth, 30)}</span>
-                      </div>
-                      <p className="tax-event-desc">
-                        Mức tạm nộp không được thấp hơn 80% tổng số thuế TNDN phải nộp cả năm quyết toán theo Nghị định 91/2022/NĐ-CP.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {selectedDay === 15 && (
-                  <div className="tax-event-card tax-event-card--blue">
-                    <div className="tax-icon-box tax-icon-box--blue-solid">
-                      <CalendarIcon className="w-4 h-4" />
-                    </div>
-                    <div className="tax-flex-1">
-                      <div className="tax-event-header">
-                        <h3 className="tax-event-title">
-                          Ngày 15/{viewMonth}/{viewYear}: Đối soát định kỳ sao kê ngân hàng &amp; công nợ đối tác
-                        </h3>
-                        <span className="tax-badge tax-badge--blue">Định kỳ tháng</span>
-                      </div>
-                      <p className="tax-event-desc">
-                        Kiểm tra đối soát hóa đơn đầu ra và sao kê tài khoản ngân hàng của {getActiveTenantInfo().shortCompanyLabel}.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {selectedDay !== 20 && selectedDay !== 30 && selectedDay !== 15 && (
+                    );
+                  })
+                ) : (
                   <div className="tax-event-card tax-event-card--emerald">
                     <div className="tax-icon-box tax-icon-box--emerald-solid">
                       <Check className="w-4 h-4" />
@@ -578,12 +605,13 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                     <div className="tax-flex-1">
                       <div className="tax-event-header">
                         <h3 className="tax-event-title">
-                          Ngày {selectedDay}/{viewMonth}/{viewYear}: Không có nghĩa vụ thuế &amp; bảo hiểm đến hạn
+                          Ngày {selectedDay}/{viewMonth}/{viewYear}: Không có nghĩa vụ pháp lý nào đến hạn
                         </h3>
-                        <span className="tax-badge tax-badge--emerald">An toàn</span>
+                        <span className="tax-badge tax-badge--emerald">Trống lịch</span>
                       </div>
                       <p className="tax-event-desc">
-                        Doanh nghiệp tuân thủ tốt. Dữ liệu kế toán {getActiveTenantInfo().shortCompanyLabel} tiếp tục được hệ thống đối soát tự động.
+                        Chưa có kỳ nghĩa vụ pháp lý nào được ghi nhận đến hạn ngày này cho{' '}
+                        {taxCalculation?.company?.name || tenantInfo.shortCompanyLabel}.
                       </p>
                     </div>
                   </div>
@@ -595,10 +623,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               <div className="tax-card tax-col-stack">
                 <div className="tax-row-between">
                   <span className="tax-section-label">THÔNG TIN PHÁP LÝ DOANH NGHIỆP</span>
-                  <span className="tax-badge tax-badge--emerald">
-                    <span className="tax-pulse-dot animate-pulse" />
-                    eTax &amp; BHXH Điện tử Kết nối
-                  </span>
                 </div>
 
                 <div className="tax-company-box">
@@ -607,10 +631,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   </div>
                   <div className="tax-min-w-0">
                     <h3 className="tax-company-name">
-                      {taxCalculation?.company?.name || getActiveTenantInfo().companyName}
+                      {taxCalculation?.company?.name || tenantInfo.companyName}
                     </h3>
                     <p className="tax-company-mst">
-                      MST: {taxCalculation?.company?.taxCode || getActiveTenantInfo().taxCode || 'Chưa cập nhật'} • Mã BHXH: {insuranceConfig.unitCode}
+                      MST: {taxCalculation?.company?.taxCode || tenantInfo.taxCode || 'Chưa cập nhật'}
+                      {insuranceConfig.unitCode ? ` • Mã BHXH: ${insuranceConfig.unitCode}` : ''}
                     </p>
                   </div>
                 </div>
@@ -619,12 +644,14 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <div className="tax-info-tile">
                     <span className="tax-tile-label">Đại diện pháp luật</span>
                     <span className="tax-tile-value">
-                      {taxCalculation?.company?.representative || `${getActiveTenantInfo().representative} (Giám đốc)`}
+                      {taxCalculation?.company?.representative || tenantInfo.representative || 'Chưa cập nhật'}
                     </span>
                   </div>
                   <div className="tax-info-tile">
                     <span className="tax-tile-label">Cơ quan quản lý BHXH</span>
-                    <span className="tax-tile-value">{insuranceConfig.agencyName}</span>
+                    <span className="tax-tile-value">
+                      {insuranceConfig.agencyName || 'Chưa cấu hình'}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -948,7 +975,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                       >
                         <div className="tax-min-w-0">
                           <p className="tax-draft-title" title={`ID hệ thống: #${draft.id}`}>
-                            #{idx + 1} • {draft.title}
+                            {idx + 1} • {draft.title}
                           </p>
                           <p className="tax-draft-meta">
                             Phải nộp [40]: {formatVND(draft.item40_taxPayable)} • Khấu trừ [43]:{' '}
@@ -1122,6 +1149,8 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
         insuranceConfig={insuranceConfig}
         onChangeInsuranceConfig={onChangeInsuranceConfig}
         totalInsuranceAmount={totalInsuranceAmount}
+        employerAmount={employerAmount}
+        employeeAmount={employeeAmount}
         insuranceHistory={insuranceHistory}
         showPaymentModal={showPaymentModal}
         onClosePaymentModal={onClosePaymentModal}

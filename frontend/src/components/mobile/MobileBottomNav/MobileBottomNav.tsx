@@ -84,8 +84,8 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
   {
     title: 'Thuế và pháp lý',
     items: [
-      { id: 'tax-declarations', label: 'Tờ khai thuế', subtitle: 'Tờ khai GTGT khấu trừ 01/GTGT', icon: FileCheck2 },
       { id: 'tax-calendar', label: 'Lịch nghĩa vụ pháp lý', subtitle: 'Lịch thuế, BHXH và hạn nộp', icon: CalendarDays, badgeTone: 'warning' },
+      { id: 'tax-declarations', label: 'Tờ khai thuế', subtitle: 'Tờ khai GTGT khấu trừ 01/GTGT', icon: FileCheck2 },
     ],
   },
   {

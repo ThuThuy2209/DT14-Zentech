@@ -174,7 +174,7 @@ export const ContractsContent: React.FC<ContractsContentProps> = ({
                       return (
                         <tr key={c.id}>
                           <td className="opc-stt" title={`ID hệ thống: #${c.id}`}>
-                            #{(page - 1) * 10 + idx + 1}
+                            {(page - 1) * 10 + idx + 1}
                           </td>
                           <td>
                             <div className="opc-code">{c.contractCode}</div>

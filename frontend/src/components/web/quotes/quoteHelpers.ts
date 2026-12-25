@@ -513,7 +513,7 @@ export const downloadQuoteHtml = (quote: QuotationItem, company: ActiveTenantInf
               item.service?.serviceName ||
               item.description ||
               item.serviceName ||
-              `Hạng mục #${idx + 1}`;
+              `Hạng mục ${idx + 1}`;
             const desc =
               item.description &&
               item.service?.serviceName &&

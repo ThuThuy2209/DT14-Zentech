@@ -16,6 +16,8 @@ interface TaxCalendarModalsProps {
   insuranceConfig: InsuranceConfig;
   onChangeInsuranceConfig: React.Dispatch<React.SetStateAction<InsuranceConfig>>;
   totalInsuranceAmount: number;
+  employerAmount?: number;
+  employeeAmount?: number;
   insuranceHistory: InsuranceHistoryItem[];
 
   showPaymentModal: boolean;
@@ -36,6 +38,8 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
   insuranceConfig,
   onChangeInsuranceConfig,
   totalInsuranceAmount,
+  employerAmount = 0,
+  employeeAmount = 0,
   insuranceHistory,
   showPaymentModal,
   onClosePaymentModal,
@@ -55,7 +59,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                   <HeartPulse className="w-5 h-5" />
                 </span>
                 <div>
-                  <h3 className="tcm-title">Quản lý &amp; Cài đặt Nhắc đóng Bảo hiểm (BHXH)</h3>
+                  <h3 className="tcm-title">Ước tính &amp; Nhắc nhở Bảo hiểm (BHXH)</h3>
                 </div>
               </div>
               <button type="button" onClick={onCloseInsuranceModal} className="tcm-close-btn">
@@ -66,7 +70,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
             <div className="tcm-panel">
               <h4 className="tcm-panel-heading">
                 <Settings className="w-3.5 h-3.5 text-amber-600" />
-                <span>Cấu hình quy tắc nhắc nhở thông minh</span>
+                <span>Thông số ước tính BHXH (lưu tạm trong phiên làm việc)</span>
               </h4>
 
               <div className="tcm-form-grid">
@@ -77,7 +81,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                     onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, deadlineDay: Number(e.target.value) }))}
                     className="tcm-input"
                   >
-                    <option value={20}>Ngày 20 hàng tháng (Cùng kỳ thuế TNCN &amp; Lương)</option>
+                    <option value={20}>Ngày 20 hàng tháng</option>
                     <option value={25}>Ngày 25 hàng tháng</option>
                     <option value={30}>Ngày cuối cùng của tháng (30/31 hàng tháng)</option>
                   </select>
@@ -90,9 +94,9 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                     onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, remindDaysBefore: Number(e.target.value) }))}
                     className="tcm-input"
                   >
-                    <option value={3}>Nhắc trước từ 3 ngày cho đến ngày hạn (Mặc định chuẩn)</option>
-                    <option value={5}>Nhắc trước từ 5 ngày cho đến ngày hạn</option>
-                    <option value={7}>Nhắc trước từ 7 ngày cho đến ngày hạn</option>
+                    <option value={3}>Nhắc trước 3 ngày</option>
+                    <option value={5}>Nhắc trước 5 ngày</option>
+                    <option value={7}>Nhắc trước 7 ngày</option>
                   </select>
                 </div>
 
@@ -100,24 +104,60 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                   <label className="tcm-label">Mức lương căn cứ đóng BHXH (VND):</label>
                   <input
                     type="number"
+                    min={0}
                     step={500000}
                     value={insuranceConfig.baseSalary}
-                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, baseSalary: Number(e.target.value) }))}
+                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, baseSalary: Math.max(0, Number(e.target.value) || 0) }))}
                     className="tcm-input"
                   />
-                  <span className="tcm-hint">Lương cơ sở hiện tại: {formatVND(insuranceConfig.baseSalary)}</span>
+                  <span className="tcm-hint">Lương căn cứ: {formatVND(insuranceConfig.baseSalary)}</span>
                 </div>
 
                 <div>
                   <label className="tcm-label">Số lao động đóng bảo hiểm:</label>
                   <input
                     type="number"
-                    min={1}
+                    min={0}
                     value={insuranceConfig.employeesCount}
-                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, employeesCount: Number(e.target.value) }))}
+                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, employeesCount: Math.max(0, Number(e.target.value) || 0) }))}
                     className="tcm-input"
                   />
-                  <span className="tcm-hint">Tổng nộp hàng tháng: {formatVND(totalInsuranceAmount)}</span>
+                  <span className="tcm-hint">
+                    Tổng ước tính: {formatVND(totalInsuranceAmount)} (DN: {formatVND(employerAmount)} | NLĐ: {formatVND(employeeAmount)})
+                  </span>
+                </div>
+
+                <div>
+                  <label className="tcm-label">Mã đơn vị BHXH:</label>
+                  <input
+                    type="text"
+                    value={insuranceConfig.unitCode}
+                    placeholder="Chưa cấu hình"
+                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, unitCode: e.target.value }))}
+                    className="tcm-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="tcm-label">Cơ quan quản lý BHXH:</label>
+                  <input
+                    type="text"
+                    value={insuranceConfig.agencyName}
+                    placeholder="Chưa cấu hình"
+                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, agencyName: e.target.value }))}
+                    className="tcm-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="tcm-label">Tài khoản thụ hưởng BHXH:</label>
+                  <input
+                    type="text"
+                    value={insuranceConfig.bankAccount}
+                    placeholder="Số TK - Ngân hàng (chưa cấu hình)"
+                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, bankAccount: e.target.value }))}
+                    className="tcm-input"
+                  />
                 </div>
               </div>
 
@@ -129,16 +169,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                     onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, autoRemindEnabled: e.target.checked }))}
                     className="tcm-checkbox"
                   />
-                  <span>Kích hoạt banner cảnh báo tự động trên hệ thống</span>
-                </label>
-                <label className="tcm-checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={insuranceConfig.notifyEmail}
-                    onChange={(e) => onChangeInsuranceConfig((prev) => ({ ...prev, notifyEmail: e.target.checked }))}
-                    className="tcm-checkbox"
-                  />
-                  <span>Gửi email nhắc nhở cho Giám đốc Minh</span>
+                  <span>Hiện banner nhắc tạm khi đã nhập mức lương &amp; số lao động</span>
                 </label>
               </div>
             </div>
@@ -146,7 +177,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
             <div className="tcm-section">
               <h4 className="tcm-section-head">
                 <span>Lịch sử đóng BHXH các kỳ gần nhất</span>
-                <span className="tcm-section-note">Đã đối soát cổng Dịch vụ công BHXH</span>
+                <span className="tcm-section-note">Chưa đồng bộ cổng BHXH</span>
               </h4>
               <div className="tcm-table-wrap">
                 <table className="tcm-table">
@@ -159,22 +190,30 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {insuranceHistory.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <span className="tcm-cell-strong">{item.period}</span>
-                          <span className="tcm-cell-sub">{item.agency}</span>
-                        </td>
-                        <td>
-                          <span className="tcm-cell-mono">{item.bankRef}</span>
-                          <span className="tcm-cell-sub">{item.payDate}</span>
-                        </td>
-                        <td className="tcm-amount-cell">{item.amount}</td>
-                        <td className="tcm-text-center">
-                          <span className="tcm-status-badge tcm-status-badge--emerald">{item.status}</span>
+                    {insuranceHistory.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="tcm-text-center py-6 text-xs text-slate-500">
+                          Chưa có dữ liệu lịch sử đóng BHXH.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      insuranceHistory.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <span className="tcm-cell-strong">{item.period}</span>
+                            <span className="tcm-cell-sub">{item.agency}</span>
+                          </td>
+                          <td>
+                            <span className="tcm-cell-mono">{item.bankRef}</span>
+                            <span className="tcm-cell-sub">{item.payDate}</span>
+                          </td>
+                          <td className="tcm-amount-cell">{item.amount}</td>
+                          <td className="tcm-text-center">
+                            <span className="tcm-status-badge tcm-status-badge--emerald">{item.status}</span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -182,17 +221,17 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
 
             <div className="tcm-footer">
               <span className="tcm-footer-note">
-                Mã đơn vị: {insuranceConfig.unitCode} • Quản lý bởi BHXH TP. Hồ Chí Minh
+                Mã đơn vị: {insuranceConfig.unitCode || 'Chưa cấu hình'} • {insuranceConfig.agencyName || 'Chưa cấu hình cơ quan BHXH'} • Chỉ lưu tạm trong phiên hiện tại.
               </span>
               <button
                 type="button"
                 onClick={() => {
                   onCloseInsuranceModal();
-                  void notifySuccess('Đã lưu cấu hình nhắc nhở đóng bảo hiểm thành công!');
+                  void notifySuccess('Đã cập nhật thông số BHXH tạm cho phiên làm việc hiện tại!');
                 }}
                 className="tcm-btn tcm-btn--primary"
               >
-                Lưu cấu hình
+                Lưu tạm
               </button>
             </div>
           </div>
@@ -233,25 +272,25 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
                     <div className="tcm-kv-row">
                       <span className="tcm-kv-label">Mã số thuế &amp; Mã đơn vị BHXH:</span>
                       <span className="tcm-kv-value tcm-kv-value--bold">
-                        {displayTaxCode} - {insuranceConfig.unitCode}
+                        {displayTaxCode}
+                        {insuranceConfig.unitCode ? ` - ${insuranceConfig.unitCode}` : ''}
                       </span>
                     </div>
                     <div className="tcm-kv-row">
                       <span className="tcm-kv-label">Đơn vị nhận:</span>
-                      <span className="tcm-kv-value">{insuranceConfig.agencyName}</span>
+                      <span className="tcm-kv-value">{insuranceConfig.agencyName || 'Chưa cấu hình'}</span>
                     </div>
                     <div className="tcm-kv-row">
-                      <span className="tcm-kv-label">Số tài khoản thụ hưởng:</span>
-                      <span className="tcm-kv-value tcm-kv-value--blue-mono">0071000998877</span>
-                    </div>
-                    <div className="tcm-kv-row">
-                      <span className="tcm-kv-label">Ngân hàng:</span>
-                      <span className="tcm-kv-value">Vietcombank - CN TP. Hồ Chí Minh</span>
+                      <span className="tcm-kv-label">Tài khoản thụ hưởng:</span>
+                      <span className="tcm-kv-value tcm-kv-value--blue-mono">
+                        {insuranceConfig.bankAccount || 'Chưa cấu hình'}
+                      </span>
                     </div>
                     <div className="tcm-kv-row tcm-kv-row--divided">
-                      <span className="tcm-kv-label">Nội dung chuyển khoản (Cú pháp chuẩn BHXH):</span>
+                      <span className="tcm-kv-label">Nội dung chuyển khoản tham khảo:</span>
                       <span className="tcm-kv-value tcm-kv-value--amber-mono">
-                        NOP BHXH {displayPeriod} - MST {displayTaxCode} - MADV {insuranceConfig.unitCode}
+                        NOP BHXH {displayPeriod} - MST {displayTaxCode}
+                        {insuranceConfig.unitCode ? ` - MADV ${insuranceConfig.unitCode}` : ''}
                       </span>
                     </div>
                   </>
@@ -265,7 +304,7 @@ export const TaxCalendarModals: React.FC<TaxCalendarModalsProps> = ({
 
             <div className="tcm-info-banner">
               <QrCode className="w-4 h-4 shrink-0 text-[#197a42]" />
-              <span>Hệ thống tự động đồng bộ hạch toán sổ quỹ TK 3383 (Phải nộp BHXH) ngay sau khi bạn xác nhận.</span>
+              <span>Thao tác này chỉ đánh dấu tạm trên phiên làm việc hiện tại, chưa ghi nhận vào sổ quỹ TK 3383 hoặc DB.</span>
             </div>
 
             <div className="tcm-footer tcm-footer--end">

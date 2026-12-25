@@ -186,7 +186,7 @@ export const QuoteFormModal: React.FC<QuoteFormModalProps> = ({
                 return (
                   <div key={item.key} className="qt-item-card">
                     <div className="qt-item-card-top">
-                      <span className="qt-item-index">Hạng mục #{idx + 1}</span>
+                      <span className="qt-item-index">Hạng mục {idx + 1}</span>
                       {form.items.length > 1 && (
                         <button
                           type="button"
