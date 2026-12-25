@@ -272,7 +272,30 @@ export class PurchaseInvoicesService {
       taxCode: companyTaxCode,
     } = await this.resolveCompanyInfo(companyId);
 
-    // 2. Tạo bản ghi Document lưu thông tin file
+    // 2. Gửi sang AI Service bóc tách dữ liệu trước khi lưu DB (từ chối ảnh không hợp lệ sẽ không lưu rác)
+    let extracted;
+    try {
+      extracted = await this.aiExtractionService.extractInvoice(
+        file.path,
+        originalName,
+        {
+          companyId: resolvedCompanyId,
+          companyTaxId: companyTaxCode,
+          companyName,
+        },
+      );
+    } catch (error) {
+      if (file.path && fs.existsSync(file.path)) {
+        try {
+          fs.unlinkSync(file.path);
+        } catch {
+          // Bỏ qua lỗi xóa file tạm
+        }
+      }
+      throw error;
+    }
+
+    // 3. Tạo bản ghi Document lưu thông tin file
     const document = await this.prisma.document.create({
       data: {
         companyId: resolvedCompanyId,
@@ -284,17 +307,6 @@ export class PurchaseInvoicesService {
         uploadedBy: userId || null,
       },
     });
-
-    // 3. Gửi sang AI Service bóc tách dữ liệu
-    const extracted = await this.aiExtractionService.extractInvoice(
-      file.path,
-      originalName,
-      {
-        companyId: resolvedCompanyId,
-        companyTaxId: companyTaxCode,
-        companyName,
-      },
-    );
 
     // 4. Kiểm tra quy tắc nghiệp vụ:
     const normalizedInvoiceNumber = extracted.invoiceNumber?.trim() || null;
@@ -406,6 +418,7 @@ export class PurchaseInvoicesService {
       OR: [
         { duplicateStatus: PurchaseDuplicateStatus.DUPLICATE },
         { buyerTaxStatus: BuyerTaxStatus.MISMATCHED },
+        { ocrStatus: 'FAILED' },
       ],
       paymentStatus: { not: PurchasePaymentStatus.REJECTED },
     };
@@ -413,6 +426,7 @@ export class PurchaseInvoicesService {
       ...tenantScope,
       duplicateStatus: PurchaseDuplicateStatus.VALID,
       buyerTaxStatus: BuyerTaxStatus.MATCHED,
+      ocrStatus: { not: 'FAILED' },
       paymentStatus: { not: PurchasePaymentStatus.REJECTED },
     };
     const rejectedWhere = {
@@ -625,6 +639,21 @@ export class PurchaseInvoicesService {
     const totalChanged =
       nextTotalAmount !== Number(existingInvoice.totalAmount);
 
+    const nextSupplierName =
+      dto.supplierName?.trim() ?? existingInvoice.supplierName;
+    const isSupplierValid =
+      Boolean(nextSupplierName) && !nextSupplierName.includes('OCR lỗi');
+    const isManualFieldsComplete =
+      isSupplierValid &&
+      Boolean(nextInvoiceNumber) &&
+      Boolean(nextSellerTaxCode) &&
+      Boolean(nextBuyerTaxCode) &&
+      nextTotalAmount > 0;
+    const nextOcrStatus =
+      existingInvoice.ocrStatus === 'FAILED' && isManualFieldsComplete
+        ? 'COMPLETED'
+        : undefined;
+
     const updated = await this.prisma.purchaseInvoice.update({
       where: { id },
       data: {
@@ -645,6 +674,7 @@ export class PurchaseInvoicesService {
           : undefined,
         duplicateStatus: nextDuplicateStatus,
         buyerTaxStatus: nextBuyerTaxStatus,
+        ...(nextOcrStatus ? { ocrStatus: nextOcrStatus } : {}),
       },
       include: {
         document: true,
@@ -680,6 +710,12 @@ export class PurchaseInvoicesService {
     if (invoice.buyerTaxStatus === BuyerTaxStatus.MISMATCHED) {
       throw new BadRequestException(
         `Hóa đơn ${invoice.invoiceNumber} có MST người mua chưa khớp với MST doanh nghiệp (BR-04). Vui lòng chỉnh sửa MST cho khớp hoặc từ chối hóa đơn!`,
+      );
+    }
+
+    if (invoice.ocrStatus === 'FAILED') {
+      throw new BadRequestException(
+        `Hóa đơn ${invoice.invoiceNumber || `#${invoice.id}`} đang ở trạng thái lỗi OCR. Vui lòng nhập đầy đủ thông tin (Nhà cung cấp, Số hóa đơn, MST người bán/mua, Tổng tiền > 0) trước khi xác nhận!`,
       );
     }
 
