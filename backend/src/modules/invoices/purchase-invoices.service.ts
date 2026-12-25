@@ -272,7 +272,30 @@ export class PurchaseInvoicesService {
       taxCode: companyTaxCode,
     } = await this.resolveCompanyInfo(companyId);
 
-    // 2. Tạo bản ghi Document lưu thông tin file
+    // 2. Gửi sang AI Service bóc tách dữ liệu trước khi lưu DB (từ chối ảnh không hợp lệ sẽ không lưu rác)
+    let extracted;
+    try {
+      extracted = await this.aiExtractionService.extractInvoice(
+        file.path,
+        originalName,
+        {
+          companyId: resolvedCompanyId,
+          companyTaxId: companyTaxCode,
+          companyName,
+        },
+      );
+    } catch (error) {
+      if (file.path && fs.existsSync(file.path)) {
+        try {
+          fs.unlinkSync(file.path);
+        } catch {
+          // Bỏ qua lỗi xóa file tạm
+        }
+      }
+      throw error;
+    }
+
+    // 3. Tạo bản ghi Document lưu thông tin file
     const document = await this.prisma.document.create({
       data: {
         companyId: resolvedCompanyId,
@@ -284,17 +307,6 @@ export class PurchaseInvoicesService {
         uploadedBy: userId || null,
       },
     });
-
-    // 3. Gửi sang AI Service bóc tách dữ liệu
-    const extracted = await this.aiExtractionService.extractInvoice(
-      file.path,
-      originalName,
-      {
-        companyId: resolvedCompanyId,
-        companyTaxId: companyTaxCode,
-        companyName,
-      },
-    );
 
     // 4. Kiểm tra quy tắc nghiệp vụ:
     const normalizedInvoiceNumber = extracted.invoiceNumber?.trim() || null;
