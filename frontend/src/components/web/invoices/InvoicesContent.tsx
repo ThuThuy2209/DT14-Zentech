@@ -2,7 +2,6 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -387,8 +386,8 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
           </div>
 
           {/* Thanh tìm kiếm & chuyển chế độ Danh sách / Đối chiếu */}
-          {purchaseDisplayMode === 'list' ? (
-            <div className="inv-filter-toolbar">
+          <div className="inv-filter-toolbar">
+            <div className="inv-filter-left">
               <div className="inv-search-wrap">
                 <Search className="w-3.5 h-3.5 inv-search-icon" />
                 <input
@@ -404,7 +403,9 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangePurchaseDisplayMode('list')}
-                  className="inv-display-btn inv-display-btn--active"
+                  className={`inv-display-btn ${
+                    purchaseDisplayMode === 'list' ? 'inv-display-btn--active' : ''
+                  }`}
                 >
                   <List className="w-3.5 h-3.5" />
                   <span>Danh sách</span>
@@ -413,85 +414,76 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                   type="button"
                   disabled={totalInvoices === 0}
                   onClick={() => onChangePurchaseDisplayMode('split')}
-                  className="inv-display-btn disabled:opacity-50"
+                  className={`inv-display-btn disabled:opacity-50 ${
+                    purchaseDisplayMode === 'split' ? 'inv-display-btn--active' : ''
+                  }`}
                 >
                   <Columns2 className="w-3.5 h-3.5" />
                   <span>Đối chiếu</span>
                 </button>
               </div>
             </div>
-          ) : (
-            <div className="inv-split-bar">
-              <button
-                type="button"
-                onClick={() => onChangePurchaseDisplayMode('list')}
-                className="inv-btn inv-btn--secondary"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Quay lại danh sách</span>
-              </button>
 
-              {totalInvoices > 0 && currentInvoice && (
-                <div className="inv-nav-wrap">
-                  <span>Đang đối chiếu:</span>
-                  <span className="inv-nav-code">HD-{currentInvoice.invoiceNumber || '—'}</span>
-                  <span className="inv-nav-supplier" title={currentInvoice.supplierName}>
-                    ({currentInvoice.supplierName})
-                  </span>
-                  {(String(currentInvoice.id) === String(newlyUploadedId) ||
-                    currentPosition === newlyUploadedIndex) && (
-                    <span className="inv-new-pill">Vừa tải lên</span>
-                  )}
+            {purchaseDisplayMode === 'split' && totalInvoices > 0 && currentInvoice && (
+              <div className="inv-nav-wrap">
+                <span>Đang đối chiếu:</span>
+                <span className="inv-nav-code">HD-{currentInvoice.invoiceNumber || '—'}</span>
+                <span className="inv-nav-supplier" title={currentInvoice.supplierName}>
+                  ({currentInvoice.supplierName})
+                </span>
+                {(String(currentInvoice.id) === String(newlyUploadedId) ||
+                  currentPosition === newlyUploadedIndex) && (
+                  <span className="inv-new-pill">Vừa tải lên</span>
+                )}
 
-                  <div className="inv-pager">
-                    <button
-                      type="button"
-                      onClick={onPrev}
-                      disabled={isFirstItem}
-                      className="inv-pager-btn"
-                      title="Hóa đơn trước"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                    </button>
+                <div className="inv-pager">
+                  <button
+                    type="button"
+                    onClick={onPrev}
+                    disabled={isFirstItem}
+                    className="inv-pager-btn"
+                    title="Hóa đơn trước"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
 
-                    <div className="inv-pager-box">
-                      <input
-                        type="text"
-                        value={pageInput}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          if (val === '' || /^\d+$/.test(val)) {
-                            onChangePageInput(val);
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            onPageJump();
-                            (e.target as HTMLInputElement).blur();
-                          }
-                        }}
-                        onBlur={onPageJump}
-                        className="inv-pager-input"
-                        title={`Nhập số thứ tự hóa đơn (1 - ${totalInvoices}) rồi nhấn Enter`}
-                      />
-                      <span>/</span>
-                      <span className="font-bold text-slate-700 pr-1">{totalInvoices}</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={onNext}
-                      disabled={isLastItem}
-                      className="inv-pager-btn"
-                      title="Hóa đơn tiếp theo"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
+                  <div className="inv-pager-box">
+                    <input
+                      type="text"
+                      value={pageInput}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '' || /^\d+$/.test(val)) {
+                          onChangePageInput(val);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          onPageJump();
+                          (e.target as HTMLInputElement).blur();
+                        }
+                      }}
+                      onBlur={onPageJump}
+                      className="inv-pager-input"
+                      title={`Nhập số thứ tự hóa đơn (1 - ${totalInvoices}) rồi nhấn Enter`}
+                    />
+                    <span>/</span>
+                    <span className="font-bold text-slate-700 pr-1">{totalInvoices}</span>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={onNext}
+                    disabled={isLastItem}
+                    className="inv-pager-btn"
+                    title="Hóa đơn tiếp theo"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
           {/* NỘI DUNG: CHẾ ĐỘ DANH SÁCH (ẢNH 1 & 3) */}
           {purchaseDisplayMode === 'list' && (
@@ -598,7 +590,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onOpenSplitAt(idx)}
-                                className="inv-row-action-btn"
+                                className="opc-link inline-flex items-center gap-1.5"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                                 <span>Đối chiếu</span>
@@ -755,8 +747,8 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                     onClick={() => onChangePurchaseDisplayMode('list')}
                     className="inv-btn inv-btn--secondary"
                   >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Quay lại danh sách</span>
+                    <List className="w-3.5 h-3.5" />
+                    <span>Danh sách</span>
                   </button>
                 </div>
               </div>
