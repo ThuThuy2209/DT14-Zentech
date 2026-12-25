@@ -7,6 +7,7 @@ import {
   PurchasePaymentStatus,
 } from '../../../common/constants/status.constant.js';
 import { formatVnDate } from '../../../common/utils/date-vn.util.js';
+import type { TaxDeclarationAiSummary } from './tax-ai-client.util.js';
 
 export interface TaxDeclarationCalculationResult {
   periodName: string;
@@ -63,6 +64,8 @@ export interface TaxDeclarationCalculationResult {
     totalAmount: number;
     salesInvoices: any[];
   };
+  // Phần giải trình & cảnh báo do AI Agent sinh thêm (nếu có)
+  aiSummary?: TaxDeclarationAiSummary;
 }
 
 export class TaxCalculatorUtil {
