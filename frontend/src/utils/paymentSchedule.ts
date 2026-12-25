@@ -7,6 +7,7 @@ export interface ApiPaymentTerm {
   installment: number;
   percentage: number;
   description?: string | null;
+  dueDate?: string | null;
   amount?: number;
 }
 
@@ -21,6 +22,7 @@ export interface PaymentInstallmentItem {
   label: string;
   percentage: number;
   condition: string;
+  dueDate: string;
 }
 
 export interface PaymentScheduleConfig {
@@ -103,6 +105,7 @@ export const buildDefaultPaymentSchedule = (
       label: row.label,
       percentage: row.percentage,
       condition: row.condition,
+      dueDate: '',
     })),
   };
 };
@@ -151,6 +154,7 @@ export const toApiPaymentTerms = (
       installment: idx + 1,
       percentage: Math.round((Number(item.percentage) || 0) * 100) / 100,
       description: (trimmedCondition || fallbackDesc).slice(0, 255),
+      ...(item.dueDate.trim() ? { dueDate: item.dueDate.trim().slice(0, 10) } : {}),
     };
   });
 
@@ -173,6 +177,7 @@ export const fromApiPaymentTerms = (
       label: sorted.length === 1 ? 'Thanh toán toàn bộ (1 lần)' : `Đợt ${idx + 1}`,
       percentage: Number(t.percentage) || 0,
       condition: (t.description || '').trim(),
+      dueDate: t.dueDate ? String(t.dueDate).slice(0, 10) : '',
     })),
   };
 };
