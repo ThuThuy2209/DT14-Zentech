@@ -325,6 +325,7 @@ export class ReceivablesService {
               amount: true,
               paymentDate: true,
               paymentMethod: true,
+              note: true,
             },
           },
         },
@@ -386,13 +387,18 @@ export class ReceivablesService {
       }
     }
 
-    // Bổ sung thông tin phân loại tuổi nợ (Aging) và trạng thái nhắc nợ gần nhất
+    // Bổ sung thông tin phân loại tuổi nợ (Aging), tiến độ từng đợt theo hợp đồng và nhắc nợ gần nhất
     const enrichedItems = items.map((inv) => {
       const { overdueDays, agingStatus } = this.computeAging(inv, todayVn);
       return {
         ...inv,
         overdueDays,
         agingStatus,
+        installmentProgress: this.buildInstallmentProgress(
+          inv.contract,
+          inv.payments,
+          Number(inv.paidAmount || 0),
+        ),
         latestReminder: latestReminderByInvoiceId.get(inv.id) ?? null,
       };
     });
@@ -447,8 +453,98 @@ export class ReceivablesService {
       ...invoice,
       overdueDays,
       agingStatus,
+      installmentProgress: this.buildInstallmentProgress(
+        invoice.contract,
+        invoice.payments,
+        Number(invoice.paidAmount || 0),
+      ),
       reminderHistory,
     };
+  }
+
+  private buildInstallmentProgress(
+    contract: { paymentTerms?: unknown; contractValue?: unknown } | null | undefined,
+    payments: Array<{ amount?: unknown; note?: string | null }> | null | undefined,
+    totalPaidAmount: number,
+  ) {
+    const rawTerms = Array.isArray(contract?.paymentTerms)
+      ? (contract.paymentTerms as Array<{
+          installment?: number;
+          percentage?: number;
+          description?: string | null;
+          dueDate?: string | null;
+          amount?: number;
+        }>)
+      : [];
+
+    if (rawTerms.length === 0) return [];
+
+    const sortedTerms = [...rawTerms].sort(
+      (a, b) => (Number(a.installment) || 0) - (Number(b.installment) || 0),
+    );
+
+    const taggedPaidByInstallment = new Map<number, number>();
+    let untaggedPaid = 0;
+
+    if (Array.isArray(payments) && payments.length > 0) {
+      for (const p of payments) {
+        const amt = Number(p.amount || 0);
+        if (amt <= 0) continue;
+        const match = p.note?.match(/\[Đợt\s+(\d+)\]/i);
+        if (match) {
+          const instNo = Number(match[1]);
+          taggedPaidByInstallment.set(
+            instNo,
+            (taggedPaidByInstallment.get(instNo) || 0) + amt,
+          );
+        } else {
+          untaggedPaid += amt;
+        }
+      }
+    } else {
+      untaggedPaid = Math.max(0, totalPaidAmount);
+    }
+
+    const contractVal = Number(contract?.contractValue || 0);
+
+    return sortedTerms.map((term, idx) => {
+      const installment = Number(term.installment) || idx + 1;
+      const percentage = Number(term.percentage) || 0;
+      const expectedAmount =
+        term.amount != null
+          ? Number(term.amount)
+          : Math.round(((contractVal * percentage) / 100) * 100) / 100;
+
+      const tagged = taggedPaidByInstallment.get(installment) || 0;
+      const fromUntagged = Math.min(
+        Math.max(0, expectedAmount - tagged),
+        untaggedPaid,
+      );
+      untaggedPaid = Math.max(0, untaggedPaid - fromUntagged);
+
+      const paidAmount = Math.round((tagged + fromUntagged) * 100) / 100;
+      const remainingAmount = Math.max(
+        0,
+        Math.round((expectedAmount - paidAmount) * 100) / 100,
+      );
+      const status =
+        expectedAmount > 0 && remainingAmount <= 0.01
+          ? 'PAID'
+          : paidAmount > 0
+            ? 'PARTIAL'
+            : 'UNPAID';
+
+      return {
+        installment,
+        percentage,
+        description: term.description?.trim() || `Đợt ${installment}`,
+        dueDate: term.dueDate ?? null,
+        expectedAmount,
+        paidAmount,
+        remainingAmount,
+        status,
+      };
+    });
   }
 
   private getAiAgentEndpoint(pathSuffix: string): string {
