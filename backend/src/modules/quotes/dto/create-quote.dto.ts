@@ -13,8 +13,12 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CreateQuoteItemDto } from './create-quote-item.dto.js';
+import {
+  PaymentOptionDto,
+  PaymentTermDto,
+} from '../../../common/dto/payment-term.dto.js';
 import { REGEX_UNICODE_CODE } from '../../../common/constants/regex.constant.js';
 
 const trimOptionalString = ({ value }: { value: unknown }) => {
@@ -68,4 +72,24 @@ export class CreateQuoteDto {
   @ValidateNested({ each: true })
   @Type(() => CreateQuoteItemDto)
   items: CreateQuoteItemDto[];
+
+  @ApiPropertyOptional({
+    type: () => [PaymentTermDto],
+    description: 'Danh sách các đợt thanh toán (nếu chỉ chọn 1 phương án, tổng phần trăm = 100%)',
+  })
+  @IsOptional()
+  @IsArray({ message: 'paymentTerms phải là một danh sách' })
+  @ValidateNested({ each: true })
+  @Type(() => PaymentTermDto)
+  paymentTerms?: PaymentTermDto[];
+
+  @ApiPropertyOptional({
+    type: () => [PaymentOptionDto],
+    description: 'Danh sách nhiều phương án thanh toán trên báo giá để khách hàng lựa chọn',
+  })
+  @IsOptional()
+  @IsArray({ message: 'paymentOptions phải là một danh sách' })
+  @ValidateNested({ each: true })
+  @Type(() => PaymentOptionDto)
+  paymentOptions?: PaymentOptionDto[];
 }
