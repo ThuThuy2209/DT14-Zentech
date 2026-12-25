@@ -180,7 +180,7 @@ export const AcceptancesContent: React.FC<AcceptancesContentProps> = ({
                   return (
                     <tr key={acc.id}>
                       <td className="opc-stt" title={`ID hệ thống: #${acc.id}`}>
-                        #{idx + 1}
+                        {idx + 1}
                       </td>
                       <td className="opc-code">{acc.acceptanceCode}</td>
                       <td>

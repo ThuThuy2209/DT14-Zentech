@@ -948,7 +948,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                       >
                         <div className="tax-min-w-0">
                           <p className="tax-draft-title" title={`ID hệ thống: #${draft.id}`}>
-                            #{idx + 1} • {draft.title}
+                            {idx + 1} • {draft.title}
                           </p>
                           <p className="tax-draft-meta">
                             Phải nộp [40]: {formatVND(draft.item40_taxPayable)} • Khấu trừ [43]:{' '}

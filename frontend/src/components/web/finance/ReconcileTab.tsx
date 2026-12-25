@@ -234,7 +234,7 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                         className="font-bold text-slate-800"
                         title={`ID hệ thống: #${rec.id} (GD #${rec.transactionId})`}
                       >
-                        {getReconciliationTargetLabel(rec, `Đối chiếu #${idx + 1}`)}
+                        {getReconciliationTargetLabel(rec, `Đối chiếu ${idx + 1}`)}
                       </span>
                       <span className="mx-2 text-slate-300">|</span>
                       <span className="font-bold text-emerald-700">

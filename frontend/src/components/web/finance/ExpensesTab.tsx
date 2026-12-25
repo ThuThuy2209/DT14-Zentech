@@ -73,7 +73,7 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                         className="py-3.5 px-4 font-mono font-bold text-slate-400"
                         title={`ID hệ thống: #${exp.id}`}
                       >
-                        #{idx + 1}
+                        {idx + 1}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900">{exp.category}</td>
                       <td className="py-3.5 px-4 text-slate-600">{exp.description || '—'}</td>

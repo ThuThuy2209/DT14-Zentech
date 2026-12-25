@@ -305,7 +305,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         className="opc-stt"
                         title={item.salesInvoiceId ? `ID hệ thống: #${item.salesInvoiceId}` : undefined}
                       >
-                        #{(page - 1) * 10 + idx + 1}
+                        {(page - 1) * 10 + idx + 1}
                       </td>
                       <td>
                         <div className="opc-code">{item.invoiceNumber}</div>
