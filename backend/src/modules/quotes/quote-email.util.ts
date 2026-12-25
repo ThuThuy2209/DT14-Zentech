@@ -43,12 +43,27 @@ export interface QuoteEmailItem {
   } | null;
 }
 
+export interface QuoteEmailPaymentTerm {
+  installment: number;
+  percentage: number;
+  description?: string | null;
+  amount?: number;
+}
+
+export interface QuoteEmailPaymentOption {
+  optionIndex?: number;
+  label?: string | null;
+  terms: QuoteEmailPaymentTerm[];
+}
+
 export interface QuoteEmailInput {
   quotationCode: string;
   customerId: number;
   createdDate?: Date | string | null;
   validUntil?: Date | string | null;
   note?: string | null;
+  paymentTerms?: QuoteEmailPaymentTerm[] | null;
+  paymentOptions?: QuoteEmailPaymentOption[] | null;
   subtotal?: number | string | null;
   discountAmount?: number | string | null;
   taxAmount?: number | string | null;
@@ -341,9 +356,46 @@ export function renderQuoteEmailHtml(
       ? `<li style="margin: 4px 0;"><strong>Tổng chiết khấu:</strong> -${escapeHtml(formatNumber(summary.discountAmount))} đồng</li>`
       : '';
 
-  const noteBullet = quote.note
-    ? `<li style="margin: 4px 0;"><strong>Ghi chú thêm:</strong> ${escapeHtml(quote.note)}</li>`
-    : '';
+  const paymentOptionsList = Array.isArray(quote.paymentOptions)
+    ? quote.paymentOptions
+    : [];
+  const paymentTermsList = Array.isArray(quote.paymentTerms)
+    ? quote.paymentTerms
+    : [];
+
+  const renderTermsUl = (terms: QuoteEmailPaymentTerm[]) =>
+    `<ul style="margin: 4px 0 0 18px; padding: 0;">${terms
+      .map((t) => {
+        const amt =
+          t.amount != null
+            ? Number(t.amount)
+            : Math.round((summary.totalAmount * Number(t.percentage || 0)) / 100);
+        const desc = t.description?.trim() || `Đợt ${t.installment}`;
+        return `<li style="margin: 2px 0;">Đợt ${escapeHtml(String(t.installment))} (${escapeHtml(String(t.percentage))}% — ${escapeHtml(formatNumber(amt))} đồng): ${escapeHtml(desc)}</li>`;
+      })
+      .join('')}</ul>`;
+
+  const paymentTermsBullet =
+    paymentOptionsList.length > 0
+      ? `<li style="margin: 4px 0;"><strong>Các phương án thanh toán để Quý khách lựa chọn:</strong><ul style="margin: 4px 0 0 18px; padding: 0;">${paymentOptionsList
+          .map((opt, idx) => {
+            const optIdx = opt.optionIndex ?? idx + 1;
+            const optLabel = opt.label?.trim() || `Phương án ${optIdx}`;
+            return `<li style="margin: 4px 0;"><strong>Phương án ${escapeHtml(String(optIdx))} — ${escapeHtml(optLabel)}:</strong>${renderTermsUl(opt.terms || [])}</li>`;
+          })
+          .join('')}</ul></li>`
+      : paymentTermsList.length > 0
+        ? `<li style="margin: 4px 0;"><strong>Tiến độ thanh toán (${paymentTermsList.length} đợt):</strong>${renderTermsUl(paymentTermsList)}</li>`
+        : '';
+
+  const noteBullet = [
+    paymentTermsBullet,
+    quote.note
+      ? `<li style="margin: 4px 0;"><strong>Ghi chú thêm:</strong> ${escapeHtml(quote.note)}</li>`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('');
 
   return renderQuoteEmailTemplate({
     quotationCode: escapeHtml(quote.quotationCode),
@@ -439,6 +491,36 @@ export function buildQuotePlainText(
   lines.push(
     `- Hiệu lực báo giá: ${formatValidityClauseText(quote.createdDate, quote.validUntil)}`,
   );
+  if (Array.isArray(quote.paymentOptions) && quote.paymentOptions.length > 0) {
+    lines.push('- Các phương án thanh toán để Quý khách lựa chọn:');
+    for (const [idx, opt] of quote.paymentOptions.entries()) {
+      const optIdx = opt.optionIndex ?? idx + 1;
+      const optLabel = opt.label?.trim() || `Phương án ${optIdx}`;
+      lines.push(`  * Phương án ${optIdx} (${optLabel}):`);
+      for (const t of opt.terms || []) {
+        const amt =
+          t.amount != null
+            ? Number(t.amount)
+            : Math.round((summary.totalAmount * Number(t.percentage || 0)) / 100);
+        const desc = t.description?.trim() || `Đợt ${t.installment}`;
+        lines.push(
+          `    + Đợt ${t.installment} (${t.percentage}% - ${formatNumber(amt)} đồng): ${desc}`,
+        );
+      }
+    }
+  } else if (Array.isArray(quote.paymentTerms) && quote.paymentTerms.length > 0) {
+    lines.push('- Tiến độ thanh toán:');
+    for (const t of quote.paymentTerms) {
+      const amt =
+        t.amount != null
+          ? Number(t.amount)
+          : Math.round((summary.totalAmount * Number(t.percentage || 0)) / 100);
+      const desc = t.description?.trim() || `Đợt ${t.installment}`;
+      lines.push(
+        `  + Đợt ${t.installment} (${t.percentage}% - ${formatNumber(amt)} đồng): ${desc}`,
+      );
+    }
+  }
   if (quote.note) {
     lines.push(`- Ghi chú thêm: ${quote.note}`);
   }

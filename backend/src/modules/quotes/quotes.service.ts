@@ -23,6 +23,15 @@ import {
   getPrimaryCompanyInfo,
 } from '../../common/utils/company-info.util.js';
 import {
+  formatPaymentTermsSummary,
+  normalizeAndValidatePaymentOptions,
+  normalizeAndValidatePaymentTerms,
+  resolveSelectedPaymentTermsFromQuote,
+  type NormalizedPaymentOption,
+  type NormalizedPaymentTerm,
+} from '../../common/utils/payment-terms.util.js';
+import type { ConvertQuoteToContractDto } from './dto/convert-quote-to-contract.dto.js';
+import {
   ContractStatus,
   EmailSendStatus,
   QuoteStatus,
@@ -191,6 +200,14 @@ export class QuotesService {
     );
     const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
       this.calculateQuoteFinancials(createQuoteDto.items);
+    const paymentTerms = normalizeAndValidatePaymentTerms(
+      createQuoteDto.paymentTerms,
+      totalAmount,
+    );
+    const paymentOptions = normalizeAndValidatePaymentOptions(
+      createQuoteDto.paymentOptions,
+      totalAmount,
+    );
 
     // a. Kiểm tra khách hàng & dịch vụ thuộc đúng doanh nghiệp đang đăng nhập
     const customer = companyId
@@ -258,6 +275,12 @@ export class QuotesService {
           totalAmount,
           status: createQuoteDto.status ?? QuoteStatus.DRAFT,
           note: createQuoteDto.note?.trim() || null,
+          ...(paymentTerms !== undefined
+            ? { paymentTerms: paymentTerms as unknown as any }
+            : {}),
+          ...(paymentOptions !== undefined
+            ? { paymentOptions: paymentOptions as unknown as any }
+            : {}),
           items: {
             create: itemsData,
           },
@@ -488,6 +511,31 @@ export class QuotesService {
     if (updateQuoteDto.items && updateQuoteDto.items.length > 0) {
       const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
         this.calculateQuoteFinancials(updateQuoteDto.items);
+      const nextPaymentTerms =
+        updateQuoteDto.paymentTerms !== undefined
+          ? normalizeAndValidatePaymentTerms(
+              updateQuoteDto.paymentTerms,
+              totalAmount,
+            )
+          : Array.isArray(quote.paymentTerms)
+            ? normalizeAndValidatePaymentTerms(
+                quote.paymentTerms as unknown as NormalizedPaymentTerm[],
+                totalAmount,
+              )
+            : undefined;
+
+      const nextPaymentOptions =
+        updateQuoteDto.paymentOptions !== undefined
+          ? normalizeAndValidatePaymentOptions(
+              updateQuoteDto.paymentOptions,
+              totalAmount,
+            )
+          : Array.isArray(quote.paymentOptions)
+            ? normalizeAndValidatePaymentOptions(
+                quote.paymentOptions as unknown as NormalizedPaymentOption[],
+                totalAmount,
+              )
+            : undefined;
 
       return this.prisma.$transaction(async (tx) => {
         await tx.quotationItem.deleteMany({
@@ -508,6 +556,12 @@ export class QuotesService {
             }),
             ...(updateQuoteDto.note !== undefined && {
               note: updateQuoteDto.note?.trim() || null,
+            }),
+            ...(nextPaymentTerms !== undefined && {
+              paymentTerms: nextPaymentTerms as unknown as any,
+            }),
+            ...(nextPaymentOptions !== undefined && {
+              paymentOptions: nextPaymentOptions as unknown as any,
             }),
             ...(updateQuoteDto.status && { status: updateQuoteDto.status }),
             subtotal,
@@ -543,6 +597,22 @@ export class QuotesService {
     }
 
     // Cập nhật thông tin chung nếu không đổi items
+    const nextGeneralPaymentTerms =
+      updateQuoteDto.paymentTerms !== undefined
+        ? normalizeAndValidatePaymentTerms(
+            updateQuoteDto.paymentTerms,
+            Number(quote.totalAmount),
+          )
+        : undefined;
+
+    const nextGeneralPaymentOptions =
+      updateQuoteDto.paymentOptions !== undefined
+        ? normalizeAndValidatePaymentOptions(
+            updateQuoteDto.paymentOptions,
+            Number(quote.totalAmount),
+          )
+        : undefined;
+
     const updated = await this.prisma.quotation.update({
       where: { id },
       data: {
@@ -557,6 +627,12 @@ export class QuotesService {
         }),
         ...(updateQuoteDto.note !== undefined && {
           note: updateQuoteDto.note?.trim() || null,
+        }),
+        ...(nextGeneralPaymentTerms !== undefined && {
+          paymentTerms: nextGeneralPaymentTerms as unknown as any,
+        }),
+        ...(nextGeneralPaymentOptions !== undefined && {
+          paymentOptions: nextGeneralPaymentOptions as unknown as any,
         }),
         ...(updateQuoteDto.status && { status: updateQuoteDto.status }),
       },
@@ -743,7 +819,12 @@ export class QuotesService {
   /**
    * FR-36 & BR-08, BR-09: CHUYỂN BÁO GIÁ THÀNH HỢP ĐỒNG
    */
-  async convertToContract(id: number, userId?: number, companyId?: number) {
+  async convertToContract(
+    id: number,
+    userId?: number,
+    companyId?: number,
+    options?: ConvertQuoteToContractDto,
+  ) {
     const quote = await this.findOne(id, companyId);
     const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
@@ -777,6 +858,19 @@ export class QuotesService {
 
     const company = await getPrimaryCompanyInfo(this.prisma, resolvedCompanyId);
 
+    const inheritedPaymentTerms =
+      options?.paymentTerms !== undefined
+        ? normalizeAndValidatePaymentTerms(
+            options.paymentTerms,
+            Number(quote.totalAmount),
+          )
+        : resolveSelectedPaymentTermsFromQuote(
+            quote,
+            Number(quote.totalAmount),
+            options?.selectedPaymentOption,
+          );
+    const termsSummary = formatPaymentTermsSummary(inheritedPaymentTerms);
+
     return this.prisma.$transaction(async (tx) => {
       // Tạo bản ghi hợp đồng
       const contract = await tx.contract.create({
@@ -789,7 +883,10 @@ export class QuotesService {
           contractValue: quote.totalAmount,
           startDate: getTodayVnDate(),
           status: ContractStatus.DRAFT,
-          contractContent: `Hợp đồng cung cấp dịch vụ được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${formatVnDate(quote.createdDate, 'vn')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.`,
+          ...(inheritedPaymentTerms !== undefined
+            ? { paymentTerms: inheritedPaymentTerms as unknown as any }
+            : {}),
+          contractContent: `Hợp đồng cung cấp dịch vụ được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${formatVnDate(quote.createdDate, 'vn')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.${termsSummary ? `\n\nTiến độ thanh toán theo đợt:\n${termsSummary}` : ''}`,
         },
       });
 
