@@ -162,6 +162,7 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         accept=".pdf,.png,.jpg,.jpeg,.webp,.xml"
         className="inv-hidden-input"
         onChange={onFileChange}

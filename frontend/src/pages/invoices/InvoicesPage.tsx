@@ -442,47 +442,85 @@ export const InvoicesPage: React.FC = () => {
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const selectedFiles = Array.from(e.target.files ?? []);
+    if (selectedFiles.length === 0) return;
+
+    const MAX_BATCH = 10;
+    if (selectedFiles.length > MAX_BATCH) {
+      void notifyError(`Vui lòng chọn tối đa ${MAX_BATCH} tệp mỗi lượt để tránh quá tải.`);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
 
     setIsUploading(true);
+    let successCount = 0;
+    let lastUploadedId: string | undefined;
+    let lastAlerts:
+      | { isDuplicate?: boolean; isTaxMismatched?: boolean; isOcrFailed?: boolean }
+      | undefined;
+    const failedMessages: string[] = [];
+
     try {
-      const res = await uploadPurchaseInvoice(file);
-      if (res.success) {
-        const uploadedData = res.data;
-        const uploadedInvoice = uploadedData?.invoice ?? uploadedData;
-        const uploadedId = uploadedInvoice?.id || uploadedInvoice?.invoiceNumber;
-        if (uploadedId) {
-          setNewlyUploadedId(uploadedId);
+      // Gửi tuần tự từng file để AI Service & Backend giữ đỉnh RAM ở mức 1 file
+      for (const file of selectedFiles) {
+        try {
+          const res = await uploadPurchaseInvoice(file);
+          if (res.success) {
+            successCount += 1;
+            const uploadedData = res.data;
+            const uploadedInvoice = uploadedData?.invoice ?? uploadedData;
+            const uploadedId = uploadedInvoice?.id || uploadedInvoice?.invoiceNumber;
+            if (uploadedId) {
+              lastUploadedId = String(uploadedId);
+            }
+            lastAlerts = uploadedData?.alerts;
+          } else {
+            failedMessages.push(`${file.name}: ${res.message || 'Tải file thất bại'}`);
+          }
+        } catch {
+          failedMessages.push(`${file.name}: Lỗi kết nối`);
         }
-        const alerts = uploadedData?.alerts;
+      }
+
+      if (successCount > 0) {
+        if (lastUploadedId) {
+          setNewlyUploadedId(lastUploadedId);
+        }
         const targetTab: InvoiceTabKey =
-          alerts?.isDuplicate || alerts?.isTaxMismatched ? 'NEEDS_REVIEW' : 'ALL';
+          lastAlerts?.isDuplicate || lastAlerts?.isTaxMismatched ? 'NEEDS_REVIEW' : 'ALL';
         setActiveTab(targetTab);
         await fetchInvoices({
           page: 1,
           overrideTab: targetTab,
           selectLastPage: true,
           selectLast: true,
-          targetInvoiceId: uploadedId,
+          targetInvoiceId: lastUploadedId,
         });
         refreshSidebarBadges();
-        const warningNotes: string[] = [];
-        if (alerts?.isDuplicate) warningNotes.push('cảnh báo trùng hóa đơn');
-        if (alerts?.isTaxMismatched) warningNotes.push('cảnh báo sai MST người mua');
-        if (alerts?.isOcrFailed) warningNotes.push('OCR chưa đọc đủ thông tin');
-        setApiNotice({
-          type: 'success',
-          message:
-            warningNotes.length > 0
-              ? `Đã tải "${file.name}" (${warningNotes.join(', ')}). Vui lòng kiểm tra thông tin đối chiếu bên dưới.`
-              : `Tải lên hóa đơn "${file.name}" và bóc tách AI thành công!`,
-        });
-      } else {
-        void notifyError(res.message || 'Tải file thất bại');
+
+        if (selectedFiles.length === 1) {
+          const warningNotes: string[] = [];
+          if (lastAlerts?.isDuplicate) warningNotes.push('cảnh báo trùng hóa đơn');
+          if (lastAlerts?.isTaxMismatched) warningNotes.push('cảnh báo sai MST người mua');
+          if (lastAlerts?.isOcrFailed) warningNotes.push('OCR chưa đọc đủ thông tin');
+          setApiNotice({
+            type: 'success',
+            message:
+              warningNotes.length > 0
+                ? `Đã tải "${selectedFiles[0].name}" (${warningNotes.join(', ')}). Vui lòng kiểm tra thông tin đối chiếu bên dưới.`
+                : `Tải lên hóa đơn "${selectedFiles[0].name}" và bóc tách AI thành công!`,
+          });
+        } else {
+          setApiNotice({
+            type: 'success',
+            message: `Đã bóc tách thành công ${successCount}/${selectedFiles.length} hóa đơn${failedMessages.length > 0 ? ` (${failedMessages.length} tệp lỗi)` : ''}.`,
+          });
+        }
       }
-    } catch {
-      void notifyError('Lỗi kết nối khi tải file hóa đơn!');
+
+      if (failedMessages.length > 0) {
+        void notifyError(failedMessages.slice(0, 3).join(' | '));
+      }
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

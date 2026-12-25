@@ -61,6 +61,7 @@ function createPrismaMock() {
     },
     emailAttachment: {
       findUnique: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     customer: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -72,6 +73,7 @@ function createPrismaMock() {
     },
     purchaseInvoice: {
       findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     },
     activityLog: {
@@ -106,6 +108,7 @@ function createPrismaMock() {
     };
     emailAttachment: {
       findUnique: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
     };
     customer: {
       findMany: ReturnType<typeof vi.fn>;
@@ -117,6 +120,7 @@ function createPrismaMock() {
     };
     purchaseInvoice: {
       findFirst: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
     };
     activityLog: {
@@ -706,6 +710,104 @@ describe('EmailsService', () => {
         ConflictException,
       );
       expect(purchaseInvoicesServiceMock.uploadInvoice).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getPendingInvoiceAttachments & importPendingInvoiceAttachments', () => {
+    it('lọc đúng tệp đính kèm hóa đơn chưa xử lý và loại bỏ tệp đã nhập trước đó', async () => {
+      prismaMock.emailAttachment.findMany.mockResolvedValueOnce([
+        {
+          id: 101,
+          emailId: 1,
+          fileName: 'hd-001.pdf',
+          fileType: 'application/pdf',
+          fileSize: 1200,
+          emailMessage: {
+            id: 1,
+            subject: 'Hoa don 001',
+            sender: 'ncc1@example.com',
+            receivedAt: new Date('2026-12-20T08:00:00Z'),
+            category: EmailCategory.INVOICE,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+        {
+          id: 102,
+          emailId: 2,
+          fileName: 'hd-002.xml',
+          fileType: 'application/xml',
+          fileSize: 800,
+          emailMessage: {
+            id: 2,
+            subject: 'Hoa don 002',
+            sender: 'ncc2@example.com',
+            receivedAt: new Date('2026-12-20T09:00:00Z'),
+            category: EmailCategory.INVOICE,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+        {
+          id: 103,
+          emailId: 3,
+          fileName: 'hop-dong.docx',
+          fileType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          fileSize: 2000,
+          emailMessage: {
+            id: 3,
+            subject: 'Hop dong',
+            sender: 'kh@example.com',
+            receivedAt: new Date('2026-12-20T10:00:00Z'),
+            category: EmailCategory.CONTRACT,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+      ]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValueOnce([
+        {
+          emailMessageId: 1,
+          document: { documentName: 'hd-001.pdf' },
+        },
+      ]);
+
+      const res = await service.getPendingInvoiceAttachments(10);
+
+      expect(res.count).toBe(1);
+      expect(res.items[0].id).toBe(102);
+      expect(res.items[0].fileName).toBe('hd-002.xml');
+    });
+
+    it('đẩy tuần tự tối đa 10 tệp mỗi lượt và báo đúng số remainingCount', async () => {
+      const pendingItems = Array.from({ length: 12 }, (_, i) => ({
+        id: 200 + i,
+        emailId: 300 + i,
+        fileName: `hd-${i + 1}.pdf`,
+        fileType: 'application/pdf',
+        fileSize: 500,
+        subject: `HD ${i + 1}`,
+        sender: `ncc${i + 1}@example.com`,
+        receivedAt: new Date('2026-12-20T08:00:00Z'),
+      }));
+
+      vi.spyOn(service, 'getPendingInvoiceAttachments').mockResolvedValueOnce({
+        count: 12,
+        items: pendingItems,
+      });
+      const importSpy = vi
+        .spyOn(service, 'importAttachmentAsInvoice')
+        .mockImplementation(async (attId: number) => ({
+          invoice: { id: attId + 1000, invoiceNumber: `HD-${attId}` } as any,
+          document: { id: attId + 2000 } as any,
+          aiExtraction: { status: 'COMPLETED' } as any,
+          alerts: {} as any,
+        }));
+
+      const res = await service.importPendingInvoiceAttachments(5, 10);
+
+      expect(importSpy).toHaveBeenCalledTimes(10);
+      expect(res.totalPendingBefore).toBe(12);
+      expect(res.processedCount).toBe(10);
+      expect(res.failedCount).toBe(0);
+      expect(res.remainingCount).toBe(2);
     });
   });
 });
