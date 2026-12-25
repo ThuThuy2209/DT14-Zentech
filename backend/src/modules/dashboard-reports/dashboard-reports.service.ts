@@ -10,6 +10,7 @@ import {
   LegalApplicability,
   LegalPeriodStatus,
   PurchaseDuplicateStatus,
+  PurchaseOcrStatus,
   PurchasePaymentStatus,
   SalesInvoiceStatus,
 } from '../../common/constants/status.constant.js';
@@ -60,6 +61,26 @@ const RECEIVABLE_AGING_STATUSES = [
   'NOT_DUE',
   'PAID',
 ] as const;
+
+/**
+ * Hóa đơn mua vào được tính vào chi phí khi không bị từ chối, không trùng lặp,
+ * khớp MST người mua và đã hoàn tất OCR (hoặc không có cờ OCR chưa hoàn tất).
+ */
+function isValidPurchaseInvoice(inv: {
+  duplicateStatus: string | null;
+  buyerTaxStatus: string | null;
+  ocrStatus?: string | null;
+  paymentStatus: string | null;
+}): boolean {
+  const isOcrReady =
+    inv.ocrStatus == null || inv.ocrStatus === PurchaseOcrStatus.COMPLETED;
+  return (
+    inv.paymentStatus !== PurchasePaymentStatus.REJECTED &&
+    inv.duplicateStatus === PurchaseDuplicateStatus.VALID &&
+    inv.buyerTaxStatus === BuyerTaxStatus.MATCHED &&
+    isOcrReady
+  );
+}
 
 @Injectable()
 export class DashboardReportsService {
@@ -176,6 +197,7 @@ export class DashboardReportsService {
           totalAmount: true,
           duplicateStatus: true,
           buyerTaxStatus: true,
+          ocrStatus: true,
           paymentStatus: true,
         },
       }),
@@ -271,7 +293,7 @@ export class DashboardReportsService {
     let mismatchedBuyerTaxCount = 0;
 
     for (const inv of purchaseInvoices) {
-      if (inv.paymentStatus !== PurchasePaymentStatus.REJECTED) {
+      if (isValidPurchaseInvoice(inv)) {
         totalPurchaseCost += Number(inv.totalAmount);
       }
       if (inv.duplicateStatus === PurchaseDuplicateStatus.DUPLICATE) {
@@ -458,18 +480,20 @@ export class DashboardReportsService {
       ),
     };
 
+    const validPurchaseInvoices = purchaseInvoices.filter(isValidPurchaseInvoice);
     const purchaseSummary = {
       count: purchaseInvoices.length,
-      subtotal: purchaseInvoices.reduce(
+      validCount: validPurchaseInvoices.length,
+      subtotal: validPurchaseInvoices.reduce(
         (s, i) => s + Number(i.subtotal ?? 0),
         0,
       ),
-      taxAmount: purchaseInvoices.reduce(
+      taxAmount: validPurchaseInvoices.reduce(
         (s, i) => s + Number(i.taxAmount ?? 0),
         0,
       ),
-      // tổng giá trị thanh toán của mình
-      totalAmount: purchaseInvoices.reduce(
+      // tổng giá trị hóa đơn mua vào hợp lệ
+      totalAmount: validPurchaseInvoices.reduce(
         (s, i) => s + Number(i.totalAmount),
         0,
       ),

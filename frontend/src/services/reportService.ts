@@ -82,6 +82,7 @@ export interface InvoicesReportData {
     };
     purchase: {
       count: number;
+      validCount?: number;
       subtotal: number;
       taxAmount: number;
       totalAmount: number;
@@ -110,6 +111,7 @@ export interface InvoicesReportData {
     totalAmount: number;
     duplicateStatus: string;
     buyerTaxStatus: string;
+    ocrStatus?: string | null;
     paymentStatus: string;
   }[];
 }
