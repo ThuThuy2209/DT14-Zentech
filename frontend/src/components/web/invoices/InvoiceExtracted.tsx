@@ -32,6 +32,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
 }) => {
   const isDuplicate = inv.duplicateStatus === 'DUPLICATE';
   const isTaxMismatched = inv.buyerTaxStatus === 'MISMATCHED';
+  const isRejected = inv.paymentStatus === 'REJECTED';
   const hasError = isDuplicate || isTaxMismatched;
   const tenant = getActiveTenantInfo();
 
@@ -215,11 +216,13 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
         <button
           type="button"
           onClick={onAccept}
-          disabled={isProcessingAction || inv.paymentStatus === 'REJECTED' || hasError}
+          disabled={isProcessingAction || hasError}
           title={
             hasError
               ? 'Vui lòng sửa lỗi trùng lặp hoặc sai MST người mua trước khi xác nhận'
-              : undefined
+              : isRejected
+                ? 'Khôi phục hóa đơn và chuyển sang mục Hợp lệ'
+                : undefined
           }
           className="inv-ext-btn inv-ext-btn--accept"
         >
@@ -228,7 +231,13 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           ) : (
             <CheckSquare className="w-3.5 h-3.5" />
           )}
-          <span>{hasError ? 'Cần sửa lỗi' : 'Xác nhận hợp lệ'}</span>
+          <span>
+            {hasError
+              ? 'Cần sửa lỗi'
+              : isRejected
+                ? 'Khôi phục & Hợp lệ'
+                : 'Xác nhận hợp lệ'}
+          </span>
         </button>
       </div>
     </div>

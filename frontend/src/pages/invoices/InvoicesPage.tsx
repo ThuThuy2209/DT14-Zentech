@@ -91,6 +91,7 @@ export const InvoicesPage: React.FC = () => {
   });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingFocusInvoiceIdRef = useRef<string | null>(null);
 
   // ================= State Hóa đơn bán ra (Sales Invoices) =================
   const [salesInvoices, setSalesInvoices] = useState<SalesInvoiceItem[]>([]);
@@ -358,11 +359,37 @@ export const InvoicesPage: React.FC = () => {
           }
 
           if (options?.targetInvoiceId) {
-            const foundIdx = items.findIndex(
-              (inv: PurchaseInvoiceItem) =>
-                String(inv.id) === String(options.targetInvoiceId) ||
-                inv.invoiceNumber === String(options.targetInvoiceId)
-            );
+            const targetKey = String(options.targetInvoiceId);
+            const findInList = (list: PurchaseInvoiceItem[]) =>
+              list.findIndex(
+                (inv: PurchaseInvoiceItem) =>
+                  String(inv.id) === targetKey || inv.invoiceNumber === targetKey
+              );
+
+            const foundIdx = findInList(items);
+            if (foundIdx === -1 && resolvedPage < totalPages) {
+              const lastRes = await getPurchaseInvoices({
+                tab: tabToFetch,
+                page: totalPages,
+                limit: PURCHASE_PAGE_LIMIT,
+              });
+              if (lastRes.success && lastRes.data) {
+                const lastItems = lastRes.data.items || [];
+                const foundOnLast = findInList(lastItems);
+                if (foundOnLast !== -1) {
+                  setInvoicesList(lastItems);
+                  setPurchasePage(totalPages);
+                  setPurchaseTotal(lastRes.data.total ?? lastItems.length);
+                  setPurchaseTotalPages(Math.max(1, lastRes.data.totalPages || 1));
+                  if (lastRes.data.tabCounts) {
+                    setTabCounts(lastRes.data.tabCounts);
+                  }
+                  setCurrentIndex(foundOnLast);
+                  setNewlyUploadedIndex((totalPages - 1) * PURCHASE_PAGE_LIMIT + foundOnLast);
+                  return;
+                }
+              }
+            }
             if (foundIdx !== -1) {
               setCurrentIndex(foundIdx);
               setNewlyUploadedIndex((resolvedPage - 1) * PURCHASE_PAGE_LIMIT + foundIdx);
@@ -400,7 +427,12 @@ export const InvoicesPage: React.FC = () => {
   );
 
   useEffect(() => {
-    void fetchInvoices({ page: purchasePage });
+    const targetId = pendingFocusInvoiceIdRef.current;
+    pendingFocusInvoiceIdRef.current = null;
+    void fetchInvoices({
+      page: targetId ? 1 : purchasePage,
+      targetInvoiceId: targetId ?? undefined,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
@@ -561,15 +593,25 @@ export const InvoicesPage: React.FC = () => {
 
   const handleAccept = async () => {
     if (!currentInvoice) return;
+    const wasRejected = currentInvoice.paymentStatus === 'REJECTED';
+    const targetId = String(currentInvoice.id || currentInvoice.invoiceNumber);
     setIsProcessingAction(true);
     try {
       const res = await confirmPurchaseInvoice(currentInvoice.id);
       if (res.success) {
         setApiNotice({
           type: 'success',
-          message: `Đã phê duyệt và ghi sổ hóa đơn số ${currentInvoice.invoiceNumber}!`,
+          message: wasRejected
+            ? `Đã khôi phục và chuyển hóa đơn số ${currentInvoice.invoiceNumber} sang mục Hợp lệ!`
+            : `Đã xác nhận hợp lệ hóa đơn số ${currentInvoice.invoiceNumber}!`,
         });
-        void fetchInvoices({ page: purchasePage });
+        if (activeTab !== 'VALID') {
+          pendingFocusInvoiceIdRef.current = targetId;
+          setPurchasePage(1);
+          setActiveTab('VALID');
+        } else {
+          void fetchInvoices({ page: purchasePage, targetInvoiceId: targetId });
+        }
         refreshSidebarBadges();
       } else {
         void notifyError(res.message || 'Phê duyệt thất bại');
