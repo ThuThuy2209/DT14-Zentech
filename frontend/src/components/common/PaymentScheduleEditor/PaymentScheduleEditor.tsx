@@ -1,6 +1,7 @@
 // src/components/common/PaymentScheduleEditor/PaymentScheduleEditor.tsx
 import React from 'react';
 import { CalendarClock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { formatVnDate } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
 import {
   PAYMENT_SCHEDULE_OPTIONS,
@@ -117,6 +118,19 @@ export const PaymentScheduleEditor: React.FC<PaymentScheduleEditorProps> = ({
                 className="pse-input"
               />
             </div>
+
+            <div className="pse-field pse-field--date">
+              <label className="pse-label">Hạn dự kiến</label>
+              <input
+                type="date"
+                value={item.dueDate}
+                onChange={(e) =>
+                  handleUpdateItem(item.key, { dueDate: e.target.value })
+                }
+                className="pse-input"
+                title="Để trống để hệ thống tự chia đều theo ngày bắt đầu – kết thúc hợp đồng"
+              />
+            </div>
           </div>
         ))}
       </div>
@@ -171,6 +185,7 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
               <th className="pse-center">Tỷ lệ</th>
               <th className="pse-right">Số tiền dự kiến</th>
               <th>Điều kiện / Thời điểm</th>
+              <th className="pse-center">Hạn dự kiến</th>
             </tr>
           </thead>
           <tbody>
@@ -184,6 +199,9 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
                 <td className="pse-center">{item.percentage}%</td>
                 <td className="pse-right pse-strong">{formatVND(amounts[idx] ?? 0)}</td>
                 <td>{item.condition || '—'}</td>
+                <td className="pse-center">
+                  {item.dueDate ? formatVnDate(item.dueDate) : '—'}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -210,6 +228,7 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
               <th className="opc-th-center">Tỷ lệ</th>
               <th className="opc-th-right">Số tiền dự kiến</th>
               <th>Điều kiện / Thời điểm</th>
+              <th className="opc-th-center">Hạn dự kiến</th>
             </tr>
           </thead>
           <tbody>
@@ -225,6 +244,9 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
                   {formatVND(amounts[idx] ?? 0)}
                 </td>
                 <td>{item.condition || '—'}</td>
+                <td className="opc-td-center opc-nowrap">
+                  {item.dueDate ? formatVnDate(item.dueDate) : '—'}
+                </td>
               </tr>
             ))}
           </tbody>
