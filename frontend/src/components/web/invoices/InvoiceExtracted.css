@@ -219,6 +219,7 @@
 
 .inv-ext-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -230,6 +231,7 @@
   padding: 10px 14px;
   border-radius: 6px;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 

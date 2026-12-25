@@ -3,7 +3,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   getPurchaseInvoices,
   uploadPurchaseInvoice,
-  syncDemoPurchaseInvoices,
   updatePurchaseInvoice,
   confirmPurchaseInvoice,
   rejectPurchaseInvoice,
@@ -17,22 +16,28 @@ import {
   type SalesInvoiceItem,
   type UpdatePurchaseInvoicePayload,
 } from '../../services/invoiceService';
+import { getEmailMessages, importAttachmentAsInvoice } from '../../services/emailService';
 import { getCustomers, type CustomerItem } from '../../services/customerService';
 import { getContracts, type ContractItem as ApiContractItem } from '../../services/contractService';
 import { getTodayVnIso } from '../../utils/dateVn';
 import { confirmAction, notifyError, notifySuccess, promptInput } from '../../utils/notify';
 import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import type {
+  BatchOcrItem,
+  BatchOcrState,
   InvoiceApiNotice,
   InvoiceTabCounts,
   InvoiceTabKey,
   InvoiceViewMode,
+  PendingEmailAttachment,
+  PurchaseDisplayMode,
   SalesInvoiceFormState,
 } from './invoices.types';
 import { InvoicesContent } from '../../components/web/invoices/InvoicesContent';
 
 const PURCHASE_PAGE_LIMIT = 20;
 const SALES_PAGE_LIMIT = 15;
+const INVOICE_ATTACHMENT_EXT_RE = /\.(pdf|png|jpe?g)$/i;
 
 const INITIAL_SALES_FORM: SalesInvoiceFormState = {
   customerId: '',
@@ -46,7 +51,9 @@ const INITIAL_SALES_FORM: SalesInvoiceFormState = {
 
 export const InvoicesPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<InvoiceViewMode>('purchase');
-  const [activeTab, setActiveTab] = useState<InvoiceTabKey>('NEEDS_REVIEW');
+  const [purchaseDisplayMode, setPurchaseDisplayMode] = useState<PurchaseDisplayMode>('list');
+  const [activeTab, setActiveTab] = useState<InvoiceTabKey>('ALL');
+  const [purchaseSearch, setPurchaseSearch] = useState<string>('');
   const [invoicesList, setInvoicesList] = useState<PurchaseInvoiceItem[]>([]);
   const [purchasePage, setPurchasePage] = useState<number>(1);
   const [purchaseTotal, setPurchaseTotal] = useState<number>(0);
@@ -57,9 +64,14 @@ export const InvoicesPage: React.FC = () => {
   const [newlyUploadedIndex, setNewlyUploadedIndex] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isProcessingAction, setIsProcessingAction] = useState<boolean>(false);
-  const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [batchState, setBatchState] = useState<BatchOcrState | null>(null);
+  const [pendingEmailAttachments, setPendingEmailAttachments] = useState<PendingEmailAttachment[]>([]);
   const [apiNotice, setApiNotice] = useState<InvoiceApiNotice | null>(null);
+
+  const batchAbortRef = useRef<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingFocusInvoiceIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!apiNotice) return;
@@ -89,9 +101,6 @@ export const InvoicesPage: React.FC = () => {
     taxAmount: undefined,
     totalAmount: 0,
   });
-
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingFocusInvoiceIdRef = useRef<string | null>(null);
 
   // ================= State Hóa đơn bán ra (Sales Invoices) =================
   const [salesInvoices, setSalesInvoices] = useState<SalesInvoiceItem[]>([]);
@@ -125,6 +134,41 @@ export const InvoicesPage: React.FC = () => {
     return () => window.removeEventListener('opc-open-invoice-upload', openUpload);
   }, []);
 
+  const fetchPendingEmailAttachments = useCallback(async () => {
+    try {
+      const res = await getEmailMessages({
+        hasAttachments: true,
+        syncStatus: 'SYNCED',
+        limit: 100,
+      });
+      if (res.success && res.data?.items) {
+        const collected: PendingEmailAttachment[] = [];
+        for (const msg of res.data.items) {
+          for (const att of msg.attachments || []) {
+            if (INVOICE_ATTACHMENT_EXT_RE.test(att.fileName || '')) {
+              collected.push({
+                id: att.id,
+                emailId: msg.id,
+                fileName: att.fileName,
+                fileSize: att.fileSize ?? null,
+              });
+            }
+          }
+        }
+        setPendingEmailAttachments(collected);
+      }
+    } catch {
+      // Giữ nguyên danh sách tạm thời nếu chưa kết nối được Email API
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void fetchPendingEmailAttachments();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchPendingEmailAttachments]);
+
   const fetchSalesInvoices = useCallback(async () => {
     setIsLoadingSales(true);
     try {
@@ -145,7 +189,10 @@ export const InvoicesPage: React.FC = () => {
   }, [salesPage, salesSearch, salesStatusFilter]);
 
   useEffect(() => {
-    void fetchSalesInvoices();
+    const timer = window.setTimeout(() => {
+      void fetchSalesInvoices();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchSalesInvoices]);
 
   useEffect(() => {
@@ -315,16 +362,20 @@ export const InvoicesPage: React.FC = () => {
       selectLastPage?: boolean;
       targetInvoiceId?: string;
       overrideTab?: InvoiceTabKey;
+      overrideSearch?: string;
+      silent?: boolean;
     }) => {
       const tabToFetch = options?.overrideTab ?? activeTab;
       const requestedPage = options?.page ?? purchasePage;
+      const searchQuery = (options?.overrideSearch ?? purchaseSearch).trim();
 
-      setIsLoading(true);
+      if (!options?.silent) setIsLoading(true);
       try {
         let res = await getPurchaseInvoices({
           tab: tabToFetch,
           page: requestedPage,
           limit: PURCHASE_PAGE_LIMIT,
+          search: searchQuery || undefined,
         });
 
         if (res.success && res.data) {
@@ -337,6 +388,7 @@ export const InvoicesPage: React.FC = () => {
               tab: tabToFetch,
               page: resolvedPage,
               limit: PURCHASE_PAGE_LIMIT,
+              search: searchQuery || undefined,
             });
           } else if (requestedPage > totalPages && totalPages >= 1) {
             resolvedPage = totalPages;
@@ -344,6 +396,7 @@ export const InvoicesPage: React.FC = () => {
               tab: tabToFetch,
               page: resolvedPage,
               limit: PURCHASE_PAGE_LIMIT,
+              search: searchQuery || undefined,
             });
           }
 
@@ -372,6 +425,7 @@ export const InvoicesPage: React.FC = () => {
                 tab: tabToFetch,
                 page: totalPages,
                 limit: PURCHASE_PAGE_LIMIT,
+                search: searchQuery || undefined,
               });
               if (lastRes.success && lastRes.data) {
                 const lastItems = lastRes.data.items || [];
@@ -408,33 +462,51 @@ export const InvoicesPage: React.FC = () => {
           } else {
             setCurrentIndex((prev) => (prev < items.length ? prev : Math.max(0, items.length - 1)));
           }
-        } else {
+        } else if (!options?.silent) {
           setApiNotice({
             type: 'error',
             message: res.message || 'Không thể tải danh sách hóa đơn từ máy chủ',
           });
         }
       } catch {
-        setApiNotice({
-          type: 'error',
-          message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
-        });
+        if (!options?.silent) {
+          setApiNotice({
+            type: 'error',
+            message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại sau.',
+          });
+        }
       } finally {
-        setIsLoading(false);
+        if (!options?.silent) setIsLoading(false);
       }
     },
-    [activeTab, purchasePage]
+    [activeTab, purchasePage, purchaseSearch]
   );
 
   useEffect(() => {
     const targetId = pendingFocusInvoiceIdRef.current;
     pendingFocusInvoiceIdRef.current = null;
-    void fetchInvoices({
-      page: targetId ? 1 : purchasePage,
-      targetInvoiceId: targetId ?? undefined,
-    });
+    const timer = window.setTimeout(() => {
+      void fetchInvoices({
+        page: targetId ? 1 : purchasePage,
+        targetInvoiceId: targetId ?? undefined,
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
+
+  const isFirstSearchEffectRef = useRef<boolean>(true);
+  useEffect(() => {
+    if (isFirstSearchEffectRef.current) {
+      isFirstSearchEffectRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fetchInvoices({ page: 1, overrideSearch: purchaseSearch });
+    }, 250);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [purchaseSearch]);
 
   const currentInvoice = invoicesList[currentIndex] || null;
   const totalInvoices = purchaseTotal;
@@ -473,84 +545,226 @@ export const InvoicesPage: React.FC = () => {
     }
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const runSequentialBatch = async (
+    source: 'upload' | 'email',
+    items: BatchOcrItem[],
+    processor: (index: number) => Promise<{
+      ok: boolean;
+      errorMessage?: string;
+      invoiceId?: string;
+      warningNote?: string;
+    }>
+  ) => {
+    batchAbortRef.current = false;
     setIsUploading(true);
-    try {
-      const res = await uploadPurchaseInvoice(file);
-      if (res.success) {
-        const uploadedData = res.data;
-        const uploadedInvoice = uploadedData?.invoice ?? uploadedData;
-        const uploadedId = uploadedInvoice?.id || uploadedInvoice?.invoiceNumber;
-        if (uploadedId) {
-          setNewlyUploadedId(uploadedId);
-        }
-        const alerts = uploadedData?.alerts;
-        const targetTab: InvoiceTabKey =
-          alerts?.isDuplicate || alerts?.isTaxMismatched ? 'NEEDS_REVIEW' : 'ALL';
-        setActiveTab(targetTab);
+    setBatchState({
+      source,
+      isRunning: true,
+      isStopped: false,
+      currentIndex: 0,
+      items,
+    });
+
+    let successCount = 0;
+    let errorCount = 0;
+    let stopped = false;
+    let lastInvoiceId: string | undefined;
+    let lastWarningNote: string | undefined;
+
+    for (let i = 0; i < items.length; i += 1) {
+      if (batchAbortRef.current) {
+        stopped = true;
+        setBatchState((prev) =>
+          prev
+            ? {
+                ...prev,
+                isRunning: false,
+                isStopped: true,
+                items: prev.items.map((it, idx) =>
+                  idx >= i && it.status === 'PENDING' ? { ...it, status: 'STOPPED' } : it
+                ),
+              }
+            : null
+        );
+        break;
+      }
+
+      setBatchState((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentIndex: i,
+              items: prev.items.map((it, idx) =>
+                idx === i ? { ...it, status: 'PROCESSING' } : it
+              ),
+            }
+          : null
+      );
+
+      let result: {
+        ok: boolean;
+        errorMessage?: string;
+        invoiceId?: string;
+        warningNote?: string;
+      };
+      try {
+        result = await processor(i);
+      } catch {
+        result = { ok: false, errorMessage: 'Lỗi kết nối máy chủ khi bóc tách tệp.' };
+      }
+
+      if (result.ok) {
+        successCount += 1;
+        lastInvoiceId = result.invoiceId;
+        lastWarningNote = result.warningNote;
+        setBatchState((prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.map((it, idx) =>
+                  idx === i ? { ...it, status: 'DONE' } : it
+                ),
+              }
+            : null
+        );
+        void fetchInvoices({ page: 1, overrideTab: 'ALL', silent: true });
+      } else {
+        errorCount += 1;
+        setBatchState((prev) =>
+          prev
+            ? {
+                ...prev,
+                items: prev.items.map((it, idx) =>
+                  idx === i
+                    ? { ...it, status: 'ERROR', errorMessage: result.errorMessage }
+                    : it
+                ),
+              }
+            : null
+        );
+      }
+    }
+
+    if (!stopped) {
+      setBatchState((prev) => (prev ? { ...prev, isRunning: false } : null));
+    }
+
+    setIsUploading(false);
+    refreshSidebarBadges();
+    if (source === 'email') {
+      void fetchPendingEmailAttachments();
+    }
+
+    if (items.length === 1 && successCount === 1 && lastInvoiceId) {
+      setNewlyUploadedId(lastInvoiceId);
+      setPurchaseDisplayMode('split');
+      pendingFocusInvoiceIdRef.current = lastInvoiceId;
+      setPurchasePage(1);
+      if (activeTab !== 'ALL') {
+        setActiveTab('ALL');
+      } else {
+        pendingFocusInvoiceIdRef.current = null;
         await fetchInvoices({
           page: 1,
-          overrideTab: targetTab,
+          overrideTab: 'ALL',
           selectLastPage: true,
-          selectLast: true,
-          targetInvoiceId: uploadedId,
+          targetInvoiceId: lastInvoiceId,
         });
-        refreshSidebarBadges();
-        const warningNotes: string[] = [];
-        if (alerts?.isDuplicate) warningNotes.push('cảnh báo trùng hóa đơn');
-        if (alerts?.isTaxMismatched) warningNotes.push('cảnh báo sai MST người mua');
-        if (alerts?.isOcrFailed) warningNotes.push('OCR chưa đọc đủ thông tin');
-        setApiNotice({
-          type: 'success',
-          message:
-            warningNotes.length > 0
-              ? `Đã tải "${file.name}" (${warningNotes.join(', ')}). Vui lòng kiểm tra thông tin đối chiếu bên dưới.`
-              : `Tải lên hóa đơn "${file.name}" và bóc tách AI thành công!`,
-        });
-      } else {
-        void notifyError(res.message || 'Tải file thất bại');
       }
-    } catch {
-      void notifyError('Lỗi kết nối khi tải file hóa đơn!');
-    } finally {
-      setIsUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      setApiNotice({
+        type: 'success',
+        message: lastWarningNote
+          ? `Đã tải "${items[0].fileName}" (${lastWarningNote}). Vui lòng kiểm tra đối chiếu.`
+          : `Bóc tách và lưu "${items[0].fileName}" thành công!`,
+      });
+    } else if (stopped) {
+      void notifySuccess(`Đã dừng sau khi lưu ${successCount}/${items.length} tệp.`);
+    } else if (errorCount > 0) {
+      setApiNotice({
+        type: successCount > 0 ? 'success' : 'error',
+        message: `Hoàn tất: ${successCount}/${items.length} tệp đã lưu DB (${errorCount} tệp lỗi).`,
+      });
+    } else {
+      setApiNotice({
+        type: 'success',
+        message: `Đã bóc tách tuần tự và lưu ${successCount}/${items.length} hóa đơn vào DB!`,
+      });
     }
   };
 
-  const handleSyncDemo = async () => {
-    const ok = await confirmAction({
-      title: 'Khôi phục bộ 25 hóa đơn mẫu?',
-      text: 'Lưu ý: Thao tác này sẽ xóa các hóa đơn bạn đã tải lên thủ công và khôi phục lại bộ 25 hóa đơn mẫu ban đầu.',
-      confirmText: 'Khôi phục dữ liệu mẫu',
-      cancelText: 'Hủy bỏ',
-      isDanger: true,
-    });
-    if (!ok) return;
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (files.length === 0) return;
 
-    setIsSyncing(true);
-    try {
-      const res = await syncDemoPurchaseInvoices();
-      if (res.success) {
-        setNewlyUploadedId(null);
-        setNewlyUploadedIndex(null);
-        setApiNotice({
-          type: 'success',
-          message: 'Đã khôi phục bộ 25 hóa đơn mẫu ban đầu thành công!',
-        });
-        void fetchInvoices({ page: 1, selectIndex: 0 });
-        refreshSidebarBadges();
-      } else {
-        void notifyError(res.message || 'Khôi phục dữ liệu mẫu thất bại.');
-      }
-    } catch {
-      void notifyError('Lỗi kết nối khi khôi phục dữ liệu mẫu.');
-    } finally {
-      setIsSyncing(false);
+    const batchItems: BatchOcrItem[] = files.map((file, idx) => ({
+      key: `upload-${Date.now()}-${idx}`,
+      fileName: file.name,
+      fileSize: file.size,
+      status: 'PENDING',
+    }));
+
+    if (files.length > 1) {
+      setPurchaseDisplayMode('list');
+      setActiveTab('ALL');
     }
+
+    await runSequentialBatch('upload', batchItems, async (idx) => {
+      const res = await uploadPurchaseInvoice(files[idx]);
+      if (!res.success) {
+        return { ok: false, errorMessage: res.message || 'Tải tệp thất bại.' };
+      }
+      const uploadedData = res.data;
+      const uploadedInvoice = uploadedData?.invoice ?? uploadedData;
+      const invoiceId = uploadedInvoice?.id
+        ? String(uploadedInvoice.id)
+        : uploadedInvoice?.invoiceNumber
+          ? String(uploadedInvoice.invoiceNumber)
+          : undefined;
+      const alerts = uploadedData?.alerts;
+      const notes: string[] = [];
+      if (alerts?.isDuplicate) notes.push('trùng số HĐ');
+      if (alerts?.isTaxMismatched) notes.push('sai MST mua');
+      if (alerts?.isOcrFailed) notes.push('OCR chưa đọc đủ');
+      return { ok: true, invoiceId, warningNote: notes.join(', ') || undefined };
+    });
+  };
+
+  const handleImportFromEmail = async () => {
+    if (pendingEmailAttachments.length === 0 || isUploading) return;
+    const queue = [...pendingEmailAttachments];
+    const batchItems: BatchOcrItem[] = queue.map((att) => ({
+      key: `email-${att.id}`,
+      fileName: att.fileName,
+      fileSize: att.fileSize ?? null,
+      status: 'PENDING',
+    }));
+
+    if (queue.length > 1) {
+      setPurchaseDisplayMode('list');
+      setActiveTab('ALL');
+    }
+
+    await runSequentialBatch('email', batchItems, async (idx) => {
+      const res = await importAttachmentAsInvoice(queue[idx].id);
+      if (!res.success) {
+        return { ok: false, errorMessage: res.message || 'Không thể nhập hóa đơn từ email.' };
+      }
+      const inv = res.data?.invoice;
+      return {
+        ok: true,
+        invoiceId: inv?.id ? String(inv.id) : undefined,
+      };
+    });
+  };
+
+  const handleStopBatch = () => {
+    batchAbortRef.current = true;
+  };
+
+  const handleCloseBatch = () => {
+    if (batchState?.isRunning) return;
+    setBatchState(null);
   };
 
   const handleAccept = async () => {
@@ -672,20 +886,42 @@ export const InvoicesPage: React.FC = () => {
     <InvoicesContent
       viewMode={viewMode}
       onChangeViewMode={setViewMode}
+      purchaseDisplayMode={purchaseDisplayMode}
+      onChangePurchaseDisplayMode={setPurchaseDisplayMode}
+      onOpenSplitAt={(idx) => {
+        setCurrentIndex(idx);
+        setPurchaseDisplayMode('split');
+      }}
       fileInputRef={fileInputRef}
       onFileChange={handleFileChange}
+      pendingEmailCount={pendingEmailAttachments.length}
+      onImportFromEmail={() => void handleImportFromEmail()}
+      batchState={batchState}
+      onStopBatch={handleStopBatch}
+      onCloseBatch={handleCloseBatch}
       newlyUploadedId={newlyUploadedId}
       newlyUploadedIndex={newlyUploadedIndex}
       isUploading={isUploading}
-      isSyncing={isSyncing}
-      onSyncDemo={handleSyncDemo}
       activeTab={activeTab}
       onChangeTab={(tab) => {
         setActiveTab(tab);
         setPurchasePage(1);
         setCurrentIndex(0);
       }}
+      purchaseSearch={purchaseSearch}
+      onChangePurchaseSearch={(val) => {
+        setPurchaseSearch(val);
+        setPurchasePage(1);
+        setCurrentIndex(0);
+      }}
       tabCounts={tabCounts}
+      invoicesList={invoicesList}
+      purchasePage={purchasePage}
+      purchaseTotalPages={purchaseTotalPages}
+      purchasePageLimit={PURCHASE_PAGE_LIMIT}
+      onChangePurchasePage={(nextPage) => {
+        void fetchInvoices({ page: nextPage, selectIndex: 0 });
+      }}
       currentInvoice={currentInvoice}
       currentPosition={currentPosition}
       totalInvoices={totalInvoices}
@@ -697,7 +933,6 @@ export const InvoicesPage: React.FC = () => {
       onPrev={handlePrev}
       onNext={handleNext}
       isLoading={isLoading}
-      onRefresh={() => void fetchInvoices({ page: purchasePage })}
       onAccept={handleAccept}
       onReject={handleReject}
       onOpenEdit={handleOpenEdit}
