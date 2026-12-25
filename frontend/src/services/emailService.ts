@@ -235,3 +235,44 @@ export async function importAttachmentAsInvoice(
 > {
   return post(`/emails/attachments/${attachmentId}/import-invoice`);
 }
+
+export interface PendingEmailInvoiceAttachment {
+  id: number;
+  emailId: number;
+  fileName: string;
+  fileType: string | null;
+  fileSize: number | null;
+  subject: string | null;
+  sender: string;
+  receivedAt: string;
+}
+
+export async function getPendingInvoiceAttachments(): Promise<
+  ApiResponse<{ count: number; items: PendingEmailInvoiceAttachment[] }>
+> {
+  return get<{ count: number; items: PendingEmailInvoiceAttachment[] }>(
+    '/emails/pending-invoice-attachments'
+  );
+}
+
+export async function importPendingInvoiceAttachments(limit = 10): Promise<
+  ApiResponse<{
+    totalPendingBefore: number;
+    processedCount: number;
+    failedCount: number;
+    remainingCount: number;
+    items: Array<{
+      attachmentId: number;
+      fileName: string;
+      invoiceId: number;
+      invoiceNumber?: string | null;
+    }>;
+    errors: Array<{
+      attachmentId: number;
+      fileName: string;
+      message: string;
+    }>;
+  }>
+> {
+  return post('/emails/import-pending-invoices', { limit });
+}

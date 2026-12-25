@@ -41,7 +41,14 @@ import {
   ImapClientService,
 } from './imap-client.service.js';
 
-const INVOICE_ATTACHMENT_EXTS = new Set(['.pdf', '.png', '.jpg', '.jpeg']);
+const INVOICE_ATTACHMENT_EXTS = new Set([
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.xml',
+]);
 
 const SAFE_ACCOUNT_SELECT = {
   id: true,
@@ -1164,5 +1171,140 @@ export class EmailsService {
 
       throw error;
     }
+  }
+
+  /**
+   * Liệt kê các tệp đính kèm hóa đơn từ Email chưa được đẩy sang OCR
+   */
+  async getPendingInvoiceAttachments(companyId?: number) {
+    const candidates = await this.prisma.emailAttachment.findMany({
+      where: {
+        emailMessage: {
+          syncStatus: { not: EmailSyncStatus.PROCESSED },
+          ...(companyId ? { emailAccount: { companyId } } : {}),
+        },
+      },
+      include: {
+        emailMessage: {
+          select: {
+            id: true,
+            subject: true,
+            sender: true,
+            receivedAt: true,
+            category: true,
+            syncStatus: true,
+          },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    const validExtCandidates = candidates.filter((att) =>
+      INVOICE_ATTACHMENT_EXTS.has(path.extname(att.fileName).toLowerCase()),
+    );
+
+    if (validExtCandidates.length === 0) {
+      return { count: 0, items: [] };
+    }
+
+    const emailIds = Array.from(
+      new Set(validExtCandidates.map((att) => att.emailId)),
+    );
+    const existingInvoices = await this.prisma.purchaseInvoice.findMany({
+      where: {
+        emailMessageId: { in: emailIds },
+        paymentStatus: { not: 'REJECTED' },
+        ...(companyId ? { companyId } : {}),
+      },
+      select: {
+        emailMessageId: true,
+        document: { select: { documentName: true } },
+      },
+    });
+
+    const importedKeys = new Set(
+      existingInvoices.map(
+        (inv) => `${inv.emailMessageId}:${inv.document?.documentName ?? ''}`,
+      ),
+    );
+
+    const items = validExtCandidates
+      .filter((att) => !importedKeys.has(`${att.emailId}:${att.fileName}`))
+      .map((att) => ({
+        id: att.id,
+        emailId: att.emailId,
+        fileName: att.fileName,
+        fileType: att.fileType,
+        fileSize: att.fileSize,
+        subject: att.emailMessage.subject,
+        sender: att.emailMessage.sender,
+        receivedAt: att.emailMessage.receivedAt,
+      }));
+
+    return { count: items.length, items };
+  }
+
+  /**
+   * Đẩy tuần tự các tệp đính kèm hóa đơn chưa xử lý từ Email sang OCR (tránh tràn RAM)
+   */
+  async importPendingInvoiceAttachments(
+    userId?: number,
+    companyId?: number,
+    limit = 10,
+  ) {
+    const safeLimit = Math.min(10, Math.max(1, Number(limit) || 10));
+    const pending = await this.getPendingInvoiceAttachments(companyId);
+    const batch = pending.items.slice(0, safeLimit);
+
+    const results: Array<{
+      attachmentId: number;
+      fileName: string;
+      invoiceId: number;
+      invoiceNumber?: string | null;
+    }> = [];
+    const errors: Array<{
+      attachmentId: number;
+      fileName: string;
+      message: string;
+    }> = [];
+
+    for (const att of batch) {
+      try {
+        const res = await this.importAttachmentAsInvoice(
+          att.id,
+          userId,
+          companyId,
+        );
+        results.push({
+          attachmentId: att.id,
+          fileName: att.fileName,
+          invoiceId: res.invoice.id,
+          invoiceNumber: res.invoice.invoiceNumber,
+        });
+      } catch (error) {
+        errors.push({
+          attachmentId: att.id,
+          fileName: att.fileName,
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Lỗi không xác định khi bóc tách tệp từ email',
+        });
+      }
+    }
+
+    const remainingCount = Math.max(
+      0,
+      pending.count - results.length - errors.length,
+    );
+
+    return {
+      totalPendingBefore: pending.count,
+      processedCount: results.length,
+      failedCount: errors.length,
+      remainingCount,
+      items: results,
+      errors,
+    };
   }
 }

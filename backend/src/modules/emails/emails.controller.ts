@@ -256,4 +256,41 @@ export class EmailsController {
       data,
     };
   }
+
+  @ApiOperation({
+    summary: 'Danh sách tệp đính kèm hóa đơn từ email chưa bóc tách OCR',
+  })
+  @Get('pending-invoice-attachments')
+  async getPendingInvoiceAttachments(
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getPendingInvoiceAttachments(
+      requireCompanyId(user),
+    );
+    return {
+      success: true,
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Đẩy tuần tự các tệp đính kèm hóa đơn chưa xử lý từ email sang OCR',
+  })
+  @Post('import-pending-invoices')
+  @HttpCode(HttpStatus.OK)
+  async importPendingInvoiceAttachments(
+    @CurrentUser() user: AuthenticatedTenantUser,
+    @Body() body?: { limit?: number },
+  ) {
+    const data = await this.service.importPendingInvoiceAttachments(
+      user?.id,
+      requireCompanyId(user),
+      body?.limit,
+    );
+    return {
+      success: true,
+      message: `Đã xử lý ${data.processedCount} tệp từ email${data.remainingCount > 0 ? `, còn ${data.remainingCount} tệp chưa bóc` : ''}`,
+      data,
+    };
+  }
 }
