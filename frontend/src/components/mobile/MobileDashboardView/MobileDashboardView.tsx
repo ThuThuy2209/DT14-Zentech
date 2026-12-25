@@ -1,7 +1,7 @@
 // src/components/mobile/MobileDashboardView/MobileDashboardView.tsx
 import React from 'react';
 import {
-  BarChart3,
+  ArrowLeftRight,
   Briefcase,
   Building2,
   Calendar,
@@ -138,10 +138,10 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
 
   const quickActions = [
     {
-      label: 'Báo cáo',
+      label: 'Thu/Chi',
       iconClass: 'mdv-action-icon--green',
-      Icon: BarChart3,
-      tab: 'reports',
+      Icon: ArrowLeftRight,
+      tab: 'bank-reconcile',
     },
     {
       label: 'Công nợ',
@@ -219,13 +219,6 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
       {/* 3. Biểu đồ tài chính */}
       <div className="mdv-section-head">
         <span className="mdv-section-label">Biểu đồ tài chính</span>
-        <button
-          type="button"
-          onClick={() => onNavigate?.('reports')}
-          className="mdv-link-btn"
-        >
-          Xem báo cáo
-        </button>
       </div>
       <DashboardCharts
         currentYear={currentYear}

@@ -5,6 +5,35 @@
   max-width: 100%;
 }
 
+.app-layout-main-col {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (min-width: 768px) {
+  .app-layout-main-col {
+    padding-left: 264px;
+  }
+}
+
+@media (min-width: 992px) {
+  .app-layout-main-col {
+    padding-left: 276px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .app-layout-main-col {
+    padding-left: 288px;
+  }
+}
+
+@media (min-width: 1300px) {
+  .app-layout-main-col {
+    padding-left: 296px;
+  }
+}
+
 .app-main-content {
   padding: 12px 12px 136px;
   min-width: 0;

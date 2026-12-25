@@ -2,7 +2,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
-  BarChart3,
   Receipt,
   Users,
   Tag,
@@ -74,7 +73,6 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     title: 'TỔNG QUAN',
     items: [
       { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard },
-      { id: 'reports', label: 'Báo cáo', icon: BarChart3 },
     ],
   },
   {
@@ -248,7 +246,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <aside className="layout-sidebar hidden md:flex flex-col justify-between h-screen sticky top-0 z-30 select-none">
+    <aside className="layout-sidebar hidden md:flex flex-col justify-between h-screen z-30 select-none">
       <div className="flex flex-col flex-1 min-h-0">
         {/* Logo thương hiệu, thông báo & nút thu gọn nhóm */}
         <div className="sidebar-header flex items-center justify-between gap-2 border-b border-white/10">

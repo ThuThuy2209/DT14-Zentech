@@ -1,5 +1,10 @@
 /* src/layout/Sidebar/Sidebar.css */
 .layout-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  height: 100vh;
   width: 264px;
   flex-shrink: 0;
   background-color: #145a32;
