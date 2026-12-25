@@ -324,8 +324,8 @@ export class PurchaseInvoicesService {
 
     const invoiceDate = extracted.invoiceDate
       ? toVnDate(extracted.invoiceDate)
-      : getTodayVnDate();
-    const dueDate = addDaysToVnDate(invoiceDate, 30);
+      : null;
+    const dueDate = invoiceDate ? addDaysToVnDate(invoiceDate, 30) : null;
 
     // 5. Lưu vào bảng purchase_invoices
     const purchaseInvoice = await this.prisma.purchaseInvoice.create({
