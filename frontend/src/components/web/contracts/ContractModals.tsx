@@ -12,6 +12,14 @@ import {
   Users,
 } from 'lucide-react';
 import { Button, LoadingState, Modal } from '../../common';
+import {
+  PaymentScheduleEditor,
+  PaymentScheduleTable,
+} from '../../common/PaymentScheduleEditor/PaymentScheduleEditor';
+import {
+  fromApiPaymentTerms,
+  resolveQuotePaymentSchedule,
+} from '../../../utils/paymentSchedule';
 import type {
   ContractItem,
   ContractSignatureRequestItem,
@@ -540,6 +548,14 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
             </div>
           </div>
 
+          <PaymentScheduleEditor
+            totalAmount={Number(createForm.contractValue) || 0}
+            value={createForm.paymentSchedule}
+            onChange={(paymentSchedule) =>
+              onChangeCreateForm({ ...createForm, paymentSchedule })
+            }
+          />
+
           {!createForm.templateVersionId && (
             <div>
               <label className="ctr-label">Nội dung / Điều khoản hợp đồng</label>
@@ -635,6 +651,14 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
               />
             </div>
           </div>
+
+          <PaymentScheduleEditor
+            totalAmount={Number(editForm.contractValue) || 0}
+            value={editForm.paymentSchedule}
+            onChange={(paymentSchedule) =>
+              onChangeEditForm({ ...editForm, paymentSchedule })
+            }
+          />
 
           <div>
             <label className="ctr-label">Nội dung &amp; điều khoản hợp đồng</label>
@@ -745,6 +769,22 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                   isApplyingTemplate={isApplyingTemplate}
                   onApplyToDraft={onApplyTemplateToDetail}
                 />
+
+                {detailContract && (() => {
+                  const schedule =
+                    fromApiPaymentTerms(detailContract.paymentTerms) ||
+                    (detailQuotation
+                      ? resolveQuotePaymentSchedule(detailQuotation)
+                      : null);
+                  if (!schedule) return null;
+                  return (
+                    <PaymentScheduleTable
+                      schedule={schedule}
+                      totalAmount={Number(detailContract.contractValue) || 0}
+                      variant="card"
+                    />
+                  );
+                })()}
 
                 {detailContract.signers && detailContract.signers.length > 0 && (
                   <div className="ctr-section-box">

@@ -3,7 +3,7 @@ export type InvoiceViewMode = 'purchase' | 'sales';
 export type InvoiceTabKey = 'ALL' | 'NEEDS_REVIEW' | 'VALID' | 'REJECTED';
 export type PurchaseDisplayMode = 'list' | 'split';
 
-export type BatchOcrItemStatus = 'PENDING' | 'PROCESSING' | 'DONE' | 'ERROR' | 'STOPPED';
+export type BatchOcrItemStatus = 'PENDING' | 'PROCESSING' | 'DONE' | 'ERROR';
 
 export interface BatchOcrItem {
   key: string;
@@ -16,7 +16,6 @@ export interface BatchOcrItem {
 export interface BatchOcrState {
   source: 'upload' | 'email';
   isRunning: boolean;
-  isStopped: boolean;
   currentIndex: number;
   items: BatchOcrItem[];
 }

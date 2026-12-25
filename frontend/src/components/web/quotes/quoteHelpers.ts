@@ -4,6 +4,7 @@ import type { QuotationItem, QuotationLineItem } from '../../../services/quoteSe
 import { formatVnDate, toApiDate } from '../../../utils/dateVn';
 import { formatNumber } from '../../../utils/format';
 import type { ActiveTenantInfo } from '../../../utils/tenantContext';
+import type { PaymentScheduleConfig } from '../../../utils/paymentSchedule';
 
 export interface QuoteStatusMeta {
   value: QuoteStatusType;
@@ -70,6 +71,7 @@ export interface QuoteFormState {
   validUntil: string;
   note: string;
   items: QuoteLineFormItem[];
+  paymentSchedule: PaymentScheduleConfig;
 }
 
 export const createEmptyLineItem = (index = 0): QuoteLineFormItem => ({

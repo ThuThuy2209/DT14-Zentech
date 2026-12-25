@@ -2,9 +2,11 @@
 import React, { useRef } from 'react';
 import { Download, Printer } from 'lucide-react';
 import { Button, LoadingState, Modal } from '../../common';
+import { PaymentScheduleTable } from '../../common/PaymentScheduleEditor/PaymentScheduleEditor';
 import type { QuotationItem } from '../../../services/quoteService';
 import { formatVnDate } from '../../../utils/dateVn';
 import { formatNumber } from '../../../utils/format';
+import { resolveQuotePaymentSchedule } from '../../../utils/paymentSchedule';
 import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import {
   downloadQuoteHtml,
@@ -36,6 +38,7 @@ export const QuoteDocumentPreview: React.FC<QuoteDocumentPreviewProps> = ({
   const summary = quote ? resolveQuoteSummary(quote) : null;
   const items = quote?.items || [];
   const customer = quote?.customer;
+  const paymentSchedule = quote ? resolveQuotePaymentSchedule(quote) : null;
 
   return (
     <Modal
@@ -234,9 +237,24 @@ export const QuoteDocumentPreview: React.FC<QuoteDocumentPreviewProps> = ({
                     </li>
                     <li>
                       <strong>Phương thức thanh toán dự kiến:</strong> Chuyển khoản qua tài khoản
-                      ngân hàng của Công ty; tiến độ thanh toán chi tiết sẽ được thống nhất cụ thể
-                      trong Hợp đồng kinh tế.
+                      ngân hàng của Công ty
+                      {paymentSchedule
+                        ? ` theo tiến độ ${
+                            paymentSchedule.installmentCount === 1
+                              ? 'thanh toán toàn bộ 1 lần'
+                              : `${paymentSchedule.installmentCount} đợt`
+                          } dưới đây.`
+                        : '; tiến độ thanh toán chi tiết sẽ được thống nhất cụ thể trong Hợp đồng kinh tế.'}
                     </li>
+                    {paymentSchedule && summary && (
+                      <li style={{ listStyle: 'none', marginLeft: '-14px' }}>
+                        <PaymentScheduleTable
+                          schedule={paymentSchedule}
+                          totalAmount={summary.totalAmount}
+                          variant="doc"
+                        />
+                      </li>
+                    )}
                     <li>
                       <strong>Hiệu lực báo giá:</strong> {formatValidityClauseText(quote)}
                     </li>

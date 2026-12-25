@@ -18,6 +18,12 @@ import { getCustomers, type CustomerItem } from '../../services/customerService'
 import { getCatalogServices, type CatalogServiceItem } from '../../services/serviceCatalogService';
 import type { QuoteStatusType } from '../../constants/status.constant';
 import { getTodayVnIso, toApiDate } from '../../utils/dateVn';
+import {
+  buildDefaultPaymentSchedule,
+  resolveQuotePaymentSchedule,
+  sumPaymentPercentages,
+  toApiPaymentTerms,
+} from '../../utils/paymentSchedule';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import { QuotesContent, type QuoteFilterKey } from '../../components/web/quotes/QuotesContent';
@@ -42,6 +48,7 @@ const createInitialQuoteForm = (): QuoteFormState => ({
   validUntil: '',
   note: '',
   items: [createEmptyLineItem(0)],
+  paymentSchedule: buildDefaultPaymentSchedule(1),
 });
 
 const STATUS_CONFIRM_COPY: Record<
@@ -192,6 +199,8 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         createdDate: toApiDate(full.createdDate) || getTodayVnIso(),
         validUntil: toApiDate(full.validUntil) || '',
         note: full.note || '',
+        paymentSchedule:
+          resolveQuotePaymentSchedule(full) || buildDefaultPaymentSchedule(1),
         items:
           full.items && full.items.length > 0
             ? full.items.map((item, idx) => ({
@@ -239,6 +248,13 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
     }
     if (quoteForm.items.length === 0) {
       void notifyError('Báo giá phải có ít nhất 1 hạng mục dịch vụ.');
+      return;
+    }
+    const scheduleTotalPct = sumPaymentPercentages(quoteForm.paymentSchedule.items);
+    if (Math.abs(scheduleTotalPct - 100) >= 0.01) {
+      void notifyError(
+        `Tổng tỷ lệ các đợt thanh toán đang là ${scheduleTotalPct}%. Vui lòng điều chỉnh đủ 100%.`
+      );
       return;
     }
 
@@ -296,6 +312,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       validUntil: quoteForm.validUntil,
       note: quoteForm.note.trim() || undefined,
       items: itemsPayload,
+      paymentTerms: toApiPaymentTerms(quoteForm.paymentSchedule),
     };
 
     setIsSubmitting(true);

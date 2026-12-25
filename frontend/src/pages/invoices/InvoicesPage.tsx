@@ -68,7 +68,6 @@ export const InvoicesPage: React.FC = () => {
   const [pendingEmailAttachments, setPendingEmailAttachments] = useState<PendingEmailAttachment[]>([]);
   const [apiNotice, setApiNotice] = useState<InvoiceApiNotice | null>(null);
 
-  const batchAbortRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingFocusInvoiceIdRef = useRef<string | null>(null);
 
@@ -545,42 +544,23 @@ export const InvoicesPage: React.FC = () => {
       needsReview?: boolean;
     }>
   ) => {
-    batchAbortRef.current = false;
     setIsUploading(true);
+    setPurchaseDisplayMode('list');
     setBatchState({
       source,
       isRunning: true,
-      isStopped: false,
       currentIndex: 0,
       items,
     });
 
     let successCount = 0;
     let errorCount = 0;
-    let stopped = false;
     let lastInvoiceId: string | undefined;
     let lastWarningNote: string | undefined;
     let lastNeedsReview = false;
 
     // Gửi tuần tự từng file để AI Service & Backend giữ đỉnh RAM ở mức 1 file
     for (let i = 0; i < items.length; i += 1) {
-      if (batchAbortRef.current) {
-        stopped = true;
-        setBatchState((prev) =>
-          prev
-            ? {
-                ...prev,
-                isRunning: false,
-                isStopped: true,
-                items: prev.items.map((it, idx) =>
-                  idx >= i && it.status === 'PENDING' ? { ...it, status: 'STOPPED' } : it
-                ),
-              }
-            : null
-        );
-        break;
-      }
-
       setBatchState((prev) =>
         prev
           ? {
@@ -639,9 +619,7 @@ export const InvoicesPage: React.FC = () => {
       }
     }
 
-    if (!stopped) {
-      setBatchState((prev) => (prev ? { ...prev, isRunning: false } : null));
-    }
+    setBatchState((prev) => (prev ? { ...prev, isRunning: false } : null));
 
     setIsUploading(false);
     refreshSidebarBadges();
@@ -652,7 +630,7 @@ export const InvoicesPage: React.FC = () => {
     if (items.length === 1 && successCount === 1 && lastInvoiceId) {
       const targetTab: InvoiceTabKey = lastNeedsReview ? 'NEEDS_REVIEW' : 'ALL';
       setNewlyUploadedId(lastInvoiceId);
-      setPurchaseDisplayMode('split');
+      setPurchaseDisplayMode('list');
       pendingFocusInvoiceIdRef.current = lastInvoiceId;
       setPurchasePage(1);
       if (activeTab !== targetTab) {
@@ -669,11 +647,9 @@ export const InvoicesPage: React.FC = () => {
       setApiNotice({
         type: 'success',
         message: lastWarningNote
-          ? `Đã tải "${items[0].fileName}" (${lastWarningNote}). Vui lòng kiểm tra đối chiếu.`
+          ? `Đã tải "${items[0].fileName}" (${lastWarningNote}). Bấm "Đối chiếu" trong danh sách để kiểm tra.`
           : `Bóc tách và lưu "${items[0].fileName}" thành công!`,
       });
-    } else if (stopped) {
-      void notifySuccess(`Đã dừng sau khi lưu ${successCount}/${items.length} tệp.`);
     } else if (errorCount > 0) {
       setApiNotice({
         type: successCount > 0 ? 'success' : 'error',
@@ -682,7 +658,7 @@ export const InvoicesPage: React.FC = () => {
     } else {
       setApiNotice({
         type: 'success',
-        message: `Đã bóc tách tuần tự và lưu ${successCount}/${items.length} hóa đơn vào DB!`,
+        message: `Đã bóc tách và lưu ${successCount}/${items.length} hóa đơn vào DB!`,
       });
     }
   };
@@ -756,10 +732,6 @@ export const InvoicesPage: React.FC = () => {
         invoiceId: inv?.id ? String(inv.id) : undefined,
       };
     });
-  };
-
-  const handleStopBatch = () => {
-    batchAbortRef.current = true;
   };
 
   const handleCloseBatch = () => {
@@ -897,7 +869,6 @@ export const InvoicesPage: React.FC = () => {
       pendingEmailCount={pendingEmailAttachments.length}
       onImportFromEmail={() => void handleImportFromEmail()}
       batchState={batchState}
-      onStopBatch={handleStopBatch}
       onCloseBatch={handleCloseBatch}
       newlyUploadedId={newlyUploadedId}
       newlyUploadedIndex={newlyUploadedIndex}
