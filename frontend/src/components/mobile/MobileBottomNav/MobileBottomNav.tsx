@@ -2,7 +2,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
-  BarChart3,
   CalendarDays,
   Camera,
   CheckSquare,
@@ -56,8 +55,7 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
   {
     title: 'Tổng quan',
     items: [
-      { id: 'dashboard', label: 'Tổng quan', subtitle: 'Bảng điều khiển & chỉ số hôm nay', icon: LayoutGrid },
-      { id: 'reports', label: 'Báo cáo', subtitle: 'Thu chi, công nợ và hợp đồng', icon: BarChart3 },
+      { id: 'dashboard', label: 'Tổng quan', subtitle: 'Bảng điều khiển & báo cáo điều hành', icon: LayoutGrid },
     ],
   },
   {

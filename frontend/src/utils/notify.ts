@@ -64,6 +64,8 @@ export async function confirmAction({
     confirmButtonColor: isDanger ? '#be123c' : '#197a42',
     cancelButtonColor: '#52525b',
     reverseButtons: true,
+    heightAuto: false,
+    scrollbarPadding: false,
     customClass: {
       popup: 'opc-swal-popup',
       title: 'opc-swal-title',
@@ -107,6 +109,8 @@ export async function promptInput({
     confirmButtonColor: '#197a42',
     cancelButtonColor: '#52525b',
     reverseButtons: true,
+    heightAuto: false,
+    scrollbarPadding: false,
     customClass: {
       popup: 'opc-swal-popup',
       title: 'opc-swal-title',

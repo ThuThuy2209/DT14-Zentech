@@ -108,14 +108,6 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             <div>
               <h2 className="dash-chart-title">Toàn cảnh Tài chính &amp; Dòng tiền</h2>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('reports')}
-              className="dash-chart-link"
-            >
-              <span>Báo cáo chi tiết</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
 
           {hasFinancialData ? (

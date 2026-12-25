@@ -902,24 +902,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <h3 className="tax-drafts-heading">
                   Danh sách bản nháp Tờ khai năm {taxYear} ({taxDrafts.length})
                 </h3>
-                {selectedDraftId && selectedDraftStatus === ApprovalStatus.PENDING && (
-                  <div className="tax-row-inline">
-                    <Button
-                      variant="primary"
-                      isLoading={taxSubmitting}
-                      onClick={() => onApproveDraft(selectedDraftId, 'APPROVED')}
-                    >
-                      Phê duyệt tờ khai
-                    </Button>
-                    <Button
-                      variant="danger"
-                      isLoading={taxSubmitting}
-                      onClick={() => onOpenRejectBox(selectedDraftId)}
-                    >
-                      Từ chối
-                    </Button>
-                  </div>
-                )}
               </div>
 
               {rejectDraftId && (
@@ -976,6 +958,30 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         </div>
                         <div className="tax-draft-actions">
                           <span className={draftMeta.className}>{draftMeta.label}</span>
+                          {draft.status === ApprovalStatus.PENDING && (
+                            <>
+                              <Button
+                                variant="primary"
+                                isLoading={taxSubmitting}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onApproveDraft(draft.id, 'APPROVED');
+                                }}
+                              >
+                                Phê duyệt tờ khai
+                              </Button>
+                              <Button
+                                variant="danger"
+                                isLoading={taxSubmitting}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenRejectBox(draft.id);
+                                }}
+                              >
+                                Từ chối
+                              </Button>
+                            </>
+                          )}
                           <Button
                             variant="secondary"
                             onClick={(e) => {

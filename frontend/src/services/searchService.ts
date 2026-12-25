@@ -39,10 +39,10 @@ export const QUICK_SEARCH_SUGGESTIONS: GlobalSearchItem[] = [
   {
     id: 'act-reports',
     category: 'finance',
-    categoryLabel: 'Báo cáo tổng hợp',
-    title: 'Báo cáo & Thống kê doanh nghiệp',
-    subtitle: 'Xem số liệu doanh thu, chi phí, công nợ và xuất file Excel',
-    targetTab: 'reports',
+    categoryLabel: 'Tổng quan & Báo cáo',
+    title: 'Tổng quan & Báo cáo điều hành',
+    subtitle: 'Xem biểu đồ, chỉ số doanh thu, chi phí, công nợ và xuất file Excel',
+    targetTab: 'dashboard',
   },
   {
     id: 'act-contracts',
