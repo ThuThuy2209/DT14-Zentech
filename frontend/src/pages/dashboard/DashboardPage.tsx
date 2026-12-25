@@ -33,7 +33,6 @@ import {
   getDaysInMonth,
   getMondayStartOffset,
   getPeriodDateRange,
-  getQuarter,
   stepMonth,
   type DashboardPeriodPreset,
 } from '../../utils/dateVn';
@@ -319,29 +318,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     if (selectedDay > maxDay) setSelectedDay(maxDay);
   };
 
-  const handleSelectToday = () => {
-    setViewYear(currentYear);
-    setViewMonth(currentMonth);
-    setSelectedDay(currentDay);
-    setSelectedPeriod(
-      `Hôm nay (${String(currentDay).padStart(2, '0')}/${String(currentMonth).padStart(2, '0')}/${currentYear})`
-    );
-    setShowCalendar(false);
-  };
-
-  const handleSelectCurrentMonth = () => {
-    setSelectedPeriod(`Tháng ${viewMonth}/${viewYear}`);
-    setPeriodPreset('month');
-    setShowCalendar(false);
-  };
-
-  const handleSelectCurrentQuarter = () => {
-    const q = getQuarter(viewMonth);
-    setSelectedPeriod(`Quý ${q}/${viewYear}`);
-    setPeriodPreset('quarter');
-    setShowCalendar(false);
-  };
-
   const handleExportReport = async () => {
     setIsExportingReport(true);
     try {
@@ -409,9 +385,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       currentDay={currentDay}
       onPrevMonth={() => handleChangeMonth(-1)}
       onNextMonth={() => handleChangeMonth(1)}
-      onSelectToday={handleSelectToday}
-      onSelectCurrentMonth={handleSelectCurrentMonth}
-      onSelectCurrentQuarter={handleSelectCurrentQuarter}
       selectedDay={selectedDay}
       onSelectDay={setSelectedDay}
       daysInMonth={daysInMonth}
