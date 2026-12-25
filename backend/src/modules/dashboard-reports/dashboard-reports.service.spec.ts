@@ -10,6 +10,7 @@ import {
   LegalApplicability,
   LegalPeriodStatus,
   PurchaseDuplicateStatus,
+  PurchaseOcrStatus,
   PurchasePaymentStatus,
 } from '../../common/constants/status.constant.js';
 import { ExportReportType } from './dto/export-report.dto.js';
@@ -92,6 +93,7 @@ describe('DashboardReportsService', () => {
           totalAmount: 5_000_000,
           duplicateStatus: PurchaseDuplicateStatus.VALID,
           buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
           paymentStatus: PurchasePaymentStatus.PAID,
         },
         {
@@ -99,7 +101,40 @@ describe('DashboardReportsService', () => {
           totalAmount: 2_000_000,
           duplicateStatus: PurchaseDuplicateStatus.DUPLICATE,
           buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
           paymentStatus: PurchasePaymentStatus.REJECTED,
+        },
+        {
+          id: 12,
+          totalAmount: 1_500_000,
+          duplicateStatus: PurchaseDuplicateStatus.DUPLICATE,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 13,
+          totalAmount: 6_700_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 14,
+          totalAmount: 900_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.FAILED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 15,
+          totalAmount: 400_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.PENDING,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
         },
       ]);
 
@@ -141,13 +176,14 @@ describe('DashboardReportsService', () => {
       expect(result.financial).toEqual({
         totalRevenue: 40_000_000,
         totalCollected: 22_000_000,
-        totalPurchaseCost: 5_000_000, // Loại bỏ hóa đơn REJECTED
+        totalPurchaseCost: 5_000_000, // Chỉ cộng hóa đơn VALID + MATCHED + COMPLETED + chưa REJECTED
         totalOperatingExpense: 3_000_000,
         totalExpense: 8_000_000,
         estimatedProfit: 32_000_000,
       });
-      expect(result.invoices.duplicatePurchaseCount).toBe(1);
-      expect(result.invoices.mismatchedBuyerTaxCount).toBe(1);
+      expect(result.invoices.purchaseCount).toBe(6);
+      expect(result.invoices.duplicatePurchaseCount).toBe(2);
+      expect(result.invoices.mismatchedBuyerTaxCount).toBe(2);
       expect(result.receivables.totalOverdue).toBe(18_000_000);
       expect(result.receivables.overdueCount).toBe(1);
       expect(result.receivables.paidCount).toBe(1);
@@ -209,6 +245,76 @@ describe('DashboardReportsService', () => {
 
       expect(report.hasData).toBe(false);
       expect(prismaMock.purchaseInvoice.findMany).not.toHaveBeenCalled();
+    });
+
+    it('chỉ cộng tổng tiền mua vào từ các hóa đơn hợp lệ trong getInvoicesReport', async () => {
+      prismaMock.salesInvoice.findMany.mockResolvedValue([]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValue([
+        {
+          id: 1,
+          subtotal: 10_000_000,
+          taxAmount: 1_000_000,
+          totalAmount: 11_000_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 2,
+          subtotal: 6_000_000,
+          taxAmount: 700_000,
+          totalAmount: 6_700_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 3,
+          subtotal: 2_000_000,
+          taxAmount: 200_000,
+          totalAmount: 2_200_000,
+          duplicateStatus: PurchaseDuplicateStatus.DUPLICATE,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 4,
+          subtotal: 1_000_000,
+          taxAmount: 100_000,
+          totalAmount: 1_100_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.REJECTED,
+        },
+        {
+          id: 5,
+          subtotal: 3_000_000,
+          taxAmount: 300_000,
+          totalAmount: 3_300_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.FAILED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+      ]);
+
+      const report = await service.getInvoicesReport({
+        invoiceType: 'PURCHASE',
+      });
+
+      expect(report.summary.purchase).toEqual({
+        count: 5,
+        validCount: 1,
+        subtotal: 10_000_000,
+        taxAmount: 1_000_000,
+        totalAmount: 11_000_000,
+        duplicateCount: 1,
+        mismatchedTaxCount: 2,
+      });
     });
   });
 
@@ -277,7 +383,16 @@ describe('DashboardReportsService', () => {
           totalAmount: 5_000_000,
           duplicateStatus: PurchaseDuplicateStatus.VALID,
           buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
           paymentStatus: PurchasePaymentStatus.PAID,
+        },
+        {
+          id: 11,
+          totalAmount: 6_700_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
         },
       ]);
       prismaMock.expense.findMany.mockResolvedValue([

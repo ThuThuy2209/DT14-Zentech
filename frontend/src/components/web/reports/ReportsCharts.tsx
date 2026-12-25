@@ -243,7 +243,9 @@ export const ReportsCharts: React.FC<ReportsChartsProps> = ({ activeTab, data, i
     const purchaseTotal = invoices.summary.purchase.count;
     const dupCount = invoices.summary.purchase.duplicateCount;
     const mismatchCount = invoices.summary.purchase.mismatchedTaxCount;
-    const validPurchaseCount = Math.max(0, purchaseTotal - dupCount - mismatchCount);
+    const validPurchaseCount =
+      invoices.summary.purchase.validCount ??
+      Math.max(0, purchaseTotal - dupCount - mismatchCount);
 
     const purchaseHealth = [
       { name: 'Hợp lệ', value: validPurchaseCount, color: '#10b981', unit: 'HĐ' },

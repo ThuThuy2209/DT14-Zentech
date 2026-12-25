@@ -444,7 +444,10 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
                           <td className="rep-text-center">
                             <span
                               className={`rep-badge ${
-                                inv.duplicateStatus === 'DUPLICATE' || inv.buyerTaxStatus === 'MISMATCHED'
+                                inv.paymentStatus === 'REJECTED' ||
+                                inv.duplicateStatus === 'DUPLICATE' ||
+                                inv.buyerTaxStatus === 'MISMATCHED' ||
+                                (inv.ocrStatus != null && inv.ocrStatus !== 'COMPLETED')
                                   ? 'rep-badge--rose'
                                   : 'rep-badge--green'
                               }`}
