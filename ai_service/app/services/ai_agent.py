@@ -32,6 +32,7 @@ from app.schemas.agent import (
     WeeklySummaryRequest,
     WeeklySummaryResponseData,
     WeeklyKeyMetrics,
+    TaxCompanyInfo,
     TaxDeclarationDraftRequest,
     TaxDeclarationIndicators,
     TaxDeclarationAiNarrative,
@@ -196,7 +197,7 @@ def parse_invoice_heuristically(raw_text: str) -> Optional[InvoiceExtractSchema]
 
     # 1. Số hóa đơn
     inv_num_match = re.search(r"(?:So hoa don|Số hóa đơn|So HD|Số HĐ)[\s\:]*([0-9]{6,8})", raw_text, re.IGNORECASE)
-    invoice_number = inv_num_match.group(1).strip() if inv_num_match else "000001"
+    invoice_number = inv_num_match.group(1).strip() if inv_num_match else ""
 
     # 2. Ngày lập hóa đơn
     date_match = re.search(r"(?:Ngay|Ngày)[\s\:]*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}[/-][0-9]{2}[/-][0-9]{4})", raw_text, re.IGNORECASE)
@@ -208,22 +209,22 @@ def parse_invoice_heuristically(raw_text: str) -> Optional[InvoiceExtractSchema]
         else:
             invoice_date = raw_date
     else:
-        invoice_date = "2026-11-01"
+        invoice_date = ""
 
     # 3. Đơn vị bán hàng (Người bán)
     seller_name_match = re.search(r"(?:DON VI BAN HANG|ĐƠN VỊ BÁN HÀNG|NGUOI BAN|NGƯỜI BÁN)[\s\:\(NGUOI BAN\)]*:\s*([^\n\r]+)", raw_text, re.IGNORECASE)
-    supplier_name = seller_name_match.group(1).strip() if seller_name_match else "Công ty TNHH Thương mại Hoàng Gia"
+    supplier_name = seller_name_match.group(1).strip() if seller_name_match else ""
 
     # 4. Mã số thuế bên bán
     seller_tax_match = re.search(r"(?:Ma so thue ben ban|MST ben ban|Ma so thue nguoi ban|MST người bán)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE)
     if not seller_tax_match:
         # Tìm MST xuất hiện trước phần Người mua
         seller_tax_match = re.search(r"(?:Ma so thue|Mã số thuế|MST)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE)
-    supplier_tax_id = seller_tax_match.group(1).strip() if seller_tax_match else "9900000001"
+    supplier_tax_id = seller_tax_match.group(1).strip() if seller_tax_match else ""
 
     # 5. Đơn vị mua hàng (Người mua)
     buyer_name_match = re.search(r"(?:DON VI MUA HANG|ĐƠN VỊ MUA HÀNG|NGUOI MUA|NGƯỜI MUA)[\s\:\(NGUOI MUA\)]*:\s*([^\n\r]+)", raw_text, re.IGNORECASE)
-    buyer_name = buyer_name_match.group(1).strip() if buyer_name_match else settings.COMPANY_NAME
+    buyer_name = buyer_name_match.group(1).strip() if buyer_name_match else ""
 
     # 6. Mã số thuế bên mua
     buyer_tax_match = re.search(r"(?:DON VI MUA HANG|ĐƠN VỊ MUA HÀNG)[\s\S]*?(?:Ma so thue|Mã số thuế|MST)[\s\w]*:\s*([0-9]{10,14})", raw_text, re.IGNORECASE)
@@ -231,7 +232,7 @@ def parse_invoice_heuristically(raw_text: str) -> Optional[InvoiceExtractSchema]
         buyer_tax_id = buyer_tax_match.group(1).strip()
     else:
         all_taxes = re.findall(r"(?:Ma so thue|Mã số thuế|MST)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE)
-        buyer_tax_id = all_taxes[1] if len(all_taxes) > 1 else settings.COMPANY_TAX_ID
+        buyer_tax_id = all_taxes[1] if len(all_taxes) > 1 else ""
 
     # 7. Số tiền tổng thanh toán & tiền hàng
     total_match = re.search(r"(?:TONG CONG TIEN THANH TOAN|Tổng thanh toán|Tổng cộng tiền thanh toán|Tong cong)[\s\:]*([0-9\.\,]+)", raw_text, re.IGNORECASE)
@@ -250,13 +251,6 @@ def parse_invoice_heuristically(raw_text: str) -> Optional[InvoiceExtractSchema]
     total_amount = parse_money(total_match.group(1)) if total_match else 0.0
     subtotal = parse_money(subtotal_match.group(1)) if subtotal_match else 0.0
     vat_amount = parse_money(vat_match.group(1)) if vat_match else 0.0
-
-    if total_amount == 0.0 and subtotal > 0.0:
-        total_amount = subtotal + vat_amount
-    elif subtotal == 0.0 and total_amount > 0.0:
-        # Giả định thuế GTGT 10%
-        subtotal = round(total_amount / 1.1, 2)
-        vat_amount = round(total_amount - subtotal, 2)
 
     return InvoiceExtractSchema(
         supplier_tax_id=supplier_tax_id,
@@ -368,8 +362,9 @@ def extract_invoice_structured_data(
     3. Diễn giải kế toán (accounting_reason):
        - Nêu ngắn gọn, rõ ràng căn cứ phân loại mặt hàng này vào tài khoản đã chọn theo Thông tư 133/2016/TT-BTC.
 
-    4. Cờ cảnh báo (flags):
+    4. Cờ cảnh báo (flags) và An toàn dữ liệu (BR-49):
        - Để mảng rỗng [] mặc định.
+       - Nếu văn bản KHÔNG phải hóa đơn GTGT (vd: ảnh chụp màn hình, tin nhắn, tài liệu không liên quan), để rỗng "" cho tất cả trường chuỗi, 0.0 cho tất cả trường số, items = [], tuyệt đối không tự bịa số liệu.
 
     Văn bản hóa đơn thô:
     ---
@@ -969,84 +964,314 @@ def generate_weekly_financial_summary(request: WeeklySummaryRequest) -> WeeklySu
     return get_mock_weekly_summary(request)
 
 
+def _compute_tax_declaration_01gtgt(
+    request: TaxDeclarationDraftRequest,
+) -> tuple[TaxCompanyInfo, TaxDeclarationIndicators, dict, dict]:
+    """
+    Python Tool tính chính xác toàn bộ chỉ tiêu [21] -> [43] Mẫu 01/GTGT (Thông tư 80/2021/TT-BTC),
+    phân loại hóa đơn mua vào hợp lệ / bị loại trừ và tổng hợp bảng kê đầu ra - đầu vào.
+    """
+    company_info = request.company or TaxCompanyInfo()
+    company_tax_code = company_info.tax_code
+
+    valid_invoices: list[dict] = []
+    invalid_invoices: list[dict] = []
+
+    for inv in request.purchase_invoices:
+        dup_status = inv.get("duplicate_status") if "duplicate_status" in inv else inv.get("duplicateStatus")
+        buyer_tax_status = inv.get("buyer_tax_status") if "buyer_tax_status" in inv else inv.get("buyerTaxStatus")
+        pay_status = inv.get("payment_status") if "payment_status" in inv else inv.get("paymentStatus")
+        ocr_status = inv.get("ocr_status") if "ocr_status" in inv else inv.get("ocrStatus")
+        inv_number = inv.get("invoice_number") or inv.get("invoiceNumber")
+        supplier_name = inv.get("supplier_name") or inv.get("supplierName")
+        seller_tax_code = inv.get("seller_tax_code") or inv.get("sellerTaxCode")
+        buyer_tax_code = inv.get("buyer_tax_code") or inv.get("buyerTaxCode")
+        inv_date = inv.get("invoice_date") or inv.get("invoiceDate")
+        total_raw = inv.get("total_amount") if "total_amount" in inv else inv.get("totalAmount")
+        tax_raw = inv.get("tax_amount") if "tax_amount" in inv else inv.get("taxAmount")
+
+        is_duplicate = dup_status == "DUPLICATE"
+        is_invalid_tax_code = buyer_tax_status in ("INVALID", "MISMATCHED")
+        is_rejected = pay_status == "REJECTED"
+        is_incomplete_ocr = ocr_status is not None and ocr_status != "COMPLETED"
+
+        if is_duplicate or is_invalid_tax_code or is_rejected or is_incomplete_ocr:
+            warnings: list[str] = []
+            if is_duplicate:
+                warnings.append("Hóa đơn trùng lặp (trùng số hóa đơn và nhà cung cấp)")
+            if is_invalid_tax_code:
+                warnings.append(
+                    f"Sai mã số thuế người mua (MST trên hóa đơn: {buyer_tax_code} khác MST doanh nghiệp: {company_tax_code})"
+                )
+            if is_rejected:
+                warnings.append("Hóa đơn bị từ chối thanh toán")
+            if is_incomplete_ocr:
+                warnings.append(
+                    f"Hóa đơn chưa hoàn tất trích xuất OCR (trạng thái: {ocr_status})"
+                )
+
+            invalid_invoices.append(
+                {
+                    "id": inv.get("id"),
+                    "invoiceNumber": inv_number,
+                    "supplierName": supplier_name,
+                    "sellerTaxCode": seller_tax_code,
+                    "buyerTaxCode": buyer_tax_code,
+                    "invoiceDate": inv_date,
+                    "totalAmount": float(total_raw or 0),
+                    "warnings": warnings,
+                    "duplicateStatus": dup_status,
+                    "buyerTaxStatus": buyer_tax_status,
+                }
+            )
+        else:
+            total = float(total_raw or 0)
+            has_tax_fields = inv.get("subtotal") is not None and tax_raw is not None
+            pre_tax = (
+                round(float(inv.get("subtotal") or 0))
+                if has_tax_fields
+                else round(total / 1.1)
+            )
+            vat = (
+                round(float(tax_raw or 0))
+                if has_tax_fields
+                else round(total - pre_tax)
+            )
+            tax_rate = (
+                round((vat / pre_tax) * 100) if pre_tax > 0 else 0
+            ) if has_tax_fields else 10
+
+            valid_invoices.append(
+                {
+                    "id": inv.get("id"),
+                    "invoiceNumber": inv_number,
+                    "supplierName": supplier_name,
+                    "sellerTaxCode": seller_tax_code,
+                    "invoiceDate": inv_date,
+                    "preTaxAmount": pre_tax,
+                    "taxAmount": vat,
+                    "totalAmount": total,
+                    "taxRate": tax_rate,
+                }
+            )
+
+    item21 = len(request.sales_invoices) == 0 and len(request.purchase_invoices) == 0
+    item22 = float(request.item22_previous_deduction or 0)
+
+    item23 = sum(i["preTaxAmount"] for i in valid_invoices)
+    item23a = 0
+    item24 = sum(i["taxAmount"] for i in valid_invoices)
+    item24a = 0
+
+    item26 = 0.0
+    item29 = 0.0
+    item30 = 0.0
+    item31 = 0.0
+    item32 = 0.0
+    item33 = 0.0
+    item32a = 0.0
+
+    mapped_sales_invoices: list[dict] = []
+    sales_total_amount = 0.0
+    for inv in request.sales_invoices:
+        sub = float(inv.get("subtotal") or 0)
+        tax = float((inv.get("tax_amount") if "tax_amount" in inv else inv.get("taxAmount")) or 0)
+        total_amt = float((inv.get("total_amount") if "total_amount" in inv else inv.get("totalAmount")) or 0)
+        sales_total_amount += total_amt
+
+        if sub != 0:
+            rate = round((tax / sub) * 100)
+            if rate == 5:
+                item30 += sub
+                item31 += tax
+            elif rate == 10:
+                item32 += sub
+                item33 += tax
+            elif rate == 0:
+                item26 += sub
+            else:
+                item32 += sub
+                item33 += tax
+        elif tax != 0:
+            item33 += tax
+
+        customer_obj = inv.get("customer") or {}
+        customer_name = (
+            inv.get("customer_name")
+            or inv.get("customerName")
+            or (customer_obj.get("customerName") if isinstance(customer_obj, dict) else None)
+        )
+        mapped_sales_invoices.append(
+            {
+                "id": inv.get("id"),
+                "invoiceNumber": inv.get("invoice_number") or inv.get("invoiceNumber"),
+                "customerName": customer_name,
+                "invoiceDate": inv.get("invoice_date") or inv.get("invoiceDate"),
+                "subtotal": sub,
+                "taxAmount": tax,
+                "totalAmount": total_amt,
+            }
+        )
+
+    item27 = item29 + item30 + item32 + item32a
+    item28 = item31 + item33
+    item34 = item26 + item27
+    item35 = item28
+
+    # Phân bổ thuế GTGT đầu vào được khấu trừ [25] khi có đồng thời doanh thu chịu thuế và không chịu thuế
+    if item26 > 0 and item34 > 0:
+        taxable_ratio = max(0.0, min(1.0, item27 / item34))
+        item25 = round(item24 * taxable_ratio)
+    else:
+        item25 = item24
+
+    item36 = item35 - item25
+    item37 = 0.0
+    item38 = 0.0
+    item39a = 0.0
+    net_obligation = item36 - item22 + item37 - item38 - item39a
+
+    item40b = 0.0
+    item42 = 0.0
+    if net_obligation > 0:
+        item40a = net_obligation
+        item40 = max(0.0, item40a - item40b)
+        item41 = 0.0
+        item43 = 0.0
+    else:
+        item40a = 0.0
+        item40 = 0.0
+        item41 = abs(net_obligation)
+        item43 = max(0.0, item41 - item42)
+
+    indicators = TaxDeclarationIndicators(
+        item21_noTransactions=item21,
+        item22_previousVatDeduction=round(item22),
+        item23_inputPreTaxAmount=round(item23),
+        item23a_importPreTaxAmount=round(item23a),
+        item24_inputTaxAmount=round(item24),
+        item24a_importTaxAmount=round(item24a),
+        item25_deductibleInputTax=round(item25),
+        item26_nonTaxableRevenue=round(item26),
+        item27_taxableRevenue=round(item27),
+        item28_taxableOutputTax=round(item28),
+        item29_zeroTaxRevenue=round(item29),
+        item30_fivePercentRevenue=round(item30),
+        item31_fivePercentTax=round(item31),
+        item32_tenPercentRevenue=round(item32),
+        item33_tenPercentTax=round(item33),
+        item32a_notCalculatedTaxRevenue=round(item32a),
+        item34_totalRevenue=round(item34),
+        item35_totalOutputTax=round(item35),
+        item36_taxDifference=round(item36),
+        item37_decreaseAdjustment=round(item37),
+        item38_increaseAdjustment=round(item38),
+        item39a_transferredDeductibleTax=round(item39a),
+        item40a_businessTaxPayable=round(item40a),
+        item40b_investmentOffsetTax=round(item40b),
+        item40_taxPayable=round(item40),
+        item41_undeductedTax=round(item41),
+        item42_refundRequestedTax=round(item42),
+        item43_taxCarriedForward=round(item43),
+    )
+
+    input_summary = {
+        "total_invoices_count": len(request.purchase_invoices),
+        "valid_invoices_count": len(valid_invoices),
+        "invalid_invoices_count": len(invalid_invoices),
+        "valid_invoices": valid_invoices,
+        "invalid_invoices": invalid_invoices,
+    }
+    output_summary = {
+        "total_invoices_count": len(request.sales_invoices),
+        "total_amount": round(sales_total_amount),
+        "sales_invoices": mapped_sales_invoices,
+    }
+    return company_info, indicators, input_summary, output_summary
+
+
 def generate_tax_declaration_draft(
     request: TaxDeclarationDraftRequest,
 ) -> TaxDeclarationDraftResponseData:
     """
-    Kiểm chứng công thức Mẫu 01/GTGT ([22]..[43]) bằng Python xác định và dùng AI Agent
-    viết giải trình + cảnh báo hóa đơn loại trừ ở trạng thái DRAFT (Human-in-the-Loop).
+    Python Tool tính chính xác [21] -> [43] Mẫu 01/GTGT, sau đó dùng Gemini LLM
+    viết giải trình & cảnh báo từng hóa đơn lỗi ở trạng thái DRAFT (Human-in-the-Loop).
     """
-    company_name = (request.company_name or "").strip() or "Doanh nghiệp"
-    period = (request.period or "").strip() or "Q4/2026"
-
-    c22 = round(float(request.code_22_carried_forward), 0)
-    c23 = round(float(request.purchase_value_23), 0)
-    c24 = round(float(request.purchase_vat_24), 0)
-    c25 = c24
-    c32a = round(float(request.sales_value_32a), 0)
-    c33 = round(float(request.sales_vat_33), 0)
-    c36 = round(c33 - c25, 0)
-    net_vat = c33 - (c22 + c25)
-    c40 = round(max(0.0, net_vat), 0)
-    c43 = round(max(0.0, -net_vat), 0)
-
-    indicators = TaxDeclarationIndicators(
-        code_22=c22,
-        code_23=c23,
-        code_24=c24,
-        code_25=c25,
-        code_32a=c32a,
-        code_33=c33,
-        code_36=c36,
-        code_40=c40,
-        code_43=c43,
+    period_name = (request.period_name or "").strip() or "Quý 4/2026"
+    company_info, indicators, input_summary, output_summary = _compute_tax_declaration_01gtgt(
+        request
     )
+    company_name = (company_info.name or "").strip() or "Doanh nghiệp"
+
+    invalid_invoices = input_summary["invalid_invoices"]
+    valid_purchase_count = input_summary["valid_invoices_count"]
+    valid_sales_count = output_summary["total_invoices_count"]
 
     fallback_warnings: list[str] = []
-    if request.excluded_purchase_count > 0:
+    for inv in invalid_invoices:
+        inv_no = inv.get("invoiceNumber") or "Chưa có số HĐ"
+        supplier = inv.get("supplierName") or "Không rõ NCC"
+        reasons = "; ".join(inv.get("warnings") or ["Không đạt điều kiện khấu trừ"])
+        fallback_warnings.append(f"Hóa đơn {inv_no} ({supplier}) bị loại trừ: {reasons}.")
+
+    if indicators.item40_taxPayable > 0:
         fallback_warnings.append(
-            f"Đã tự động loại trừ {request.excluded_purchase_count} hóa đơn mua vào không hợp lệ (trùng lặp, sai MST hoặc lỗi OCR) khỏi chỉ tiêu [23]/[24]/[25]."
+            f"Doanh nghiệp phát sinh thuế GTGT phải nộp ([40]) là {indicators.item40_taxPayable:,} VNĐ trong {period_name}. Cần kiểm tra hạn nộp tờ khai."
         )
-    if c40 > 0:
+    elif indicators.item43_taxCarriedForward > 0:
         fallback_warnings.append(
-            f"Doanh nghiệp phát sinh thuế GTGT phải nộp {c40:,.0f} VNĐ trong kỳ {period}. Cần kiểm tra hạn nộp tờ khai quý (ngày cuối tháng đầu quý sau)."
-        )
-    elif c43 > 0:
-        fallback_warnings.append(
-            f"Thuế GTGT còn được khấu trừ chuyển kỳ sau ([43]) là {c43:,.0f} VNĐ."
+            f"Thuế GTGT còn được khấu trừ chuyển kỳ sau ([43]) là {indicators.item43_taxCarriedForward:,} VNĐ."
         )
 
-    if c40 > 0:
-        tax_result_text = f"thuế GTGT phải nộp ([40]) là {c40:,.0f} VNĐ"
+    if indicators.item40_taxPayable > 0:
+        tax_result_text = (
+            f"thuế GTGT còn phải nộp ([40]) là {indicators.item40_taxPayable:,} VNĐ"
+        )
     else:
-        tax_result_text = f"thuế GTGT còn được khấu trừ chuyển kỳ sau ([43]) là {c43:,.0f} VNĐ"
+        tax_result_text = (
+            f"thuế GTGT còn được khấu trừ chuyển kỳ sau ([43]) là {indicators.item43_taxCarriedForward:,} VNĐ"
+        )
 
     fallback_explanation = (
-        f"Bản nháp Tờ khai 01/GTGT kỳ {period} của {company_name} được tổng hợp từ "
-        f"{request.valid_sales_count} hóa đơn bán ra (thuế đầu ra [33]: {c33:,.0f} VNĐ) và "
-        f"{request.valid_purchase_count} hóa đơn mua vào hợp lệ (thuế đầu vào được khấu trừ [25]: {c25:,.0f} VNĐ, "
-        f"kỳ trước chuyển sang [22]: {c22:,.0f} VNĐ). Kết quả: {tax_result_text}."
+        f"Bản nháp Tờ khai 01/GTGT {period_name} của {company_name} được tổng hợp từ "
+        f"{valid_sales_count} hóa đơn bán ra (tổng doanh thu [34]: {indicators.item34_totalRevenue:,} VNĐ, "
+        f"thuế đầu ra [35]: {indicators.item35_totalOutputTax:,} VNĐ) và "
+        f"{valid_purchase_count} hóa đơn mua vào hợp lệ (thuế đầu vào được khấu trừ [25]: "
+        f"{indicators.item25_deductibleInputTax:,} VNĐ, kỳ trước chuyển sang [22]: "
+        f"{indicators.item22_previousVatDeduction:,} VNĐ). Kết quả: {tax_result_text}."
     )
     fallback_audit = (
-        f"AI Agent kiểm chứng công thức Mẫu 01/GTGT (BR-48) cho {company_name} kỳ {period}: "
-        f"[36]=[33]-[25]={c36:,.0f}, [40]={c40:,.0f}, [43]={c43:,.0f}. Trạng thái giữ DRAFT chờ duyệt."
+        f"AI Agent Tool tính Mẫu 01/GTGT (BR-48) cho {company_name} ({period_name}): "
+        f"[21]={indicators.item21_noTransactions}, [25]={indicators.item25_deductibleInputTax:,}, "
+        f"[35]={indicators.item35_totalOutputTax:,}, [36]={indicators.item36_taxDifference:,}, "
+        f"[40]={indicators.item40_taxPayable:,}, [43]={indicators.item43_taxCarriedForward:,}. "
+        f"Loại trừ {len(invalid_invoices)} hóa đơn mua vào. Trạng thái giữ DRAFT chờ duyệt."
     )
 
     if not _is_offline_mode():
+        invalid_lines = "\n".join(
+            f"  * HĐ {inv.get('invoiceNumber') or 'N/A'} ({inv.get('supplierName') or 'N/A'}): {'; '.join(inv.get('warnings') or [])}"
+            for inv in invalid_invoices
+        ) or "  * Không có hóa đơn bị loại trừ."
+
         prompt = f"""
-        Bạn là Trợ lý AI Kế toán Thuế của {company_name}.
-        Hệ thống đã tính toán chính xác các chỉ tiêu Tờ khai thuế GTGT Mẫu 01/GTGT kỳ {period} (theo Thông tư 80/2021/TT-BTC và BR-48):
-        - Số hóa đơn bán ra hợp lệ: {request.valid_sales_count} | Doanh thu [32a]: {c32a:,.0f} VNĐ | Thuế GTGT đầu ra [33]: {c33:,.0f} VNĐ
-        - Số hóa đơn mua vào hợp lệ: {request.valid_purchase_count} | Giá trị mua vào [23]: {c23:,.0f} VNĐ | Thuế GTGT đầu vào [24]/[25]: {c25:,.0f} VNĐ
-        - Số hóa đơn mua vào bị loại trừ (trùng/sai MST/lỗi OCR): {request.excluded_purchase_count}
-        - Thuế khấu trừ kỳ trước chuyển sang [22]: {c22:,.0f} VNĐ
-        - Thuế GTGT phát sinh [36]: {c36:,.0f} VNĐ
-        - Thuế GTGT phải nộp [40]: {c40:,.0f} VNĐ
-        - Thuế GTGT còn được khấu trừ chuyển kỳ sau [43]: {c43:,.0f} VNĐ
+        Bạn là Trợ lý AI Kế toán Thuế của {company_name} (MST: {company_info.tax_code}).
+        Python Tool đã tính toán chính xác các chỉ tiêu Tờ khai thuế GTGT Mẫu 01/GTGT {period_name} ({request.start_date} đến {request.end_date}) theo Thông tư 80/2021/TT-BTC:
+        - [21] Không phát sinh mua/bán: {indicators.item21_noTransactions}
+        - [22] Thuế GTGT khấu trừ kỳ trước chuyển sang: {indicators.item22_previousVatDeduction:,} VNĐ
+        - [23] Giá trị HHDV mua vào hợp lệ ({valid_purchase_count} HĐ): {indicators.item23_inputPreTaxAmount:,} VNĐ
+        - [24] Thuế GTGT HHDV mua vào: {indicators.item24_inputTaxAmount:,} VNĐ | [25] Thuế được khấu trừ: {indicators.item25_deductibleInputTax:,} VNĐ
+        - [26] Doanh thu không chịu thuế: {indicators.item26_nonTaxableRevenue:,} VNĐ | [27] Doanh thu chịu thuế: {indicators.item27_taxableRevenue:,} VNĐ
+        - [34] Tổng doanh thu bán ra ({valid_sales_count} HĐ): {indicators.item34_totalRevenue:,} VNĐ | [35] Tổng thuế đầu ra: {indicators.item35_totalOutputTax:,} VNĐ
+        - [36] Thuế GTGT phát sinh trong kỳ: {indicators.item36_taxDifference:,} VNĐ
+        - [40] Thuế GTGT còn phải nộp: {indicators.item40_taxPayable:,} VNĐ
+        - [43] Thuế GTGT còn được khấu trừ chuyển kỳ sau: {indicators.item43_taxCarriedForward:,} VNĐ
+        - Danh sách hóa đơn mua vào bị loại trừ ({len(invalid_invoices)} HĐ):
+        {invalid_lines}
 
         YÊU CẦU:
-        1. executive_explanation: Viết 2-3 câu giải trình ngắn gọn, dễ hiểu cho chủ doanh nghiệp về kết quả tờ khai kỳ {period} (dùng đúng các con số trên, tuyệt đối không tự sửa số).
-        2. warnings: Liệt kê các cảnh báo cần lưu ý (ví dụ số hóa đơn bị loại trừ nếu > 0, nhắc hạn nộp tờ khai quý).
+        1. executive_explanation: Viết 2-3 câu giải trình ngắn gọn, dễ hiểu cho chủ doanh nghiệp về kết quả tờ khai {period_name} (dùng đúng các con số trên, tuyệt đối không tự sửa số).
+        2. warnings: Liệt kê cảnh báo chi tiết cho từng hóa đơn lỗi bị loại trừ (nêu rõ số HĐ, NCC và lý do) và nhắc hạn nộp tờ khai nếu có thuế phải nộp.
         3. audit_explanation: Giải trình ngắn gọn căn cứ đối soát cho nhật ký kiểm toán.
         """
         cleaned_text = _call_gemini_structured(prompt, TaxDeclarationAiNarrative, temperature=0.1)
@@ -1056,8 +1281,13 @@ def generate_tax_declaration_draft(
                 return TaxDeclarationDraftResponseData(
                     action_type="DRAFT_TAX_DECLARATION",
                     status="DRAFT",
-                    period=period,
+                    periodName=period_name,
+                    startDate=request.start_date,
+                    endDate=request.end_date,
+                    company=company_info,
                     indicators=indicators,
+                    input_invoices_summary=input_summary,
+                    output_invoices_summary=output_summary,
                     executive_explanation=narrative.executive_explanation,
                     warnings=narrative.warnings or fallback_warnings,
                     audit_explanation=narrative.audit_explanation,
@@ -1068,8 +1298,13 @@ def generate_tax_declaration_draft(
     return TaxDeclarationDraftResponseData(
         action_type="DRAFT_TAX_DECLARATION",
         status="DRAFT",
-        period=period,
+        periodName=period_name,
+        startDate=request.start_date,
+        endDate=request.end_date,
+        company=company_info,
         indicators=indicators,
+        input_invoices_summary=input_summary,
+        output_invoices_summary=output_summary,
         executive_explanation=fallback_explanation,
         warnings=fallback_warnings,
         audit_explanation=fallback_audit,
