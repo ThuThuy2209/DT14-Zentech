@@ -1,0 +1,228 @@
+/* src/components/common/PaymentScheduleEditor/PaymentScheduleEditor.css */
+
+.pse-box {
+  border: 1px solid #d1ecdc;
+  border-radius: 8px;
+  background-color: #f8fcfa;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pse-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pse-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pse-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pse-temp-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #64748b;
+  background-color: #f1f5f9;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.pse-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  outline: none;
+  cursor: pointer;
+}
+
+.pse-select:focus {
+  border-color: #197a42;
+}
+
+.pse-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pse-row {
+  display: grid;
+  grid-template-columns: 1.2fr 0.6fr 0.9fr 1.6fr 0.95fr;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background-color: #ffffff;
+  align-items: end;
+}
+
+@media (max-width: 900px) {
+  .pse-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pse-field--cond {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .pse-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pse-field {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pse-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pse-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #0f172a;
+  background-color: #ffffff;
+  outline: none;
+}
+
+.pse-input:focus {
+  border-color: #197a42;
+}
+
+.pse-input--num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pse-input--warn {
+  border-color: #f43f5e;
+  background-color: #fff1f2;
+}
+
+.pse-amount-readout {
+  min-height: 31px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  color: #145a32;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pse-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  padding-top: 2px;
+}
+
+.pse-footer--ok {
+  color: #047857;
+}
+
+.pse-footer--warn {
+  color: #be123c;
+  font-weight: 600;
+}
+
+.pse-footer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pse-footer-total {
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+}
+
+.pse-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* Variant used inside QuoteDocumentPreview printable sheet */
+.pse-doc-wrap {
+  margin: 8px 0 6px;
+}
+
+.pse-doc-heading {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pse-doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.pse-doc-table th,
+.pse-doc-table td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  text-align: left;
+  color: #1e293b;
+}
+
+.pse-doc-table th {
+  background-color: #f1f5f9;
+  font-weight: 700;
+}
+
+.pse-center {
+  text-align: center !important;
+}
+
+.pse-right {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pse-strong {
+  font-weight: 700;
+}
