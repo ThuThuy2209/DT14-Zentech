@@ -17,6 +17,7 @@ import {
   requireCompanyId,
 } from '../../common/utils/tenant.util.js';
 import { ApprovalsService } from './approvals.service.js';
+import { EmailDispatchService } from '../mailer/email-dispatch.service.js';
 import { FilterApprovalDto } from './dto/filter-approval.dto.js';
 import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
 import { UpdateApprovalDto } from './dto/update-approval.dto.js';
@@ -26,7 +27,10 @@ import { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
 @ApiTags('Approvals')
 @Controller('approvals')
 export class ApprovalsController {
-  constructor(private readonly service: ApprovalsService) {}
+  constructor(
+    private readonly service: ApprovalsService,
+    private readonly emailDispatchService: EmailDispatchService,
+  ) {}
 
   @ApiOperation({
     summary: 'Lấy danh sách yêu cầu phê duyệt kèm số lượng đang chờ duyệt',
@@ -155,12 +159,21 @@ export class ApprovalsController {
     @Body() dto: SendApprovalEmailDto,
     @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const data = await this.service.sendApprovedEmail(
+    // Bước này chỉ là kt phê duyệt approved -> email_log chỉ được gửi 1 lần
+    const emailPayload = await this.service.prepareApprovedEmail(
       id,
       dto,
-      user?.id,
       requireCompanyId(user),
     );
+
+    // kt xong truyền data -> gửi mail
+    const data = await this.emailDispatchService.sendApprovalEmail({
+      ...emailPayload,
+      userId: user?.id,
+      sentAction: 'SEND_APPROVED_EMAIL',
+      sentDescription: `Gửi email thành công tới ${emailPayload.recipient} cho yêu cầu phê duyệt #${id} (Tiêu đề: ${emailPayload.subject})`,
+      failedDescription: `Gửi email thất bại tới ${emailPayload.recipient} cho yêu cầu phê duyệt #${id}`,
+    });
     return {
       success: true,
       message: 'Gửi email thành công',

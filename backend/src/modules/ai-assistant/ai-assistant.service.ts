@@ -10,6 +10,7 @@ import type { AppConfig } from '../../config/configuration.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   ApprovalStatus,
+  ApprovalType,
   BuyerTaxStatus,
   ExpenseStatus,
   LegalPeriodStatus,
@@ -144,7 +145,7 @@ export class AiAssistantService {
       this.prisma.approvalRequest?.findMany
         ? this.prisma.approvalRequest.findMany({
             where: {
-              approvalType: 'DEBT_REMINDER',
+              approvalType: ApprovalType.DEBT_REMINDER,
               ...(companyId ? { companyId } : {}),
             },
             orderBy: { id: 'desc' },

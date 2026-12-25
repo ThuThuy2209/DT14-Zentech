@@ -1,5 +1,4 @@
 import {
-  BadGatewayException,
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -8,6 +7,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   ApprovalStatus,
+  ApprovalType,
   EmailSendStatus,
   LegalPeriodStatus,
 } from '../../common/constants/status.constant.js';
@@ -15,17 +15,40 @@ import {
   getTodayVnDate,
   getVnDayRange,
 } from '../../common/utils/date-vn.util.js';
-import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
 import { FilterApprovalDto } from './dto/filter-approval.dto.js';
 import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
 import { UpdateApprovalDto } from './dto/update-approval.dto.js';
 import { RejectApprovalDto } from './dto/reject-approval.dto.js';
 import { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
-import { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
-import {
-  EmailAccountNotConnectedException,
-  OutboundSmtpResolverService,
-} from '../mailer/outbound-smtp.resolver.service.js';
+
+export interface CreateApprovalDraftInput {
+  companyId?: number;
+  userId?: number;
+  approvalType: string;
+  referenceId?: number | null;
+  title: string;
+  content: string;
+  emailDraft?: {
+    recipient: string;
+    subject: string;
+    content: string;
+  };
+  activityLog?: {
+    action: string;
+    description: string;
+  };
+}
+
+export interface ApprovalTransitionOptions {
+  expectedType?: string;
+  content?: string;
+  action?: string;
+  description?: string;
+  notFoundMessage?: string;
+  emptyReasonMessage?: string;
+  alreadyApprovedMessage?: string;
+  alreadyRejectedMessage?: string;
+}
 
 // yêu cầu phê duyệt cần thêm thông tin sau
 const APPROVAL_DETAIL_INCLUDE = {
@@ -43,11 +66,7 @@ const APPROVAL_DETAIL_INCLUDE = {
 
 @Injectable()
 export class ApprovalsService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly smtpMailerService: SmtpMailerService,
-    private readonly outboundSmtpResolver: OutboundSmtpResolverService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /**
    * Helper tìm yêu cầu phê duyệt có kiểm tra phạm vi công ty (multi-tenant).
@@ -298,7 +317,7 @@ export class ApprovalsService {
 
     // Kiểm tra JSON (nếu là tờ khai thuế)
     if (
-      existing.approvalType === 'TAX_DECLARATION' &&
+      existing.approvalType === ApprovalType.TAX_DECLARATION &&
       nextContent !== undefined
     ) {
       try {
@@ -432,15 +451,114 @@ export class ApprovalsService {
   }
 
   /**
+   * Tạo bản nháp phê duyệt (kèm email_logs PENDING nếu có) và ghi nhật ký tùy chọn
+   */
+  async createDraft(input: CreateApprovalDraftInput) {
+    return this.prisma.$transaction(async (tx) => {
+      const approval = await tx.approvalRequest.create({
+        data: {
+          companyId: input.companyId ?? null,
+          approvalType: input.approvalType,
+          referenceId: input.referenceId ?? null,
+          title: input.title,
+          content: input.content,
+          status: ApprovalStatus.PENDING,
+          ...(input.emailDraft
+            ? {
+                emailLogs: {
+                  create: {
+                    companyId: input.companyId ?? null,
+                    recipient: input.emailDraft.recipient,
+                    subject: input.emailDraft.subject,
+                    content: input.emailDraft.content,
+                    sendStatus: EmailSendStatus.PENDING,
+                  },
+                },
+              }
+            : {}),
+        },
+        include: APPROVAL_DETAIL_INCLUDE,
+      });
+
+      if (input.activityLog) {
+        await tx.activityLog.create({
+          data: {
+            companyId: input.companyId ?? null,
+            userId: input.userId || null,
+            action: input.activityLog.action,
+            entityType: 'APPROVAL_REQUEST',
+            entityId: approval.id,
+            description: input.activityLog.description,
+          },
+        });
+      }
+
+      return approval;
+    });
+  }
+
+  /**
+   * Cập nhật nội dung bản nháp đang ở trạng thái PENDING (dùng khi module nghiệp vụ tái tính toán bản nháp)
+   */
+  async updatePendingDraft(
+    id: number,
+    data: { referenceId?: number | null; content: string; title?: string },
+    options?: {
+      companyId?: number;
+      userId?: number;
+      activityLog?: { action: string; description: string };
+    },
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const saved = await tx.approvalRequest.update({
+        where: { id },
+        data: {
+          ...(data.referenceId !== undefined
+            ? { referenceId: data.referenceId }
+            : {}),
+          ...(data.title !== undefined ? { title: data.title } : {}),
+          content: data.content,
+        },
+        include: APPROVAL_DETAIL_INCLUDE,
+      });
+
+      if (options?.activityLog) {
+        await tx.activityLog.create({
+          data: {
+            companyId: options.companyId ?? null,
+            userId: options.userId || null,
+            action: options.activityLog.action,
+            entityType: 'APPROVAL_REQUEST',
+            entityId: saved.id,
+            description: options.activityLog.description,
+          },
+        });
+      }
+
+      return saved;
+    });
+  }
+
+  /**
    * Phê duyệt nội dung chờ duyệt
    */
-  async approve(id: number, userId?: number, companyId?: number) {
+  async approve(
+    id: number,
+    userId?: number,
+    companyId?: number,
+    options?: ApprovalTransitionOptions,
+  ) {
     // 1. kiểm tra điều kiện hợp lệ
     return this.prisma.$transaction(async (tx) => {
       const existing = await this.findApprovalByScope(tx, id, companyId);
-      if (!existing) {
+      if (
+        !existing ||
+        (options?.expectedType &&
+          existing.approvalType !== options.expectedType)
+      ) {
         throw new NotFoundException(
-          `Không tìm thấy yêu cầu phê duyệt ID #${id}`,
+          options?.notFoundMessage ??
+            `Không tìm thấy yêu cầu phê duyệt ID #${id}`,
         );
       }
 
@@ -448,13 +566,15 @@ export class ApprovalsService {
 
       if (existing.status === ApprovalStatus.APPROVED) {
         throw new BadRequestException(
-          'Yêu cầu phê duyệt này đã được phê duyệt trước đó',
+          options?.alreadyApprovedMessage ??
+            'Yêu cầu phê duyệt này đã được phê duyệt trước đó',
         );
       }
 
       if (existing.status === ApprovalStatus.REJECTED) {
         throw new BadRequestException(
-          'Yêu cầu phê duyệt này đã bị từ chối, không thể phê duyệt lại',
+          options?.alreadyRejectedMessage ??
+            'Yêu cầu phê duyệt này đã bị từ chối, không thể phê duyệt lại',
         );
       }
 
@@ -470,6 +590,9 @@ export class ApprovalsService {
           reviewedBy: userId || null,
           reviewedAt: new Date(),
           rejectionReason: null,
+          ...(options?.content !== undefined
+            ? { content: options.content }
+            : {}),
         },
       });
 
@@ -482,7 +605,7 @@ export class ApprovalsService {
       // Đồng bộ giấy tờ liên quan
       // nếu yc phê duyệt này là tờ khai báo thuế
       // thì cập nhật phê duyệt kéo theo -> kỳ pháp lý
-      if (existing.approvalType === 'TAX_DECLARATION' && existing.referenceId) {
+      if (existing.approvalType === ApprovalType.TAX_DECLARATION && existing.referenceId) {
         await tx.legalObligationPeriod.updateMany({
           where: {
             id: existing.referenceId,
@@ -502,10 +625,12 @@ export class ApprovalsService {
         data: {
           companyId: resolvedCompanyId ?? null,
           userId: userId || null,
-          action: 'APPROVE_REQUEST',
+          action: options?.action ?? 'APPROVE_REQUEST',
           entityType: 'APPROVAL_REQUEST',
           entityId: id,
-          description: `Chủ doanh nghiệp đã phê duyệt yêu cầu #${id} (${existing.title})`,
+          description:
+            options?.description ??
+            `Chủ doanh nghiệp đã phê duyệt yêu cầu #${id} (${existing.title})`,
         },
       });
 
@@ -524,19 +649,27 @@ export class ApprovalsService {
     dto: RejectApprovalDto,
     userId?: number,
     companyId?: number,
+    options?: ApprovalTransitionOptions,
   ) {
     // 1. Kiểm tra lý do từ chối (Bắt buộc)
     const reason = dto.rejectionReason.trim();
     if (!reason) {
-      throw new BadRequestException('Vui lòng nhập lý do từ chối phê duyệt');
+      throw new BadRequestException(
+        options?.emptyReasonMessage ?? 'Vui lòng nhập lý do từ chối phê duyệt',
+      );
     }
 
     // 2. kiểm tra điều kiện hợp lệ
     return this.prisma.$transaction(async (tx) => {
       const existing = await this.findApprovalByScope(tx, id, companyId);
-      if (!existing) {
+      if (
+        !existing ||
+        (options?.expectedType &&
+          existing.approvalType !== options.expectedType)
+      ) {
         throw new NotFoundException(
-          `Không tìm thấy yêu cầu phê duyệt ID #${id}`,
+          options?.notFoundMessage ??
+            `Không tìm thấy yêu cầu phê duyệt ID #${id}`,
         );
       }
 
@@ -544,13 +677,15 @@ export class ApprovalsService {
 
       if (existing.status === ApprovalStatus.APPROVED) {
         throw new BadRequestException(
-          'Yêu cầu phê duyệt này đã được phê duyệt, không thể từ chối',
+          options?.alreadyApprovedMessage ??
+            'Yêu cầu phê duyệt này đã được phê duyệt, không thể từ chối',
         );
       }
 
       if (existing.status === ApprovalStatus.REJECTED) {
         throw new BadRequestException(
-          'Yêu cầu phê duyệt này đã bị từ chối trước đó',
+          options?.alreadyRejectedMessage ??
+            'Yêu cầu phê duyệt này đã bị từ chối trước đó',
         );
       }
 
@@ -578,10 +713,12 @@ export class ApprovalsService {
         data: {
           companyId: resolvedCompanyId ?? null,
           userId: userId || null,
-          action: 'REJECT_REQUEST',
+          action: options?.action ?? 'REJECT_REQUEST',
           entityType: 'APPROVAL_REQUEST',
           entityId: id,
-          description: `Từ chối yêu cầu phê duyệt #${id} (${existing.title}). Lý do: ${reason}`,
+          description:
+            options?.description ??
+            `Từ chối yêu cầu phê duyệt #${id} (${existing.title}). Lý do: ${reason}`,
         },
       });
 
@@ -593,14 +730,15 @@ export class ApprovalsService {
   }
 
   /**
-   * Gửi email qua SMTP cho yêu cầu ĐÃ ĐƯỢC PHÊ DUYỆT và ghi kết quả vào email_logs + activity_logs
+   * Kiểm tra điều kiện phê duyệt trước khi giao tầng gửi email (EmailDispatchService) thực hiện gửi SMTP.
+   * Không tự gọi SMTP trong ApprovalsService để tách bạch rõ trách nhiệm phê duyệt và gửi email.
    */
-  async sendApprovedEmail(
+  async prepareApprovedEmail(
     id: number,
     dto: SendApprovalEmailDto,
-    userId?: number,
     companyId?: number,
   ) {
+    // tìm bản phê duyệt huộc cty này
     const approval = await this.findApprovalWithDetail(id, companyId);
 
     if (!approval) {
@@ -626,11 +764,11 @@ export class ApprovalsService {
       );
     }
 
+    // đã phê duyệt rồi -> k cho sửa thông tìn người nhận
     const latestEmailLog = approval.emailLogs[0];
     const requestedRecipient = dto.recipient?.trim();
     const requestedSubject = dto.subject?.trim();
 
-    // Không cho phép đổi người nhận / tiêu đề ngay lúc gửi để tránh lách bước duyệt
     if (latestEmailLog) {
       if (
         requestedRecipient &&
@@ -665,130 +803,13 @@ export class ApprovalsService {
       throw new BadRequestException('Nội dung email không được để trống');
     }
 
-    const company = await getPrimaryCompanyInfo(
-      this.prisma,
-      resolvedCompanyId,
-    );
-
-    // Phân giải cấu hình SMTP từ tài khoản email đã kết nối của doanh nghiệp
-    try {
-      const smtp =
-        await this.outboundSmtpResolver.resolveOutboundSmtp(resolvedCompanyId);
-
-      // gửi mail
-      const sendResult = await this.smtpMailerService.sendMail({
-        to: recipient,
-        subject,
-        text: content,
-        companyName: company.companyName,
-        smtp,
-      });
-
-      const sentAt = new Date();
-      const savedLog = await this.prisma.$transaction(async (tx) => {
-        // nếu có email cũ, cập nhật lại trạng thái gửi
-        const emailLog = latestEmailLog
-          ? await tx.emailLog.update({
-              where: { id: latestEmailLog.id },
-              data: {
-                companyId: resolvedCompanyId ?? null,
-                recipient,
-                subject,
-                content,
-                sentAt,
-                sendStatus: EmailSendStatus.SENT,
-                errorMessage: null,
-              },
-            }) // k có tạo mới
-          : await tx.emailLog.create({
-              data: {
-                companyId: resolvedCompanyId ?? null,
-                approvalId: id,
-                recipient,
-                subject,
-                content,
-                sentAt,
-                sendStatus: EmailSendStatus.SENT,
-              },
-            });
-
-        await tx.activityLog.create({
-          data: {
-            companyId: resolvedCompanyId ?? null,
-            userId: userId || null,
-            action: 'SEND_APPROVED_EMAIL',
-            entityType: 'EMAIL_LOG',
-            entityId: emailLog.id,
-            description: `Gửi email thành công tới ${recipient} cho yêu cầu phê duyệt #${id} (Tiêu đề: ${subject})`,
-          },
-        });
-
-        return emailLog;
-      });
-
-      return {
-        approvalId: id,
-        emailLog: savedLog,
-        messageId: sendResult.messageId,
-      };
-    } catch (error) {
-      if (error instanceof EmailAccountNotConnectedException) {
-        throw error;
-      }
-
-      // phần catch này bắt lỗi vd k gửi sai mk smtp, rớt mạng,..
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : 'Lỗi không xác định khi gửi email qua SMTP';
-
-      const failedAt = new Date();
-
-      await this.prisma.$transaction(async (tx) => {
-        // nếu có email cũ cập nhật trạng thái gửi failed
-        const failedLog = latestEmailLog
-          ? await tx.emailLog.update({
-              where: { id: latestEmailLog.id },
-              data: {
-                companyId: resolvedCompanyId ?? null,
-                recipient,
-                subject,
-                content,
-                sentAt: failedAt,
-                sendStatus: EmailSendStatus.FAILED,
-                errorMessage,
-              },
-            }) // k có tạo mới
-          : await tx.emailLog.create({
-              data: {
-                companyId: resolvedCompanyId ?? null,
-                approvalId: id,
-                recipient,
-                subject,
-                content,
-                sentAt: failedAt,
-                sendStatus: EmailSendStatus.FAILED,
-                errorMessage,
-              },
-            });
-
-        // Ghi log lỗi tích hợp dịch vụ gửi email
-        await tx.activityLog.create({
-          data: {
-            companyId: resolvedCompanyId ?? null,
-            userId: userId || null,
-            action: 'SEND_EMAIL_FAILED',
-            entityType: 'EMAIL_LOG',
-            entityId: failedLog.id,
-            description: `Gửi email thất bại tới ${recipient} cho yêu cầu phê duyệt #${id}: ${errorMessage}`,
-          },
-        });
-      });
-
-      // Không báo thành công giả khi kết nối hoặc gửi email lỗi (chi tiết lỗi đã lưu trong email_logs & activity_logs)
-      throw new BadGatewayException(
-        'Gửi email thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',
-      );
-    }
+    return {
+      approvalId: id,
+      companyId: resolvedCompanyId,
+      existingEmailLogId: latestEmailLog?.id,
+      recipient,
+      subject,
+      content,
+    };
   }
 }

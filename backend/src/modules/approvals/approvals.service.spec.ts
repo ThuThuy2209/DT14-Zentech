@@ -9,10 +9,12 @@ import { ApprovalsService } from './approvals.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
 import { EmailCryptoUtil } from '../mailer/email-crypto.util.js';
+import { EmailDispatchService } from '../mailer/email-dispatch.service.js';
 import {
   EmailAccountNotConnectedException,
   OutboundSmtpResolverService,
 } from '../mailer/outbound-smtp.resolver.service.js';
+import type { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
 import {
   ApprovalStatus,
   EmailSendStatus,
@@ -68,10 +70,27 @@ function createPrismaMock() {
 
 describe('ApprovalsService', () => {
   let service: ApprovalsService;
+  let emailDispatchService: EmailDispatchService;
   let prismaMock: ReturnType<typeof createPrismaMock>['prisma'];
   let txMock: ReturnType<typeof createPrismaMock>['tx'];
   let smtpMailerMock: { sendMail: ReturnType<typeof vi.fn> };
   let emailCrypto: EmailCryptoUtil;
+
+  const dispatchApprovedEmail = async (
+    id: number,
+    dto: SendApprovalEmailDto,
+    userId?: number,
+    companyId?: number,
+  ) => {
+    const emailPayload = await service.prepareApprovedEmail(id, dto, companyId);
+    return emailDispatchService.sendApprovalEmail({
+      ...emailPayload,
+      userId,
+      sentAction: 'SEND_APPROVED_EMAIL',
+      sentDescription: `Gửi email thành công tới ${emailPayload.recipient} cho yêu cầu phê duyệt #${id} (Tiêu đề: ${emailPayload.subject})`,
+      failedDescription: `Gửi email thất bại tới ${emailPayload.recipient} cho yêu cầu phê duyệt #${id}`,
+    });
+  };
 
   beforeEach(() => {
     const mocks = createPrismaMock();
@@ -89,7 +108,8 @@ describe('ApprovalsService', () => {
     } as unknown as ConfigService;
     emailCrypto = new EmailCryptoUtil(configMock);
 
-    service = new ApprovalsService(
+    service = new ApprovalsService(prismaMock as unknown as PrismaService);
+    emailDispatchService = new EmailDispatchService(
       prismaMock as unknown as PrismaService,
       smtpMailerMock as unknown as SmtpMailerService,
       new OutboundSmtpResolverService(
@@ -302,7 +322,7 @@ describe('ApprovalsService', () => {
       });
 
       await expect(
-        service.sendApprovedEmail(30, {}, 1),
+        dispatchApprovedEmail(30, {}, 1),
       ).rejects.toThrow(BadRequestException);
       expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
     });
@@ -326,7 +346,7 @@ describe('ApprovalsService', () => {
       });
 
       await expect(
-        service.sendApprovedEmail(31, { recipient: 'other@example.com' }, 1),
+        dispatchApprovedEmail(31, { recipient: 'other@example.com' }, 1),
       ).rejects.toThrow(BadRequestException);
       expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
     });
@@ -366,7 +386,7 @@ describe('ApprovalsService', () => {
         sendStatus: EmailSendStatus.SENT,
       });
 
-      const result = await service.sendApprovedEmail(32, {}, 5);
+      const result = await dispatchApprovedEmail(32, {}, 5);
 
       expect(smtpMailerMock.sendMail).toHaveBeenCalledWith({
         to: 'customer@example.com',
@@ -420,7 +440,7 @@ describe('ApprovalsService', () => {
       });
       prismaMock.emailAccount.findFirst.mockResolvedValueOnce(null);
 
-      await expect(service.sendApprovedEmail(34, {}, 5)).rejects.toThrow(
+      await expect(dispatchApprovedEmail(34, {}, 5)).rejects.toThrow(
         EmailAccountNotConnectedException,
       );
       expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
@@ -464,7 +484,7 @@ describe('ApprovalsService', () => {
         errorMessage: 'SMTP authentication failed',
       });
 
-      await expect(service.sendApprovedEmail(33, {}, 5)).rejects.toThrow(
+      await expect(dispatchApprovedEmail(33, {}, 5)).rejects.toThrow(
         BadGatewayException,
       );
 
@@ -591,7 +611,7 @@ describe('ApprovalsService', () => {
         sendStatus: EmailSendStatus.SENT,
       });
 
-      await service.sendApprovedEmail(40, {}, 7, 2);
+      await dispatchApprovedEmail(40, {}, 7, 2);
 
       expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
         where: { id: 2 },
@@ -646,7 +666,7 @@ describe('ApprovalsService', () => {
         sendStatus: EmailSendStatus.SENT,
       });
 
-      await service.sendApprovedEmail(41, {}, 7, 2);
+      await dispatchApprovedEmail(41, {}, 7, 2);
 
       expect(smtpMailerMock.sendMail).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -711,7 +731,7 @@ describe('ApprovalsService', () => {
         sendStatus: EmailSendStatus.FAILED,
       });
 
-      await expect(service.sendApprovedEmail(42, {}, 7, 2)).rejects.toThrow(
+      await expect(dispatchApprovedEmail(42, {}, 7, 2)).rejects.toThrow(
         BadGatewayException,
       );
       expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();

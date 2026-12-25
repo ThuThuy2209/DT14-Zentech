@@ -1,16 +1,12 @@
 import {
-  BadGatewayException,
   BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
-import {
-  EmailAccountNotConnectedException,
-  OutboundSmtpResolverService,
-} from '../mailer/outbound-smtp.resolver.service.js';
+import { ApprovalsService } from '../approvals/approvals.service.js';
+import { EmailDispatchService } from '../mailer/email-dispatch.service.js';
 import { RecordPaymentDto } from './dto/record-payment.dto.js';
 import { FilterReceivableDto } from './dto/filter-receivable.dto.js';
 import { CreateReminderDraftDto } from './dto/create-reminder-draft.dto.js';
@@ -25,7 +21,7 @@ import {
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
 import {
   ApprovalStatus,
-  EmailSendStatus,
+  ApprovalType,
   PaymentRecordStatus,
   RecordStatus,
   SalesInvoiceStatus,
@@ -38,8 +34,8 @@ export class ReceivablesService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly smtpMailerService: SmtpMailerService,
-    private readonly outboundSmtpResolver: OutboundSmtpResolverService,
+    private readonly approvalsService: ApprovalsService,
+    private readonly emailDispatchService: EmailDispatchService,
   ) {}
 
   private computeAging(
@@ -342,7 +338,7 @@ export class ReceivablesService {
     if (invoiceIds.length > 0) {
       const reminderApprovals = await this.prisma.approvalRequest.findMany({
         where: {
-          approvalType: 'DEBT_REMINDER',
+          approvalType: ApprovalType.DEBT_REMINDER,
           referenceId: { in: invoiceIds },
           ...(companyId ? { companyId } : {}),
         },
@@ -802,48 +798,32 @@ ${params.companyName}`;
       }
     }
 
-    // Tạo bản ghi phê duyệt (ApprovalRequest) và EmailLog ở trạng thái PENDING (chờ chủ doanh nghiệp duyệt)
-    const approval = await this.prisma.approvalRequest.create({
-      data: {
-        companyId: resolvedCompanyId ?? null,
-        approvalType: 'DEBT_REMINDER',
-        referenceId: invoiceId,
-        title: `AI soạn email nhắc nợ hóa đơn ${invoice.invoiceNumber} (${customerName})`,
+    // Tạo bản ghi phê duyệt (ApprovalRequest) và EmailLog PENDING qua ApprovalsService
+    return this.approvalsService.createDraft({
+      companyId: resolvedCompanyId,
+      userId,
+      approvalType: ApprovalType.DEBT_REMINDER,
+      referenceId: invoiceId,
+      title: `AI soạn email nhắc nợ hóa đơn ${invoice.invoiceNumber} (${customerName})`,
+      content,
+      emailDraft: {
+        recipient,
+        subject,
         content,
-        status: ApprovalStatus.PENDING,
-        emailLogs: {
-          create: {
-            companyId: resolvedCompanyId ?? null,
-            recipient,
-            subject,
-            content,
-            sendStatus: EmailSendStatus.PENDING,
-          },
-        },
       },
-      include: {
-        emailLogs: true,
-      },
-    });
-
-    await this.prisma.activityLog.create({
-      data: {
-        companyId: resolvedCompanyId ?? null,
-        userId: userId || null,
+      activityLog: {
         action: 'AI_DRAFT_DEBT_REMINDER',
-        entityType: 'APPROVAL_REQUEST',
-        entityId: approval.id,
         description: usedAi
           ? `AI Service soạn nháp email nhắc nợ cho hóa đơn ${invoice.invoiceNumber} (${formattedAmount} VND)${aiAuditNote}`
           : `Soạn nháp email nhắc nợ (mẫu chuẩn) cho hóa đơn ${invoice.invoiceNumber} (${formattedAmount} VND)`,
       },
     });
-
-    return approval;
   }
 
   /**
    * CHỦ DOANH NGHIỆP DUYỆT & GỬI EMAIL NHẮC NỢ (FR-78, FR-79, FR-80)
+   * Điều phối: EmailDispatchService gửi email trước (nếu SMTP lỗi thì giữ nguyên PENDING),
+   * sau khi gửi thành công mới gọi ApprovalsService đánh dấu APPROVED.
    */
   async approveReminder(
     approvalId: number,
@@ -851,21 +831,9 @@ ${params.companyName}`;
     userId?: number,
     companyId?: number,
   ) {
-    const approval = companyId
-      ? await this.prisma.approvalRequest.findFirst({
-          where: { id: approvalId, companyId },
-          include: {
-            emailLogs: true,
-          },
-        })
-      : await this.prisma.approvalRequest.findUnique({
-          where: { id: approvalId },
-          include: {
-            emailLogs: true,
-          },
-        });
+    const approval = await this.approvalsService.findOne(approvalId, companyId);
 
-    if (!approval || approval.approvalType !== 'DEBT_REMINDER') {
+    if (approval.approvalType !== ApprovalType.DEBT_REMINDER) {
       throw new NotFoundException(
         `Không tìm thấy yêu cầu phê duyệt nhắc nợ với ID #${approvalId}`,
       );
@@ -901,101 +869,44 @@ ${params.companyName}`;
       throw new BadRequestException('Nội dung email không được để trống');
     }
 
-    const company = await getPrimaryCompanyInfo(this.prisma, resolvedCompanyId);
-
-    // Phân giải SMTP từ tài khoản email đã kết nối và gửi email nhắc nợ thật qua MailerModule
-    try {
-      const smtp =
-        await this.outboundSmtpResolver.resolveOutboundSmtp(resolvedCompanyId);
-
-      const sendResult = await this.smtpMailerService.sendMail({
-        to: finalRecipient,
-        subject: finalSubject,
-        text: finalContent,
-        companyName: company.companyName,
-        smtp,
-      });
-
-      const sentAt = new Date();
-      const [updatedApproval] = await this.prisma.$transaction([
-        this.prisma.approvalRequest.update({
-          where: { id: approvalId },
-          data: {
-            status: ApprovalStatus.APPROVED,
-            reviewedBy: userId || null,
-            reviewedAt: sentAt,
-            content: finalContent,
-          },
-        }),
-        this.prisma.emailLog.updateMany({
-          where: { approvalId },
-          data: {
-            companyId: resolvedCompanyId ?? null,
-            subject: finalSubject,
-            content: finalContent,
-            recipient: finalRecipient,
-            sentAt,
-            sendStatus: EmailSendStatus.SENT,
-            errorMessage: null,
-          },
-        }),
-        this.prisma.activityLog.create({
-          data: {
-            companyId: resolvedCompanyId ?? null,
-            userId: userId || null,
-            action: 'APPROVE_AND_SEND_DEBT_REMINDER',
-            entityType: 'APPROVAL_REQUEST',
-            entityId: approvalId,
-            description: `Chủ doanh nghiệp duyệt và gửi email nhắc nợ tới ${finalRecipient}`,
-          },
-        }),
-      ]);
-
-      return {
-        success: true,
-        approval: updatedApproval,
-        messageId: sendResult.messageId,
-        message: `Đã phê duyệt và gửi email nhắc nợ thành công tới ${finalRecipient}`,
-      };
-    } catch (error) {
-      if (error instanceof EmailAccountNotConnectedException) {
-        throw error;
-      }
-
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : 'Lỗi không xác định khi gửi email qua SMTP';
-
-      await this.prisma.$transaction([
-        this.prisma.emailLog.updateMany({
-          where: { approvalId },
-          data: {
-            companyId: resolvedCompanyId ?? null,
-            subject: finalSubject,
-            content: finalContent,
-            recipient: finalRecipient,
-            sentAt: new Date(),
-            sendStatus: EmailSendStatus.FAILED,
-            errorMessage,
-          },
-        }),
-        this.prisma.activityLog.create({
-          data: {
-            companyId: resolvedCompanyId ?? null,
-            userId: userId || null,
-            action: 'SEND_EMAIL_FAILED',
-            entityType: 'APPROVAL_REQUEST',
-            entityId: approvalId,
-            description: `Gửi email nhắc nợ thất bại tới ${finalRecipient}: ${errorMessage}`,
-          },
-        }),
-      ]);
-
-      throw new BadGatewayException(
+    const dispatchResult = await this.emailDispatchService.sendApprovalEmail({
+      companyId: resolvedCompanyId,
+      userId,
+      approvalId,
+      existingEmailLogId: emailLog?.id,
+      recipient: finalRecipient,
+      subject: finalSubject,
+      content: finalContent,
+      sentAction: 'SEND_REMINDER_EMAIL',
+      sentDescription: `Gửi email nhắc nợ thành công tới ${finalRecipient} (yêu cầu #${approvalId})`,
+      failedDescription: `Gửi email nhắc nợ thất bại tới ${finalRecipient}`,
+      badGatewayMessage:
         'Gửi email nhắc nợ thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',
-      );
-    }
+    });
+
+    const updatedApproval = await this.approvalsService.approve(
+      approvalId,
+      userId,
+      resolvedCompanyId,
+      {
+        expectedType: ApprovalType.DEBT_REMINDER,
+        content: finalContent,
+        action: 'APPROVE_AND_SEND_DEBT_REMINDER',
+        description: `Chủ doanh nghiệp duyệt và gửi email nhắc nợ tới ${finalRecipient}`,
+        notFoundMessage: `Không tìm thấy yêu cầu phê duyệt nhắc nợ với ID #${approvalId}`,
+        alreadyApprovedMessage:
+          'Yêu cầu nhắc nợ này đã được phê duyệt và gửi đi trước đó',
+        alreadyRejectedMessage:
+          'Yêu cầu nhắc nợ này đã bị từ chối trước đó, vui lòng tạo bản nháp mới',
+      },
+    );
+
+    return {
+      success: true,
+      approval: updatedApproval,
+      messageId: dispatchResult.messageId,
+      message: `Đã phê duyệt và gửi email nhắc nợ thành công tới ${finalRecipient}`,
+    };
   }
 
   /**
@@ -1014,7 +925,7 @@ ${params.companyName}`;
 
     return this.prisma.approvalRequest.findMany({
       where: {
-        approvalType: 'DEBT_REMINDER',
+        approvalType: ApprovalType.DEBT_REMINDER,
         referenceId: invoiceId,
         ...(companyId ? { companyId } : {}),
       },
