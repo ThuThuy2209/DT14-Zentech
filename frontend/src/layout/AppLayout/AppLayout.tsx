@@ -24,6 +24,7 @@ import { notifyTenantUpdated } from '../../utils/tenantContext';
 import { OpcAssistantWidget, Toast } from '../../components/common';
 import { useToast } from '../../hooks';
 import { notifyError, notifySuccess } from '../../utils/notify';
+import { SIDEBAR_BADGES_REFRESH_EVENT } from '../../utils/sidebarEvents';
 import './AppLayout.css';
 
 // Ánh xạ loại thông báo sang màn hình đích tương ứng
@@ -212,9 +213,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
       void loadSidebarBadges();
       void loadNotifications();
     };
-    window.addEventListener('opc-refresh-sidebar-badges', handleRefreshBadges);
+    window.addEventListener(SIDEBAR_BADGES_REFRESH_EVENT, handleRefreshBadges);
     return () => {
-      window.removeEventListener('opc-refresh-sidebar-badges', handleRefreshBadges);
+      window.removeEventListener(SIDEBAR_BADGES_REFRESH_EVENT, handleRefreshBadges);
     };
   }, [loadSidebarBadges, loadNotifications]);
 

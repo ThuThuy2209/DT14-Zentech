@@ -1,6 +1,6 @@
 // src/components/web/acceptances/AcceptancesContent.tsx
 import React from 'react';
-import { Paperclip, Plus, Receipt, RefreshCw, Upload } from 'lucide-react';
+import { Paperclip, Plus, Receipt, Upload } from 'lucide-react';
 import {
   Button,
   Modal,
@@ -91,7 +91,6 @@ export const AcceptancesContent: React.FC<AcceptancesContentProps> = ({
   onChangeSearch,
   resultFilter,
   onChangeResultFilter,
-  onRefresh,
   onOpenCreate,
   onOpenEdit,
   onOpenDetail,
@@ -133,18 +132,10 @@ export const AcceptancesContent: React.FC<AcceptancesContentProps> = ({
         groupLabel="KINH DOANH"
         title="Nghiệm thu"
         primaryAction={
-          <div className="flex items-center gap-2">
-            {onRefresh && (
-              <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                <span>Làm mới</span>
-              </Button>
-            )}
-            <Button variant="primary" onClick={onOpenCreate}>
-              <Plus className="w-4 h-4" />
-              <span>Lập biên bản</span>
-            </Button>
-          </div>
+          <Button variant="primary" onClick={onOpenCreate}>
+            <Plus className="w-4 h-4" />
+            <span>Lập biên bản</span>
+          </Button>
         }
         kpis={[
           { label: 'Tổng biên bản', value: `${acceptances.length} biên bản`, accent: 'blue' },
@@ -159,35 +150,39 @@ export const AcceptancesContent: React.FC<AcceptancesContentProps> = ({
         activeFilter={resultFilter}
         onFilterChange={onChangeResultFilter}
       >
-        <div className="ctr-table-wrap">
-          <table className="ctr-table">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[820px]">
             <thead>
               <tr>
-                <th>MÃ BIÊN BẢN</th>
-                <th>HỢP ĐỒNG &amp; NỘI DUNG</th>
-                <th>NGÀY NGHIỆM THU</th>
-                <th className="ctr-th-center">KẾT QUẢ</th>
-                <th className="ctr-th-center">MINH CHỨNG</th>
-                <th className="ctr-th-center">HÓA ĐƠN BÁN RA</th>
-                <th className="ctr-th-right">THAO TÁC</th>
+                <th className="opc-th-center">STT</th>
+                <th>Mã biên bản</th>
+                <th>Hợp đồng &amp; Nội dung</th>
+                <th>Ngày nghiệm thu</th>
+                <th className="opc-th-center">Kết quả</th>
+                <th className="opc-th-center">Minh chứng</th>
+                <th className="opc-th-center">Hóa đơn bán ra</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <SkeletonTableRows rows={5} cols={7} />
+                <SkeletonTableRows rows={5} cols={8} />
               ) : filteredAcceptances.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="ctr-empty-cell">
+                  <td colSpan={8} className="ctr-empty-cell">
                     Chưa có biên bản nghiệm thu nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                filteredAcceptances.map((acc) => {
+                filteredAcceptances.map((acc, idx) => {
                   const meta = getAcceptanceResultMeta(acc.result);
 
                   return (
                     <tr key={acc.id}>
-                      <td className="ctr-code">{acc.acceptanceCode}</td>
+                      <td className="opc-stt" title={`ID hệ thống: #${acc.id}`}>
+                        #{idx + 1}
+                      </td>
+                      <td className="opc-code">{acc.acceptanceCode}</td>
                       <td>
                         <div className="ctr-title-cell">
                           {acc.contract?.contractCode || `HĐ #${acc.contractId}`}
@@ -280,18 +275,18 @@ export const AcceptancesContent: React.FC<AcceptancesContentProps> = ({
                           </span>
                         )}
                       </td>
-                      <td className="ctr-td-right">
-                        <div className="ctr-actions">
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
                           <button
                             type="button"
-                            className="ctr-link ctr-link--muted"
+                            className="opc-link opc-link--muted"
                             onClick={() => onOpenDetail(acc)}
                           >
                             Chi tiết
                           </button>
                           <button
                             type="button"
-                            className="ctr-link"
+                            className="opc-link opc-link--muted"
                             onClick={() => onOpenEdit(acc)}
                           >
                             Sửa

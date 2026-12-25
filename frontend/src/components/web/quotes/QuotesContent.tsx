@@ -151,30 +151,31 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
         activeFilter={filter}
         onFilterChange={(k) => onChangeFilter(k as QuoteFilterKey)}
       >
-        <div className="qt-table-wrap">
-          <table className="qt-table">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[820px]">
             <thead>
               <tr>
+                <th className="opc-th-center">STT</th>
                 <th>Mã BG</th>
                 <th>Khách hàng</th>
                 <th>Ngày lập</th>
                 <th>Hạn hiệu lực</th>
-                <th className="qt-th-right">Tổng giá trị</th>
+                <th className="opc-th-right">Tổng giá trị</th>
                 <th>Trạng thái</th>
-                <th className="qt-th-right">Thao tác</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <SkeletonTableRows rows={5} cols={7} />
+                <SkeletonTableRows rows={5} cols={8} />
               ) : filteredQuotes.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="qt-empty-cell">
+                  <td colSpan={8} className="qt-empty-cell">
                     Không có báo giá nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                filteredQuotes.map((q) => {
+                filteredQuotes.map((q, idx) => {
                   const hasContract = Boolean(q.contract);
                   const statusMeta = getQuoteStatusMeta(q.status);
                   const canConvert = q.status === 'ACCEPTED' && !hasContract;
@@ -187,8 +188,11 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
 
                   return (
                     <tr key={q.id}>
+                      <td className="opc-stt" title={`ID hệ thống: #${q.id}`}>
+                        #{idx + 1}
+                      </td>
                       <td>
-                        <div className="qt-code">{q.quotationCode}</div>
+                        <div className="opc-code">{q.quotationCode}</div>
                         {q.contract && (
                           <div className="qt-contract-tag">HĐ: {q.contract.contractCode}</div>
                         )}
@@ -235,14 +239,14 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="qt-td-right">
-                        <div className="qt-action-group">
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
                           {canSendEmail && (
                             <button
                               type="button"
                               onClick={() => onSendEmail(q)}
                               disabled={isSendingEmail}
-                              className="qt-action-link"
+                              className="opc-link"
                               title={
                                 isSendingEmail
                                   ? 'Đang gửi email...'
@@ -256,7 +260,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                             <button
                               type="button"
                               onClick={() => onConvertToContract(q)}
-                              className="qt-action-link"
+                              className="opc-link"
                             >
                               Chuyển HĐ
                             </button>
@@ -264,7 +268,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenDetail(q)}
-                            className="qt-action-link qt-action-link--muted"
+                            className="opc-link opc-link--muted"
                           >
                             Chi tiết
                           </button>
@@ -272,7 +276,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenEdit(q)}
-                              className="qt-action-link qt-action-link--muted"
+                              className="opc-link opc-link--muted"
                             >
                               Sửa
                             </button>
@@ -280,7 +284,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenHistory(q)}
-                            className="qt-action-link qt-action-link--muted"
+                            className="opc-link opc-link--muted"
                           >
                             Lịch sử
                           </button>
@@ -288,7 +292,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                             <button
                               type="button"
                               onClick={() => onDeleteQuote(q)}
-                              className="qt-action-link qt-action-link--danger"
+                              className="opc-link opc-link--danger"
                             >
                               Xóa
                             </button>

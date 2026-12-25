@@ -1,6 +1,6 @@
 // src/components/web/contracts/ContractsContent.tsx
 import React from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import {
   Button,
   PageShell,
@@ -75,7 +75,6 @@ export const ContractsContent: React.FC<ContractsContentProps> = ({
   statusFilter,
   onChangeStatusFilter,
   onChangePage,
-  onRefresh,
   templates,
   isLoadingTemplates,
   onOpenCreateTemplate,
@@ -102,33 +101,17 @@ export const ContractsContent: React.FC<ContractsContentProps> = ({
           onChangeViewMode(k === 'templates' ? 'templates' : 'contracts')
         }
         primaryAction={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              onClick={onRefresh}
-              disabled={viewMode === 'contracts' ? isLoadingContracts : isLoadingTemplates}
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${
-                  (viewMode === 'contracts' ? isLoadingContracts : isLoadingTemplates)
-                    ? 'animate-spin'
-                    : ''
-                }`}
-              />
-              <span>Làm mới</span>
+          viewMode === 'contracts' ? (
+            <Button variant="primary" onClick={onOpenCreateContract}>
+              <Plus className="w-4 h-4" />
+              <span>Tạo hợp đồng</span>
             </Button>
-            {viewMode === 'contracts' ? (
-              <Button variant="primary" onClick={onOpenCreateContract}>
-                <Plus className="w-4 h-4" />
-                <span>Tạo hợp đồng</span>
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={onOpenCreateTemplate}>
-                <Plus className="w-4 h-4" />
-                <span>Tạo mẫu mới</span>
-              </Button>
-            )}
-          </div>
+          ) : (
+            <Button variant="primary" onClick={onOpenCreateTemplate}>
+              <Plus className="w-4 h-4" />
+              <span>Tạo mẫu mới</span>
+            </Button>
+          )
         }
         kpis={[
           { label: 'Tổng hợp đồng', value: `${totalContracts} hợp đồng`, accent: 'blue' },
@@ -153,30 +136,31 @@ export const ContractsContent: React.FC<ContractsContentProps> = ({
           />
         ) : (
           <>
-            <div className="ctr-table-wrap">
-              <table className="ctr-table">
+            <div className="opc-table-wrap">
+              <table className="opc-table min-w-[820px]">
                 <thead>
                   <tr>
-                    <th>MÃ HĐ</th>
-                    <th>TÊN HỢP ĐỒNG &amp; KHÁCH HÀNG</th>
-                    <th className="ctr-th-right">GIÁ TRỊ</th>
-                    <th>THỜI HẠN</th>
-                    <th className="ctr-th-center">NGƯỜI KÝ</th>
-                    <th className="ctr-th-center">TRẠNG THÁI</th>
-                    <th className="ctr-th-right">THAO TÁC</th>
+                    <th className="opc-th-center">STT</th>
+                    <th>Mã HĐ</th>
+                    <th>Tên hợp đồng &amp; Khách hàng</th>
+                    <th className="opc-th-right">Giá trị</th>
+                    <th>Thời hạn</th>
+                    <th className="opc-th-center">Người ký</th>
+                    <th className="opc-th-center">Trạng thái</th>
+                    <th className="opc-th-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
                   {isLoadingContracts ? (
-                    <SkeletonTableRows rows={5} cols={7} />
+                    <SkeletonTableRows rows={5} cols={8} />
                   ) : contracts.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="ctr-empty-cell">
+                      <td colSpan={8} className="ctr-empty-cell">
                         Chưa có hợp đồng nào phù hợp.
                       </td>
                     </tr>
                   ) : (
-                    contracts.map((c) => {
+                    contracts.map((c, idx) => {
                       const statusMeta = CONTRACT_STATUS_META[c.status] || {
                         label: c.status,
                         className: 'ctr-badge ctr-badge--slate',
@@ -189,8 +173,11 @@ export const ContractsContent: React.FC<ContractsContentProps> = ({
 
                       return (
                         <tr key={c.id}>
+                          <td className="opc-stt" title={`ID hệ thống: #${c.id}`}>
+                            #{(page - 1) * 10 + idx + 1}
+                          </td>
                           <td>
-                            <div className="ctr-code">{c.contractCode}</div>
+                            <div className="opc-code">{c.contractCode}</div>
                             <div className="ctr-sub">{formatVnDate(c.createdAt)}</div>
                           </td>
                           <td>
@@ -199,48 +186,48 @@ export const ContractsContent: React.FC<ContractsContentProps> = ({
                               {c.customer?.customerName || `Khách hàng #${c.customerId}`}
                             </div>
                           </td>
-                          <td className="ctr-td-right ctr-amount">
+                          <td className="opc-td-right ctr-amount">
                             {formatVND(Number(c.contractValue) || 0)}
                           </td>
-                          <td className="ctr-nowrap">
+                          <td className="opc-nowrap">
                             {formatVnDate(c.startDate)}
                             {c.endDate ? ` → ${formatVnDate(c.endDate)}` : ''}
                           </td>
-                          <td className="ctr-td-center">
+                          <td className="opc-td-center">
                             {c._count?.signers ?? c.signers?.length ?? 0}
                           </td>
-                          <td className="ctr-td-center">
+                          <td className="opc-td-center">
                             <span className={statusMeta.className}>{statusMeta.label}</span>
                           </td>
-                          <td className="ctr-td-right">
-                            <div className="ctr-actions">
+                          <td className="opc-td-right">
+                            <div className="opc-actions">
                               <button
                                 type="button"
-                                className="ctr-link"
+                                className="opc-link opc-link--muted"
                                 onClick={() => onOpenDetail(c)}
                               >
                                 Chi tiết
                               </button>
-                              <button
-                                type="button"
-                                className="ctr-link ctr-link--muted"
-                                onClick={() => onOpenSigners(c)}
-                              >
-                                Người ký
-                              </button>
                               {canEdit && (
                                 <button
                                   type="button"
-                                  className="ctr-link ctr-link--muted"
+                                  className="opc-link opc-link--muted"
                                   onClick={() => onOpenEdit(c)}
                                 >
                                   Sửa
                                 </button>
                               )}
+                              <button
+                                type="button"
+                                className="opc-link opc-link--muted"
+                                onClick={() => onOpenSigners(c)}
+                              >
+                                Người ký
+                              </button>
                               {canDelete && (
                                 <button
                                   type="button"
-                                  className="ctr-link ctr-link--danger"
+                                  className="opc-link opc-link--danger"
                                   onClick={() => onDeleteContract(c)}
                                 >
                                   Xóa

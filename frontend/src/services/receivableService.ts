@@ -30,6 +30,14 @@ export interface ReceivablePaymentItem {
   status?: string;
 }
 
+export interface ReceivableLatestReminder {
+  approvalId: number;
+  status: string;
+  sendStatus?: string | null;
+  sentAt?: string | null;
+  reviewedAt?: string | null;
+}
+
 export interface ReceivableItem {
   id: number;
   invoiceNumber: string;
@@ -42,6 +50,7 @@ export interface ReceivableItem {
   paymentStatus: string;
   overdueDays: number;
   agingStatus: ReceivableAgingStatus | string;
+  latestReminder?: ReceivableLatestReminder | null;
   customer?: {
     id: number;
     customerName: string;
@@ -57,6 +66,7 @@ export interface ReceivableItem {
     contractName?: string | null;
   } | null;
   payments?: ReceivablePaymentItem[];
+  reminderHistory?: ApprovalRequestItem[];
 }
 
 export interface ReceivableListResponse {

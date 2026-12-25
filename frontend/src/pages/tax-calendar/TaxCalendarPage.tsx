@@ -16,6 +16,7 @@ import {
 } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import { TaxCalendarContent } from '../../components/web/tax-calendar/TaxCalendarContent';
 import {
   approveTaxDeclaration,
@@ -143,6 +144,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       const res = await completeLegalObligationPeriod(periodId);
       if (res.success) {
         void notifySuccess('Đã đánh dấu hoàn thành kỳ nghĩa vụ pháp lý!');
+        refreshSidebarBadges();
         await loadLegalData();
       } else {
         void notifyError(res.message || 'Không thể cập nhật kỳ nghĩa vụ');
@@ -178,6 +180,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       if (res.success) {
         setEditingLegalPeriod(null);
         void notifySuccess('Đã cập nhật kỳ nghĩa vụ pháp lý!');
+        refreshSidebarBadges();
         await loadLegalData();
       } else {
         void notifyError(res.message || 'Không thể cập nhật kỳ nghĩa vụ');
@@ -215,6 +218,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
           legalBasis: '',
         });
         void notifySuccess('Đã thêm nghĩa vụ pháp lý mới!');
+        refreshSidebarBadges();
         await loadLegalData();
       } else {
         void notifyError(res.message || 'Không thể tạo nghĩa vụ pháp lý');
@@ -363,6 +367,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
         setTaxPreviewTab('indicators');
         setShowTaxPreviewModal(true);
         void notifySuccess(`Đã tạo bản nháp "${res.data.title}" và đưa vào danh sách chờ duyệt!`);
+        refreshSidebarBadges();
         await loadTaxDrafts(taxYear);
       } else {
         void notifyError(res.message || 'Không thể tạo bản nháp tờ khai');
@@ -427,6 +432,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
             ? 'Đã phê duyệt bản nháp tờ khai thuế GTGT!'
             : 'Đã từ chối bản nháp tờ khai thuế GTGT.'
         );
+        refreshSidebarBadges();
         await loadTaxDrafts(taxYear);
       } else {
         void notifyError(res.message || 'Không thể cập nhật trạng thái tờ khai');

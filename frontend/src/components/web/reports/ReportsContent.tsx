@@ -5,7 +5,6 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
-  RefreshCw,
   Scale,
   Wallet,
   FileSignature,
@@ -90,7 +89,6 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
   filters,
   onChangeFilters,
   onApplyPreset,
-  onRefresh,
   onRefreshWeeklySummary,
   onExportExcel,
   isLoading,
@@ -113,10 +111,6 @@ export const ReportsContent: React.FC<ReportsContentProps> = ({
         </div>
 
         <div className="rep-header-actions">
-          <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </Button>
           <Button variant="primary" onClick={onExportExcel} isLoading={isExporting}>
             {!isExporting && <Download className="w-4 h-4" />}
             <span>{isExporting ? 'Đang xuất Excel...' : 'Xuất Excel (.xlsx)'}</span>

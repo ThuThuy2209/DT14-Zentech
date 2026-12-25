@@ -3,7 +3,6 @@ import React from 'react';
 import {
   FileCheck2,
   Download,
-  RefreshCw,
   Sparkles,
   CheckCheck,
   CircleDollarSign,
@@ -102,7 +101,6 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
   reconcileMonth,
   onChangeMonth,
   isLoading,
-  onRefresh,
   autoMatchSuggestions,
   apiReconcileItems,
   onConfirmAutoMatch,
@@ -160,14 +158,6 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Xuất Biên bản</span>
-              </button>
-              <button
-                onClick={onRefresh}
-                disabled={isLoading}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-md transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                <span>{isLoading ? 'Đang tải...' : 'Làm mới'}</span>
               </button>
             </div>
           </div>

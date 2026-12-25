@@ -98,10 +98,11 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
 
       {errorMessage && <div className="logs-error">{errorMessage}</div>}
 
-      <div className="logs-table-wrap">
-        <table className="logs-table">
+      <div className="opc-table-wrap">
+        <table className="opc-table min-w-[760px]">
           <thead>
             <tr>
+              <th className="opc-th-center">STT</th>
               <th>Hành động</th>
               <th>Đối tượng</th>
               <th>Mô tả</th>
@@ -111,16 +112,19 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
           </thead>
           <tbody>
             {isLoading ? (
-              <SkeletonTableRows rows={6} cols={5} />
+              <SkeletonTableRows rows={6} cols={6} />
             ) : logs.length === 0 ? (
               <tr>
-                <td colSpan={5} className="logs-empty">
+                <td colSpan={6} className="logs-empty">
                   Chưa có bản ghi nhật ký phù hợp bộ lọc.
                 </td>
               </tr>
             ) : (
-              logs.map((log) => (
+              logs.map((log, idx) => (
                 <tr key={log.id}>
+                  <td className="opc-stt" title={`ID hệ thống: #${log.id}`}>
+                    #{(page - 1) * 15 + idx + 1}
+                  </td>
                   <td>
                     <span className={getActionBadgeClass(log.action)}>
                       {getActionLabel(log.action)}

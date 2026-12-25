@@ -2,11 +2,9 @@
 import React from 'react';
 import {
   Users,
-  Edit,
   Phone,
   Mail,
   MapPin,
-  Trash2,
 } from 'lucide-react';
 import type { CustomerItem } from '../../../services/customerService';
 import { SkeletonTableRows } from '../../common';
@@ -35,17 +33,17 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
 }) => {
   return (
     <>
-      <div className="clt-table-scroll">
-        <table className="clt-table">
+      <div className="opc-table-wrap">
+        <table className="opc-table min-w-[760px]">
           <thead>
             <tr>
-              <th className="clt-th-center">STT</th>
-              <th>TÊN KHÁCH HÀNG &amp; MST</th>
-              <th>NGƯỜI LIÊN HỆ &amp; SĐT</th>
-              <th>ĐỊA CHỈ</th>
-              <th className="clt-th-center">GIAO DỊCH</th>
-              <th className="clt-th-center">TRẠNG THÁI</th>
-              <th className="clt-th-center">THAO TÁC</th>
+              <th className="opc-th-center">STT</th>
+              <th>Tên khách hàng &amp; MST</th>
+              <th>Người liên hệ &amp; SĐT</th>
+              <th>Địa chỉ</th>
+              <th className="opc-th-center">Giao dịch</th>
+              <th className="opc-th-center">Trạng thái</th>
+              <th className="opc-th-right">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -64,7 +62,7 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
             ) : (
               customers.map((c, index) => (
                 <tr key={c.id}>
-                  <td className="clt-id-cell" title={`ID hệ thống: #${c.id}`}>
+                  <td className="opc-stt" title={`ID hệ thống: #${c.id}`}>
                     #{(page - 1) * 10 + index + 1}
                   </td>
                   <td>
@@ -121,23 +119,21 @@ export const CustomersListTab: React.FC<CustomersListTabProps> = ({
                       {c.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng'}
                     </span>
                   </td>
-                  <td className="clt-td-center">
-                    <div className="clt-row-actions">
+                  <td className="opc-td-right">
+                    <div className="opc-actions">
                       <button
                         type="button"
                         onClick={() => onOpenEdit(c)}
-                        className="clt-icon-btn clt-icon-btn--edit"
-                        title="Chỉnh sửa thông tin khách hàng"
+                        className="opc-link opc-link--muted"
                       >
-                        <Edit className="w-3.5 h-3.5" />
+                        Sửa
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenDelete(c)}
-                        className="clt-icon-btn clt-icon-btn--del"
-                        title="Ngừng hoạt động / Xóa"
+                        className="opc-link opc-link--danger"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        Xóa
                       </button>
                     </div>
                   </td>

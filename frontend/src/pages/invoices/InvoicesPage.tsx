@@ -21,6 +21,7 @@ import { getCustomers, type CustomerItem } from '../../services/customerService'
 import { getContracts, type ContractItem as ApiContractItem } from '../../services/contractService';
 import { getTodayVnIso } from '../../utils/dateVn';
 import { confirmAction, notifyError, notifySuccess, promptInput } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import type {
   InvoiceApiNotice,
   InvoiceTabCounts,
@@ -269,6 +270,7 @@ export const InvoicesPage: React.FC = () => {
           type: 'success',
           message: `Đã phát hành hóa đơn ${inv.invoiceNumber}!`,
         });
+        refreshSidebarBadges();
         void fetchSalesInvoices();
       } else {
         setApiNotice({ type: 'error', message: res.message || 'Phát hành thất bại' });
@@ -294,6 +296,7 @@ export const InvoicesPage: React.FC = () => {
           type: 'success',
           message: `Đã hủy hóa đơn ${inv.invoiceNumber}!`,
         });
+        refreshSidebarBadges();
         void fetchSalesInvoices();
       } else {
         setApiNotice({ type: 'error', message: res.message || 'Hủy hóa đơn thất bại' });
@@ -463,6 +466,7 @@ export const InvoicesPage: React.FC = () => {
           selectLast: true,
           targetInvoiceId: uploadedId,
         });
+        refreshSidebarBadges();
         const warningNotes: string[] = [];
         if (alerts?.isDuplicate) warningNotes.push('cảnh báo trùng hóa đơn');
         if (alerts?.isTaxMismatched) warningNotes.push('cảnh báo sai MST người mua');
@@ -506,6 +510,7 @@ export const InvoicesPage: React.FC = () => {
           message: 'Đã khôi phục bộ 25 hóa đơn mẫu ban đầu thành công!',
         });
         void fetchInvoices({ page: 1, selectIndex: 0 });
+        refreshSidebarBadges();
       } else {
         void notifyError(res.message || 'Khôi phục dữ liệu mẫu thất bại.');
       }
@@ -527,6 +532,7 @@ export const InvoicesPage: React.FC = () => {
           message: `Đã phê duyệt và ghi sổ hóa đơn số ${currentInvoice.invoiceNumber}!`,
         });
         void fetchInvoices({ page: purchasePage });
+        refreshSidebarBadges();
       } else {
         void notifyError(res.message || 'Phê duyệt thất bại');
       }
@@ -556,6 +562,7 @@ export const InvoicesPage: React.FC = () => {
           message: `Đã từ chối hóa đơn số ${currentInvoice.invoiceNumber}!`,
         });
         void fetchInvoices({ page: purchasePage });
+        refreshSidebarBadges();
       } else {
         void notifyError(res.message || 'Từ chối thất bại');
       }
@@ -608,6 +615,7 @@ export const InvoicesPage: React.FC = () => {
         });
         setEditingInvoice(null);
         void fetchInvoices({ page: purchasePage });
+        refreshSidebarBadges();
       } else {
         void notifyError(res.message || 'Cập nhật thất bại');
       }

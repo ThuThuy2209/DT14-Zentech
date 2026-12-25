@@ -1,6 +1,6 @@
 // src/components/web/documents/DocumentsContent.tsx
 import React from 'react';
-import { Download, FileText, Trash2, Upload } from 'lucide-react';
+import { FileText, Upload } from 'lucide-react';
 import { Button, Modal, PageShell, SkeletonTableRows } from '../../common';
 import type { DocumentItem } from '../../../services/documentService';
 import type {
@@ -116,25 +116,26 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
         activeFilter={documentTypeFilter}
         onFilterChange={(key) => onChangeDocumentTypeFilter(key as DocumentTypeFilter)}
       >
-        <div className="doc-table-wrap">
-          <table className="doc-table">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[780px]">
             <thead>
               <tr>
+                <th className="opc-th-center">STT</th>
                 <th>Tên tài liệu</th>
                 <th>Phân loại</th>
                 <th>Định dạng</th>
                 <th>Dung lượng</th>
                 <th>Người tải lên</th>
                 <th>Ngày lưu</th>
-                <th className="text-right">Thao tác</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <SkeletonTableRows rows={5} cols={7} />
+                <SkeletonTableRows rows={5} cols={8} />
               ) : documents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="doc-empty-cell">
+                  <td colSpan={8} className="doc-empty-cell">
                     Chưa có tài liệu nào phù hợp. Nhấn &quot;Tải lên tài liệu&quot; để bổ sung hồ sơ mới.
                   </td>
                 </tr>
@@ -146,44 +147,40 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
 
                   return (
                     <tr key={doc.id}>
+                      <td className="opc-stt" title={`ID hệ thống: #${doc.id}`}>
+                        #{(page - 1) * 15 + idx + 1}
+                      </td>
                       <td>
                         <div className="doc-name-cell">
                           <div className="doc-file-icon">
                             <FileText className="w-4 h-4" />
                           </div>
-                          <div>
-                            <div className="doc-name-text">{doc.documentName}</div>
-                            <div className="doc-sub-meta" title={`ID hệ thống: #${doc.id}`}>
-                              Hồ sơ #{(page - 1) * 15 + idx + 1}
-                            </div>
-                          </div>
+                          <div className="doc-name-text">{doc.documentName}</div>
                         </div>
                       </td>
                       <td>
                         <span className={typeMeta.badgeClass}>{typeMeta.label}</span>
                       </td>
-                      <td className="whitespace-nowrap">{doc.fileType || '—'}</td>
-                      <td className="whitespace-nowrap">{formatFileSize(doc.fileSize)}</td>
+                      <td className="opc-nowrap">{doc.fileType || '—'}</td>
+                      <td className="opc-nowrap">{formatFileSize(doc.fileSize)}</td>
                       <td>{uploaderName}</td>
-                      <td className="whitespace-nowrap">{dateText || '—'}</td>
-                      <td>
-                        <div className="doc-actions">
+                      <td className="opc-nowrap">{dateText || '—'}</td>
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
                           <button
                             type="button"
                             onClick={() => onDownload(doc)}
                             disabled={downloadingId === doc.id}
-                            className="doc-icon-btn doc-icon-btn--blue"
+                            className="opc-link"
                           >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>{downloadingId === doc.id ? 'Đang tải...' : 'Tải về'}</span>
+                            {downloadingId === doc.id ? 'Đang tải...' : 'Tải về'}
                           </button>
                           <button
                             type="button"
                             onClick={() => onDelete(doc)}
-                            className="doc-icon-btn doc-icon-btn--danger"
+                            className="opc-link opc-link--danger"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Xóa</span>
+                            Xóa
                           </button>
                         </div>
                       </td>

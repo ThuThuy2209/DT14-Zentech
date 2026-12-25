@@ -22,6 +22,7 @@ import { getBankAccounts, type BankAccountItem } from '../../services/financeSer
 import { getQuoteById, type QuotationItem } from '../../services/quoteService';
 import { getTodayVnIso } from '../../utils/dateVn';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import {
   buildSoftwareContractTemplateContent,
   SOFTWARE_CONTRACT_TEMPLATE_DESC,
@@ -318,6 +319,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
         );
         setIsCreateContractOpen(false);
         setPage(1);
+        refreshSidebarBadges();
         await fetchContracts();
         void handleOpenSigners(created);
       } else {
@@ -504,6 +506,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       const res = await deleteContract(contract.id);
       if (res.success) {
         void notifySuccess(res.message || 'Đã xóa hợp đồng!');
+        refreshSidebarBadges();
         await fetchContracts();
       } else {
         void notifyError(res.message || 'Không thể xóa hợp đồng.');
@@ -586,6 +589,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       if (res.success) {
         void notifySuccess(res.message || 'Ký số hợp đồng qua cổng Sandbox thành công!');
         setSignersContract((prev) => (prev ? { ...prev, status: 'SIGNED' } : null));
+        refreshSidebarBadges();
         await Promise.all([
           fetchSignersForContract(signersContract.id),
           fetchContracts(),
