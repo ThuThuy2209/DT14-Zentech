@@ -2,7 +2,10 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../../config/configuration.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ApprovalsService } from '../approvals/approvals.service.js';
 import {
@@ -16,7 +19,12 @@ import {
   TaxDeclarationCalculationResult,
 } from './utils/tax-calculator.util.js';
 import { TaxExcelUtil } from './utils/tax-excel.util.js';
+import {
+  requestTaxDeclarationDraftFromAi,
+  type TaxAiDraftRequestPayload,
+} from './utils/tax-ai-client.util.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import { formatVnDate } from '../../common/utils/date-vn.util.js';
 import {
   ApprovalStatus,
   ApprovalType,
@@ -28,15 +36,18 @@ export class TaxDeclarationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly approvalsService: ApprovalsService,
+    @Optional() private readonly configService?: ConfigService<AppConfig>,
   ) {}
 
   /**
-   * Tính toán tổng hợp số liệu Tờ khai thuế Mẫu 01/GTGT từ CSDL
+   * Đọc toàn bộ dữ liệu hóa đơn & chỉ tiêu [22] của kỳ tính thuế từ CSDL
+   * (dùng chung cho preview cục bộ và payload gửi sang AI Agent khi lập bản nháp)
    */
-  async calculate(
+  private async loadTaxPeriodInputs(
     dto: GenerateTaxDeclarationDto,
     companyId?: number,
-  ): Promise<TaxDeclarationCalculationResult> {
+  ) {
+    // kỳ kê khai thuế
     const periodType = dto.periodType || TaxPeriodType.QUARTER;
 
     // Xác định khung thời gian cần tính thuế
@@ -87,7 +98,7 @@ export class TaxDeclarationsService {
 
     // 4. Xác định chỉ tiêu [22] (Thuế kỳ trước chuyển sang):
     // Ưu tiên số người dùng nhập,
-    // nếu bỏ trống mới tự động tra cứu kỳ trước đã APPROVED
+    // nếu bỏ trống mới tự động tra cứu kỳ trước đã APPROVED (không có thì 0)
     const hasManualItem22 =
       dto.item22PreviousDeduction !== undefined &&
       dto.item22PreviousDeduction !== null;
@@ -130,19 +141,78 @@ export class TaxDeclarationsService {
       }
     }
 
-    /*
-     * lọc hóa đơn mua vào
-     * cộng sổ, phân loại thuế
-     * Chốt sổ cuối kỳ
-     */
-    return TaxCalculatorUtil.computeDeclaration(
+    return {
       periodName,
       startDate,
       endDate,
       companyInfo,
       salesInvoices,
       purchaseInvoices,
-      previousDeduction, // thuế chưa khấu trừ hết trước đó
+      previousDeduction,
+    };
+  }
+
+  // mục đích hàm này làm gọn thông tin thôi
+  private buildAiDraftPayload(
+    inputs: Awaited<ReturnType<TaxDeclarationsService['loadTaxPeriodInputs']>>,
+  ): TaxAiDraftRequestPayload {
+    return {
+      company: {
+        name: inputs.companyInfo.name,
+        tax_code: inputs.companyInfo.taxCode,
+        address: inputs.companyInfo.address,
+        representative: inputs.companyInfo.representative,
+      },
+      period_name: inputs.periodName,
+      start_date: formatVnDate(inputs.startDate, 'iso'),
+      end_date: formatVnDate(inputs.endDate, 'iso'),
+      item22_previous_deduction: inputs.previousDeduction,
+      sales_invoices: inputs.salesInvoices.map((inv) => ({
+        id: inv.id,
+        invoice_number: inv.invoiceNumber,
+        customer_name: inv.customer?.customerName || '',
+        invoice_date: formatVnDate(inv.invoiceDate, 'iso'),
+        invoice_status: inv.invoiceStatus,
+        subtotal: Number(inv.subtotal || 0),
+        tax_amount: Number(inv.taxAmount || 0),
+        total_amount: Number(inv.totalAmount || 0),
+      })),
+      purchase_invoices: inputs.purchaseInvoices.map((inv) => ({
+        id: inv.id,
+        invoice_number: inv.invoiceNumber || '',
+        supplier_name: inv.supplierName || '',
+        seller_tax_code: inv.sellerTaxCode || '',
+        buyer_tax_code: inv.buyerTaxCode || '',
+        invoice_date: inv.invoiceDate
+          ? formatVnDate(inv.invoiceDate, 'iso')
+          : '',
+        subtotal: inv.subtotal != null ? Number(inv.subtotal) : null,
+        tax_amount: inv.taxAmount != null ? Number(inv.taxAmount) : null,
+        total_amount: Number(inv.totalAmount || 0),
+        duplicate_status: inv.duplicateStatus ?? null,
+        buyer_tax_status: inv.buyerTaxStatus ?? null,
+        payment_status: inv.paymentStatus ?? null,
+        ocr_status: inv.ocrStatus ?? null,
+      })),
+    };
+  }
+
+  /**
+   * Tính toán tổng hợp số liệu Tờ khai thuế Mẫu 01/GTGT từ CSDL (dùng cho preview nhanh)
+   */
+  async calculate(
+    dto: GenerateTaxDeclarationDto,
+    companyId?: number,
+  ): Promise<TaxDeclarationCalculationResult> {
+    const inputs = await this.loadTaxPeriodInputs(dto, companyId);
+    return TaxCalculatorUtil.computeDeclaration(
+      inputs.periodName,
+      inputs.startDate,
+      inputs.endDate,
+      inputs.companyInfo,
+      inputs.salesInvoices,
+      inputs.purchaseInvoices,
+      inputs.previousDeduction,
     );
   }
 
@@ -190,10 +260,11 @@ export class TaxDeclarationsService {
     userId?: number,
     companyId?: number,
   ) {
-    // Tính toán số liệu tờ khai
-    const calculation = await this.calculate(dto, companyId);
+    // chuẩn bị tham số -> ai -> tạo bản nháp
+    const inputs = await this.loadTaxPeriodInputs(dto, companyId);
+
     // tiêu đề bản nháp theo tên kỳ
-    const title = this.buildDraftTitle(calculation.periodName);
+    const title = this.buildDraftTitle(inputs.periodName);
 
     // Kiểm tra chính xác theo tiêu đề xem đã có bản nháp PENDING hoặc APPROVED cho kỳ này chưa
     const existingDraft = await this.prisma.approvalRequest.findFirst({
@@ -205,13 +276,38 @@ export class TaxDeclarationsService {
       },
     });
 
+    // kt bản nháp này phải chưa phê duyệt
     if (existingDraft?.status === ApprovalStatus.APPROVED) {
       throw new BadRequestException(
-        `Bản nháp tờ khai cho ${calculation.periodName} đã được phê duyệt chính thức trước đó (ID #${existingDraft.id})!`,
+        `Bản nháp tờ khai cho ${inputs.periodName} đã được phê duyệt chính thức trước đó (ID #${existingDraft.id})!`,
       );
     }
 
-    // Tìm nghĩa vụ pháp lý thuế GTGT tương ứng trong CSDL (nếu có để gắn referenceId)
+    // làm gọn thông tin
+    const aiPayload = this.buildAiDraftPayload(inputs);
+    const aiServiceUrl = this.configService?.get('ai.aiServiceUrl', {
+      infer: true,
+    });
+    // truyền tham số -> ai tạo tờ khai thuế
+    const aiCalculation = await requestTaxDeclarationDraftFromAi(
+      aiPayload,
+      aiServiceUrl,
+    );
+
+    const calculation =
+      aiCalculation ??
+      TaxCalculatorUtil.computeDeclaration(
+        inputs.periodName,
+        inputs.startDate,
+        inputs.endDate,
+        inputs.companyInfo,
+        inputs.salesInvoices,
+        inputs.purchaseInvoices,
+        inputs.previousDeduction,
+      );
+    const usedAi = Boolean(aiCalculation);
+
+    // Tìm nghĩa vụ pháp lý thuế GTGT tương ứng trong CSDL theo tên kỳ (nếu có để gắn referenceId)
     const matchingPeriod = await this.prisma.legalObligationPeriod.findFirst({
       where: {
         periodName: { contains: calculation.periodName, mode: 'insensitive' },
@@ -223,15 +319,24 @@ export class TaxDeclarationsService {
     });
 
     // Nếu có nghĩa vụ pháp lý GTGT tương ứng thì gắn referenceId để liên kết, không thì để null
+    // mục đích là để khi từ bản nháp phê duyệt -> bên Lịch(kỳ nghĩa vụ pháp lý) sang COMPLETED
     const referenceId = matchingPeriod?.id ?? null;
 
     // chuyển object javascript -> JSON để lưu vào CSDL
     const content = JSON.stringify(calculation);
+
+    // Có AI chạy → ghi thêm  - AI Agent đã kiểm tra đủ ....
+    // Không có AI (dùng dự phòng BE) → thành '' (tránh bị dính chữ  - undefined).
+    const auditNote = calculation.aiSummary?.auditExplanation
+      ? ` - ${calculation.aiSummary.auditExplanation}`
+      : '';
+
+    // nhật ký hoạt động
     const activityLog = {
       action: existingDraft
         ? 'UPDATE_TAX_DECLARATION_DRAFT'
         : 'CREATE_TAX_DECLARATION_DRAFT',
-      description: `Đã ${existingDraft ? 'cập nhật' : 'lập'} bản nháp Tờ khai thuế GTGT ${calculation.periodName}. Thuế phải nộp: ${calculation.indicators.item40_taxPayable.toLocaleString('vi-VN')} đ, Thuế khấu trừ chuyển kỳ sau: ${calculation.indicators.item43_taxCarriedForward.toLocaleString('vi-VN')} đ.`,
+      description: `Đã ${existingDraft ? 'cập nhật' : 'lập'} bản nháp Tờ khai thuế GTGT ${calculation.periodName} (${usedAi ? 'AI Agent' : 'dự phòng BE'}). Thuế phải nộp: ${calculation.indicators.item40_taxPayable.toLocaleString('vi-VN')} đ, Thuế khấu trừ chuyển kỳ sau: ${calculation.indicators.item43_taxCarriedForward.toLocaleString('vi-VN')} đ.${auditNote}`,
     };
 
     // Nếu đã có bản nháp PENDING cho kỳ này -> cập nhật đè thay vì tạo trùng nhiều bản PENDING
