@@ -191,3 +191,89 @@ class WeeklySummaryResponseData(BaseModel):
         description="Giải trình nhật ký kiểm toán (Audit Trail)",
     )
 
+
+# ============================================================================
+# CÁC SCHEMA CHO TÍNH NĂNG GIẢI TRÌNH & KIỂM CHỨNG BẢN NHÁP TỜ KHAI THUẾ GTGT
+# ============================================================================
+
+class TaxDeclarationDraftRequest(BaseModel):
+    company_name: Optional[str] = Field(
+        default=None,
+        description="Tên doanh nghiệp lập tờ khai thuế GTGT (multi-tenant)",
+    )
+    period: str = Field(
+        default="Q4/2026",
+        description="Kỳ kê khai thuế GTGT (ví dụ: Q4/2026)",
+    )
+    code_22_carried_forward: float = Field(
+        default=0.0,
+        description="Chỉ tiêu [22] Thuế GTGT còn được khấu trừ kỳ trước chuyển sang",
+    )
+    purchase_value_23: float = Field(
+        default=0.0,
+        description="Chỉ tiêu [23] Giá trị HHDV mua vào chưa thuế",
+    )
+    purchase_vat_24: float = Field(
+        default=0.0,
+        description="Chỉ tiêu [24] Thuế GTGT của HHDV mua vào",
+    )
+    sales_value_32a: float = Field(
+        default=0.0,
+        description="Chỉ tiêu [32a] Doanh thu HHDV bán ra trong kỳ",
+    )
+    sales_vat_33: float = Field(
+        default=0.0,
+        description="Chỉ tiêu [33] Thuế GTGT của HHDV bán ra trong kỳ",
+    )
+    valid_purchase_count: int = Field(
+        default=0,
+        description="Số hóa đơn mua vào hợp lệ được khấu trừ",
+    )
+    excluded_purchase_count: int = Field(
+        default=0,
+        description="Số hóa đơn mua vào bị loại trừ (trùng lặp, sai MST, lỗi OCR)",
+    )
+    valid_sales_count: int = Field(
+        default=0,
+        description="Số hóa đơn bán ra hợp lệ trong kỳ",
+    )
+
+
+class TaxDeclarationIndicators(BaseModel):
+    code_22: float = Field(default=0.0, description="Chỉ tiêu [22] Thuế GTGT khấu trừ kỳ trước chuyển sang")
+    code_23: float = Field(default=0.0, description="Chỉ tiêu [23] Giá trị HHDV mua vào")
+    code_24: float = Field(default=0.0, description="Chỉ tiêu [24] Thuế GTGT của HHDV mua vào")
+    code_25: float = Field(default=0.0, description="Chỉ tiêu [25] Thuế GTGT được khấu trừ kỳ này")
+    code_32a: float = Field(default=0.0, description="Chỉ tiêu [32a] Tổng doanh thu HHDV bán ra")
+    code_33: float = Field(default=0.0, description="Chỉ tiêu [33] Thuế GTGT HHDV bán ra")
+    code_36: float = Field(default=0.0, description="Chỉ tiêu [36] Thuế GTGT phát sinh trong kỳ ([33] - [25])")
+    code_40: float = Field(default=0.0, description="Chỉ tiêu [40] Thuế GTGT còn phải nộp trong kỳ")
+    code_43: float = Field(default=0.0, description="Chỉ tiêu [43] Thuế GTGT còn được khấu trừ chuyển kỳ sau")
+
+
+class TaxDeclarationAiNarrative(BaseModel):
+    executive_explanation: str = Field(
+        description="Đoạn giải trình ngắn gọn kết quả tờ khai thuế GTGT 01/GTGT cho chủ doanh nghiệp"
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Danh sách cảnh báo (hóa đơn bị loại, hạn nộp tờ khai)",
+    )
+    audit_explanation: str = Field(
+        description="Giải trình nhật ký kiểm toán (Audit Trail)"
+    )
+
+
+class TaxDeclarationDraftResponseData(BaseModel):
+    action_type: str = Field(default="DRAFT_TAX_DECLARATION")
+    status: str = Field(default="DRAFT")
+    period: str = Field(description="Kỳ kê khai thuế GTGT")
+    indicators: TaxDeclarationIndicators
+    executive_explanation: str
+    warnings: List[str] = Field(default_factory=list)
+    disclaimer: str = Field(
+        default="Lưu ý (FR-107): Bản nháp tờ khai 01/GTGT và lời giải trình do AI hỗ trợ tổng hợp ở trạng thái DRAFT, cần chủ doanh nghiệp kiểm tra và phê duyệt trước khi nộp.",
+        description="Cảnh báo pháp lý theo FR-107",
+    )
+    audit_explanation: str
+
