@@ -337,7 +337,7 @@ export const QuoteFormModal: React.FC<QuoteFormModalProps> = ({
             </div>
           </div>
 
-          {/* Đợt thanh toán (lưu tạm FE chờ BE) */}
+          {/* Đợt thanh toán */}
           <PaymentScheduleEditor
             totalAmount={totals.totalAmount}
             value={form.paymentSchedule}

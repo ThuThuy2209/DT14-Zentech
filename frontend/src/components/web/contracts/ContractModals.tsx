@@ -16,7 +16,10 @@ import {
   PaymentScheduleEditor,
   PaymentScheduleTable,
 } from '../../common/PaymentScheduleEditor/PaymentScheduleEditor';
-import { getPaymentSchedule } from '../../../utils/paymentSchedule';
+import {
+  fromApiPaymentTerms,
+  resolveQuotePaymentSchedule,
+} from '../../../utils/paymentSchedule';
 import type {
   ContractItem,
   ContractSignatureRequestItem,
@@ -769,9 +772,9 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
 
                 {detailContract && (() => {
                   const schedule =
-                    getPaymentSchedule('contract', detailContract.id) ||
-                    (detailContract.quotationId
-                      ? getPaymentSchedule('quote', detailContract.quotationId)
+                    fromApiPaymentTerms(detailContract.paymentTerms) ||
+                    (detailQuotation
+                      ? resolveQuotePaymentSchedule(detailQuotation)
                       : null);
                   if (!schedule) return null;
                   return (

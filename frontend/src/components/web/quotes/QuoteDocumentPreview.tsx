@@ -6,7 +6,7 @@ import { PaymentScheduleTable } from '../../common/PaymentScheduleEditor/Payment
 import type { QuotationItem } from '../../../services/quoteService';
 import { formatVnDate } from '../../../utils/dateVn';
 import { formatNumber } from '../../../utils/format';
-import { getPaymentSchedule } from '../../../utils/paymentSchedule';
+import { resolveQuotePaymentSchedule } from '../../../utils/paymentSchedule';
 import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import {
   downloadQuoteHtml,
@@ -38,7 +38,7 @@ export const QuoteDocumentPreview: React.FC<QuoteDocumentPreviewProps> = ({
   const summary = quote ? resolveQuoteSummary(quote) : null;
   const items = quote?.items || [];
   const customer = quote?.customer;
-  const paymentSchedule = quote ? getPaymentSchedule('quote', quote.id) : null;
+  const paymentSchedule = quote ? resolveQuotePaymentSchedule(quote) : null;
 
   return (
     <Modal

@@ -1,6 +1,7 @@
 import { get, post, patch, del } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
 import type { QuotationItem } from './quoteService';
+import type { ApiPaymentTerm } from '../utils/paymentSchedule';
 
 // ==========================================
 // 1. Interfaces Hợp đồng kinh tế (Contracts)
@@ -48,6 +49,7 @@ export interface ContractItem {
   startDate?: string | null;
   endDate?: string | null;
   contractContent?: string | null;
+  paymentTerms?: ApiPaymentTerm[] | null;
   status: 'DRAFT' | 'PENDING_SIGN' | 'SIGNING' | 'SIGNED' | 'REJECTED' | 'EXPIRED' | 'TERMINATED' | string;
   createdAt: string;
   updatedAt: string;
@@ -90,6 +92,8 @@ export interface CreateContractPayload {
   contractContent?: string;
   status?: string;
   templateVersionId?: number;
+  selectedPaymentOption?: number;
+  paymentTerms?: ApiPaymentTerm[];
 }
 
 export type UpdateContractPayload = Partial<CreateContractPayload>;

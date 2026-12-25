@@ -1,7 +1,6 @@
 // src/components/common/PaymentScheduleEditor/PaymentScheduleEditor.tsx
 import React from 'react';
 import { CalendarClock, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { formatVnDate } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
 import {
   PAYMENT_SCHEDULE_OPTIONS,
@@ -51,7 +50,6 @@ export const PaymentScheduleEditor: React.FC<PaymentScheduleEditorProps> = ({
         <div className="pse-head-left">
           <CalendarClock className="w-4 h-4 text-[#197a42] shrink-0" />
           <h4 className="pse-title">Đợt thanh toán</h4>
-          <span className="pse-temp-tag">Lưu tạm FE</span>
         </div>
 
         <select
@@ -74,27 +72,19 @@ export const PaymentScheduleEditor: React.FC<PaymentScheduleEditorProps> = ({
         {value.items.map((item, idx) => (
           <div key={item.key} className="pse-row">
             <div className="pse-field pse-field--label">
-              <label className="pse-label">Tên đợt</label>
-              <input
-                type="text"
-                value={item.label}
-                onChange={(e) =>
-                  handleUpdateItem(item.key, { label: e.target.value })
-                }
-                placeholder={
-                  value.installmentCount === 1
-                    ? 'Thanh toán toàn bộ (1 lần)'
-                    : `Đợt ${idx + 1}`
-                }
-                className="pse-input"
-              />
+              <label className="pse-label">Đợt</label>
+              <div className="pse-label-readout">
+                {value.items.length === 1
+                  ? 'Thanh toán toàn bộ (1 lần)'
+                  : `Đợt ${idx + 1}`}
+              </div>
             </div>
 
             <div className="pse-field pse-field--pct">
               <label className="pse-label">Tỷ lệ (%)</label>
               <input
                 type="number"
-                min={0}
+                min={0.01}
                 max={100}
                 step="any"
                 value={item.percentage}
@@ -118,23 +108,12 @@ export const PaymentScheduleEditor: React.FC<PaymentScheduleEditorProps> = ({
               <label className="pse-label">Điều kiện / Thời điểm</label>
               <input
                 type="text"
+                maxLength={255}
                 value={item.condition}
                 onChange={(e) =>
                   handleUpdateItem(item.key, { condition: e.target.value })
                 }
-                placeholder="VD: Ngay khi ký hợp đồng"
-                className="pse-input"
-              />
-            </div>
-
-            <div className="pse-field pse-field--date">
-              <label className="pse-label">Hạn dự kiến</label>
-              <input
-                type="date"
-                value={item.dueDate}
-                onChange={(e) =>
-                  handleUpdateItem(item.key, { dueDate: e.target.value })
-                }
+                placeholder="VD: Tạm ứng ngay khi ký hợp đồng"
                 className="pse-input"
               />
             </div>
@@ -181,9 +160,9 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
     return (
       <div className="pse-doc-wrap">
         <p className="pse-doc-heading">
-          Tiến độ thanh toán dự kiến ({schedule.installmentCount === 1
+          Tiến độ thanh toán dự kiến ({schedule.items.length === 1
             ? 'Thanh toán toàn bộ 1 lần'
-            : `${schedule.installmentCount} đợt`}):
+            : `${schedule.items.length} đợt`}):
         </p>
         <table className="pse-doc-table">
           <thead>
@@ -192,19 +171,19 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
               <th className="pse-center">Tỷ lệ</th>
               <th className="pse-right">Số tiền dự kiến</th>
               <th>Điều kiện / Thời điểm</th>
-              <th className="pse-center">Hạn dự kiến</th>
             </tr>
           </thead>
           <tbody>
             {schedule.items.map((item, idx) => (
               <tr key={item.key}>
-                <td className="pse-strong">{item.label || `Đợt ${idx + 1}`}</td>
+                <td className="pse-strong">
+                  {schedule.items.length === 1
+                    ? 'Thanh toán toàn bộ (1 lần)'
+                    : `Đợt ${idx + 1}`}
+                </td>
                 <td className="pse-center">{item.percentage}%</td>
                 <td className="pse-right pse-strong">{formatVND(amounts[idx] ?? 0)}</td>
                 <td>{item.condition || '—'}</td>
-                <td className="pse-center">
-                  {item.dueDate ? formatVnDate(item.dueDate) : '—'}
-                </td>
               </tr>
             ))}
           </tbody>
@@ -217,11 +196,10 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
     <div className="ctr-section-box">
       <div className="pse-card-head">
         <h4 className="ctr-section-title" style={{ margin: 0 }}>
-          Đợt thanh toán ({schedule.installmentCount === 1
+          Đợt thanh toán ({schedule.items.length === 1
             ? 'Thanh toán toàn bộ 1 lần'
-            : `${schedule.installmentCount} đợt`})
+            : `${schedule.items.length} đợt`})
         </h4>
-        <span className="pse-temp-tag">Lưu tạm FE</span>
       </div>
 
       <div className="opc-table-wrap">
@@ -232,23 +210,21 @@ export const PaymentScheduleTable: React.FC<PaymentScheduleTableProps> = ({
               <th className="opc-th-center">Tỷ lệ</th>
               <th className="opc-th-right">Số tiền dự kiến</th>
               <th>Điều kiện / Thời điểm</th>
-              <th className="opc-th-center">Hạn dự kiến</th>
             </tr>
           </thead>
           <tbody>
             {schedule.items.map((item, idx) => (
               <tr key={item.key}>
                 <td className="font-semibold text-slate-900">
-                  {item.label || `Đợt ${idx + 1}`}
+                  {schedule.items.length === 1
+                    ? 'Thanh toán toàn bộ (1 lần)'
+                    : `Đợt ${idx + 1}`}
                 </td>
                 <td className="opc-td-center tabular-nums">{item.percentage}%</td>
                 <td className="opc-td-right font-bold text-slate-900 tabular-nums opc-nowrap">
                   {formatVND(amounts[idx] ?? 0)}
                 </td>
                 <td>{item.condition || '—'}</td>
-                <td className="opc-td-center opc-nowrap">
-                  {item.dueDate ? formatVnDate(item.dueDate) : '—'}
-                </td>
               </tr>
             ))}
           </tbody>

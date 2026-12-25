@@ -23,10 +23,10 @@ import { getQuoteById, type QuotationItem } from '../../services/quoteService';
 import { getTodayVnIso } from '../../utils/dateVn';
 import {
   buildDefaultPaymentSchedule,
-  deletePaymentSchedule,
-  getPaymentSchedule,
-  savePaymentSchedule,
+  fromApiPaymentTerms,
+  resolveQuotePaymentSchedule,
   sumPaymentPercentages,
+  toApiPaymentTerms,
 } from '../../utils/paymentSchedule';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import { refreshSidebarBadges } from '../../utils/sidebarEvents';
@@ -326,11 +326,11 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
           stripHtmlToPreviewText(createForm.contractContent, 999999).length >= 10
             ? createForm.contractContent.trim()
             : undefined,
+        paymentTerms: toApiPaymentTerms(createForm.paymentSchedule),
       });
 
       if (res.success && res.data) {
         const created = res.data;
-        savePaymentSchedule('contract', created.id, createForm.paymentSchedule);
         void notifySuccess(
           `Đã tạo bản nháp hợp đồng ${created.contractCode}. Vui lòng kiểm tra danh sách người ký.`
         );
@@ -464,8 +464,8 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       endDate: target.endDate ? target.endDate.slice(0, 10) : '',
       contractContent: target.contractContent || '',
       paymentSchedule:
-        getPaymentSchedule('contract', target.id) ||
-        (target.quotationId ? getPaymentSchedule('quote', target.quotationId) : null) ||
+        fromApiPaymentTerms(target.paymentTerms) ||
+        (target.quotation ? resolveQuotePaymentSchedule(target.quotation) : null) ||
         buildDefaultPaymentSchedule(1),
     });
     setEditEditorResetSignal((n) => n + 1);
@@ -502,10 +502,10 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
           stripHtmlToPreviewText(editForm.contractContent, 999999).length >= 10
             ? editForm.contractContent.trim()
             : undefined,
+        paymentTerms: toApiPaymentTerms(editForm.paymentSchedule),
       });
 
       if (res.success) {
-        savePaymentSchedule('contract', editingContract.id, editForm.paymentSchedule);
         void notifySuccess('Đã cập nhật nội dung hợp đồng!');
         setEditingContract(null);
         await fetchContracts();
@@ -534,7 +534,6 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
     try {
       const res = await deleteContract(contract.id);
       if (res.success) {
-        deletePaymentSchedule('contract', contract.id);
         void notifySuccess(res.message || 'Đã xóa hợp đồng!');
         refreshSidebarBadges();
         await fetchContracts();

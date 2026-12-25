@@ -2,6 +2,7 @@
 import { get, post, patch, del, upload } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
 import type { AcceptanceResultType, QuoteStatusType } from '../constants/status.constant';
+import type { ApiPaymentOption, ApiPaymentTerm } from '../utils/paymentSchedule';
 
 export type QuoteStatus = QuoteStatusType;
 
@@ -53,6 +54,8 @@ export interface QuotationItem {
   totalAmount: number | string;
   status: QuoteStatus | string;
   validUntil: string | null;
+  paymentTerms?: ApiPaymentTerm[] | null;
+  paymentOptions?: ApiPaymentOption[] | null;
   createdAt?: string;
   _count?: {
     items: number;
@@ -94,6 +97,8 @@ export interface CreateQuotePayload {
     discountAmount?: number;
     taxRate?: number;
   }[];
+  paymentTerms?: ApiPaymentTerm[];
+  paymentOptions?: ApiPaymentOption[];
 }
 
 export type UpdateQuotePayload = Partial<CreateQuotePayload>;
@@ -221,10 +226,12 @@ export async function sendQuoteEmail(id: number): Promise<ApiResponse<{ message:
 }
 
 export async function convertQuoteToContract(
-  id: number
+  id: number,
+  body?: { selectedPaymentOption?: number; paymentTerms?: ApiPaymentTerm[] }
 ): Promise<ApiResponse<{ contractId?: number; contractCode?: string; message?: string }>> {
   return post<{ contractId?: number; contractCode?: string; message?: string }>(
-    `/quotes/${id}/convert-to-contract`
+    `/quotes/${id}/convert-to-contract`,
+    body
   );
 }
 

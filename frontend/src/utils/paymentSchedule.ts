@@ -1,23 +1,32 @@
 // src/utils/paymentSchedule.ts
-// Lưu tạm lịch / đợt thanh toán ở Frontend (localStorage) trong khi chờ BE bổ sung API.
-// Khi BE sẵn sàng, chỉ cần thay các hàm get/save/delete bên dưới bằng lời gọi API thật.
+// Chuẩn hóa & chuyển đổi dữ liệu đợt thanh toán khớp API Backend (PR #134: PaymentTermDto / PaymentOptionDto).
 
 export type PaymentScheduleMode = 1 | 2 | 3;
+
+export interface ApiPaymentTerm {
+  installment: number;
+  percentage: number;
+  description?: string | null;
+  amount?: number;
+}
+
+export interface ApiPaymentOption {
+  optionIndex: number;
+  label: string;
+  terms: ApiPaymentTerm[];
+}
 
 export interface PaymentInstallmentItem {
   key: string;
   label: string;
   percentage: number;
   condition: string;
-  dueDate: string;
 }
 
 export interface PaymentScheduleConfig {
   installmentCount: PaymentScheduleMode;
   items: PaymentInstallmentItem[];
 }
-
-export type PaymentScheduleEntityType = 'quote' | 'contract';
 
 export const PAYMENT_SCHEDULE_OPTIONS: Array<{
   value: PaymentScheduleMode;
@@ -94,7 +103,6 @@ export const buildDefaultPaymentSchedule = (
       label: row.label,
       percentage: row.percentage,
       condition: row.condition,
-      dueDate: '',
     })),
   };
 };
@@ -127,72 +135,60 @@ export const computeInstallmentAmounts = (
   return amounts;
 };
 
-const STORAGE_KEY = 'opc_payment_schedules_v1';
-
-type ScheduleStoreMap = Record<string, PaymentScheduleConfig>;
-
-const makeStoreKey = (entityType: PaymentScheduleEntityType, entityId: number | string) =>
-  `${entityType}:${String(entityId)}`;
-
-const readStore = (): ScheduleStoreMap => {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === 'object' ? (parsed as ScheduleStoreMap) : {};
-  } catch {
-    return {};
-  }
-};
-
-const writeStore = (store: ScheduleStoreMap): void => {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn localStorage hoặc đầy dung lượng
-  }
-};
-
-export const getPaymentSchedule = (
-  entityType: PaymentScheduleEntityType,
-  entityId?: number | string | null
-): PaymentScheduleConfig | null => {
-  if (entityId == null || entityId === '') return null;
-  const store = readStore();
-  const saved = store[makeStoreKey(entityType, entityId)];
-  if (!saved || !Array.isArray(saved.items) || saved.items.length === 0) return null;
-  return saved;
-};
-
-export const savePaymentSchedule = (
-  entityType: PaymentScheduleEntityType,
-  entityId: number | string | null | undefined,
+/**
+ * Chuyển đổi sang payload đúng DTO Backend (`installment`, `percentage`, `description`).
+ */
+export const toApiPaymentTerms = (
   schedule: PaymentScheduleConfig
-): void => {
-  if (entityId == null || entityId === '') return;
-  const store = readStore();
-  store[makeStoreKey(entityType, entityId)] = {
-    installmentCount: schedule.installmentCount,
-    items: schedule.items.map((item) => ({
-      ...item,
-      label: item.label.trim(),
-      percentage: Number(item.percentage) || 0,
-      condition: item.condition.trim(),
-      dueDate: item.dueDate || '',
+): ApiPaymentTerm[] =>
+  schedule.items.map((item, idx) => {
+    const trimmedCondition = item.condition.trim();
+    const fallbackDesc =
+      schedule.items.length === 1
+        ? item.label.trim() || 'Thanh toán toàn bộ (1 lần)'
+        : item.label.trim() || `Đợt ${idx + 1}`;
+    return {
+      installment: idx + 1,
+      percentage: Math.round((Number(item.percentage) || 0) * 100) / 100,
+      description: (trimmedCondition || fallbackDesc).slice(0, 255),
+    };
+  });
+
+/**
+ * Đọc `paymentTerms` từ Backend trả về thành state UI.
+ */
+export const fromApiPaymentTerms = (
+  terms?: ApiPaymentTerm[] | null
+): PaymentScheduleConfig | null => {
+  if (!Array.isArray(terms) || terms.length === 0) return null;
+  const sorted = [...terms].sort(
+    (a, b) => (Number(a.installment) || 0) - (Number(b.installment) || 0)
+  );
+  const clampedCount: PaymentScheduleMode =
+    sorted.length <= 1 ? 1 : sorted.length === 2 ? 2 : 3;
+  return {
+    installmentCount: clampedCount,
+    items: sorted.map((t, idx) => ({
+      key: `api-pay-${t.installment ?? idx + 1}-${idx}`,
+      label: sorted.length === 1 ? 'Thanh toán toàn bộ (1 lần)' : `Đợt ${idx + 1}`,
+      percentage: Number(t.percentage) || 0,
+      condition: (t.description || '').trim(),
     })),
   };
-  writeStore(store);
 };
 
-export const deletePaymentSchedule = (
-  entityType: PaymentScheduleEntityType,
-  entityId?: number | string | null
-): void => {
-  if (entityId == null || entityId === '') return;
-  const store = readStore();
-  const key = makeStoreKey(entityType, entityId);
-  if (key in store) {
-    delete store[key];
-    writeStore(store);
+/**
+ * Đọc lịch thanh toán từ Báo giá (ưu tiên `paymentTerms`, nếu trống thì lấy phương án đầu của `paymentOptions`).
+ */
+export const resolveQuotePaymentSchedule = (quote?: {
+  paymentTerms?: ApiPaymentTerm[] | null;
+  paymentOptions?: ApiPaymentOption[] | null;
+} | null): PaymentScheduleConfig | null => {
+  if (!quote) return null;
+  const direct = fromApiPaymentTerms(quote.paymentTerms);
+  if (direct) return direct;
+  if (Array.isArray(quote.paymentOptions) && quote.paymentOptions.length > 0) {
+    return fromApiPaymentTerms(quote.paymentOptions[0]?.terms);
   }
+  return null;
 };
