@@ -47,6 +47,7 @@ export interface QuoteEmailPaymentTerm {
   installment: number;
   percentage: number;
   description?: string | null;
+  dueDate?: string | null;
   amount?: number;
 }
 
@@ -371,7 +372,10 @@ export function renderQuoteEmailHtml(
             ? Number(t.amount)
             : Math.round((summary.totalAmount * Number(t.percentage || 0)) / 100);
         const desc = t.description?.trim() || `Đợt ${t.installment}`;
-        return `<li style="margin: 2px 0;">Đợt ${escapeHtml(String(t.installment))} (${escapeHtml(String(t.percentage))}% — ${escapeHtml(formatNumber(amt))} đồng): ${escapeHtml(desc)}</li>`;
+        const dueStr = t.dueDate
+          ? ` — Hạn: ${formatVnDate(t.dueDate, 'vn')}`
+          : '';
+        return `<li style="margin: 2px 0;">Đợt ${escapeHtml(String(t.installment))} (${escapeHtml(String(t.percentage))}% — ${escapeHtml(formatNumber(amt))} đồng${escapeHtml(dueStr)}): ${escapeHtml(desc)}</li>`;
       })
       .join('')}</ul>`;
 
@@ -503,8 +507,11 @@ export function buildQuotePlainText(
             ? Number(t.amount)
             : Math.round((summary.totalAmount * Number(t.percentage || 0)) / 100);
         const desc = t.description?.trim() || `Đợt ${t.installment}`;
+        const dueStr = t.dueDate
+          ? ` - Hạn: ${formatVnDate(t.dueDate, 'vn')}`
+          : '';
         lines.push(
-          `    + Đợt ${t.installment} (${t.percentage}% - ${formatNumber(amt)} đồng): ${desc}`,
+          `    + Đợt ${t.installment} (${t.percentage}% - ${formatNumber(amt)} đồng${dueStr}): ${desc}`,
         );
       }
     }
@@ -516,8 +523,11 @@ export function buildQuotePlainText(
           ? Number(t.amount)
           : Math.round((summary.totalAmount * Number(t.percentage || 0)) / 100);
       const desc = t.description?.trim() || `Đợt ${t.installment}`;
+      const dueStr = t.dueDate
+        ? ` - Hạn: ${formatVnDate(t.dueDate, 'vn')}`
+        : '';
       lines.push(
-        `  + Đợt ${t.installment} (${t.percentage}% - ${formatNumber(amt)} đồng): ${desc}`,
+        `  + Đợt ${t.installment} (${t.percentage}% - ${formatNumber(amt)} đồng${dueStr}): ${desc}`,
       );
     }
   }

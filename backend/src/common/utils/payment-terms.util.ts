@@ -1,9 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
+import { formatVnDate } from './date-vn.util.js';
 
 export interface PaymentTermInput {
   installment?: number;
   percentage: number;
   description?: string | null;
+  dueDate?: string | null;
   amount?: number;
 }
 
@@ -11,6 +13,7 @@ export interface NormalizedPaymentTerm {
   installment: number;
   percentage: number;
   description: string;
+  dueDate: string | null;
   amount: number;
 }
 
@@ -75,7 +78,42 @@ export function normalizeAndValidatePaymentTerms(
       installment: idx + 1,
       percentage: pct,
       description: item.description?.trim() || `Đợt ${idx + 1}`,
+      dueDate: item.dueDate ? item.dueDate.slice(0, 10) : null,
       amount,
+    };
+  });
+}
+
+/**
+ * Tự động gợi ý dueDate (YYYY-MM-DD) cho các đợt chưa có ngày trên Hợp đồng
+ * dựa vào startDate và endDate (chia đều theo số đợt).
+ */
+export function fillContractPaymentTermDates(
+  terms: NormalizedPaymentTerm[] | null | undefined,
+  startDate?: Date | string | null,
+  endDate?: Date | string | null,
+): NormalizedPaymentTerm[] | null | undefined {
+  if (!terms || terms.length === 0) return terms;
+  if (!startDate) return terms;
+
+  const startMs = new Date(startDate).getTime();
+  const endMs = endDate ? new Date(endDate).getTime() : startMs;
+  if (Number.isNaN(startMs)) return terms;
+
+  const safeEndMs = !Number.isNaN(endMs) && endMs >= startMs ? endMs : startMs;
+  const count = terms.length;
+
+  return terms.map((t, idx) => {
+    if (t.dueDate) return t;
+    let targetMs = startMs;
+    if (count === 1) {
+      targetMs = safeEndMs;
+    } else if (safeEndMs > startMs) {
+      targetMs = Math.round(startMs + ((safeEndMs - startMs) * idx) / (count - 1));
+    }
+    return {
+      ...t,
+      dueDate: formatVnDate(new Date(targetMs), 'iso'),
     };
   });
 }
@@ -164,9 +202,9 @@ export function formatPaymentTermsSummary(
 ): string {
   if (!terms || terms.length === 0) return '';
   return terms
-    .map(
-      (t) =>
-        `- Đợt ${t.installment} (${t.percentage}% - ${Number(t.amount).toLocaleString('vi-VN')} VNĐ): ${t.description}`,
-    )
+    .map((t) => {
+      const dueStr = t.dueDate ? ` - Hạn: ${formatVnDate(t.dueDate, 'vn')}` : '';
+      return `- Đợt ${t.installment} (${t.percentage}% - ${Number(t.amount).toLocaleString('vi-VN')} VNĐ${dueStr}): ${t.description}`;
+    })
     .join('\n');
 }

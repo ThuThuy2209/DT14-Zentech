@@ -23,6 +23,7 @@ import {
   getPrimaryCompanyInfo,
 } from '../../common/utils/company-info.util.js';
 import {
+  fillContractPaymentTermDates,
   formatPaymentTermsSummary,
   normalizeAndValidatePaymentTerms,
   resolveSelectedPaymentTermsFromQuote,
@@ -272,13 +273,20 @@ export class ContractsService {
 
     const company = await getPrimaryCompanyInfo(this.prisma, companyId);
 
-    if (!contractContent) {
-      contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa ${company.companyName} và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.${termsSummary ? `\n\nTiến độ thanh toán theo đợt:\n${termsSummary}` : ''}`;
-    }
     const { startDate, endDate } = this.resolveAndValidateContractDates(
       createContractDto.startDate,
       createContractDto.endDate,
     );
+    const resolvedPaymentTerms = fillContractPaymentTermDates(
+      paymentTerms,
+      startDate,
+      endDate,
+    );
+    const resolvedTermsSummary = formatPaymentTermsSummary(resolvedPaymentTerms);
+
+    if (!contractContent) {
+      contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa ${company.companyName} và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.${resolvedTermsSummary ? `\n\nTiến độ thanh toán theo đợt:\n${resolvedTermsSummary}` : ''}`;
+    }
 
     // 4. Lưu hợp đồng trong Transaction & tự động tạo người ký mặc định
     return this.prisma.$transaction(async (tx) => {
@@ -294,8 +302,8 @@ export class ContractsService {
           startDate,
           endDate,
           contractContent,
-          ...(paymentTerms !== undefined
-            ? { paymentTerms: paymentTerms as unknown as any }
+          ...(resolvedPaymentTerms !== undefined
+            ? { paymentTerms: resolvedPaymentTerms as unknown as any }
             : {}),
           status: createContractDto.status ?? ContractStatus.DRAFT,
         },
