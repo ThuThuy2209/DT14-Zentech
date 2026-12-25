@@ -15,7 +15,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Square,
   X,
   ZoomIn,
   ZoomOut,
@@ -55,7 +54,6 @@ interface InvoicesContentProps {
   pendingEmailCount: number;
   onImportFromEmail: () => void;
   batchState: BatchOcrState | null;
-  onStopBatch: () => void;
   onCloseBatch: () => void;
   newlyUploadedId: string | null;
   newlyUploadedIndex: number | null;
@@ -120,7 +118,6 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   pendingEmailCount,
   onImportFromEmail,
   batchState,
-  onStopBatch,
   onCloseBatch,
   newlyUploadedId,
   newlyUploadedIndex,
@@ -278,33 +275,19 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
         <SalesInvoicesTab {...salesTabProps} />
       ) : (
         <>
-          {/* Thanh tiến độ bóc tách tuần tự (ảnh 2) */}
+          {/* Thanh tiến độ bóc tách */}
           {batchState && batchState.items.length > 0 && (
             <div className="inv-batch-card">
               <div className="inv-batch-head">
                 <div>
                   <h2 className="inv-batch-title">
                     {batchState.isRunning
-                      ? `Đang bóc tách tuần tự (1 file/lượt): ${Math.min(batchDone + 1, batchTotal)}/${batchTotal} — ${batchCurrentFile}`
-                      : batchState.isStopped
-                        ? `Đã dừng bóc tách tuần tự: ${batchSavedCount}/${batchTotal} tệp đã lưu DB`
-                        : `Hoàn tất bóc tách tuần tự: ${batchSavedCount}/${batchTotal} tệp đã lưu DB${batchErrCount > 0 ? ` • ${batchErrCount} lỗi` : ''}`}
+                      ? `Đang bóc tách - ${batchCurrentFile}`
+                      : `Hoàn tất bóc tách: ${batchSavedCount}/${batchTotal} tệp${batchErrCount > 0 ? ` • ${batchErrCount} lỗi` : ''}`}
                   </h2>
-                  <p className="inv-batch-sub">
-                    Mỗi tệp xong được đánh dấu Đã xử lý &amp; lưu DB ngay — lần bấm tiếp theo sẽ chỉ lấy các tệp mới còn lại.
-                  </p>
                 </div>
 
-                {batchState.isRunning ? (
-                  <button
-                    type="button"
-                    onClick={onStopBatch}
-                    className="inv-btn inv-btn--danger-outline"
-                  >
-                    <Square className="w-3 h-3 fill-current" />
-                    <span>Dừng giữa chừng</span>
-                  </button>
-                ) : (
+                {!batchState.isRunning && (
                   <button
                     type="button"
                     onClick={onCloseBatch}
@@ -332,9 +315,12 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                     </div>
 
                     {item.status === 'DONE' && (
-                      <span className="inv-batch-pill inv-batch-pill--done">
-                        <Check className="w-3 h-3" />
-                        <span>Đã lưu DB</span>
+                      <span
+                        className="inv-batch-done-icon"
+                        title="Đã hoàn tất"
+                        aria-label="Đã hoàn tất"
+                      >
+                        <Check className="w-4 h-4" />
                       </span>
                     )}
                     {item.status === 'PROCESSING' && (
@@ -345,9 +331,6 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                     )}
                     {item.status === 'PENDING' && (
                       <span className="inv-batch-pill inv-batch-pill--pending">Chờ xử lý</span>
-                    )}
-                    {item.status === 'STOPPED' && (
-                      <span className="inv-batch-pill inv-batch-pill--pending">Đã dừng</span>
                     )}
                     {item.status === 'ERROR' && (
                       <span
