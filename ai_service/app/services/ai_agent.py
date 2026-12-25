@@ -32,6 +32,10 @@ from app.schemas.agent import (
     WeeklySummaryRequest,
     WeeklySummaryResponseData,
     WeeklyKeyMetrics,
+    TaxDeclarationDraftRequest,
+    TaxDeclarationIndicators,
+    TaxDeclarationAiNarrative,
+    TaxDeclarationDraftResponseData,
 )
 
 _clients: dict[str, "genai.Client"] = {}
@@ -963,3 +967,110 @@ def generate_weekly_financial_summary(request: WeeklySummaryRequest) -> WeeklySu
             logger.warning("Lỗi parse JSON weekly summary từ Gemini: %s", val_err)
 
     return get_mock_weekly_summary(request)
+
+
+def generate_tax_declaration_draft(
+    request: TaxDeclarationDraftRequest,
+) -> TaxDeclarationDraftResponseData:
+    """
+    Kiểm chứng công thức Mẫu 01/GTGT ([22]..[43]) bằng Python xác định và dùng AI Agent
+    viết giải trình + cảnh báo hóa đơn loại trừ ở trạng thái DRAFT (Human-in-the-Loop).
+    """
+    company_name = (request.company_name or "").strip() or "Doanh nghiệp"
+    period = (request.period or "").strip() or "Q4/2026"
+
+    c22 = round(float(request.code_22_carried_forward), 0)
+    c23 = round(float(request.purchase_value_23), 0)
+    c24 = round(float(request.purchase_vat_24), 0)
+    c25 = c24
+    c32a = round(float(request.sales_value_32a), 0)
+    c33 = round(float(request.sales_vat_33), 0)
+    c36 = round(c33 - c25, 0)
+    net_vat = c33 - (c22 + c25)
+    c40 = round(max(0.0, net_vat), 0)
+    c43 = round(max(0.0, -net_vat), 0)
+
+    indicators = TaxDeclarationIndicators(
+        code_22=c22,
+        code_23=c23,
+        code_24=c24,
+        code_25=c25,
+        code_32a=c32a,
+        code_33=c33,
+        code_36=c36,
+        code_40=c40,
+        code_43=c43,
+    )
+
+    fallback_warnings: list[str] = []
+    if request.excluded_purchase_count > 0:
+        fallback_warnings.append(
+            f"Đã tự động loại trừ {request.excluded_purchase_count} hóa đơn mua vào không hợp lệ (trùng lặp, sai MST hoặc lỗi OCR) khỏi chỉ tiêu [23]/[24]/[25]."
+        )
+    if c40 > 0:
+        fallback_warnings.append(
+            f"Doanh nghiệp phát sinh thuế GTGT phải nộp {c40:,.0f} VNĐ trong kỳ {period}. Cần kiểm tra hạn nộp tờ khai quý (ngày cuối tháng đầu quý sau)."
+        )
+    elif c43 > 0:
+        fallback_warnings.append(
+            f"Thuế GTGT còn được khấu trừ chuyển kỳ sau ([43]) là {c43:,.0f} VNĐ."
+        )
+
+    if c40 > 0:
+        tax_result_text = f"thuế GTGT phải nộp ([40]) là {c40:,.0f} VNĐ"
+    else:
+        tax_result_text = f"thuế GTGT còn được khấu trừ chuyển kỳ sau ([43]) là {c43:,.0f} VNĐ"
+
+    fallback_explanation = (
+        f"Bản nháp Tờ khai 01/GTGT kỳ {period} của {company_name} được tổng hợp từ "
+        f"{request.valid_sales_count} hóa đơn bán ra (thuế đầu ra [33]: {c33:,.0f} VNĐ) và "
+        f"{request.valid_purchase_count} hóa đơn mua vào hợp lệ (thuế đầu vào được khấu trừ [25]: {c25:,.0f} VNĐ, "
+        f"kỳ trước chuyển sang [22]: {c22:,.0f} VNĐ). Kết quả: {tax_result_text}."
+    )
+    fallback_audit = (
+        f"AI Agent kiểm chứng công thức Mẫu 01/GTGT (BR-48) cho {company_name} kỳ {period}: "
+        f"[36]=[33]-[25]={c36:,.0f}, [40]={c40:,.0f}, [43]={c43:,.0f}. Trạng thái giữ DRAFT chờ duyệt."
+    )
+
+    if not _is_offline_mode():
+        prompt = f"""
+        Bạn là Trợ lý AI Kế toán Thuế của {company_name}.
+        Hệ thống đã tính toán chính xác các chỉ tiêu Tờ khai thuế GTGT Mẫu 01/GTGT kỳ {period} (theo Thông tư 80/2021/TT-BTC và BR-48):
+        - Số hóa đơn bán ra hợp lệ: {request.valid_sales_count} | Doanh thu [32a]: {c32a:,.0f} VNĐ | Thuế GTGT đầu ra [33]: {c33:,.0f} VNĐ
+        - Số hóa đơn mua vào hợp lệ: {request.valid_purchase_count} | Giá trị mua vào [23]: {c23:,.0f} VNĐ | Thuế GTGT đầu vào [24]/[25]: {c25:,.0f} VNĐ
+        - Số hóa đơn mua vào bị loại trừ (trùng/sai MST/lỗi OCR): {request.excluded_purchase_count}
+        - Thuế khấu trừ kỳ trước chuyển sang [22]: {c22:,.0f} VNĐ
+        - Thuế GTGT phát sinh [36]: {c36:,.0f} VNĐ
+        - Thuế GTGT phải nộp [40]: {c40:,.0f} VNĐ
+        - Thuế GTGT còn được khấu trừ chuyển kỳ sau [43]: {c43:,.0f} VNĐ
+
+        YÊU CẦU:
+        1. executive_explanation: Viết 2-3 câu giải trình ngắn gọn, dễ hiểu cho chủ doanh nghiệp về kết quả tờ khai kỳ {period} (dùng đúng các con số trên, tuyệt đối không tự sửa số).
+        2. warnings: Liệt kê các cảnh báo cần lưu ý (ví dụ số hóa đơn bị loại trừ nếu > 0, nhắc hạn nộp tờ khai quý).
+        3. audit_explanation: Giải trình ngắn gọn căn cứ đối soát cho nhật ký kiểm toán.
+        """
+        cleaned_text = _call_gemini_structured(prompt, TaxDeclarationAiNarrative, temperature=0.1)
+        if cleaned_text:
+            try:
+                narrative = TaxDeclarationAiNarrative.model_validate_json(cleaned_text)
+                return TaxDeclarationDraftResponseData(
+                    action_type="DRAFT_TAX_DECLARATION",
+                    status="DRAFT",
+                    period=period,
+                    indicators=indicators,
+                    executive_explanation=narrative.executive_explanation,
+                    warnings=narrative.warnings or fallback_warnings,
+                    audit_explanation=narrative.audit_explanation,
+                )
+            except Exception as val_err:
+                logger.warning("Lỗi parse JSON tax declaration từ Gemini: %s", val_err)
+
+    return TaxDeclarationDraftResponseData(
+        action_type="DRAFT_TAX_DECLARATION",
+        status="DRAFT",
+        period=period,
+        indicators=indicators,
+        executive_explanation=fallback_explanation,
+        warnings=fallback_warnings,
+        audit_explanation=fallback_audit,
+    )

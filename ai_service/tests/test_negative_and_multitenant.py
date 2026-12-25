@@ -203,3 +203,31 @@ def test_ocr_service_supports_paddleocr_v2_and_v3_outputs():
         "HOA DON V2",
         "0319002002",
     ]
+
+
+def test_tax_declaration_draft_multitenant_formulas(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    payload = {
+        "company_name": "Công ty TNHH MTV Lan Creative Studio",
+        "period": "Q4/2026",
+        "code_22_carried_forward": 1000000,
+        "purchase_value_23": 30000000,
+        "purchase_vat_24": 3000000,
+        "sales_value_32a": 50000000,
+        "sales_vat_33": 5000000,
+        "valid_purchase_count": 23,
+        "excluded_purchase_count": 2,
+        "valid_sales_count": 5,
+    }
+    response = client.post("/api/v1/ai/agent/tax-declaration-draft", json=payload)
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["status"] == "DRAFT"
+    assert data["action_type"] == "DRAFT_TAX_DECLARATION"
+    assert data["indicators"]["code_25"] == 3000000.0
+    assert data["indicators"]["code_36"] == 2000000.0
+    assert data["indicators"]["code_40"] == 1000000.0
+    assert data["indicators"]["code_43"] == 0.0
+    assert "Lan Creative Studio" in data["executive_explanation"]
+    assert "FR-107" in data["disclaimer"]
+    assert len(data["warnings"]) >= 1
