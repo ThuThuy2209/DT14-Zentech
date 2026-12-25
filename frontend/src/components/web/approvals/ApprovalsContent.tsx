@@ -236,7 +236,7 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                   return (
                     <tr key={item.id}>
                       <td className="opc-stt" title={`ID hệ thống: #${item.id}`}>
-                        #{(approvalPage - 1) * 15 + idx + 1}
+                        {(approvalPage - 1) * 15 + idx + 1}
                       </td>
                       <td>
                         <span className="apr-badge apr-badge--brand">

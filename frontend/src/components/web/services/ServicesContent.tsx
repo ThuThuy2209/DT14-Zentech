@@ -137,7 +137,7 @@ export const ServicesContent: React.FC<ServicesContentProps> = ({
                 services.map((s, index) => (
                   <tr key={s.id}>
                     <td className="opc-stt" title={`ID hệ thống: #${s.id}`}>
-                      #{index + 1}
+                      {index + 1}
                     </td>
                     <td>
                       <p className="svc-name">{s.serviceName}</p>

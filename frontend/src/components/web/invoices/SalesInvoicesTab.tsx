@@ -182,7 +182,7 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
                   return (
                     <tr key={inv.id}>
                       <td className="opc-stt" title={`ID hệ thống: #${inv.id}`}>
-                        #{(page - 1) * 15 + idx + 1}
+                        {(page - 1) * 15 + idx + 1}
                       </td>
                       <td>
                         <div className="opc-code">{inv.invoiceNumber}</div>

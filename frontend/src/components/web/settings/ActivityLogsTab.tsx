@@ -123,7 +123,7 @@ export const ActivityLogsTab: React.FC<ActivityLogsTabProps> = ({
               logs.map((log, idx) => (
                 <tr key={log.id}>
                   <td className="opc-stt" title={`ID hệ thống: #${log.id}`}>
-                    #{(page - 1) * 15 + idx + 1}
+                    {(page - 1) * 15 + idx + 1}
                   </td>
                   <td>
                     <span className={getActionBadgeClass(log.action)}>

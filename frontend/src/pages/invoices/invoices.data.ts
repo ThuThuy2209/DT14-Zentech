@@ -280,9 +280,25 @@ export const OFFICIAL_25_INVOICES: Record<string, OfficialInvoiceData> = {
   },
 };
 
+export const isUnresolvedOcrFailure = (inv: PurchaseInvoiceItem): boolean => {
+  if (inv.ocrStatus !== 'FAILED') return false;
+  const supplier = (inv.supplierName || '').trim();
+  const hasPlaceholderSupplier = !supplier || /OCR lỗi|Chưa nhận diện được/i.test(supplier);
+  return (
+    !inv.invoiceNumber?.trim() ||
+    !inv.buyerTaxCode?.trim() ||
+    !inv.sellerTaxCode?.trim() ||
+    hasPlaceholderSupplier ||
+    (Number(inv.totalAmount) || 0) <= 0
+  );
+};
+
 export const getInvoiceItemInfo = (inv: PurchaseInvoiceItem) => {
   const numStr = String(inv.invoiceNumber || '').padStart(6, '0');
-  const matched = OFFICIAL_25_INVOICES[numStr] || OFFICIAL_25_INVOICES[inv.invoiceNumber];
+  const matched =
+    inv.ocrStatus !== 'FAILED'
+      ? OFFICIAL_25_INVOICES[numStr] || OFFICIAL_25_INVOICES[inv.invoiceNumber]
+      : undefined;
 
   if (matched) {
     return {
@@ -302,7 +318,7 @@ export const getInvoiceItemInfo = (inv: PurchaseInvoiceItem) => {
   const beforeTax = inv.subtotal != null ? Number(inv.subtotal) : Math.round(total / 1.1);
   const tax = inv.taxAmount != null ? Number(inv.taxAmount) : total - beforeTax;
   return {
-    name: 'Chưa trích xuất từ OCR',
+    name: '',
     unit: '—',
     qty: 1,
     unitPrice: beforeTax,

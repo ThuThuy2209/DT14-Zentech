@@ -253,30 +253,30 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       const taxRate = row.taxRate === '' ? 0 : Number(row.taxRate);
 
       if (desc.length < 3 || !HAS_LETTER_REGEX.test(desc)) {
-        void notifyError(`Mô tả hạng mục #${idx} phải có ít nhất 3 ký tự và chứa chữ cái.`);
+        void notifyError(`Mô tả hạng mục ${idx} phải có ít nhất 3 ký tự và chứa chữ cái.`);
         return;
       }
       if (!Number.isFinite(qty) || qty <= 0) {
-        void notifyError(`Số lượng của hạng mục #${idx} phải lớn hơn 0.`);
+        void notifyError(`Số lượng của hạng mục ${idx} phải lớn hơn 0.`);
         return;
       }
       if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-        void notifyError(`Đơn giá của hạng mục #${idx} không được âm.`);
+        void notifyError(`Đơn giá của hạng mục ${idx} không được âm.`);
         return;
       }
       const lineSubtotal = qty * unitPrice;
       if (!Number.isFinite(discountAmount) || discountAmount < 0) {
-        void notifyError(`Chiết khấu của hạng mục #${idx} không được âm.`);
+        void notifyError(`Chiết khấu của hạng mục ${idx} không được âm.`);
         return;
       }
       if (discountAmount > lineSubtotal) {
         void notifyError(
-          `Chiết khấu của hạng mục #${idx} không được lớn hơn thành tiền (${lineSubtotal.toLocaleString('vi-VN')} đ).`
+          `Chiết khấu của hạng mục ${idx} không được lớn hơn thành tiền (${lineSubtotal.toLocaleString('vi-VN')} đ).`
         );
         return;
       }
       if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
-        void notifyError(`Thuế VAT của hạng mục #${idx} phải trong khoảng 0% - 100%.`);
+        void notifyError(`Thuế VAT của hạng mục ${idx} phải trong khoảng 0% - 100%.`);
         return;
       }
 

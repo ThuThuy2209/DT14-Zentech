@@ -148,7 +148,7 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
                   return (
                     <tr key={doc.id}>
                       <td className="opc-stt" title={`ID hệ thống: #${doc.id}`}>
-                        #{(page - 1) * 15 + idx + 1}
+                        {(page - 1) * 15 + idx + 1}
                       </td>
                       <td>
                         <div className="doc-name-cell">

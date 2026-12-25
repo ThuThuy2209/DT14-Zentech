@@ -33,6 +33,7 @@ import type {
   InvoiceViewMode,
   PurchaseDisplayMode,
 } from '../../../pages/invoices/invoices.types';
+import { isUnresolvedOcrFailure } from '../../../pages/invoices/invoices.data';
 import { formatVnDate } from '../../../utils/dateVn';
 import { formatFileSize, formatVND } from '../../../utils/format';
 import { getActiveTenantInfo } from '../../../utils/tenantContext';
@@ -96,6 +97,9 @@ const getPurchaseStatusMeta = (inv: PurchaseInvoiceItem): { label: string; cls: 
   if (inv.paymentStatus === 'REJECTED') {
     return { label: 'Đã từ chối', cls: 'inv-status-pill inv-status-pill--danger', rowCls: '' };
   }
+  if (isUnresolvedOcrFailure(inv)) {
+    return { label: 'Lỗi OCR', cls: 'inv-status-pill inv-status-pill--danger', rowCls: 'inv-row--dup' };
+  }
   if (inv.duplicateStatus === 'DUPLICATE') {
     return { label: 'Trùng số HĐ', cls: 'inv-status-pill inv-status-pill--danger', rowCls: 'inv-row--dup' };
   }
@@ -158,8 +162,10 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
   const tenant = getActiveTenantInfo();
 
   const currentHasIssue =
-    currentInvoice?.duplicateStatus === 'DUPLICATE' ||
-    currentInvoice?.buyerTaxStatus === 'MISMATCHED';
+    currentInvoice != null &&
+    (currentInvoice.duplicateStatus === 'DUPLICATE' ||
+      currentInvoice.buyerTaxStatus === 'MISMATCHED' ||
+      isUnresolvedOcrFailure(currentInvoice));
 
   const handleZoomIn = () => setZoomPercent((z) => Math.min(180, z + 15));
   const handleZoomOut = () => setZoomPercent((z) => Math.max(60, z - 15));

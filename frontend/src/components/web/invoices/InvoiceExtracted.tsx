@@ -9,7 +9,7 @@ import {
   CheckSquare,
 } from 'lucide-react';
 import type { PurchaseInvoiceItem } from '../../../services/invoiceService';
-import { getInvoiceItemInfo } from '../../../pages/invoices/invoices.data';
+import { getInvoiceItemInfo, isUnresolvedOcrFailure } from '../../../pages/invoices/invoices.data';
 import { formatVnDate } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
 import { getActiveTenantInfo } from '../../../utils/tenantContext';
@@ -32,8 +32,10 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
 }) => {
   const isDuplicate = inv.duplicateStatus === 'DUPLICATE';
   const isTaxMismatched = inv.buyerTaxStatus === 'MISMATCHED';
+  const isOcrUnresolved = isUnresolvedOcrFailure(inv);
   const isRejected = inv.paymentStatus === 'REJECTED';
-  const hasError = isDuplicate || isTaxMismatched;
+  const hasError = isDuplicate || isTaxMismatched || isOcrUnresolved;
+  const showOcrBanner = isOcrUnresolved && !isDuplicate;
   const tenant = getActiveTenantInfo();
 
   const ocrStatusMeta = (() => {
@@ -58,18 +60,26 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
   return (
     <div className="inv-ext-wrap">
       {hasError && (
-        <div className={`inv-ext-alert ${isDuplicate ? 'inv-ext-alert--rose' : 'inv-ext-alert--amber'}`}>
+        <div
+          className={`inv-ext-alert ${
+            isDuplicate || showOcrBanner ? 'inv-ext-alert--rose' : 'inv-ext-alert--amber'
+          }`}
+        >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <div>
             <p className="inv-ext-alert-title">
-              {isDuplicate
-                ? `CẢNH BÁO: PHÁT HIỆN HÓA ĐƠN TRÙNG SỐ ${inv.invoiceNumber}`
-                : 'CẢNH BÁO: SAI MÃ SỐ THUẾ NGƯỜI MUA'}
+              {showOcrBanner
+                ? 'SỰ CỐ OCR: AI không phản hồi hoặc chưa đọc đủ dữ liệu hóa đơn'
+                : isDuplicate
+                  ? `CẢNH BÁO: PHÁT HIỆN HÓA ĐƠN TRÙNG SỐ ${inv.invoiceNumber}`
+                  : 'CẢNH BÁO: SAI MÃ SỐ THUẾ NGƯỜI MUA'}
             </p>
             <p className="inv-ext-alert-desc">
-              {isDuplicate
-                ? `Hóa đơn số ${inv.invoiceNumber} từ nhà cung cấp "${inv.supplierName}" trùng với chứng từ đã có trong hệ thống. Vui lòng đối chiếu kỹ trước khi ghi sổ!`
-                : `MST người mua trên hóa đơn (${inv.buyerTaxCode || 'Trống'}) không khớp với MST chính thức của ${tenant.companyName}${tenant.taxCode ? ` (${tenant.taxCode})` : ''}. Cần chỉnh sửa hoặc liên hệ bên bán xuất lại!`}
+              {showOcrBanner
+                ? 'AI chưa trích xuất đầy đủ thông tin từ tệp này (số HĐ, tên nhà cung cấp, MST hoặc số tiền). Vui lòng bấm "Sửa dữ liệu" để nhập hoặc bổ sung tay trước khi xác nhận.'
+                : isDuplicate
+                  ? `Hóa đơn số ${inv.invoiceNumber} từ nhà cung cấp "${inv.supplierName}" trùng với chứng từ đã có trong hệ thống. Vui lòng đối chiếu kỹ trước khi ghi sổ!`
+                  : `MST người mua trên hóa đơn (${inv.buyerTaxCode || 'Trống'}) không khớp với MST chính thức của ${tenant.companyName}${tenant.taxCode ? ` (${tenant.taxCode})` : ''}. Cần chỉnh sửa hoặc liên hệ bên bán xuất lại!`}
             </p>
           </div>
         </div>
@@ -82,11 +92,13 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           <span className={ocrStatusMeta.cls}>{ocrStatusMeta.label}</span>
         </div>
         <span className="inv-ext-engine">
-          {inv.paymentStatus === 'REJECTED'
+          {isRejected
             ? 'Đã từ chối'
-            : hasError
-              ? 'Cần kiểm tra'
-              : 'Đủ điều kiện ghi sổ'}
+            : showOcrBanner
+              ? 'Cần nhập tay bổ sung'
+              : hasError
+                ? 'Cần kiểm tra'
+                : 'Đủ điều kiện ghi sổ'}
         </span>
       </div>
 
@@ -100,7 +112,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
               </span>
             </div>
             <div className={`inv-ext-box inv-ext-box--row inv-ext-box--lg ${isDuplicate ? 'inv-ext-box--error' : ''}`}>
-              <span>{inv.invoiceNumber || 'Chưa có số HĐ'}</span>
+              <span>{inv.invoiceNumber || ''}</span>
               {isDuplicate && <AlertTriangle className="w-4 h-4 text-rose-500" />}
             </div>
           </div>
@@ -110,7 +122,7 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
               <label className="inv-ext-label">Hạn thanh toán</label>
             </div>
             <div className="inv-ext-box inv-ext-box--row inv-ext-box--lg">
-              <span>{inv.dueDate ? formatVnDate(inv.dueDate) : 'Chưa cập nhật'}</span>
+              <span>{inv.dueDate ? formatVnDate(inv.dueDate) : ''}</span>
             </div>
           </div>
         </div>
@@ -155,12 +167,12 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
         <div className="inv-ext-grid-2">
           <div>
             <label className="inv-ext-label inv-ext-label--spaced">MST người bán</label>
-            <div className="inv-ext-box inv-ext-box--mono">{inv.sellerTaxCode || 'Chưa cập nhật'}</div>
+            <div className="inv-ext-box inv-ext-box--mono">{inv.sellerTaxCode || ''}</div>
           </div>
           <div>
             <label className="inv-ext-label inv-ext-label--spaced">MST người mua</label>
             <div className={`inv-ext-box inv-ext-box--row inv-ext-box--mono ${isTaxMismatched ? 'inv-ext-box--error' : ''}`}>
-              <span>{inv.buyerTaxCode || 'Chưa trích xuất'}</span>
+              <span>{inv.buyerTaxCode || ''}</span>
               {isTaxMismatched && <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />}
             </div>
           </div>
@@ -218,11 +230,13 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
           onClick={onAccept}
           disabled={isProcessingAction || hasError}
           title={
-            hasError
-              ? 'Vui lòng sửa lỗi trùng lặp hoặc sai MST người mua trước khi xác nhận'
-              : isRejected
-                ? 'Khôi phục hóa đơn và chuyển sang mục Hợp lệ'
-                : undefined
+            showOcrBanner
+              ? 'Vui lòng bấm Sửa dữ liệu để nhập đầy đủ thông tin hóa đơn trước khi xác nhận'
+              : hasError
+                ? 'Vui lòng sửa lỗi trùng lặp hoặc sai MST người mua trước khi xác nhận'
+                : isRejected
+                  ? 'Khôi phục hóa đơn và chuyển sang mục Hợp lệ'
+                  : undefined
           }
           className="inv-ext-btn inv-ext-btn--accept"
         >
@@ -232,11 +246,13 @@ export const InvoiceExtracted: React.FC<InvoiceExtractedProps> = ({
             <CheckSquare className="w-3.5 h-3.5" />
           )}
           <span>
-            {hasError
-              ? 'Cần sửa lỗi'
-              : isRejected
-                ? 'Khôi phục & Hợp lệ'
-                : 'Xác nhận hợp lệ'}
+            {showOcrBanner
+              ? 'Cần nhập dữ liệu'
+              : hasError
+                ? 'Cần sửa lỗi'
+                : isRejected
+                  ? 'Khôi phục & Hợp lệ'
+                  : 'Xác nhận hợp lệ'}
           </span>
         </button>
       </div>

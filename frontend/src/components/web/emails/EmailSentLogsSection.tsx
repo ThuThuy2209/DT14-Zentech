@@ -146,7 +146,7 @@ export const EmailSentLogsSection: React.FC<EmailSentLogsSectionProps> = ({
                         className="font-semibold text-slate-700 whitespace-nowrap"
                         title={`ID hệ thống: #${log.id}`}
                       >
-                        #{(emailLogPage - 1) * 15 + idx + 1}
+                        {(emailLogPage - 1) * 15 + idx + 1}
                       </td>
                       <td className="font-medium text-slate-900">{log.recipient || '—'}</td>
                       <td>{log.subject || '—'}</td>
