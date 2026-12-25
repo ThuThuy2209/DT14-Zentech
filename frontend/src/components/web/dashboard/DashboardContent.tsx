@@ -63,9 +63,6 @@ interface DashboardContentProps {
   currentDay: number;
   onPrevMonth: () => void;
   onNextMonth: () => void;
-  onSelectToday: () => void;
-  onSelectCurrentMonth: () => void;
-  onSelectCurrentQuarter: () => void;
   selectedDay: number;
   onSelectDay: (day: number) => void;
   daysInMonth: number[];
@@ -188,9 +185,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
   currentDay,
   onPrevMonth,
   onNextMonth,
-  onSelectToday,
-  onSelectCurrentMonth,
-  onSelectCurrentQuarter,
   selectedDay,
   onSelectDay,
   daysInMonth,
@@ -345,42 +339,6 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
               <>
                 <div className="fixed inset-0 z-40" onClick={() => onToggleCalendar(false)} />
                 <div className="dashboard-calendar-popover bg-white border border-slate-200 rounded-lg p-4 shadow-xl z-50 animate-in fade-in zoom-in-95 duration-150 space-y-4">
-                  <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-md text-[11px] font-semibold text-slate-600 text-center">
-                    <button
-                      type="button"
-                      onClick={onSelectToday}
-                      className={`py-1 px-2 rounded transition-all cursor-pointer ${
-                        selectedPeriod.startsWith('Hôm nay')
-                          ? 'bg-white text-[#197a42] shadow-2xs font-bold'
-                          : 'hover:bg-white hover:text-[#197a42]'
-                      }`}
-                    >
-                      Hôm nay
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onSelectCurrentMonth}
-                      className={`py-1 px-2 rounded transition-all cursor-pointer ${
-                        selectedPeriod.startsWith('Tháng')
-                          ? 'bg-white text-[#197a42] shadow-2xs font-bold'
-                          : 'hover:bg-white hover:text-[#197a42]'
-                      }`}
-                    >
-                      Tháng {viewMonth}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onSelectCurrentQuarter}
-                      className={`py-1 px-2 rounded transition-all cursor-pointer ${
-                        selectedPeriod.startsWith('Quý')
-                          ? 'bg-white text-[#197a42] shadow-2xs font-bold'
-                          : 'hover:bg-white hover:text-[#197a42]'
-                      }`}
-                    >
-                      Quý {getQuarter(viewMonth)}
-                    </button>
-                  </div>
-
                   <div className="flex items-center justify-between px-1">
                     <div className="flex items-center gap-1.5">
                       <button
