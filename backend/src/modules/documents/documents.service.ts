@@ -16,6 +16,41 @@ import {
   resolveUploadPath,
 } from './multer.config.js';
 
+const DOCUMENT_TYPE_GROUPS: Record<string, string[]> = {
+  CONTRACT: ['CONTRACT'],
+  INVOICE: ['INVOICE', 'PURCHASE_INVOICE'],
+  ACCEPTANCE: ['ACCEPTANCE', 'ACCEPTANCE_EVIDENCE'],
+  TAX: ['TAX', 'LEGAL_EVIDENCE', 'LEGAL'],
+  OTHER: ['OTHER', 'EMAIL_ATTACHMENT'],
+};
+
+function buildDocumentSummaryCounts(
+  groups: Array<{ documentType: string | null; _count: { _all: number } }>,
+) {
+  const summary = {
+    totalAll: 0,
+    contractCount: 0,
+    invoiceCount: 0,
+    acceptanceCount: 0,
+    taxLegalCount: 0,
+    otherCount: 0,
+  };
+
+  for (const group of groups) {
+    const count = group._count._all;
+    const type = (group.documentType || 'OTHER').trim().toUpperCase();
+    summary.totalAll += count;
+
+    if (DOCUMENT_TYPE_GROUPS.CONTRACT.includes(type)) summary.contractCount += count;
+    else if (DOCUMENT_TYPE_GROUPS.INVOICE.includes(type)) summary.invoiceCount += count;
+    else if (DOCUMENT_TYPE_GROUPS.ACCEPTANCE.includes(type)) summary.acceptanceCount += count;
+    else if (DOCUMENT_TYPE_GROUPS.TAX.includes(type)) summary.taxLegalCount += count;
+    else summary.otherCount += count;
+  }
+
+  return summary;
+}
+
 @Injectable()
 export class DocumentsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -70,7 +105,7 @@ export class DocumentsService {
       const relFilePath = getDocRelPath(file.filename);
       const safeOriginalName = normalizeFilename(file.originalname);
       const documentName = dto.documentName?.trim() || safeOriginalName;
-      const documentType = dto.documentType?.trim() || 'OTHER';
+      const documentType = (dto.documentType?.trim() || 'OTHER').toUpperCase();
 
       return await this.prisma.$transaction(async (tx) => {
         const created = await tx.document.create({
@@ -118,23 +153,30 @@ export class DocumentsService {
     const limit = query.limit || 20;
     const skip = (page - 1) * limit;
 
-    const where: Prisma.DocumentWhereInput = companyId
-      ? { companyId }
-      : {};
-    if (query.documentType) {
-      where.documentType = {
-        equals: query.documentType.trim(),
-        mode: 'insensitive',
-      };
+    const tenantScope: Prisma.DocumentWhereInput = {};
+    if (companyId) {
+      tenantScope.companyId = companyId;
     }
-    if (query.search) {
+
+    const where: Prisma.DocumentWhereInput = {};
+    if (companyId) {
+      where.companyId = companyId;
+    }
+
+    const type = query.documentType?.trim().toUpperCase();
+    if (type) {
+      where.documentType = DOCUMENT_TYPE_GROUPS[type]
+        ? { in: DOCUMENT_TYPE_GROUPS[type] }
+        : { equals: type, mode: 'insensitive' };
+    }
+    if (query.search?.trim()) {
       where.documentName = {
         contains: query.search.trim(),
         mode: 'insensitive',
       };
     }
 
-    const [items, total] = await Promise.all([
+    const [items, total, groupedCounts] = await Promise.all([
       this.prisma.document.findMany({
         where,
         include: {
@@ -147,6 +189,11 @@ export class DocumentsService {
         take: limit,
       }),
       this.prisma.document.count({ where }),
+      this.prisma.document.groupBy({
+        by: ['documentType'],
+        where: tenantScope,
+        _count: { _all: true },
+      }),
     ]);
 
     return {
@@ -155,6 +202,7 @@ export class DocumentsService {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+      summary: buildDocumentSummaryCounts(groupedCounts),
     };
   }
 
