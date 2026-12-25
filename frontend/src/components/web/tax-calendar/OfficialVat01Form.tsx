@@ -234,13 +234,14 @@ export const OfficialVat01Form: React.FC<OfficialVat01FormProps> = ({
           </p>
 
           <div className="vat01-center-meta">
-            <div>
+            <div className="vat01-activity-line">
               <strong className="vat01-bold">[01a]</strong> Tên hoạt động sản xuất kinh doanh:{' '}
               {editableItem22 ? (
                 <>
                   <select
                     value={businessActivity}
                     onChange={(e) => setBusinessActivity(e.target.value)}
+                    title={businessActivity}
                     className="vat01-inline-select vat01-screen-only"
                     aria-label="Chỉ tiêu 01a - Tên hoạt động sản xuất kinh doanh"
                   >

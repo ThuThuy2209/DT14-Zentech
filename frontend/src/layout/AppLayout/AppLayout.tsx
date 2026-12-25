@@ -350,6 +350,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           <MobileBottomNav
             activeTab={activeTab}
             setActiveTab={setActiveTab}
+            onOpenProfile={() => setActiveTab('profile')}
+            onLogout={onLogout}
             badgeCounts={badgeCounts}
             onUploadInvoice={handleQuickUploadInvoice}
             isUploadingInvoice={isQuickUploading}

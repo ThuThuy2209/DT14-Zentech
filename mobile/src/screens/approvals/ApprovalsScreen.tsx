@@ -26,22 +26,18 @@ import {
 import { useBadges } from '../../context/BadgeContext';
 import {
   approveRequest,
-  getApprovalEmailLogs,
   getApprovals,
   rejectRequest,
   sendApprovalEmail,
   updateApproval,
-  type ApprovalEmailLogItem,
   type ApprovalRequestItem,
 } from '../../services/approvalService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
-import { formatVnDate, formatVnDateTime } from '../../utils/dateVn';
+import { formatVnDate } from '../../utils/dateVn';
 import { formatCompactVND, formatVND } from '../../utils/format';
 
-type MainTab = 'requests' | 'email-logs';
 type StatusFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED';
-type EmailFilter = 'ALL' | 'SENT' | 'PENDING' | 'FAILED';
 
 const getTypeLabel = (type: string): string => {
   switch (type) {
@@ -66,17 +62,6 @@ const getStatusBadge = (status: string): { label: string; tone: BadgeTone } => {
       return { label: 'Từ chối', tone: 'danger' };
     default:
       return { label: 'Chờ duyệt', tone: 'warning' };
-  }
-};
-
-const getEmailBadge = (status?: string): { label: string; tone: BadgeTone } => {
-  switch (status) {
-    case 'SENT':
-      return { label: 'Đã gửi', tone: 'success' };
-    case 'FAILED':
-      return { label: 'Lỗi gửi', tone: 'danger' };
-    default:
-      return { label: 'Chờ gửi', tone: 'warning' };
   }
 };
 
@@ -133,18 +118,6 @@ const parseCompactApprovalTitle = (
   }
 
   return { headline: text, subline };
-};
-
-/** Rút gọn tiêu đề Email trong Nhật ký Email */
-const compactEmailSubject = (raw?: string | null): string => {
-  if (!raw) return '(Không tiêu đề)';
-  return shortenCompanyName(
-    raw
-      .replace(/^\[Nhắc thanh toán\]\s*/i, '')
-      .replace(/^AI\s+soạn\s+(?:email|thư)\s+nhắc\s+nợ\s+hóa\s+đơn\s+/i, 'Nhắc nợ ')
-      .replace(/Hóa đơn quá hạn\s+/i, 'Quá hạn ')
-      .trim()
-  );
 };
 
 /** Tóm tắt 1 dòng nhanh trên thẻ (nếu là Tờ khai thuế thì hiện số tiền thuế rút gọn) */
@@ -241,9 +214,7 @@ const formatApprovalDetail = (
 export const ApprovalsScreen: React.FC = () => {
   const { setPendingApprovals } = useBadges();
 
-  const [mainTab, setMainTab] = useState<MainTab>('requests');
-
-  // State tab Yêu cầu phê duyệt
+  // Danh sách yêu cầu phê duyệt
   const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
@@ -251,11 +222,6 @@ export const ApprovalsScreen: React.FC = () => {
   const [isLoadingApprovals, setIsLoadingApprovals] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [processingId, setProcessingId] = useState<number | null>(null);
-
-  // State tab Nhật ký Email
-  const [emailLogs, setEmailLogs] = useState<ApprovalEmailLogItem[]>([]);
-  const [emailFilter, setEmailFilter] = useState<EmailFilter>('ALL');
-  const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(false);
 
   // Modals
   const [detailTarget, setDetailTarget] = useState<ApprovalRequestItem | null>(null);
@@ -275,8 +241,6 @@ export const ApprovalsScreen: React.FC = () => {
   const [emailSubject, setEmailSubject] = useState<string>('');
   const [emailBody, setEmailBody] = useState<string>('');
   const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
-
-  const [selectedLog, setSelectedLog] = useState<ApprovalEmailLogItem | null>(null);
 
   const loadApprovals = useCallback(
     async (isPull = false) => {
@@ -302,48 +266,18 @@ export const ApprovalsScreen: React.FC = () => {
     [statusFilter, search, setPendingApprovals]
   );
 
-  const loadEmailLogs = useCallback(
-    async (isPull = false) => {
-      if (!isPull) setIsLoadingLogs(true);
-      try {
-        const res = await getApprovalEmailLogs({
-          page: 1,
-          limit: 50,
-          sendStatus: emailFilter === 'ALL' ? undefined : emailFilter,
-        });
-        if (res.success && res.data) {
-          setEmailLogs(res.data.items || []);
-        }
-      } finally {
-        setIsLoadingLogs(false);
-        setRefreshing(false);
-      }
-    },
-    [emailFilter]
-  );
-
   useFocusEffect(
     useCallback(() => {
-      if (mainTab === 'requests') {
-        void loadApprovals(approvals.length > 0);
-      } else {
-        void loadEmailLogs(emailLogs.length > 0);
-      }
-    }, [mainTab, loadApprovals, loadEmailLogs, approvals.length, emailLogs.length])
+      void loadApprovals(approvals.length > 0);
+    }, [loadApprovals, approvals.length])
   );
 
   useEffect(() => {
-    if (mainTab !== 'requests') return;
     const timer = setTimeout(() => {
       void loadApprovals();
     }, 250);
     return () => clearTimeout(timer);
-  }, [mainTab, statusFilter, search, loadApprovals]);
-
-  useEffect(() => {
-    if (mainTab !== 'email-logs') return;
-    void loadEmailLogs();
-  }, [mainTab, emailFilter, loadEmailLogs]);
+  }, [statusFilter, search, loadApprovals]);
 
   const handleApprove = (item: ApprovalRequestItem) => {
     const parsed = parseCompactApprovalTitle(item.title, item.approvalType);
@@ -449,7 +383,7 @@ export const ApprovalsScreen: React.FC = () => {
       if (res.success) {
         setEmailTarget(null);
         Alert.alert('Thành công', res.message || 'Đã gửi email thành công!');
-        await loadEmailLogs(true);
+        await loadApprovals(true);
       } else {
         Alert.alert('Lỗi', res.message || 'Gửi email thất bại.');
       }
@@ -469,52 +403,11 @@ export const ApprovalsScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Phê duyệt"
+        title="Trung tâm Phê duyệt"
         subtitle={pendingCount > 0 ? `${pendingCount} chờ duyệt` : 'Đã xử lý hết'}
       />
 
-      {/* Tab chuyển Yêu cầu / Nhật ký Email */}
-      <View style={styles.tabSwitch}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setMainTab('requests')}
-          style={[styles.tabBtn, mainTab === 'requests' && styles.tabBtnActive]}
-        >
-          <Ionicons
-            name="checkmark-done-outline"
-            size={15}
-            color={mainTab === 'requests' ? COLORS.primary : COLORS.textMuted}
-          />
-          <Text
-            numberOfLines={1}
-            style={[styles.tabBtnText, mainTab === 'requests' && styles.tabBtnTextActive]}
-          >
-            Yêu cầu ({pendingCount})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => setMainTab('email-logs')}
-          style={[styles.tabBtn, mainTab === 'email-logs' && styles.tabBtnActive]}
-        >
-          <Ionicons
-            name="mail-outline"
-            size={15}
-            color={mainTab === 'email-logs' ? COLORS.primary : COLORS.textMuted}
-          />
-          <Text
-            numberOfLines={1}
-            style={[styles.tabBtnText, mainTab === 'email-logs' && styles.tabBtnTextActive]}
-          >
-            Nhật ký Email
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {mainTab === 'requests' ? (
-        <>
-          <View style={styles.filterPanel}>
+      <View style={styles.filterPanel}>
             <View style={styles.searchWrap}>
               <Ionicons name="search-outline" size={16} color={COLORS.textMuted} />
               <TextInput
@@ -594,7 +487,7 @@ export const ApprovalsScreen: React.FC = () => {
                   description="Kéo xuống để làm mới dữ liệu."
                 />
               }
-              renderItem={({ item }) => {
+              renderItem={({ item, index }) => {
                 const st = getStatusBadge(item.status);
                 const isPending = item.status === 'PENDING';
                 const isApproved = item.status === 'APPROVED';
@@ -606,7 +499,7 @@ export const ApprovalsScreen: React.FC = () => {
                   <AppCard style={styles.itemCard}>
                     <View style={styles.itemTop}>
                       <View style={styles.itemTopLeft}>
-                        <Text style={styles.itemId}>#{item.id}</Text>
+                        <Text style={styles.itemId}>#{index + 1}</Text>
                         <StatusBadge label={getTypeLabel(item.approvalType)} tone="info" />
                         {Boolean(dateStamp) && (
                           <Text style={styles.inlineDate}>{formatVnDate(dateStamp)}</Text>
@@ -709,99 +602,6 @@ export const ApprovalsScreen: React.FC = () => {
               }}
             />
           )}
-        </>
-      ) : (
-        <>
-          <View style={styles.filterPanel}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipsRow}
-            >
-              {(
-                [
-                  { key: 'ALL', label: 'Tất cả' },
-                  { key: 'SENT', label: 'Đã gửi' },
-                  { key: 'PENDING', label: 'Chờ gửi' },
-                  { key: 'FAILED', label: 'Lỗi gửi' },
-                ] as { key: EmailFilter; label: string }[]
-              ).map((chip) => {
-                const active = emailFilter === chip.key;
-                return (
-                  <TouchableOpacity
-                    key={chip.key}
-                    activeOpacity={0.8}
-                    onPress={() => setEmailFilter(chip.key)}
-                    style={[styles.chip, active && styles.chipActive]}
-                  >
-                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                      {chip.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-
-          {isLoadingLogs ? (
-            <View style={styles.listContent}>
-              {Array.from({ length: 4 }).map((_, idx) => (
-                <AppCard key={`lsk-${idx}`} style={{ gap: 8 }}>
-                  <SkeletonBox width="50%" height={14} />
-                  <SkeletonBox width="85%" height={15} />
-                  <SkeletonBox width="40%" height={11} />
-                </AppCard>
-              ))}
-            </View>
-          ) : (
-            <FlatList
-              data={emailLogs}
-              keyExtractor={(item) => String(item.id)}
-              contentContainerStyle={styles.listContent}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={() => {
-                    setRefreshing(true);
-                    void loadEmailLogs(true);
-                  }}
-                  tintColor={COLORS.primary}
-                  colors={[COLORS.primary]}
-                />
-              }
-              ListEmptyComponent={
-                <EmptyState
-                  icon="mail-open-outline"
-                  title="Chưa có nhật ký Email"
-                  description="Email gửi từ hồ sơ đã duyệt sẽ lưu tại đây."
-                />
-              }
-              renderItem={({ item }) => {
-                const st = getEmailBadge(item.sendStatus);
-                const timeStamp = item.sentAt || item.createdAt;
-                return (
-                  <TouchableOpacity activeOpacity={0.82} onPress={() => setSelectedLog(item)}>
-                    <AppCard style={styles.itemCard}>
-                      <View style={styles.itemTop}>
-                        <Text style={styles.itemRecipient} numberOfLines={1}>
-                          #{item.id} • {item.recipient || 'Chưa có email'}
-                        </Text>
-                        <StatusBadge label={st.label} tone={st.tone} />
-                      </View>
-                      <Text style={styles.itemTitle} numberOfLines={1}>
-                        {compactEmailSubject(item.subject)}
-                      </Text>
-                      {Boolean(timeStamp) && (
-                        <Text style={styles.itemSub}>{formatVnDateTime(timeStamp)}</Text>
-                      )}
-                    </AppCard>
-                  </TouchableOpacity>
-                );
-              }}
-            />
-          )}
-        </>
-      )}
 
       {/* Modal Xem chi tiết yêu cầu (tiêu đề gọn + tự thu gọn phần chữ ký dài) */}
       <AppModal
@@ -967,27 +767,6 @@ export const ApprovalsScreen: React.FC = () => {
           textAlignVertical="top"
           style={[styles.modalInput, styles.modalTextarea]}
         />
-      </AppModal>
-
-      {/* Modal Xem nội dung Email Log */}
-      <AppModal
-        visible={Boolean(selectedLog)}
-        title={compactEmailSubject(selectedLog?.subject)}
-        subtitle={` Tới: ${selectedLog?.recipient || '—'}`.trim()}
-        boxed
-        onClose={() => setSelectedLog(null)}
-        footer={
-          <AppButton
-            title="Đóng"
-            variant="secondary"
-            fullWidth
-            onPress={() => setSelectedLog(null)}
-          />
-        }
-      >
-        <Text style={styles.modalContentText}>
-          {(selectedLog?.content || 'Không có nội dung.').trim().replace(/\n{3,}/g, '\n\n')}
-        </Text>
       </AppModal>
     </View>
   );
