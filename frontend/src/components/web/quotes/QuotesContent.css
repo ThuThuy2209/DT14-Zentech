@@ -88,47 +88,35 @@
   align-items: center;
   justify-content: center;
   white-space: nowrap;
-  padding: 3px 9px;
-  border-radius: var(--radius-sm);
-  font-size: 10px;
-  font-weight: 700;
-  border: 1px solid transparent;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: transparent;
+  border: none;
 }
 
 .qt-badge--slate {
-  background-color: #f1f5f9;
-  color: #475569;
-  border-color: #e2e8f0;
+  color: #64748b;
 }
 
 .qt-badge--blue {
-  background-color: #eff6ff;
   color: #1d4ed8;
-  border-color: #bfdbfe;
 }
 
 .qt-badge--amber {
-  background-color: #fffbeb;
   color: #b45309;
-  border-color: #fde68a;
 }
 
 .qt-badge--green {
-  background-color: #ecfdf5;
   color: #047857;
-  border-color: #a7f3d0;
 }
 
 .qt-badge--brand {
-  background-color: var(--brand-primary-soft);
   color: var(--brand-primary-hover);
-  border-color: var(--brand-primary-border);
 }
 
 .qt-badge--rose {
-  background-color: #fff1f2;
   color: #be123c;
-  border-color: #fecdd3;
 }
 
 /* Inline status select outside in table row */
