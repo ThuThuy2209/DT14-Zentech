@@ -136,6 +136,14 @@ export class ReceivablesService {
     const paymentDate = dto.paymentDate
       ? toVnDate(dto.paymentDate)
       : getTodayVnDate();
+    const installmentPrefix = dto.installment ? `[Đợt ${dto.installment}] ` : '';
+    const finalNote = dto.note?.trim()
+      ? dto.installment && !dto.note.includes(`Đợt ${dto.installment}`)
+        ? `${installmentPrefix}${dto.note.trim()}`
+        : dto.note.trim()
+      : dto.installment
+        ? `Thu tiền Đợt ${dto.installment} hóa đơn ${invoice.invoiceNumber}`
+        : null;
 
     const [payment, updatedInvoice] = await this.prisma.$transaction([
       this.prisma.payment.create({
@@ -146,7 +154,7 @@ export class ReceivablesService {
           paymentMethod: dto.paymentMethod || 'BANK_TRANSFER',
           transactionReference: dto.transactionReference?.trim() || null,
           paymentStatus: PaymentRecordStatus.CONFIRMED,
-          note: dto.note?.trim() || null,
+          note: finalNote,
         },
       }),
       this.prisma.salesInvoice.update({
@@ -307,6 +315,8 @@ export class ReceivablesService {
               id: true,
               contractCode: true,
               contractName: true,
+              contractValue: true,
+              paymentTerms: true,
             },
           },
           payments: {
