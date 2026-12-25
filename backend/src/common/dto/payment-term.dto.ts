@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsDateString,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -36,6 +37,14 @@ export class PaymentTermDto {
   @IsString({ message: 'Mô tả đợt thanh toán phải là chuỗi ký tự' })
   @MaxLength(255, { message: 'Mô tả đợt thanh toán tối đa 255 ký tự' })
   description?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-30',
+    description: 'Ngày thanh toán dự kiến của đợt (YYYY-MM-DD)',
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'Ngày thanh toán đợt không đúng định dạng YYYY-MM-DD' })
+  dueDate?: string;
 }
 
 export class PaymentOptionDto {

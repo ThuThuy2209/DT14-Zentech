@@ -23,6 +23,7 @@ import {
   getPrimaryCompanyInfo,
 } from '../../common/utils/company-info.util.js';
 import {
+  fillContractPaymentTermDates,
   formatPaymentTermsSummary,
   normalizeAndValidatePaymentOptions,
   normalizeAndValidatePaymentTerms,
@@ -858,7 +859,8 @@ export class QuotesService {
 
     const company = await getPrimaryCompanyInfo(this.prisma, resolvedCompanyId);
 
-    const inheritedPaymentTerms =
+    const contractStartDate = getTodayVnDate();
+    const rawInheritedTerms =
       options?.paymentTerms !== undefined
         ? normalizeAndValidatePaymentTerms(
             options.paymentTerms,
@@ -869,6 +871,11 @@ export class QuotesService {
             Number(quote.totalAmount),
             options?.selectedPaymentOption,
           );
+    const inheritedPaymentTerms = fillContractPaymentTermDates(
+      rawInheritedTerms,
+      contractStartDate,
+      null,
+    );
     const termsSummary = formatPaymentTermsSummary(inheritedPaymentTerms);
 
     return this.prisma.$transaction(async (tx) => {
@@ -881,7 +888,7 @@ export class QuotesService {
           customerId: quote.customerId,
           contractName: `Hợp đồng dịch vụ theo báo giá ${quote.quotationCode}`,
           contractValue: quote.totalAmount,
-          startDate: getTodayVnDate(),
+          startDate: contractStartDate,
           status: ContractStatus.DRAFT,
           ...(inheritedPaymentTerms !== undefined
             ? { paymentTerms: inheritedPaymentTerms as unknown as any }
