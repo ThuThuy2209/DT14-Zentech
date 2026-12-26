@@ -9,9 +9,9 @@ from pydantic import AliasChoices, BaseModel, Field
 # ============================================================================
 
 class ReminderInstallmentItem(BaseModel):
-    label: str = Field(default="", description="Tên đợt thanh toán (vd: Đợt 1)")
-    description: str = Field(default="", description="Nội dung/điều kiện đợt thanh toán")
-    due_date: str = Field(default="", description="Hạn thanh toán của đợt (YYYY-MM-DD hoặc DD/MM/YYYY)")
+    label: Optional[str] = Field(default="", description="Tên đợt thanh toán (vd: Đợt 1)")
+    description: Optional[str] = Field(default="", description="Nội dung/điều kiện đợt thanh toán")
+    due_date: Optional[str] = Field(default="", description="Hạn thanh toán của đợt (YYYY-MM-DD hoặc DD/MM/YYYY)")
     amount: float = Field(default=0.0, description="Số tiền của đợt (VNĐ)")
     remaining_amount: Optional[float] = Field(
         default=None, description="Số tiền còn phải thu của đợt (VNĐ)"
@@ -60,6 +60,9 @@ class ReminderEmailRequest(BaseModel):
     )
     company_name: Optional[str] = Field(
         default=None, description="Tên doanh nghiệp gửi email nhắc nợ (multi-tenant)"
+    )
+    custom_prompt: Optional[str] = Field(
+        default=None, description="Yêu cầu chỉnh sửa lời văn tùy chọn từ người dùng"
     )
     installments: List[ReminderInstallmentItem] = Field(
         default_factory=list,
