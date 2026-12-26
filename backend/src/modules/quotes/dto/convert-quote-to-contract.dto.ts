@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsDateString,
   IsInt,
   IsOptional,
   Min,
@@ -29,4 +30,12 @@ export class ConvertQuoteToContractDto {
   @ValidateNested({ each: true })
   @Type(() => PaymentTermDto)
   paymentTerms?: PaymentTermDto[];
+
+  @ApiPropertyOptional({
+    example: '2026-12-10',
+    description: 'Ngày bắt đầu hợp đồng (YYYY-MM-DD). Nếu bỏ trống sẽ lấy ngày hôm nay.',
+  })
+  @IsOptional()
+  @IsDateString({}, { message: 'Ngày bắt đầu hợp đồng không đúng định dạng YYYY-MM-DD' })
+  startDate?: string;
 }

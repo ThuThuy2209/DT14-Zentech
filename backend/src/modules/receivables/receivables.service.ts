@@ -45,9 +45,26 @@ export class ReceivablesService {
       outstandingAmount: any;
     },
     todayVn = getTodayVnDate(),
+    installmentProgress?: Array<{
+      dueDate: string | null;
+      remainingAmount: number;
+    }>,
   ) {
     const outstanding = Number(invoice.outstandingAmount);
-    const dueDate = toVnDate(invoice.dueDate ?? invoice.invoiceDate);
+    let dueDate = toVnDate(invoice.dueDate ?? invoice.invoiceDate);
+
+    if (Array.isArray(installmentProgress) && installmentProgress.length > 0) {
+      const unpaidDates = installmentProgress
+        .filter((inst) => inst.remainingAmount > 0.01 && Boolean(inst.dueDate))
+        .map((inst) => toVnDate(inst.dueDate!));
+
+      for (const instDue of unpaidDates) {
+        if (diffVnDays(instDue, dueDate) > 0) {
+          dueDate = instDue;
+        }
+      }
+    }
+
     // Số ngày quá hạn = hôm nay (VN) - ngày đến hạn (> 0 là đã quá hạn)
     const diffDays = diffVnDays(dueDate, todayVn);
 
@@ -201,6 +218,20 @@ export class ReceivablesService {
           notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
         },
       },
+      include: {
+        contract: {
+          select: {
+            contractValue: true,
+            paymentTerms: true,
+          },
+        },
+        payments: {
+          select: {
+            amount: true,
+            note: true,
+          },
+        },
+      },
     });
 
     const todayVn = getTodayVnDate();
@@ -217,7 +248,17 @@ export class ReceivablesService {
     for (const inv of invoices) {
       const total = Number(inv.totalAmount);
       const paid = Number(inv.paidAmount);
-      const { outstanding, agingStatus } = this.computeAging(inv, todayVn);
+      const installmentProgress = this.buildInstallmentProgress(
+        inv.contract,
+        inv.payments,
+        paid,
+        todayVn,
+      );
+      const { outstanding, agingStatus } = this.computeAging(
+        inv,
+        todayVn,
+        installmentProgress,
+      );
 
       totalInvoiced += total;
       totalCollected += paid;
@@ -389,16 +430,22 @@ export class ReceivablesService {
 
     // Bổ sung thông tin phân loại tuổi nợ (Aging), tiến độ từng đợt theo hợp đồng và nhắc nợ gần nhất
     const enrichedItems = items.map((inv) => {
-      const { overdueDays, agingStatus } = this.computeAging(inv, todayVn);
+      const installmentProgress = this.buildInstallmentProgress(
+        inv.contract,
+        inv.payments,
+        Number(inv.paidAmount || 0),
+        todayVn,
+      );
+      const { overdueDays, agingStatus } = this.computeAging(
+        inv,
+        todayVn,
+        installmentProgress,
+      );
       return {
         ...inv,
         overdueDays,
         agingStatus,
-        installmentProgress: this.buildInstallmentProgress(
-          inv.contract,
-          inv.payments,
-          Number(inv.paidAmount || 0),
-        ),
+        installmentProgress,
         latestReminder: latestReminderByInvoiceId.get(inv.id) ?? null,
       };
     });
@@ -442,7 +489,18 @@ export class ReceivablesService {
     }
 
     const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
-    const { overdueDays, agingStatus } = this.computeAging(invoice);
+    const todayVn = getTodayVnDate();
+    const installmentProgress = this.buildInstallmentProgress(
+      invoice.contract,
+      invoice.payments,
+      Number(invoice.paidAmount || 0),
+      todayVn,
+    );
+    const { overdueDays, agingStatus } = this.computeAging(
+      invoice,
+      todayVn,
+      installmentProgress,
+    );
 
     const reminderHistory = await this.getReminderHistory(
       salesInvoiceId,
@@ -453,11 +511,7 @@ export class ReceivablesService {
       ...invoice,
       overdueDays,
       agingStatus,
-      installmentProgress: this.buildInstallmentProgress(
-        invoice.contract,
-        invoice.payments,
-        Number(invoice.paidAmount || 0),
-      ),
+      installmentProgress,
       reminderHistory,
     };
   }
@@ -466,6 +520,7 @@ export class ReceivablesService {
     contract: { paymentTerms?: unknown; contractValue?: unknown } | null | undefined,
     payments: Array<{ amount?: unknown; note?: string | null }> | null | undefined,
     totalPaidAmount: number,
+    todayVn = getTodayVnDate(),
   ) {
     const rawTerms = Array.isArray(contract?.paymentTerms)
       ? (contract.paymentTerms as Array<{
@@ -533,6 +588,12 @@ export class ReceivablesService {
           : paidAmount > 0
             ? 'PARTIAL'
             : 'UNPAID';
+      const diffInstDays =
+        remainingAmount > 0.01 && term.dueDate
+          ? diffVnDays(toVnDate(term.dueDate), todayVn)
+          : 0;
+      const isOverdue = diffInstDays > 0;
+      const overdueDays = isOverdue ? diffInstDays : 0;
 
       return {
         installment,
@@ -543,6 +604,8 @@ export class ReceivablesService {
         paidAmount,
         remainingAmount,
         status,
+        isOverdue,
+        overdueDays,
       };
     });
   }
@@ -659,6 +722,14 @@ ${params.companyName}`;
     companyName?: string;
     representative?: string;
     customPrompt?: string;
+    installments?: Array<{
+      label: string;
+      description: string;
+      due_date: string | null;
+      amount: number;
+      remaining_amount: number;
+      overdue_days: number;
+    }>;
   }): Promise<{
     subject: string;
     body: string;
@@ -706,6 +777,9 @@ ${params.companyName}`;
             : {}),
           ...(payload.customPrompt
             ? { custom_prompt: payload.customPrompt }
+            : {}),
+          ...(payload.installments && payload.installments.length > 0
+            ? { installments: payload.installments }
             : {}),
         }),
         signal: controller.signal,
@@ -775,12 +849,36 @@ ${params.companyName}`;
           where: { id: invoiceId, companyId },
           include: {
             customer: true,
+            contract: {
+              select: {
+                contractValue: true,
+                paymentTerms: true,
+              },
+            },
+            payments: {
+              select: {
+                amount: true,
+                note: true,
+              },
+            },
           },
         })
       : await this.prisma.salesInvoice.findUnique({
           where: { id: invoiceId },
           include: {
             customer: true,
+            contract: {
+              select: {
+                contractValue: true,
+                paymentTerms: true,
+              },
+            },
+            payments: {
+              select: {
+                amount: true,
+                note: true,
+              },
+            },
           },
         });
 
@@ -801,8 +899,15 @@ ${params.companyName}`;
       );
     }
 
+    const todayVn = getTodayVnDate();
+    const installmentProgress = this.buildInstallmentProgress(
+      invoice.contract,
+      invoice.payments,
+      Number(invoice.paidAmount || 0),
+      todayVn,
+    );
     const { outstanding, dueDate, diffDays, overdueDays } =
-      this.computeAging(invoice);
+      this.computeAging(invoice, todayVn, installmentProgress);
     if (outstanding <= 0) {
       throw new BadRequestException(
         'Hóa đơn này không có công nợ tồn đọng, không cần tạo email nhắc nợ',
@@ -864,6 +969,21 @@ ${params.companyName}`;
 
     // Endpoint AI draft-reminder-email chỉ dành cho nợ đã quá hạn; hóa đơn chưa quá hạn dùng mẫu nhắc đến hạn chuẩn
     if (overdueDays > 0) {
+      const totalInstCount = installmentProgress.length;
+      const aiInstallments = installmentProgress
+        .filter((inst) => inst.remainingAmount > 0.01)
+        .map((inst) => ({
+          label:
+            totalInstCount === 1
+              ? 'Thanh toán 1 lần'
+              : `Đợt ${inst.installment}`,
+          description: inst.description,
+          due_date: inst.dueDate,
+          amount: inst.expectedAmount,
+          remaining_amount: inst.remainingAmount,
+          overdue_days: inst.overdueDays,
+        }));
+
       const aiDraft = await this.requestAiReminderDraft({
         customerName,
         invoiceNumber: invoice.invoiceNumber,
@@ -881,6 +1001,7 @@ ${params.companyName}`;
         companyName: company.companyName,
         representative: company.representative,
         customPrompt: dto.customPrompt?.trim(),
+        installments: aiInstallments,
       });
 
       if (aiDraft) {
