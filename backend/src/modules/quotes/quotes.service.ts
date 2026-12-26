@@ -859,7 +859,9 @@ export class QuotesService {
 
     const company = await getPrimaryCompanyInfo(this.prisma, resolvedCompanyId);
 
-    const contractStartDate = getTodayVnDate();
+    const contractStartDate = options?.startDate
+      ? toVnDate(options.startDate)
+      : getTodayVnDate();
     const rawInheritedTerms =
       options?.paymentTerms !== undefined
         ? normalizeAndValidatePaymentTerms(
