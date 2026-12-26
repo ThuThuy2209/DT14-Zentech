@@ -111,7 +111,7 @@ export class ContractsService {
             versions: {
               create: {
                 versionNumber: 1,
-                content: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n-----------------------------\n\nHỢP ĐỒNG DỊCH VỤ PHẦN MỀM\nSố: {{contract_code}}\n\nHôm nay, ngày {{date}}, tại TP. Hồ Chí Minh, chúng tôi gồm có:\n\nBÊN A (BÊN CUNG CẤP DỊCH VỤ):\n- Tên công ty: ${company.companyName}\n- Mã số thuế: ${company.taxCode}\n- Đại diện: Ông/Bà ${company.representative} - Chức vụ: Giám đốc\n\nBÊN B (BÊN SỬ DỤNG DỊCH VỤ):\n- Tên khách hàng: {{customer_name}}\n- Mã số thuế: {{tax_code}}\n- Địa chỉ: {{customer_address}}\n- Đại diện: {{representative}}\n\nHai bên cùng thống nhất ký kết hợp đồng dịch vụ với tổng giá trị: {{contract_value}} VNĐ.\nThời hạn và tiến độ thanh toán theo các mốc nghiệm thu thỏa thuận.`,
+                content: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n-----------------------------\n\nHỢP ĐỒNG DỊCH VỤ PHẦN MỀM\nSố: {{contract_code}}\n\nHôm nay, ngày {{date}}, tại TP. Hồ Chí Minh, chúng tôi gồm có:\n\nBÊN A (BÊN SỬ DỤNG DỊCH VỤ):\n- Tên khách hàng: {{customer_name}}\n- Mã số thuế: {{tax_code}}\n- Địa chỉ: {{customer_address}}\n- Đại diện: {{representative}}\n\nBÊN B (BÊN CUNG CẤP DỊCH VỤ):\n- Tên công ty: ${company.companyName}\n- Mã số thuế: ${company.taxCode}\n- Đại diện: Ông/Bà ${company.representative} - Chức vụ: Giám đốc\n\nHai bên cùng thống nhất ký kết hợp đồng dịch vụ với tổng giá trị: {{contract_value}} VNĐ.\nThời hạn và tiến độ thanh toán theo các mốc nghiệm thu thỏa thuận.`,
                 placeholderConfig: {
                   placeholders: [
                     '{{customer_name}}',
