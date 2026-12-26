@@ -236,7 +236,7 @@ export const DEMO_TENANTS: TenantSeedDefinition[] = [
 ];
 
 export async function seedUsersAndCompany(prisma: any) {
-  console.log('[1/9] Nap 20 Doanh nghiep va Tai khoan chu doanh nghiep...');
+  console.log('[1/8] Nap 20 Doanh nghiep va Tai khoan chu doanh nghiep...');
 
   let createdCompanies = 0;
   let createdUsers = 0;

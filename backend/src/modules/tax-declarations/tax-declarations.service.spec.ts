@@ -299,4 +299,73 @@ describe('TaxDeclarationsService (AI Agent Integration)', () => {
     ).rejects.toThrow(BadRequestException);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it('lấy kèm hóa đơn mua vào lỗi OCR thiếu invoiceDate và đưa vào cảnh báo invalidInvoices', async () => {
+    prismaMock.approvalRequest.findFirst.mockResolvedValue(null);
+    prismaMock.purchaseInvoice.findMany.mockResolvedValueOnce([
+      {
+        id: 10,
+        invoiceNumber: 'HD-MUA-001',
+        supplierName: 'Công ty TNHH Thiết bị A',
+        sellerTaxCode: '0101234567',
+        buyerTaxCode: '0319002001',
+        invoiceDate: new Date('2026-08-10T00:00:00.000Z'),
+        subtotal: 10_000_000,
+        taxAmount: 1_000_000,
+        totalAmount: 11_000_000,
+        duplicateStatus: PurchaseDuplicateStatus.VALID,
+        buyerTaxStatus: BuyerTaxStatus.MATCHED,
+        paymentStatus: PurchasePaymentStatus.PAID,
+        ocrStatus: PurchaseOcrStatus.COMPLETED,
+      },
+      {
+        id: 11,
+        invoiceNumber: null,
+        supplierName: 'Nhà cung cấp chưa rõ',
+        sellerTaxCode: '',
+        buyerTaxCode: '',
+        invoiceDate: null,
+        subtotal: null,
+        taxAmount: null,
+        totalAmount: 0,
+        duplicateStatus: PurchaseDuplicateStatus.VALID,
+        buyerTaxStatus: BuyerTaxStatus.MATCHED,
+        paymentStatus: PurchasePaymentStatus.UNPAID,
+        ocrStatus: PurchaseOcrStatus.FAILED,
+      },
+    ]);
+
+    const res = await service.calculate(
+      { periodType: TaxPeriodType.QUARTER, periodValue: 3, year: 2026 },
+      1,
+    );
+
+    expect(prismaMock.purchaseInvoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            {
+              invoiceDate: {
+                gte: expect.any(Date),
+                lte: expect.any(Date),
+              },
+            },
+            {
+              invoiceDate: null,
+              ocrStatus: PurchaseOcrStatus.FAILED,
+              paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+            },
+          ],
+          companyId: 1,
+        },
+      }),
+    );
+    expect(res.inputInvoicesSummary.validInvoicesCount).toBe(1);
+    expect(res.inputInvoicesSummary.invalidInvoicesCount).toBe(1);
+    expect(res.inputInvoicesSummary.invalidInvoices[0]).toMatchObject({
+      id: 11,
+      invoiceDate: null,
+      warnings: expect.arrayContaining([expect.stringContaining('FAILED')]),
+    });
+  });
 });

@@ -23,18 +23,21 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log('Bat dau qua trinh nap du lieu mau (DT14 - OPC SmartOffice)');
   await seedUsersAndCompany(prisma);
-  await seedServices(prisma);
-  await seedBankAccounts(prisma);
-  await seedCustomers(prisma);
-  await seedQuotesAndContracts(prisma);
-  await seedInvoices(prisma);
-  await seedExpenses(prisma);
-  await seedLegalObligations(prisma);
 
-  // Gan companyId cho toan bo du lieu mau goc cua Minh Software neu con ban ghi chua gan tenant
   const defaultCompany = await prisma.company.findUnique({
     where: { taxCode: '0319002001' },
   });
+  const defaultCompanyId = defaultCompany?.id;
+
+  await seedServices(prisma, defaultCompanyId);
+  await seedBankAccounts(prisma, defaultCompanyId);
+  await seedCustomers(prisma, defaultCompanyId);
+  await seedQuotesAndContracts(prisma, defaultCompanyId);
+  await seedInvoices(prisma, defaultCompanyId);
+  await seedExpenses(prisma, defaultCompanyId);
+  await seedLegalObligations(prisma, defaultCompanyId);
+
+  // Gan companyId cho toan bo du lieu mau goc cua Minh Software neu con ban ghi chua gan tenant
   if (defaultCompany) {
     await prisma.user.updateMany({
       where: { companyId: null, role: { not: 'SUPER_ADMIN' } },

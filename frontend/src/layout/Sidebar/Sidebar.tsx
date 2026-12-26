@@ -9,6 +9,7 @@ import {
   FileSignature,
   ClipboardCheck,
   ArrowLeftRight,
+  Wallet,
   Clock,
   FileCheck2,
   CalendarDays,
@@ -104,7 +105,8 @@ const MENU_GROUPS: MenuGroupConfig[] = [
     key: 'banking',
     title: 'NGÂN HÀNG VÀ QUỸ',
     items: [
-      { id: 'bank-reconcile', label: 'Thu/Chi & Sao kê', icon: ArrowLeftRight },
+      { id: 'cashflow-ledger', label: 'Sổ Thu–Chi', icon: Wallet },
+      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', icon: ArrowLeftRight },
     ],
   },
   {

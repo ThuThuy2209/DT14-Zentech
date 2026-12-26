@@ -9,6 +9,7 @@ import {
   ExpenseStatus,
   LegalApplicability,
   LegalPeriodStatus,
+  PaymentRecordStatus,
   PurchaseDuplicateStatus,
   PurchaseOcrStatus,
   PurchasePaymentStatus,
@@ -25,6 +26,10 @@ import {
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import {
+  computeReceivableAging as computeReceivableAgingUtil,
+  type ReceivableAgingInvoiceInput,
+} from '../receivables/receivable-aging.js';
 import {
   evaluateLegalPeriodStatus,
   LEGAL_REPORT_STATUSES,
@@ -82,6 +87,27 @@ function isValidPurchaseInvoice(inv: {
   );
 }
 
+/**
+ * Khi lọc theo khoảng ngày, vẫn kèm hóa đơn mua vào lỗi OCR thiếu invoiceDate
+ * để báo cáo phản ánh đủ chứng từ bất thường (không cộng vào chi phí hợp lệ).
+ */
+function buildPurchaseDateWhere(dateRange?: {
+  gte?: Date;
+  lte?: Date;
+}): Prisma.PurchaseInvoiceWhereInput {
+  if (!dateRange) return {};
+  return {
+    OR: [
+      { invoiceDate: dateRange },
+      {
+        invoiceDate: null,
+        ocrStatus: PurchaseOcrStatus.FAILED,
+        paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+      },
+    ],
+  };
+}
+
 @Injectable()
 export class DashboardReportsService {
   constructor(
@@ -111,33 +137,12 @@ export class DashboardReportsService {
     return 'Toàn thời gian';
   }
 
-  // nhận hóa đơn bán ra -> tính toán khoản phải thu
-  // trả về -> tiền nợ, ngày quá hạn, trạng thái hạn
+  // nhận hóa đơn bán ra -> tính toán khoản phải thu (ưu tiên hạn sớm nhất của đợt chưa thu đủ)
   private computeReceivableAging(
-    invoice: {
-      dueDate: Date | null;
-      invoiceDate: Date;
-      outstandingAmount: unknown;
-    },
+    invoice: ReceivableAgingInvoiceInput,
     todayVn = getTodayVnDate(),
   ) {
-    const outstanding = Number(invoice.outstandingAmount);
-    const dueDate = toVnDate(invoice.dueDate ?? invoice.invoiceDate);
-    const diffDays = diffVnDays(dueDate, todayVn);
-
-    let agingStatus: (typeof RECEIVABLE_AGING_STATUSES)[number] = 'NOT_DUE';
-    let overdueDays = 0;
-
-    if (outstanding <= 0) {
-      agingStatus = 'PAID';
-    } else if (diffDays > 0) {
-      agingStatus = 'OVERDUE';
-      overdueDays = diffDays;
-    } else if (diffDays >= -7) {
-      agingStatus = 'DUE_SOON';
-    }
-
-    return { outstanding, overdueDays, agingStatus };
+    return computeReceivableAgingUtil(invoice, todayVn);
   }
 
   // nhận kì nghĩa vụ pháp lý -> tính trạng thái pháp lý (dùng chung với LegalsService)
@@ -185,11 +190,24 @@ export class DashboardReportsService {
           totalAmount: true,
           paidAmount: true,
           outstandingAmount: true,
+          contract: {
+            select: {
+              contractValue: true,
+              paymentTerms: true,
+            },
+          },
+          payments: {
+            where: { paymentStatus: PaymentRecordStatus.CONFIRMED },
+            select: {
+              amount: true,
+              note: true,
+            },
+          },
         },
       }),
       this.prisma.purchaseInvoice.findMany({
         where: {
-          ...(dateRange ? { invoiceDate: dateRange } : {}),
+          ...buildPurchaseDateWhere(dateRange),
           ...(companyId ? { companyId } : {}),
         },
         select: {
@@ -291,6 +309,7 @@ export class DashboardReportsService {
     let totalPurchaseCost = 0;
     let duplicatePurchaseCount = 0;
     let mismatchedBuyerTaxCount = 0;
+    let ocrFailedPurchaseCount = 0;
 
     for (const inv of purchaseInvoices) {
       if (isValidPurchaseInvoice(inv)) {
@@ -301,6 +320,9 @@ export class DashboardReportsService {
       }
       if (inv.buyerTaxStatus === BuyerTaxStatus.MISMATCHED) {
         mismatchedBuyerTaxCount++;
+      }
+      if (inv.ocrStatus === PurchaseOcrStatus.FAILED) {
+        ocrFailedPurchaseCount++;
       }
     }
 
@@ -369,6 +391,7 @@ export class DashboardReportsService {
         purchaseTotalAmount: totalPurchaseCost,
         duplicatePurchaseCount,
         mismatchedBuyerTaxCount,
+        ocrFailedPurchaseCount,
       },
       receivables: {
         totalInvoiced: totalRevenue,
@@ -426,7 +449,7 @@ export class DashboardReportsService {
     };
 
     const purchaseWhere: Prisma.PurchaseInvoiceWhereInput = {
-      ...(dateRange ? { invoiceDate: dateRange } : {}),
+      ...buildPurchaseDateWhere(dateRange),
       ...(statusFilter ? { paymentStatus: statusFilter } : {}),
       ...(companyId ? { companyId } : {}),
     };
@@ -503,6 +526,9 @@ export class DashboardReportsService {
       mismatchedTaxCount: purchaseInvoices.filter(
         (i) => i.buyerTaxStatus === BuyerTaxStatus.MISMATCHED,
       ).length,
+      ocrFailedCount: purchaseInvoices.filter(
+        (i) => i.ocrStatus === PurchaseOcrStatus.FAILED,
+      ).length,
     };
 
     const hasData = salesInvoices.length > 0 || purchaseInvoices.length > 0;
@@ -551,7 +577,19 @@ export class DashboardReportsService {
           select: { id: true, customerName: true, email: true, phone: true },
         },
         contract: {
-          select: { id: true, contractCode: true },
+          select: {
+            id: true,
+            contractCode: true,
+            contractValue: true,
+            paymentTerms: true,
+          },
+        },
+        payments: {
+          where: { paymentStatus: PaymentRecordStatus.CONFIRMED },
+          select: {
+            amount: true,
+            note: true,
+          },
         },
       },
     });
@@ -561,10 +599,11 @@ export class DashboardReportsService {
     // quá hạn mới có overdueDays, sắp tới | chưa tới == 0
     const enriched = invoices
       .map((inv) => {
-        const { overdueDays, agingStatus } = this.computeReceivableAging(
-          inv,
-          todayVn,
-        );
+        const {
+          dueDate: effectiveDueDate,
+          overdueDays,
+          agingStatus,
+        } = this.computeReceivableAging(inv, todayVn);
         return {
           id: inv.id,
           invoiceNumber: inv.invoiceNumber,
@@ -572,6 +611,7 @@ export class DashboardReportsService {
           contract: inv.contract ?? null,
           invoiceDate: inv.invoiceDate,
           dueDate: inv.dueDate,
+          effectiveDueDate,
           totalAmount: Number(inv.totalAmount),
           paidAmount: Number(inv.paidAmount),
           outstandingAmount: Number(inv.outstandingAmount),

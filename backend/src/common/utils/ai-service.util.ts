@@ -1,5 +1,6 @@
 export const DEFAULT_AI_SERVICE_URL = 'http://localhost:5000';
 export const DEFAULT_AI_AGENT_TIMEOUT_MS = 15_000;
+export const DEFAULT_AI_OCR_TIMEOUT_MS = 90_000;
 
 /**
  * Chuẩn hóa URL gọi sang phân hệ AI Service (`/api/v1/ai/...`), tránh lặp hoặc thiếu tiền tố

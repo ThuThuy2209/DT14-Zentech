@@ -10,6 +10,12 @@ export class FilterReconciliationDto {
   transactionId?: number;
 
   @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'ID đợt sao kê phải là số nguyên' })
+  @Min(1, { message: 'ID đợt sao kê không hợp lệ' })
+  statementId?: number;
+
+  @IsOptional()
   @IsIn(Object.values(MatchStatus), {
     message: 'Trạng thái đối chiếu không hợp lệ',
   })

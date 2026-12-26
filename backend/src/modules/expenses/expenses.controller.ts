@@ -17,6 +17,7 @@ import { ExpensesService } from './expenses.service.js';
 import { CreateExpenseDto } from './dto/create-expense.dto.js';
 import { UpdateExpenseDto } from './dto/update-expense.dto.js';
 import { FilterExpenseDto } from './dto/filter-expense.dto.js';
+import { FilterCashflowLedgerDto } from './dto/filter-cashflow-ledger.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import {
   type AuthenticatedTenantUser,
@@ -96,6 +97,25 @@ export class ExpensesController {
     return {
       success: true,
       message: 'Lấy danh sách chi phí thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Lấy Sổ Thu–Chi tổng hợp có phân trang (HĐ bán, HĐ mua đã trả, Khoản chi)',
+  })
+  @Get('cashflow-ledger')
+  async getCashflowLedger(
+    @Query() query: FilterCashflowLedgerDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.expensesService.getCashflowLedger(
+      query,
+      requireCompanyId(user),
+    );
+    return {
+      success: true,
+      message: 'Lấy Sổ Thu–Chi tổng hợp thành công',
       data,
     };
   }

@@ -16,6 +16,7 @@ import {
 import { ExportReportType } from './dto/export-report.dto.js';
 import {
   addDaysToVnDate,
+  formatVnDate,
   getTodayVnDate,
 } from '../../common/utils/date-vn.util.js';
 
@@ -184,6 +185,7 @@ describe('DashboardReportsService', () => {
       expect(result.invoices.purchaseCount).toBe(6);
       expect(result.invoices.duplicatePurchaseCount).toBe(2);
       expect(result.invoices.mismatchedBuyerTaxCount).toBe(2);
+      expect(result.invoices.ocrFailedPurchaseCount).toBe(1);
       expect(result.receivables.totalOverdue).toBe(18_000_000);
       expect(result.receivables.overdueCount).toBe(1);
       expect(result.receivables.paidCount).toBe(1);
@@ -236,6 +238,44 @@ describe('DashboardReportsService', () => {
       await expect(
         service.getReceivablesReport({ status: 'INVALID_STATUS' }),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('tính OVERDUE theo hạn đợt chưa thu đủ trong contract.paymentTerms (khớp receivables PR #142)', async () => {
+      const today = getTodayVnDate();
+      const pastInstIso = formatVnDate(addDaysToVnDate(today, -6), 'iso');
+      const futureInv = addDaysToVnDate(today, 25);
+      prismaMock.salesInvoice.findMany.mockResolvedValue([
+        {
+          id: 9,
+          invoiceNumber: 'HD-009',
+          customer: { id: 1, customerName: 'ABC', email: 'a@b.c', phone: '01' },
+          invoiceDate: addDaysToVnDate(today, -15),
+          dueDate: futureInv,
+          totalAmount: 100_000_000,
+          paidAmount: 0,
+          outstandingAmount: 100_000_000,
+          paymentStatus: 'UNPAID',
+          contract: {
+            id: 2,
+            contractCode: 'HD-2',
+            contractValue: 100_000_000,
+            paymentTerms: [
+              { installment: 1, percentage: 30, dueDate: pastInstIso, amount: 30_000_000 },
+              { installment: 2, percentage: 70, dueDate: formatVnDate(futureInv, 'iso'), amount: 70_000_000 },
+            ],
+          },
+          payments: [],
+        },
+      ]);
+
+      const report = await service.getReceivablesReport({ status: 'OVERDUE' });
+      expect(report.items).toHaveLength(1);
+      expect(report.items[0].invoiceNumber).toBe('HD-009');
+      expect(report.items[0].overdueDays).toBe(6);
+      expect(formatVnDate(report.items[0].effectiveDueDate, 'iso')).toBe(
+        pastInstIso,
+      );
+      expect(report.summary.totalOverdue).toBe(100_000_000);
     });
 
     it('trả về hasData = false khi không có hóa đơn phù hợp và không truy vấn mua vào khi lọc theo customerId', async () => {
@@ -314,7 +354,43 @@ describe('DashboardReportsService', () => {
         totalAmount: 11_000_000,
         duplicateCount: 1,
         mismatchedTaxCount: 2,
+        ocrFailedCount: 1,
       });
+    });
+
+    it('kèm hóa đơn mua vào lỗi OCR thiếu invoiceDate khi lọc theo khoảng ngày', async () => {
+      prismaMock.salesInvoice.findMany.mockResolvedValue([]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValue([]);
+
+      await service.getInvoicesReport(
+        {
+          invoiceType: 'PURCHASE',
+          fromDate: '2026-12-01',
+          toDate: '2026-12-31',
+        },
+        1,
+      );
+
+      expect(prismaMock.purchaseInvoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [
+              {
+                invoiceDate: {
+                  gte: expect.any(Date),
+                  lte: expect.any(Date),
+                },
+              },
+              {
+                invoiceDate: null,
+                ocrStatus: PurchaseOcrStatus.FAILED,
+                paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+              },
+            ],
+            companyId: 1,
+          }),
+        }),
+      );
     });
   });
 
