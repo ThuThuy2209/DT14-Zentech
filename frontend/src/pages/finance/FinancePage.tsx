@@ -46,7 +46,6 @@ import {
   getReceivableDetail,
   getReminderHistory,
   createReminderDraft,
-  approveReminder,
   recordReceivablePayment,
   type ReceivableItem,
   type ReceivableSummary,
@@ -123,6 +122,7 @@ function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
     isPaid,
     overdueDays: item.overdueDays || 0,
     latestReminder: item.latestReminder ?? null,
+    installmentProgress: item.installmentProgress || [],
   };
 }
 
@@ -257,7 +257,6 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   const [showEmailModal, setShowEmailModal] = useState<boolean>(false);
   const [selectedDebt, setSelectedDebt] = useState<DebtRecord | null>(null);
   const [isCreatingDraft, setIsCreatingDraft] = useState<boolean>(false);
-  const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
   const [emailDraft, setEmailDraft] = useState<DebtDraftFormState>({
     recipient: '',
     subject: '',
@@ -707,63 +706,23 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
 
   const handleOpenPaymentModal = (debt: DebtRecord) => {
     setSelectedDebt(debt);
+    const firstOpen = (debt.installmentProgress || []).find(
+      (item) => item.status !== 'PAID' && item.remainingAmount > 0
+    );
+    const suggestedAmount = firstOpen
+      ? Math.min(firstOpen.remainingAmount, debt.remainingDebt)
+      : debt.remainingDebt;
     setPaymentForm({
-      amount: String(debt.remainingDebt > 0 ? debt.remainingDebt : ''),
+      amount: String(suggestedAmount > 0 ? suggestedAmount : ''),
       paymentDate: getTodayVnIso(),
       paymentMethod: 'BANK_TRANSFER',
       transactionReference: '',
-      note: `Thu tiền công nợ ${debt.invoiceNumber}`,
+      note: firstOpen
+        ? `Thu tiền Đợt ${firstOpen.installment} hóa đơn ${debt.invoiceNumber}`
+        : `Thu tiền công nợ ${debt.invoiceNumber}`,
+      installment: firstOpen?.installment,
     });
     setShowPaymentModal(true);
-  };
-
-  const handleSendEmail = async () => {
-    if (!selectedDebt || !emailDraft.approvalId) return;
-    const recipient = emailDraft.recipient.trim();
-    const subject = emailDraft.subject.trim();
-    const content = emailDraft.content.trim();
-
-    if (!recipient) {
-      setApiNotice({ type: 'error', message: 'Vui lòng nhập email người nhận.' });
-      return;
-    }
-    if (!content) {
-      setApiNotice({ type: 'error', message: 'Nội dung email không được để trống.' });
-      return;
-    }
-
-    setIsSendingEmail(true);
-    try {
-      const res = await approveReminder(emailDraft.approvalId, {
-        recipient,
-        subject: subject || undefined,
-        content,
-      });
-      if (res.success) {
-        setApiNotice({
-          type: 'success',
-          message: res.message || `Đã phê duyệt và gửi email nhắc nợ tới ${recipient}.`,
-        });
-        setShowEmailModal(false);
-        void fetchDebtsData();
-        refreshSidebarBadges();
-        if (isDetailOpen && detailInvoiceId === selectedDebt.salesInvoiceId) {
-          void loadReceivableDetailData(selectedDebt.salesInvoiceId);
-        }
-      } else {
-        setApiNotice({
-          type: 'error',
-          message: res.message || 'Gửi email nhắc nợ thất bại!',
-        });
-      }
-    } catch {
-      setApiNotice({
-        type: 'error',
-        message: 'Lỗi kết nối máy chủ khi phê duyệt email nhắc nợ.',
-      });
-    } finally {
-      setIsSendingEmail(false);
-    }
   };
 
   const handleSubmitDebtPayment = async (e: React.FormEvent) => {
@@ -794,6 +753,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
         paymentMethod: paymentForm.paymentMethod,
         transactionReference: txRef || undefined,
         note: paymentForm.note.trim() || undefined,
+        ...(paymentForm.installment ? { installment: paymentForm.installment } : {}),
       });
       if (res.success) {
         setApiNotice({
@@ -1354,9 +1314,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
           selectedDebt={selectedDebt}
           showEmailModal={showEmailModal}
           isCreatingDraft={isCreatingDraft}
-          isSendingEmail={isSendingEmail}
           emailDraft={emailDraft}
-          onChangeEmailDraft={setEmailDraft}
           onOpenEmailModal={(debt, existingApproval) =>
             void handleOpenEmailModal(debt, existingApproval)
           }
@@ -1364,7 +1322,6 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
             if (selectedDebt) void handleOpenEmailModal(selectedDebt);
           }}
           onCloseEmailModal={() => setShowEmailModal(false)}
-          onSendEmail={() => void handleSendEmail()}
           showPaymentModal={showPaymentModal}
           isSubmittingPayment={isSubmittingPayment}
           paymentForm={paymentForm}
