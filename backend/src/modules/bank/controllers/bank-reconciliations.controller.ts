@@ -15,6 +15,7 @@ import { BankReconciliationsService } from '../services/bank-reconciliations.ser
 import { ConfirmReconciliationDto } from '../dto/confirm-reconciliation.dto.js';
 import { RejectReconciliationDto } from '../dto/reject-reconciliation.dto.js';
 import { FilterReconciliationDto } from '../dto/filter-reconciliation.dto.js';
+import { FilterAutoMatchDto } from '../dto/filter-auto-match.dto.js';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator.js';
 import {
   type AuthenticatedTenantUser,
@@ -27,10 +28,19 @@ export class BankReconciliationsController {
   constructor(private readonly service: BankReconciliationsService) {}
 
   // 1. Quét tự động tất cả giao dịch với hóa đơn bán ra, mua vào, khoản thu chi
-  @ApiOperation({ summary: 'Quét tự động và đề xuất đối chiếu giao dịch' })
+  @ApiOperation({
+    summary:
+      'Quét tự động và đề xuất đối chiếu (hỗ trợ statementId & includeUnmatched)',
+  })
   @Get('auto-match')
-  async getAutoMatches(@CurrentUser() user: AuthenticatedTenantUser) {
-    const data = await this.service.getAutoMatches(requireCompanyId(user));
+  async getAutoMatches(
+    @Query() query: FilterAutoMatchDto,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getAutoMatches(
+      requireCompanyId(user),
+      query,
+    );
     return {
       success: true,
       message: 'Quét tự động và lấy danh sách đề xuất đối chiếu thành công',
@@ -115,7 +125,7 @@ export class BankReconciliationsController {
     };
   }
 
-  // 5. Lấy danh sách lịch sử các lần đối chiếu
+  // 6. Lấy danh sách lịch sử các lần đối chiếu
   @ApiOperation({ summary: 'Lấy danh sách lịch sử đối chiếu' })
   @Get()
   async findAll(

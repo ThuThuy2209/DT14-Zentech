@@ -161,13 +161,56 @@ export class ReceivablesService {
         ? `Thu tiền Đợt ${dto.installment} hóa đơn ${invoice.invoiceNumber}`
         : null;
 
+    const method = dto.paymentMethod || 'BANK_TRANSFER';
+    const isPendingBank = method === 'BANK_TRANSFER';
+
+    if (isPendingBank) {
+      const [payment, currentInvoice] = await this.prisma.$transaction([
+        this.prisma.payment.create({
+          data: {
+            salesInvoiceId: dto.salesInvoiceId,
+            paymentDate,
+            amount: paymentAmount,
+            paymentMethod: method,
+            transactionReference: dto.transactionReference?.trim() || null,
+            paymentStatus: PaymentRecordStatus.PENDING,
+            note: finalNote,
+          },
+        }),
+        this.prisma.salesInvoice.findUnique({
+          where: { id: dto.salesInvoiceId },
+          include: {
+            customer: true,
+            payments: {
+              orderBy: { paymentDate: 'desc' },
+            },
+          },
+        }),
+        this.prisma.activityLog.create({
+          data: {
+            companyId: resolvedCompanyId ?? null,
+            userId: userId || null,
+            action: 'RECORD_PENDING_PAYMENT',
+            entityType: 'PAYMENT',
+            entityId: dto.salesInvoiceId,
+            description: `Ghi nhận khoản chuyển khoản chờ sao kê ${paymentAmount.toLocaleString('vi-VN')} VND cho hóa đơn ${invoice.invoiceNumber} (${invoice.customer.customerName})`,
+          },
+        }),
+      ]);
+
+      return {
+        payment,
+        invoice: currentInvoice,
+      };
+    }
+
     const [payment, updatedInvoice] = await this.prisma.$transaction([
       this.prisma.payment.create({
         data: {
           salesInvoiceId: dto.salesInvoiceId,
           paymentDate,
           amount: paymentAmount,
-          paymentMethod: dto.paymentMethod || 'BANK_TRANSFER',
+          paymentMethod: method,
           transactionReference: dto.transactionReference?.trim() || null,
           paymentStatus: PaymentRecordStatus.CONFIRMED,
           note: finalNote,
@@ -207,6 +250,55 @@ export class ReceivablesService {
   }
 
   /**
+   * HỦY KHOẢN THU CHUYỂN KHOẢN ĐANG CHỜ SAO KÊ (PENDING)
+   */
+  async deletePendingPayment(
+    paymentId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const payment = await this.prisma.payment.findFirst({
+      where: {
+        id: paymentId,
+        ...(companyId ? { salesInvoice: { companyId } } : {}),
+      },
+      include: {
+        salesInvoice: true,
+      },
+    });
+
+    if (!payment) {
+      throw new NotFoundException(
+        `Không tìm thấy khoản thanh toán với ID #${paymentId}`,
+      );
+    }
+
+    if (payment.paymentStatus !== PaymentRecordStatus.PENDING) {
+      throw new BadRequestException(
+        'Chỉ được hủy khoản thanh toán đang ở trạng thái chờ sao kê (PENDING)!',
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.payment.delete({ where: { id: paymentId } }),
+      this.prisma.activityLog.create({
+        data: {
+          companyId: companyId ?? payment.salesInvoice.companyId ?? null,
+          userId: userId || null,
+          action: 'DELETE_PENDING_PAYMENT',
+          entityType: 'PAYMENT',
+          entityId: payment.salesInvoiceId,
+          description: `Hủy khoản chuyển khoản chờ sao kê ${Number(payment.amount).toLocaleString('vi-VN')} VND của hóa đơn ${payment.salesInvoice.invoiceNumber}`,
+        },
+      }),
+    ]);
+
+    return {
+      message: 'Đã hủy khoản chuyển khoản chờ sao kê thành công',
+    };
+  }
+
+  /**
    * TỔNG HỢP CÔNG NỢ PHẢI THU (FR-73, FR-76)
    */
   async getSummary(companyId?: number) {
@@ -225,8 +317,10 @@ export class ReceivablesService {
           },
         },
         payments: {
+          where: { paymentStatus: PaymentRecordStatus.CONFIRMED },
           select: {
             amount: true,
+            paymentStatus: true,
             note: true,
           },
         },
@@ -356,6 +450,8 @@ export class ReceivablesService {
           amount: true,
           paymentDate: true,
           paymentMethod: true,
+          paymentStatus: true,
+          transactionReference: true,
           note: true,
         },
       },
@@ -543,7 +639,14 @@ export class ReceivablesService {
 
   private buildInstallmentProgress(
     contract: { paymentTerms?: unknown; contractValue?: unknown } | null | undefined,
-    payments: Array<{ amount?: unknown; note?: string | null }> | null | undefined,
+    payments:
+      | Array<{
+          amount?: unknown;
+          paymentStatus?: string | null;
+          note?: string | null;
+        }>
+      | null
+      | undefined,
     totalPaidAmount: number,
     todayVn = getTodayVnDate(),
   ) {
@@ -568,6 +671,9 @@ export class ReceivablesService {
 
     if (Array.isArray(payments) && payments.length > 0) {
       for (const p of payments) {
+        if (p.paymentStatus && p.paymentStatus !== PaymentRecordStatus.CONFIRMED) {
+          continue;
+        }
         const amt = Number(p.amount || 0);
         if (amt <= 0) continue;
         const match = p.note?.match(/\[Đợt\s+(\d+)\]/i);

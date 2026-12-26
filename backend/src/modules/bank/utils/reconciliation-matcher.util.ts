@@ -157,6 +157,10 @@ export class ReconciliationMatcherUtil {
 
     // TRƯỜNG HỢP 1: Tiền vào -> Tìm Hóa đơn bán ra (Sales Invoices)
     if (isMoneyIn) {
+      const txRefNoSpace = this.stripAll(
+        transaction.referenceCode || transaction.externalTransactionId || '',
+      );
+
       for (const inv of salesInvoices) {
         const debt = Number(inv.outstandingAmount || 0);
         if (debt <= 0) continue;
@@ -175,6 +179,27 @@ export class ReconciliationMatcherUtil {
           descNoSpace,
         );
 
+        // Kiểm tra khoản chuyển khoản chờ sao kê (PENDING) của hóa đơn
+        const pendingPayments = Array.isArray(inv.payments) ? inv.payments : [];
+        const matchedRefPending = pendingPayments.find((pp: any) => {
+          const ppRef = this.stripAll(pp.transactionReference || '');
+          return (
+            ppRef.length > 2 &&
+            ((txRefNoSpace.length > 2 && ppRef === txRefNoSpace) ||
+              descNoSpace.includes(ppRef))
+          );
+        });
+        const matchedAmountPending = pendingPayments.find(
+          (pp: any) =>
+            Math.abs(Number(pp.amount || 0) - availableAmount) < 1,
+        );
+        const matchedPending =
+          matchedRefPending ||
+          matchedAmountPending ||
+          (pendingPayments.length === 1 && (hasInvoiceCode || hasCustomerName)
+            ? pendingPayments[0]
+            : null);
+
         // Khoảng cách ngày giữa ngày giao dịch và ngày lập hóa đơn
         const daysDiff = Math.abs(
           diffVnDays(inv.invoiceDate, transaction.transactionDate),
@@ -183,7 +208,31 @@ export class ReconciliationMatcherUtil {
         let confidence: ReconciliationConfidence = 'LOW';
         const reasons: string[] = [];
 
-        if (isExactAmount && (hasInvoiceCode || hasCustomerName)) {
+        if (matchedPending) {
+          const pendingAmt = Number(matchedPending.amount || 0);
+          const isPendingExact = Math.abs(pendingAmt - availableAmount) < 1;
+          if (
+            matchedRefPending ||
+            (isPendingExact && (hasInvoiceCode || hasCustomerName))
+          ) {
+            confidence = 'HIGH';
+          } else {
+            confidence = 'MEDIUM';
+          }
+          if (matchedRefPending) {
+            reasons.push(
+              `Khớp mã tham chiếu khoản chuyển khoản chờ sao kê #${matchedPending.id}`,
+            );
+          } else if (isPendingExact) {
+            reasons.push(
+              `Khớp số tiền khoản chuyển khoản chờ sao kê #${matchedPending.id} (${pendingAmt.toLocaleString('vi-VN')} đ)`,
+            );
+          } else {
+            reasons.push(
+              `Có khoản chuyển khoản chờ sao kê #${matchedPending.id} (khai báo ${pendingAmt.toLocaleString('vi-VN')} đ, sao kê thực nhận ${availableAmount.toLocaleString('vi-VN')} đ)`,
+            );
+          }
+        } else if (isExactAmount && (hasInvoiceCode || hasCustomerName)) {
           confidence = 'HIGH';
           reasons.push(
             'Khớp chính xác số tiền và thông tin khách hàng/số hóa đơn',
@@ -210,7 +259,12 @@ export class ReconciliationMatcherUtil {
         }
 
         // Chỉ thêm gợi ý nếu có ít nhất 1 căn cứ xác đáng
-        if (isExactAmount || hasInvoiceCode || hasCustomerName) {
+        if (
+          matchedPending ||
+          isExactAmount ||
+          hasInvoiceCode ||
+          hasCustomerName
+        ) {
           suggestions.push({
             type: 'SALES_INVOICE',
             document: {
@@ -221,6 +275,12 @@ export class ReconciliationMatcherUtil {
               outstandingAmount: debt,
               invoiceDate: inv.invoiceDate,
               dueDate: inv.dueDate,
+              ...(matchedPending
+                ? {
+                    pendingPaymentId: matchedPending.id,
+                    pendingPaymentAmount: Number(matchedPending.amount || 0),
+                  }
+                : {}),
             },
             suggestedAmount: Math.min(availableAmount, debt),
             confidence,
@@ -289,7 +349,7 @@ export class ReconciliationMatcherUtil {
       }
 
       for (const exp of expenses) {
-        const expAmount = Number(exp.amount || 0);
+        const expAmount = Number(exp.remainingAmount ?? exp.amount ?? 0);
         if (expAmount <= 0) continue;
 
         const isExact = Math.abs(expAmount - availableAmount) < 1;

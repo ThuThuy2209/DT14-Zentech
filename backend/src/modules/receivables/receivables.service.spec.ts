@@ -16,6 +16,7 @@ import {
 import {
   ApprovalStatus,
   EmailSendStatus,
+  PaymentRecordStatus,
   SalesInvoiceStatus,
 } from '../../common/constants/status.constant.js';
 
@@ -605,5 +606,133 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
     expect(result.items[0].overdueDays).toBeGreaterThan(0);
     expect(result.items[0].installmentProgress[0].isOverdue).toBe(true);
     expect(result.items[0].installmentProgress[1].isOverdue).toBe(false);
+  });
+
+  it('recordPayment BANK_TRANSFER tạo Payment PENDING và chưa trừ nợ hóa đơn', async () => {
+    const updateMock = vi.fn();
+    const createPaymentMock = vi.fn().mockResolvedValue({
+      id: 301,
+      amount: 10_000_000,
+      paymentMethod: 'BANK_TRANSFER',
+      paymentStatus: PaymentRecordStatus.PENDING,
+    });
+    (prismaMock.salesInvoice as any).findFirst = vi.fn().mockResolvedValue({
+      id: 20,
+      companyId: 1,
+      invoiceNumber: 'HD-BAN-020',
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      totalAmount: 20_000_000,
+      paidAmount: 0,
+      outstandingAmount: 20_000_000,
+      customer: { customerName: 'Khách A' },
+    });
+    (prismaMock.salesInvoice as any).update = updateMock;
+    (prismaMock as any).payment = { create: createPaymentMock };
+
+    const res = await service.recordPayment(
+      {
+        salesInvoiceId: 20,
+        amount: 10_000_000,
+        paymentMethod: 'BANK_TRANSFER',
+      },
+      1,
+      1,
+    );
+
+    expect(createPaymentMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paymentStatus: PaymentRecordStatus.PENDING,
+          paymentMethod: 'BANK_TRANSFER',
+        }),
+      }),
+    );
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(res.payment.paymentStatus).toBe(PaymentRecordStatus.PENDING);
+  });
+
+  it('recordPayment CASH tạo Payment CONFIRMED và cập nhật công nợ ngay', async () => {
+    const updateMock = vi.fn().mockResolvedValue({
+      id: 21,
+      paidAmount: 5_000_000,
+      outstandingAmount: 15_000_000,
+    });
+    const createPaymentMock = vi.fn().mockResolvedValue({
+      id: 302,
+      amount: 5_000_000,
+      paymentMethod: 'CASH',
+      paymentStatus: PaymentRecordStatus.CONFIRMED,
+    });
+    (prismaMock.salesInvoice as any).findFirst = vi.fn().mockResolvedValue({
+      id: 21,
+      companyId: 1,
+      invoiceNumber: 'HD-BAN-021',
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      totalAmount: 20_000_000,
+      paidAmount: 0,
+      outstandingAmount: 20_000_000,
+      customer: { customerName: 'Khách B' },
+    });
+    (prismaMock.salesInvoice as any).update = updateMock;
+    (prismaMock as any).payment = { create: createPaymentMock };
+
+    const res = await service.recordPayment(
+      {
+        salesInvoiceId: 21,
+        amount: 5_000_000,
+        paymentMethod: 'CASH',
+      },
+      1,
+      1,
+    );
+
+    expect(createPaymentMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paymentStatus: PaymentRecordStatus.CONFIRMED,
+          paymentMethod: 'CASH',
+        }),
+      }),
+    );
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paidAmount: 5_000_000,
+          outstandingAmount: 15_000_000,
+        }),
+      }),
+    );
+    expect(res.payment.paymentStatus).toBe(PaymentRecordStatus.CONFIRMED);
+  });
+
+  it('deletePendingPayment chỉ cho phép hủy Payment PENDING', async () => {
+    const deleteMock = vi.fn().mockResolvedValue({});
+    (prismaMock as any).payment = {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: 400,
+          salesInvoiceId: 20,
+          amount: 5_000_000,
+          paymentStatus: PaymentRecordStatus.CONFIRMED,
+          salesInvoice: { companyId: 1, invoiceNumber: 'HD-BAN-020' },
+        })
+        .mockResolvedValueOnce({
+          id: 401,
+          salesInvoiceId: 20,
+          amount: 5_000_000,
+          paymentStatus: PaymentRecordStatus.PENDING,
+          salesInvoice: { companyId: 1, invoiceNumber: 'HD-BAN-020' },
+        }),
+      delete: deleteMock,
+    };
+
+    await expect(service.deletePendingPayment(400, 1, 1)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(deleteMock).not.toHaveBeenCalled();
+
+    await service.deletePendingPayment(401, 1, 1);
+    expect(deleteMock).toHaveBeenCalledWith({ where: { id: 401 } });
   });
 });
