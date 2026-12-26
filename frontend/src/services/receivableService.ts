@@ -2,9 +2,21 @@
 import { get, post } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
 import type { ApprovalRequestItem } from './approvalService';
+import type { ApiPaymentTerm } from '../utils/paymentSchedule';
 
 export type ReceivableAgingStatus = 'PAID' | 'OVERDUE' | 'DUE_SOON' | 'NOT_DUE';
 export type PaymentMethodType = 'BANK_TRANSFER' | 'CASH' | 'CREDIT_CARD' | 'OTHER';
+
+export interface ReceivableInstallmentProgress {
+  installment: number;
+  percentage: number;
+  description: string;
+  dueDate: string | null;
+  expectedAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: 'PAID' | 'PARTIAL' | 'UNPAID' | string;
+}
 
 export interface ReceivableSummary {
   totalInvoiced: number;
@@ -64,7 +76,10 @@ export interface ReceivableItem {
     id: number;
     contractCode: string;
     contractName?: string | null;
+    contractValue?: number | string | null;
+    paymentTerms?: ApiPaymentTerm[] | null;
   } | null;
+  installmentProgress?: ReceivableInstallmentProgress[];
   payments?: ReceivablePaymentItem[];
   reminderHistory?: ApprovalRequestItem[];
 }
@@ -84,6 +99,7 @@ export interface RecordPaymentPayload {
   paymentMethod?: PaymentMethodType;
   transactionReference?: string;
   note?: string;
+  installment?: number;
 }
 
 export interface CreateReminderDraftPayload {

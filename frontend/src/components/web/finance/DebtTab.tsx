@@ -1,12 +1,10 @@
 // src/components/web/finance/DebtTab.tsx
-import React, { useState } from 'react';
+import React from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Edit3,
   RefreshCw,
   Search,
-  Send,
   X,
 } from 'lucide-react';
 import type {
@@ -142,13 +140,10 @@ interface DebtTabProps {
   selectedDebt: DebtRecord | null;
   showEmailModal: boolean;
   isCreatingDraft: boolean;
-  isSendingEmail: boolean;
   emailDraft: DebtDraftFormState;
-  onChangeEmailDraft: (draft: DebtDraftFormState) => void;
   onOpenEmailModal: (debt: DebtRecord, existingApproval?: ApprovalRequestItem) => void;
   onRetryDraft: () => void;
   onCloseEmailModal: () => void;
-  onSendEmail: () => void;
 
   // Modal ghi nhận thanh toán
   showPaymentModal: boolean;
@@ -184,13 +179,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   selectedDebt,
   showEmailModal,
   isCreatingDraft,
-  isSendingEmail,
   emailDraft,
-  onChangeEmailDraft,
   onOpenEmailModal,
   onRetryDraft,
   onCloseEmailModal,
-  onSendEmail,
   showPaymentModal,
   isSubmittingPayment,
   paymentForm,
@@ -200,8 +192,6 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   onSubmitPayment,
   formatVND,
 }) => {
-  const [isEditingDraft, setIsEditingDraft] = useState(false);
-
   const getFilterCount = (key: DebtTabType): number | undefined => {
     if (!summary?.counts) return undefined;
     switch (key) {
@@ -372,10 +362,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                           {canRemind && item.salesInvoiceId && (
                             <button
                               type="button"
-                              onClick={() => {
-                                setIsEditingDraft(false);
-                                onOpenEmailModal(item);
-                              }}
+                              onClick={() => onOpenEmailModal(item)}
                               className={`opc-link ${
                                 item.isOverdue ? 'opc-link--danger' : ''
                               }`}
@@ -529,6 +516,83 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       </div>
                     )}
                   </div>
+
+                  {/* Tiến độ đợt / hạn thanh toán theo hợp đồng */}
+                  {(() => {
+                    const installments =
+                      detailItem.installmentProgress && detailItem.installmentProgress.length > 0
+                        ? detailItem.installmentProgress
+                        : detailRecord.installmentProgress || [];
+                    if (installments.length === 0) return null;
+                    return (
+                      <div>
+                        <div className="debt-section-head">
+                          <h4 className="debt-section-title">
+                            Đợt &amp; hạn thanh toán ({installments.length === 1 ? 'Thanh toán 1 lần' : `${installments.length} đợt`})
+                          </h4>
+                        </div>
+                        <div className="debt-pay-table-wrap">
+                          <table className="debt-pay-table">
+                            <thead>
+                              <tr>
+                                <th>Đợt</th>
+                                <th className="text-center">Tỷ lệ</th>
+                                <th className="whitespace-nowrap">Hạn thanh toán</th>
+                                <th className="text-right whitespace-nowrap">Số tiền đợt</th>
+                                <th className="text-right whitespace-nowrap">Đã thu</th>
+                                <th className="text-right whitespace-nowrap">Còn lại</th>
+                                <th className="text-center">Trạng thái</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {installments.map((inst) => {
+                                const instStatus =
+                                  inst.status === 'PAID'
+                                    ? { label: 'Đã thu đủ', cls: 'debt-status-badge debt-status-badge--paid' }
+                                    : inst.status === 'PARTIAL'
+                                      ? { label: 'Thu một phần', cls: 'debt-status-badge debt-status-badge--partial' }
+                                      : { label: 'Chưa thu', cls: 'debt-status-badge debt-status-badge--unpaid' };
+                                return (
+                                  <tr key={inst.installment}>
+                                    <td>
+                                      <div className="font-semibold text-slate-900 whitespace-nowrap">
+                                        {installments.length === 1
+                                          ? 'Thanh toán toàn bộ (1 lần)'
+                                          : `Đợt ${inst.installment}`}
+                                      </div>
+                                      {inst.description && (
+                                        <div className="text-[11px] text-slate-500">
+                                          {inst.description}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="text-center tabular-nums whitespace-nowrap">
+                                      {inst.percentage}%
+                                    </td>
+                                    <td className="whitespace-nowrap tabular-nums">
+                                      {inst.dueDate ? formatVnDate(inst.dueDate) : '—'}
+                                    </td>
+                                    <td className="text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums">
+                                      {formatVND(inst.expectedAmount)}
+                                    </td>
+                                    <td className="text-right font-semibold text-emerald-700 whitespace-nowrap tabular-nums">
+                                      {formatVND(inst.paidAmount)}
+                                    </td>
+                                    <td className="text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums">
+                                      {formatVND(inst.remainingAmount)}
+                                    </td>
+                                    <td className="text-center">
+                                      <span className={instStatus.cls}>{instStatus.label}</span>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Lịch sử thanh toán */}
                   <div>
@@ -702,23 +766,11 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   <div className="debt-email-meta">
                     <div>
                       <span className="debt-detail-label">Người nhận (To)</span>
-                      {isEditingDraft ? (
-                        <input
-                          type="email"
-                          value={emailDraft.recipient}
-                          onChange={(e) =>
-                            onChangeEmailDraft({ ...emailDraft, recipient: e.target.value })
-                          }
-                          placeholder="email@khachhang.vn"
-                          className="debt-email-input mt-1"
-                        />
-                      ) : (
-                        <p className="font-bold text-slate-900 mt-0.5">
-                          {emailDraft.recipient || (
-                            <span className="text-rose-600 font-semibold">Chưa có email</span>
-                          )}
-                        </p>
-                      )}
+                      <p className="font-bold text-slate-900 mt-0.5">
+                        {emailDraft.recipient || (
+                          <span className="text-rose-600 font-semibold">Chưa có email</span>
+                        )}
+                      </p>
                       <p className="text-[11px] text-slate-500">{selectedDebt.companyName}</p>
                     </div>
                     <div>
@@ -737,74 +789,17 @@ export const DebtTab: React.FC<DebtTabProps> = ({
 
                   <div>
                     <span className="debt-detail-label">Tiêu đề</span>
-                    {isEditingDraft ? (
-                      <input
-                        type="text"
-                        value={emailDraft.subject}
-                        onChange={(e) =>
-                          onChangeEmailDraft({ ...emailDraft, subject: e.target.value })
-                        }
-                        className="debt-email-input mt-1"
-                      />
-                    ) : (
-                      <div className="p-2.5 bg-slate-50 border border-slate-300 mt-1 text-xs font-bold text-slate-900">
-                        {emailDraft.subject || '—'}
-                      </div>
-                    )}
+                    <div className="p-2.5 bg-slate-50 border border-slate-300 mt-1 text-xs font-bold text-slate-900">
+                      {emailDraft.subject || '—'}
+                    </div>
                   </div>
 
                   <div>
                     <span className="debt-detail-label">Bản nháp nhắc nợ</span>
-                    {isEditingDraft ? (
-                      <textarea
-                        value={emailDraft.content}
-                        onChange={(e) =>
-                          onChangeEmailDraft({ ...emailDraft, content: e.target.value })
-                        }
-                        className="debt-email-textarea mt-1"
-                      />
-                    ) : (
-                      <div className="debt-email-preview mt-1">{emailDraft.content || '—'}</div>
-                    )}
+                    <div className="debt-email-preview mt-1">{emailDraft.content || '—'}</div>
                   </div>
                 </>
               )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-300">
-              <button
-                type="button"
-                onClick={() => setIsEditingDraft((prev) => !prev)}
-                disabled={isCreatingDraft}
-                className="debt-email-btn"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>{isEditingDraft ? 'Xem bản nháp' : 'Chỉnh sửa bản nháp'}</span>
-              </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onCloseEmailModal}
-                  className="debt-email-btn"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="button"
-                  onClick={onSendEmail}
-                  disabled={
-                    isCreatingDraft ||
-                    isSendingEmail ||
-                    !emailDraft.approvalId ||
-                    !emailDraft.recipient.trim() ||
-                    !emailDraft.content.trim()
-                  }
-                  className="debt-email-btn debt-email-btn--primary"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{isSendingEmail ? 'Đang gửi...' : 'Duyệt & Gửi Email'}</span>
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -838,6 +833,74 @@ export const DebtTab: React.FC<DebtTabProps> = ({
             </div>
 
             <div className="space-y-3 text-xs">
+              {selectedDebt.installmentProgress && selectedDebt.installmentProgress.length > 0 && (
+                <div>
+                  <div className="font-semibold text-slate-700 mb-1.5">
+                    Chọn đợt thanh toán theo hợp đồng
+                  </div>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {selectedDebt.installmentProgress.map((inst) => {
+                      const isPaidInst = inst.status === 'PAID' || inst.remainingAmount <= 0;
+                      const isSelectedInst = paymentForm.installment === inst.installment;
+                      const instStatus =
+                        inst.status === 'PAID'
+                          ? { label: 'Đã thu đủ', cls: 'text-emerald-700' }
+                          : inst.status === 'PARTIAL'
+                            ? { label: 'Thu một phần', cls: 'text-amber-700' }
+                            : { label: 'Chưa thu', cls: 'text-slate-500' };
+                      return (
+                        <button
+                          key={inst.installment}
+                          type="button"
+                          disabled={isPaidInst}
+                          onClick={() =>
+                            onChangePaymentForm({
+                              ...paymentForm,
+                              installment: inst.installment,
+                              amount: String(
+                                Math.min(inst.remainingAmount, selectedDebt.remainingDebt)
+                              ),
+                              note: `Thu tiền Đợt ${inst.installment} hóa đơn ${selectedDebt.invoiceNumber}`,
+                            })
+                          }
+                          className={`w-full text-left px-3 py-2 rounded border transition-colors ${
+                            isPaidInst
+                              ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
+                              : isSelectedInst
+                                ? 'border-[#197a42] bg-[#f0f9f4] cursor-pointer'
+                                : 'border-slate-200 bg-white hover:border-[#197a42]/60 cursor-pointer'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">
+                              {selectedDebt.installmentProgress!.length === 1
+                                ? 'Thanh toán toàn bộ (1 lần)'
+                                : `Đợt ${inst.installment}`}{' '}
+                              <span className="font-semibold text-slate-500">
+                                ({inst.percentage}%)
+                              </span>
+                            </span>
+                            <span className={`text-[11px] font-semibold ${instStatus.cls}`}>
+                              {instStatus.label}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-slate-600 tabular-nums">
+                            <span>
+                              Hạn: {inst.dueDate ? formatVnDate(inst.dueDate) : '—'}
+                            </span>
+                            <span>
+                              Cần thu: <strong className="text-slate-900">{formatVND(inst.expectedAmount)}</strong>
+                              {' • '}Đã thu: <strong className="text-emerald-700">{formatVND(inst.paidAmount)}</strong>
+                              {' • '}Còn: <strong className="text-rose-600">{formatVND(inst.remainingAmount)}</strong>
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-semibold text-slate-700">Số tiền (VNĐ)</label>
@@ -847,6 +910,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                       onChangePaymentForm({
                         ...paymentForm,
                         amount: String(selectedDebt.remainingDebt),
+                        installment: undefined,
                       })
                     }
                     className="text-[11px] font-semibold text-[#197a42] hover:underline cursor-pointer"

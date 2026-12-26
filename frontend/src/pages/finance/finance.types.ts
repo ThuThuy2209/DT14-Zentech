@@ -1,4 +1,6 @@
 // src/pages/finance/finance.types.ts
+import type { ReceivableInstallmentProgress } from '../../services/receivableService';
+
 export type MainTabType = 'debt' | 'reconcile' | 'expenses' | 'bank';
 export type DebtTabType = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'NOT_DUE' | 'PAID';
 export type ReconcileFilterType = 'all' | 'fully_paid' | 'partial' | 'unpaid' | 'overdue';
@@ -33,6 +35,7 @@ export interface DebtRecord {
   isPaid: boolean;
   overdueDays: number;
   latestReminder?: DebtLatestReminder | null;
+  installmentProgress?: ReceivableInstallmentProgress[];
 }
 
 export interface DebtDraftFormState {
@@ -49,6 +52,7 @@ export interface DebtPaymentFormState {
   paymentMethod: 'BANK_TRANSFER' | 'CASH' | 'CREDIT_CARD' | 'OTHER';
   transactionReference: string;
   note: string;
+  installment?: number;
 }
 
 export interface PaymentEntry {
