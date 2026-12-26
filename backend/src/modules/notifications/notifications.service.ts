@@ -12,11 +12,14 @@ import {
   BuyerTaxStatus,
   LegalApplicability,
   LegalPeriodStatus,
+  PaymentRecordStatus,
   PurchaseDuplicateStatus,
+  PurchaseOcrStatus,
   PurchasePaymentStatus,
   RecordStatus,
   SalesInvoiceStatus,
 } from '../../common/constants/status.constant.js';
+import { computeReceivableAging } from '../receivables/receivable-aging.js';
 
 @Injectable()
 export class NotificationsService {
@@ -132,19 +135,33 @@ export class NotificationsService {
         },
         include: { obligation: true },
       }),
-      // 2. Hóa đơn bán ra có công nợ quá hạn
+      // 2. Hóa đơn bán ra có công nợ quá hạn (xét cả hạn từng đợt trong contract.paymentTerms)
       this.prisma.salesInvoice.findMany({
         where: {
           outstandingAmount: { gt: 0 },
-          dueDate: { lt: todayVn },
           invoiceStatus: {
             notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
           },
           ...(companyId ? { companyId } : {}),
         },
-        include: { customer: true },
+        include: {
+          customer: true,
+          contract: {
+            select: {
+              contractValue: true,
+              paymentTerms: true,
+            },
+          },
+          payments: {
+            where: { paymentStatus: PaymentRecordStatus.CONFIRMED },
+            select: {
+              amount: true,
+              note: true,
+            },
+          },
+        },
       }),
-      // 3. Hóa đơn mua vào bất thường (trùng lặp hoặc sai MST, loại trừ hóa đơn đã từ chối)
+      // 3. Hóa đơn mua vào bất thường (trùng lặp, sai MST hoặc lỗi OCR, loại trừ hóa đơn đã từ chối)
       this.prisma.purchaseInvoice.findMany({
         where: {
           paymentStatus: { not: PurchasePaymentStatus.REJECTED },
@@ -153,6 +170,7 @@ export class NotificationsService {
             {
               buyerTaxStatus: { in: ['INVALID', BuyerTaxStatus.MISMATCHED] },
             },
+            { ocrStatus: PurchaseOcrStatus.FAILED },
           ],
           ...(companyId ? { companyId } : {}),
         },
@@ -234,11 +252,15 @@ export class NotificationsService {
 
     // Quét hóa đơn bán ra có công nợ quá hạn
     for (const inv of overdueInvoices) {
+      const aging = computeReceivableAging(inv, todayVn);
+      if (aging.agingStatus !== 'OVERDUE') {
+        continue;
+      }
       queueIfNotExists(
         'OVERDUE_RECEIVABLE',
         inv.id,
         `Công nợ quá hạn: ${inv.invoiceNumber}`,
-        `Khách hàng ${inv.customer?.customerName || ''} còn nợ ${Number(inv.outstandingAmount).toLocaleString('vi-VN')} đ.`,
+        `Khách hàng ${inv.customer?.customerName || ''} còn nợ ${Number(inv.outstandingAmount).toLocaleString('vi-VN')} đ (hạn ${formatVnDate(aging.dueDate, 'vn')}, quá hạn ${aging.overdueDays} ngày).`,
       );
     }
 
@@ -254,11 +276,14 @@ export class NotificationsService {
       ) {
         reasons.push('sai mã số thuế người mua');
       }
+      if (inv.ocrStatus === PurchaseOcrStatus.FAILED) {
+        reasons.push('trích xuất OCR thất bại');
+      }
       queueIfNotExists(
         'INVOICE_WARNING',
         inv.id,
         `Cảnh báo hóa đơn đầu vào: ${inv.invoiceNumber || `#${inv.id}`}`,
-        `Hóa đơn của ${inv.supplierName} bị cảnh báo: ${reasons.join(', ')}.`,
+        `Hóa đơn của ${inv.supplierName || 'chưa rõ nhà cung cấp'} bị cảnh báo: ${reasons.join(', ')}.`,
       );
     }
 
