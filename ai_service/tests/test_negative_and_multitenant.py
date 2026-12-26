@@ -362,3 +362,54 @@ def test_extract_invoice_non_invoice_text_returns_err_not_an_invoice(monkeypatch
     assert body["message"] == "Tài liệu tải lên không phải hóa đơn GTGT"
     assert body["data"]["supplier_tax_id"] == ""
     assert body["data"]["subtotal"] == 0.0
+
+
+def test_draft_reminder_email_with_installments(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    payload = {
+        "customer_name": "ABC",
+        "invoice_no": "HD-202612-0006",
+        "overdue_days": 16,
+        "amount": 1500000,
+        "recipient_email": "abc@gmail.com",
+        "company_name": "Công ty TNHH MTV Lan Creative Studio",
+        "installments": [
+            {
+                "label": "Đợt 1",
+                "description": "Tạm ứng ngay khi ký hợp đồng",
+                "due_date": "2026-12-10",
+                "amount": 1500000,
+                "remaining_amount": 1500000,
+                "overdue_days": 16,
+            }
+        ],
+    }
+    response = client.post("/api/v1/ai/agent/draft-reminder-email", json=payload)
+    assert response.status_code == 200
+    body = response.json()["data"]
+    assert body["status"] == "DRAFT"
+    assert "Đợt 1" in body["email_body"]
+    assert "Tạm ứng ngay khi ký hợp đồng" in body["email_body"]
+    assert "1.500.000 VND" in body["email_body"]
+
+
+def test_agent_chat_fallback_no_overdue_does_not_leak_minh_or_dai_viet(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    payload = {
+        "message": "Công ty có khách hàng nào nợ quá hạn không?",
+        "context_type": "DEBT",
+        "business_context": {
+            "company": {
+                "name": "Công ty TNHH MTV Lan Creative Studio",
+                "representative": "Nguyễn Thị Lan",
+            },
+            "overdue_invoices": [],
+        },
+    }
+    response = client.post("/api/v1/ai/agent/chat", json=payload)
+    assert response.status_code == 200
+    reply = response.json()["data"]["reply"]
+    assert "anh Minh" not in reply
+    assert "Đại Việt" not in reply
+    assert "16.500.000" not in reply
+    assert "Lan Creative Studio" in reply
