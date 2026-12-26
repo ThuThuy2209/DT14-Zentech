@@ -413,3 +413,33 @@ def test_agent_chat_fallback_no_overdue_does_not_leak_minh_or_dai_viet(monkeypat
     assert "Đại Việt" not in reply
     assert "16.500.000" not in reply
     assert "Lan Creative Studio" in reply
+
+
+def test_draft_reminder_email_uses_consistent_standard_template(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", False)
+    r1 = client.post(
+        "/api/v1/ai/agent/draft-reminder-email",
+        json={
+            "customer_name": "ABC",
+            "invoice_no": "HD-001",
+            "overdue_days": 10,
+            "amount": 1000000,
+            "company_name": "Công ty A",
+        },
+    )
+    r2 = client.post(
+        "/api/v1/ai/agent/draft-reminder-email",
+        json={
+            "customer_name": "XYZ",
+            "invoice_no": "HD-002",
+            "overdue_days": 20,
+            "amount": 2000000,
+            "company_name": "Công ty B",
+        },
+    )
+    assert r1.status_code == 200 and r2.status_code == 200
+    b1 = r1.json()["data"]["email_body"]
+    b2 = r2.json()["data"]["email_body"]
+    assert "Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn HD-001 như sau:" in b1
+    assert "Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn HD-002 như sau:" in b2
+    assert b1.replace("ABC", "X").replace("HD-001", "H").replace("10 ngày", "D").replace("1.000.000", "M").replace("Công ty A", "C") == b2.replace("XYZ", "X").replace("HD-002", "H").replace("20 ngày", "D").replace("2.000.000", "M").replace("Công ty B", "C")
