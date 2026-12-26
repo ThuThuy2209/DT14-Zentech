@@ -411,6 +411,25 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
         invoice_meta_lines.append(f"• Ngày đến hạn: {request.due_date}")
     invoice_meta_lines.append(f"• Tình trạng: {status_text}")
     invoice_meta_lines.append(f"• Số tiền còn phải thanh toán: {formatted_amount} VND")
+
+    installment_lines: list[str] = []
+    for idx, inst in enumerate(request.installments or [], start=1):
+        label = (inst.label or "").strip() or f"Đợt {idx}"
+        desc = (inst.description or "").strip()
+        due = (inst.due_date or "").strip()
+        amt_val = inst.remaining_amount if inst.remaining_amount is not None else inst.amount
+        amt_str = f"{float(amt_val):,.0f}".replace(",", ".")
+        detail_parts = [f"{amt_str} VND"]
+        if due:
+            detail_parts.append(f"Hạn: {due}")
+        if inst.overdue_days > 0:
+            detail_parts.append(f"Quá hạn {inst.overdue_days} ngày")
+        title = f"{label} ({desc})" if desc else label
+        installment_lines.append(f"  - {title}: {', '.join(detail_parts)}")
+
+    if installment_lines:
+        invoice_meta_lines.append("• Chi tiết đợt thanh toán cần nhắc:")
+        invoice_meta_lines.extend(installment_lines)
     invoice_meta_block = "\n".join(invoice_meta_lines)
 
     if account_number and bank_name:
@@ -486,6 +505,7 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
         - Tình trạng: {status_text}
         - Số tiền cần thanh toán: {formatted_amount} VND
         - Email người nhận: {recipient}
+        {f"- Chi tiết đợt thanh toán quá hạn/đến hạn:{chr(10)}" + chr(10).join(installment_lines) if installment_lines else ""}
 
 {prompt_bank_section}
 
@@ -504,6 +524,7 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
              • Ngày đến hạn: {request.due_date or 'N/A'}
              • Tình trạng: {status_text}
              • Số tiền còn phải thanh toán: {formatted_amount} VND
+             (Nếu có chi tiết đợt thanh toán ở trên, BẮT BUỘC liệt kê rõ tên đợt, nội dung đợt, hạn thanh toán và số tiền của từng đợt đó)
            - Đoạn 3: Thông tin thanh toán (mỗi ý 1 dòng riêng; chỉ ghi STK ngân hàng nếu được cung cấp ở trên, tuyệt đối không tự bịa số tài khoản hay tên công ty khác).
            - Đoạn 4: Đề nghị phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán.
            - Đoạn 5 (nếu có Hotline/Email): Thông tin liên hệ mỗi ý 1 dòng.
@@ -540,6 +561,9 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
     """
     q = query.lower()
     ctx = business_context or {}
+    company_ctx = ctx.get("company") if isinstance(ctx.get("company"), dict) else {}
+    company_label = (company_ctx.get("name") or "").strip() or "doanh nghiệp"
+    rep_label = (company_ctx.get("representative") or "").strip() or "Anh/Chị"
 
     # 0. Xử lý hỏi trạng thái hoặc yêu cầu tạo email nhắc nợ (hoạt động cả khi Gemini 503)
     is_email_intent = ("email" in q or "thư nhắc" in q or "nhắc nợ" in q) and any(
@@ -548,13 +572,22 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
     if is_email_intent:
         debt_info = ctx.get("overdue_invoices") or []
         approvals = ctx.get("debt_reminder_approvals") or []
-        if debt_info and isinstance(debt_info, list):
-            item = debt_info[0]
-            c_name = item.get("customer_name", "Công ty CP Công nghệ Đại Việt")
-            inv_no = item.get("invoice_no", "0000001")
-        else:
-            c_name = "Công ty CP Công nghệ Đại Việt"
-            inv_no = "0000001"
+        if not (debt_info and isinstance(debt_info, list)):
+            return ChatResponseData(
+                reply=(
+                    f"Hiện hệ thống chưa ghi nhận hóa đơn quá hạn nào cần soạn email nhắc nợ "
+                    f"trong sổ công nợ của {company_label}."
+                ),
+                source_reference="Dữ liệu sổ công nợ phải thu của doanh nghiệp hiện tại.",
+                disclaimer="Lưu ý: Thông tin mang tính chất hỗ trợ vận hành, tuân thủ nguyên tắc Human-in-the-Loop (FR-107).",
+                interaction_type="DEBT_REMINDER_ADVISORY",
+                suggested_action=None,
+                target_invoice_no=None,
+            )
+
+        item = debt_info[0]
+        c_name = item.get("customer_name") or "Khách hàng"
+        inv_no = item.get("invoice_no") or ""
 
         existing_approval = next(
             (a for a in approvals if str(a.get("invoice_no", "")).strip() == str(inv_no).strip()),
@@ -568,12 +601,12 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
                 status_label = "đang chờ duyệt" if st == "PENDING" else st
                 reply = (
                     f"Email nhắc nợ cho hóa đơn **{inv_no}** ({c_name}) **đã được soạn** trong mục "
-                    f"**Công nợ & Nhắc nợ** (trạng thái: {status_label}). Anh có thể vào mục **Phê duyệt** để xem và duyệt gửi."
+                    f"**Công nợ & Nhắc nợ** (trạng thái: {status_label}). {rep_label} có thể vào mục **Phê duyệt** để xem và duyệt gửi."
                 )
             else:
                 reply = (
                     f"Hiện **chưa có** bản nháp email nhắc nợ nào được soạn cho hóa đơn **{inv_no}** ({c_name}). "
-                    f"Anh có muốn em tạo ngay bản nháp bên mục **Công nợ & Nhắc nợ** không ạ?"
+                    f"{rep_label} có muốn hệ thống tạo ngay bản nháp bên mục **Công nợ & Nhắc nợ** không?"
                 )
             return ChatResponseData(
                 reply=reply,
@@ -588,7 +621,7 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
         if existing_approval:
             reply = (
                 f"Email nhắc nợ cho hóa đơn **{inv_no}** ({c_name}) **đã được soạn sẵn** trong mục "
-                f"**Công nợ & Nhắc nợ**, anh có thể vào kiểm tra và duyệt gửi ngay."
+                f"**Công nợ & Nhắc nợ**, {rep_label} có thể vào kiểm tra và duyệt gửi ngay."
             )
             return ChatResponseData(
                 reply=reply,
@@ -600,8 +633,8 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
             )
 
         reply = (
-            f"Em đã khởi tạo bản nháp email nhắc nợ cho hóa đơn **{inv_no}** (khách hàng **{c_name}**) "
-            f"tại mục **Công nợ & Nhắc nợ**. Anh vui lòng mở mục **Công nợ & Nhắc nợ** hoặc **Phê duyệt** "
+            f"Đã khởi tạo bản nháp email nhắc nợ cho hóa đơn **{inv_no}** (khách hàng **{c_name}**) "
+            f"tại mục **Công nợ & Nhắc nợ**. {rep_label} vui lòng mở mục **Công nợ & Nhắc nợ** hoặc **Phê duyệt** "
             f"để xem chi tiết và bấm duyệt gửi đi."
         )
         return ChatResponseData(
@@ -615,29 +648,30 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
 
     # 1. Câu hỏi về Khách hàng nợ quá hạn / Tình hình công nợ
     if any(k in q for k in ["quá hạn", "khách hàng nợ", "ai nợ", "công nợ", "nhắc nợ", "chậm thanh toán"]):
-        # Lấy từ business_context truyền vào hoặc dữ liệu chuẩn SRS của Minh Software
-        debt_info = (business_context or {}).get("overdue_invoices")
-        if debt_info and isinstance(debt_info, list) and len(debt_info) > 0:
-            item = debt_info[0]
-            c_name = item.get("customer_name", "Công ty CP Công nghệ Đại Việt")
-            inv_no = item.get("invoice_no", "0000001")
-            amt = f"{float(item.get('amount', 16500000)):,.0f}".replace(",", ".")
-            days = item.get("overdue_days", 31)
-        else:
-            c_name = "Công ty CP Công nghệ Đại Việt"
-            inv_no = "0000001"
-            amt = "16.500.000"
-            days = 31
+        debt_info = ctx.get("overdue_invoices")
+        if not (debt_info and isinstance(debt_info, list) and len(debt_info) > 0):
+            return ChatResponseData(
+                reply=f"Qua kiểm tra sổ công nợ hiện tại của {company_label}, hệ thống **chưa ghi nhận khách hàng nào có hóa đơn quá hạn**.",
+                source_reference="Dữ liệu sổ theo dõi công nợ phải thu (Sales Invoices).",
+                disclaimer="Lưu ý: Thông tin mang tính chất hỗ trợ vận hành, cần đối chiếu trực tiếp trên mục Công nợ.",
+                interaction_type="DEBT_REMINDER_ADVISORY",
+            )
+
+        item = debt_info[0]
+        c_name = item.get("customer_name") or "Khách hàng"
+        inv_no = item.get("invoice_no") or ""
+        amt = f"{float(item.get('amount') or 0):,.0f}".replace(",", ".")
+        days = int(item.get("overdue_days") or 0)
 
         reply = (
-            f"Dạ thưa anh Minh, qua kiểm tra sổ kế toán hiện tại, hệ thống ghi nhận "
-            f"công ty đang có **1 khách hàng nợ quá hạn** cần xử lý:\n\n"
+            f"Qua kiểm tra sổ kế toán hiện tại của {company_label}, hệ thống ghi nhận "
+            f"đang có **{len(debt_info)} khoản công nợ quá hạn** cần xử lý (nổi bật):\n\n"
             f"• **Khách hàng:** {c_name}\n"
             f"• **Số hóa đơn:** #{inv_no}\n"
             f"• **Số tiền nợ còn lại:** {amt} VNĐ\n"
-            f"• **Số ngày đã quá hạn:** {days} ngày (vượt mốc cảnh báo 30 ngày).\n\n"
-            f"👉 **Đề xuất từ AI Agent:** Anh có muốn tôi tạo ngay **Bản nháp Email nhắc nợ** "
-            f"cho hóa đơn #{inv_no} này để anh kiểm tra và bấm duyệt gửi đi không ạ?"
+            f"• **Số ngày đã quá hạn:** {days} ngày.\n\n"
+            f"👉 **Đề xuất từ AI Agent:** {rep_label} có muốn tạo **Bản nháp Email nhắc nợ** "
+            f"cho hóa đơn #{inv_no} này để kiểm tra và bấm duyệt gửi đi không?"
         )
         source = "Dữ liệu sổ theo dõi công nợ phải thu (Sales Invoices) & Điều 53 Thông tư 133/2016/TT-BTC."
         return ChatResponseData(
@@ -650,7 +684,7 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
     # 2. Câu hỏi về Thuế, Bảo hiểm xã hội đến hạn
     elif any(k in q for k in ["bảo hiểm", "bhxh", "thuế đến hạn", "đến hạn", "nghĩa vụ thuế", "nộp thuế", "đóng thuế"]):
         reply = (
-            "Dạ thưa anh Minh, hệ thống lưu ý các nghĩa vụ thuế và bảo hiểm định kỳ của công ty như sau:\n\n"
+            f"Dưới đây là tổng hợp các nghĩa vụ thuế và bảo hiểm định kỳ cần lưu ý cho {company_label}:\n\n"
             "1. **Bảo hiểm xã hội (BHXH, BHYT, BHTN):**\n"
             "   - Hạn nộp: Chậm nhất là **ngày cuối cùng của tháng**.\n"
             "   - Doanh nghiệp trích đóng phần trách nhiệm của người sử dụng lao động và người lao động nộp vào tài khoản cơ quan BHXH quận/huyện.\n\n"
