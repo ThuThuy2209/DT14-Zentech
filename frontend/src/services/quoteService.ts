@@ -227,7 +227,11 @@ export async function sendQuoteEmail(id: number): Promise<ApiResponse<{ message:
 
 export async function convertQuoteToContract(
   id: number,
-  body?: { selectedPaymentOption?: number; paymentTerms?: ApiPaymentTerm[] }
+  body?: {
+    selectedPaymentOption?: number;
+    paymentTerms?: ApiPaymentTerm[];
+    startDate?: string;
+  }
 ): Promise<ApiResponse<{ contractId?: number; contractCode?: string; message?: string }>> {
   return post<{ contractId?: number; contractCode?: string; message?: string }>(
     `/quotes/${id}/convert-to-contract`,

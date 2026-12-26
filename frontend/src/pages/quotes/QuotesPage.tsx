@@ -471,18 +471,32 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
     }
   };
 
-  const handleConvertToContract = async (q: QuotationItem) => {
-    const ok = await confirmAction({
-      title: 'Chuyển báo giá thành hợp đồng?',
-      text: `Hệ thống sẽ tạo hợp đồng mới từ báo giá ${q.quotationCode}.`,
-      confirmText: 'Chuyển đổi',
-    });
-    if (!ok) return;
+  const [convertQuote, setConvertQuote] = useState<QuotationItem | null>(null);
+  const [convertStartDate, setConvertStartDate] = useState<string>(() => getTodayVnIso());
+  const [isConvertingContract, setIsConvertingContract] = useState<boolean>(false);
 
+  const handleConvertToContract = (q: QuotationItem) => {
+    setConvertQuote(q);
+    setConvertStartDate(getTodayVnIso());
+  };
+
+  const handleCloseConvertModal = () => {
+    if (isConvertingContract) return;
+    setConvertQuote(null);
+  };
+
+  const handleConfirmConvertToContract = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!convertQuote) return;
+    const q = convertQuote;
+    setIsConvertingContract(true);
     try {
-      const res = await convertQuoteToContract(q.id);
+      const res = await convertQuoteToContract(q.id, {
+        startDate: convertStartDate || undefined,
+      });
       if (res.success) {
         void notifySuccess(res.message || `Đã tạo hợp đồng mới từ báo giá ${q.quotationCode}!`);
+        setConvertQuote(null);
         setDetailQuote(null);
         refreshSidebarBadges();
         await loadQuotes();
@@ -492,6 +506,8 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       }
     } catch {
       void notifyError('Lỗi kết nối khi chuyển đổi hợp đồng.');
+    } finally {
+      setIsConvertingContract(false);
     }
   };
 
@@ -563,7 +579,13 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       onSubmitForm={(e) => void handleSubmitForm(e)}
       onUpdateStatus={(q, status) => void handleUpdateStatus(q, status)}
       onSendEmail={(q) => void handleSendEmail(q)}
-      onConvertToContract={(q) => void handleConvertToContract(q)}
+      onConvertToContract={handleConvertToContract}
+      convertQuote={convertQuote}
+      convertStartDate={convertStartDate}
+      isConvertingContract={isConvertingContract}
+      onChangeConvertStartDate={setConvertStartDate}
+      onCloseConvertModal={handleCloseConvertModal}
+      onConfirmConvertToContract={(e) => void handleConfirmConvertToContract(e)}
       onDeleteQuote={(q) => void handleDeleteQuote(q)}
       detailQuote={detailQuote}
       isLoadingDetail={isLoadingDetail}

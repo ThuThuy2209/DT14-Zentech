@@ -3,6 +3,7 @@ import React from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import {
   Button,
+  Modal,
   PageShell,
   SkeletonTableRows,
   type PageFilterOption,
@@ -56,6 +57,12 @@ interface QuotesContentProps {
   onUpdateStatus: (q: QuotationItem, status: QuoteStatusType) => void;
   onSendEmail: (q: QuotationItem) => void;
   onConvertToContract: (q: QuotationItem) => void;
+  convertQuote: QuotationItem | null;
+  convertStartDate: string;
+  isConvertingContract: boolean;
+  onChangeConvertStartDate: (value: string) => void;
+  onCloseConvertModal: () => void;
+  onConfirmConvertToContract: (e: React.FormEvent) => void;
   onDeleteQuote: (q: QuotationItem) => void;
   detailQuote: QuotationItem | null;
   isLoadingDetail: boolean;
@@ -106,6 +113,12 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
   onUpdateStatus,
   onSendEmail,
   onConvertToContract,
+  convertQuote,
+  convertStartDate,
+  isConvertingContract,
+  onChangeConvertStartDate,
+  onCloseConvertModal,
+  onConfirmConvertToContract,
   onDeleteQuote,
   detailQuote,
   isLoadingDetail,
@@ -336,6 +349,72 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
         isLoading={isLoadingHistory}
         onClose={onCloseHistory}
       />
+
+      {/* Modal chọn ngày bắt đầu khi chuyển báo giá thành hợp đồng */}
+      <Modal
+        isOpen={Boolean(convertQuote)}
+        onClose={onCloseConvertModal}
+        title={
+          convertQuote
+            ? `Chuyển báo giá ${convertQuote.quotationCode} thành hợp đồng`
+            : 'Chuyển báo giá thành hợp đồng'
+        }
+        subtitle="Chọn ngày bắt đầu (ngày ký) hợp đồng trước khi tạo hợp đồng mới."
+        maxWidthClass="max-w-md"
+      >
+        {convertQuote && (
+          <form onSubmit={onConfirmConvertToContract} className="space-y-4">
+            <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-3 space-y-1">
+              <div>
+                Khách hàng:{' '}
+                <strong className="text-slate-900">
+                  {convertQuote.customer?.customerName || `Khách hàng #${convertQuote.customerId}`}
+                </strong>
+              </div>
+              <div>
+                Tổng giá trị:{' '}
+                <strong className="text-slate-900">
+                  {formatVND(Number(convertQuote.totalAmount))}
+                </strong>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Ngày bắt đầu hợp đồng
+              </label>
+              <input
+                type="date"
+                value={convertStartDate}
+                onChange={(e) => onChangeConvertStartDate(e.target.value)}
+                className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-300 rounded outline-none focus:border-[#197a42]"
+              />
+              <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                Các đợt thanh toán chưa có ngày hạn sẽ được tự động tính từ ngày này. Bỏ trống sẽ
+                lấy ngày hôm nay.
+              </p>
+            </div>
+
+            <div className="qt-form-footer">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isConvertingContract}
+                onClick={onCloseConvertModal}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isConvertingContract}
+              >
+                {isConvertingContract ? 'Đang chuyển đổi...' : 'Tạo hợp đồng'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </>
   );
 };

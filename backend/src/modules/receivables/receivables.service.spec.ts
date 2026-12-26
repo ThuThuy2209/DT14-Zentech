@@ -541,4 +541,69 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
     });
     expect(result.items[1].latestReminder).toBeNull();
   });
+
+  it('findAll lọc status=OVERDUE bao gồm hóa đơn chưa đến hạn tổng nhưng có đợt thanh toán quá hạn', async () => {
+    const overdueInstDate = '2020-01-10';
+    const futureInvoiceDue = new Date('2099-01-25T00:00:00.000Z');
+    (prismaMock.salesInvoice as any).findMany = vi.fn().mockResolvedValue([
+      {
+        id: 201,
+        companyId: 2,
+        invoiceNumber: 'HD-202612-0006',
+        invoiceDate: new Date('2026-12-26T00:00:00.000Z'),
+        dueDate: futureInvoiceDue,
+        paidAmount: 0,
+        outstandingAmount: 5_000_000,
+        customer: { id: 1, customerName: 'ABC' },
+        contract: {
+          id: 11,
+          contractCode: 'HD-202612-0001',
+          contractName: 'HĐ mẫu',
+          contractValue: 5_000_000,
+          paymentTerms: [
+            {
+              installment: 1,
+              percentage: 30,
+              description: 'Tạm ứng',
+              dueDate: overdueInstDate,
+            },
+            {
+              installment: 2,
+              percentage: 70,
+              description: 'Nghiệm thu',
+              dueDate: '2099-01-12',
+            },
+          ],
+        },
+        payments: [],
+      },
+      {
+        id: 202,
+        companyId: 2,
+        invoiceNumber: 'HD-202612-0008',
+        invoiceDate: new Date('2026-12-26T00:00:00.000Z'),
+        dueDate: futureInvoiceDue,
+        paidAmount: 0,
+        outstandingAmount: 3_000_000,
+        customer: { id: 1, customerName: 'ABC' },
+        contract: null,
+        payments: [],
+      },
+    ]);
+    (prismaMock.approvalRequest as any).findMany = vi.fn().mockResolvedValue([]);
+
+    const result = await service.findAll(
+      { page: 1, limit: 10, status: 'OVERDUE' },
+      2,
+    );
+
+    expect(result.total).toBe(1);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].invoiceNumber).toBe('HD-202612-0006');
+    expect(result.items[0].agingStatus).toBe('OVERDUE');
+    expect(result.items[0].effectiveDueDate).toBe(overdueInstDate);
+    expect(result.items[0].overdueDays).toBeGreaterThan(0);
+    expect(result.items[0].installmentProgress[0].isOverdue).toBe(true);
+    expect(result.items[0].installmentProgress[1].isOverdue).toBe(false);
+  });
 });

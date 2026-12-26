@@ -12,7 +12,6 @@ import { FilterReceivableDto } from './dto/filter-receivable.dto.js';
 import { CreateReminderDraftDto } from './dto/create-reminder-draft.dto.js';
 import { ApproveReminderDto } from './dto/approve-reminder.dto.js';
 import {
-  addDaysToVnDate,
   diffVnDays,
   formatVnDate,
   getTodayVnDate,
@@ -320,62 +319,104 @@ export class ReceivablesService {
     }
 
     const todayVn = getTodayVnDate();
-    const dueSoonLimit = addDaysToVnDate(todayVn, 7);
+    const isInstallmentAgingFilter =
+      query.status === 'OVERDUE' ||
+      query.status === 'DUE_SOON' ||
+      query.status === 'NOT_DUE';
 
     if (query.status === 'PAID') {
       where.outstandingAmount = 0;
-    } else if (query.status === 'OVERDUE') {
+    } else if (isInstallmentAgingFilter) {
+      // Không lọc cứng theo invoice.dueDate ở DB vì hóa đơn có đợt thanh toán sớm hơn đã quá hạn vẫn phải lọt vào đúng nhóm tuổi nợ
       where.outstandingAmount = { gt: 0 };
-      where.dueDate = { lt: todayVn };
-    } else if (query.status === 'DUE_SOON') {
-      where.outstandingAmount = { gt: 0 };
-      where.dueDate = { gte: todayVn, lte: dueSoonLimit };
-    } else if (query.status === 'NOT_DUE') {
-      where.outstandingAmount = { gt: 0 };
-      where.dueDate = { gt: dueSoonLimit };
     }
 
-    const [items, total] = await Promise.all([
-      this.prisma.salesInvoice.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { dueDate: 'asc' },
-        include: {
-          customer: {
-            select: {
-              id: true,
-              customerName: true,
-              contactPerson: true,
-              email: true,
-              phone: true,
-            },
-          },
-          contract: {
-            select: {
-              id: true,
-              contractCode: true,
-              contractName: true,
-              contractValue: true,
-              paymentTerms: true,
-            },
-          },
-          payments: {
-            select: {
-              id: true,
-              amount: true,
-              paymentDate: true,
-              paymentMethod: true,
-              note: true,
-            },
-          },
+    const includeRelations = {
+      customer: {
+        select: {
+          id: true,
+          customerName: true,
+          contactPerson: true,
+          email: true,
+          phone: true,
         },
-      }),
-      this.prisma.salesInvoice.count({ where }),
-    ]);
+      },
+      contract: {
+        select: {
+          id: true,
+          contractCode: true,
+          contractName: true,
+          contractValue: true,
+          paymentTerms: true,
+        },
+      },
+      payments: {
+        select: {
+          id: true,
+          amount: true,
+          paymentDate: true,
+          paymentMethod: true,
+          note: true,
+        },
+      },
+    };
+
+    const [rawItems, rawCount] = isInstallmentAgingFilter
+      ? [
+          await this.prisma.salesInvoice.findMany({
+            where,
+            orderBy: { dueDate: 'asc' },
+            include: includeRelations,
+          }),
+          0,
+        ]
+      : await Promise.all([
+          this.prisma.salesInvoice.findMany({
+            where,
+            skip,
+            take: limit,
+            orderBy: { dueDate: 'asc' },
+            include: includeRelations,
+          }),
+          this.prisma.salesInvoice.count({ where }),
+        ]);
+
+    const enrichedAll = rawItems.map((inv) => {
+      const installmentProgress = this.buildInstallmentProgress(
+        inv.contract,
+        inv.payments,
+        Number(inv.paidAmount || 0),
+        todayVn,
+      );
+      const { dueDate, overdueDays, agingStatus } = this.computeAging(
+        inv,
+        todayVn,
+        installmentProgress,
+      );
+      return {
+        item: {
+          ...inv,
+          overdueDays,
+          agingStatus,
+          effectiveDueDate: formatVnDate(dueDate, 'iso'),
+          installmentProgress,
+        },
+        sortDueMs: dueDate.getTime(),
+      };
+    });
+
+    const filtered = isInstallmentAgingFilter
+      ? enrichedAll
+          .filter((entry) => entry.item.agingStatus === query.status)
+          .sort((a, b) => a.sortDueMs - b.sortDueMs)
+      : enrichedAll;
+    const total = isInstallmentAgingFilter ? filtered.length : rawCount;
+    const pagedEnriched = (
+      isInstallmentAgingFilter ? filtered.slice(skip, skip + limit) : filtered
+    ).map((e) => e.item);
 
     // Lấy bản nháp/trạng thái nhắc nợ mới nhất theo từng hóa đơn để FE hiển thị trạng thái đã duyệt/đã gửi
-    const invoiceIds = items.map((inv) => inv.id);
+    const invoiceIds = pagedEnriched.map((inv) => inv.id);
     const latestReminderByInvoiceId = new Map<
       number,
       {
@@ -428,27 +469,10 @@ export class ReceivablesService {
       }
     }
 
-    // Bổ sung thông tin phân loại tuổi nợ (Aging), tiến độ từng đợt theo hợp đồng và nhắc nợ gần nhất
-    const enrichedItems = items.map((inv) => {
-      const installmentProgress = this.buildInstallmentProgress(
-        inv.contract,
-        inv.payments,
-        Number(inv.paidAmount || 0),
-        todayVn,
-      );
-      const { overdueDays, agingStatus } = this.computeAging(
-        inv,
-        todayVn,
-        installmentProgress,
-      );
-      return {
-        ...inv,
-        overdueDays,
-        agingStatus,
-        installmentProgress,
-        latestReminder: latestReminderByInvoiceId.get(inv.id) ?? null,
-      };
-    });
+    const enrichedItems = pagedEnriched.map((inv) => ({
+      ...inv,
+      latestReminder: latestReminderByInvoiceId.get(inv.id as number) ?? null,
+    }));
 
     return {
       items: enrichedItems,
@@ -496,7 +520,7 @@ export class ReceivablesService {
       Number(invoice.paidAmount || 0),
       todayVn,
     );
-    const { overdueDays, agingStatus } = this.computeAging(
+    const { dueDate, overdueDays, agingStatus } = this.computeAging(
       invoice,
       todayVn,
       installmentProgress,
@@ -511,6 +535,7 @@ export class ReceivablesService {
       ...invoice,
       overdueDays,
       agingStatus,
+      effectiveDueDate: formatVnDate(dueDate, 'iso'),
       installmentProgress,
       reminderHistory,
     };
