@@ -1,39 +1,44 @@
-﻿export async function seedLegalObligations(prisma: any) {
+﻿export async function seedLegalObligations(prisma: any, companyId?: number) {
   console.log('[8/8] Đang nạp Nghĩa vụ pháp lý & Lịch hạn nộp...');
 
-  const typeCount = await prisma.legalObligationType.count();
-  if (typeCount === 0) {
-    // 1. Tạo các loại nghĩa vụ
-    const taxType = await prisma.legalObligationType.create({
-      data: {
-        typeName: 'Thuế và Ngân sách nhà nước',
-        description: 'Các loại thuế GTGT, TNDN, TNCN và lệ phí môn bài',
-        occurrenceType: 'PERIODIC',
-        isActive: true,
-      },
-    });
+  const companyField = companyId ? { companyId } : {};
 
-    const insType = await prisma.legalObligationType.create({
-      data: {
-        typeName: 'Bảo hiểm xã hội & Lao động',
-        description: 'Trích nộp BHXH, BHYT, BHTN hàng tháng',
-        occurrenceType: 'PERIODIC',
-        isActive: true,
-      },
+  // 1. Đảm bảo danh mục loại nghĩa vụ toàn hệ thống tồn tại
+  const ensureType = async (
+    typeName: string,
+    description: string,
+    occurrenceType = 'PERIODIC',
+  ) => {
+    const existing = await prisma.legalObligationType.findFirst({
+      where: { typeName },
     });
-
-    const reportType = await prisma.legalObligationType.create({
-      data: {
-        typeName: 'Báo cáo tài chính & Kiểm toán',
-        description: 'Nộp báo cáo tài chính năm và quyết toán thuế năm',
-        occurrenceType: 'PERIODIC',
-        isActive: true,
-      },
+    if (existing) return existing;
+    return prisma.legalObligationType.create({
+      data: { typeName, description, occurrenceType, isActive: true },
     });
+  };
 
-    // 2. Tạo nghĩa vụ cụ thể kèm kỳ thực hiện
+  const taxType = await ensureType(
+    'Thuế và Ngân sách nhà nước',
+    'Các loại thuế GTGT, TNDN, TNCN và lệ phí môn bài',
+  );
+  const insType = await ensureType(
+    'Bảo hiểm xã hội & Lao động',
+    'Trích nộp BHXH, BHYT, BHTN hàng tháng',
+  );
+  const reportType = await ensureType(
+    'Báo cáo tài chính & Kiểm toán',
+    'Nộp báo cáo tài chính năm và quyết toán thuế năm',
+  );
+
+  // 2. Tạo nghĩa vụ cụ thể theo từng doanh nghiệp
+  const obligationCount = await prisma.legalObligation.count({
+    where: companyField,
+  });
+  if (obligationCount === 0) {
     await prisma.legalObligation.create({
       data: {
+        ...companyField,
         obligationName: 'Kê khai & nộp thuế GTGT (Mẫu 01/GTGT)',
         obligationTypeId: taxType.id,
         frequencyType: 'QUARTERLY',
@@ -64,6 +69,7 @@
 
     await prisma.legalObligation.create({
       data: {
+        ...companyField,
         obligationName: 'Tạm nộp thuế TNDN theo Quý',
         obligationTypeId: taxType.id,
         frequencyType: 'QUARTERLY',
@@ -93,6 +99,31 @@
 
     await prisma.legalObligation.create({
       data: {
+        ...companyField,
+        obligationName: 'Trích nộp BHXH, BHYT, BHTN hàng tháng',
+        obligationTypeId: insType.id,
+        frequencyType: 'MONTHLY',
+        description: 'Trích đóng BHXH, BHYT, BHTN bắt buộc theo tháng cho người lao động',
+        legalBasis: 'Luật Bảo hiểm xã hội & Quyết định 595/QĐ-BHXH',
+        applicability: 'APPLICABLE',
+        status: 'ACTIVE',
+        periods: {
+          create: [
+            {
+              periodName: 'Tháng 12/2026',
+              startDate: new Date('2026-12-01'),
+              dueDate: new Date('2026-12-31'),
+              status: 'PENDING',
+              note: 'Hạn cuối ngày cuối cùng của tháng 12/2026',
+            },
+          ],
+        },
+      },
+    });
+
+    await prisma.legalObligation.create({
+      data: {
+        ...companyField,
         obligationName: 'Nộp báo cáo tài chính năm 2026',
         obligationTypeId: reportType.id,
         frequencyType: 'ANNUALLY',
@@ -114,9 +145,6 @@
       },
     });
 
-    // Ghi chú: insType được tạo nhưng chưa gán nghĩa vụ cụ thể (có thể mở rộng sau)
-    void insType;
-
-    console.log('   Đã nạp danh mục Nghĩa vụ pháp lý & Lịch hạn Thuế / BCTC');
+    console.log('   Đã nạp danh mục Nghĩa vụ pháp lý & Lịch hạn Thuế / BHXH / BCTC');
   }
 }
