@@ -14,7 +14,11 @@ import type {
   DebtTabType,
 } from '../../../pages/finance/finance.types';
 import type { ApprovalRequestItem } from '../../../services/approvalService';
-import type { ReceivableItem, ReceivableSummary } from '../../../services/receivableService';
+import type {
+  ReceivableInstallmentProgress,
+  ReceivableItem,
+  ReceivableSummary,
+} from '../../../services/receivableService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
 import { SkeletonTableRows } from '../../common';
 import './DebtTab.css';
@@ -42,6 +46,47 @@ function getStatusDisplay(record: {
     return { label: 'Thu một phần', cls: 'debt-status-badge debt-status-badge--partial' };
   }
   return { label: 'Chưa thu', cls: 'debt-status-badge debt-status-badge--unpaid' };
+}
+
+function getInstallmentStatusMeta(inst: ReceivableInstallmentProgress): {
+  label: string;
+  badgeCls: string;
+  textCls: string;
+  isOverdue: boolean;
+} {
+  if (inst.status === 'PAID' || inst.remainingAmount <= 0.01) {
+    return {
+      label: 'Đã thu đủ',
+      badgeCls: 'debt-status-badge debt-status-badge--paid',
+      textCls: 'text-emerald-700',
+      isOverdue: false,
+    };
+  }
+  if (inst.isOverdue) {
+    const overdueLabel =
+      (inst.overdueDays ?? 0) > 0 ? `Quá hạn (${inst.overdueDays} ngày)` : 'Quá hạn';
+    return {
+      label:
+        inst.status === 'PARTIAL' ? `Thu một phần · ${overdueLabel}` : overdueLabel,
+      badgeCls: 'debt-status-badge debt-status-badge--overdue',
+      textCls: 'text-rose-600',
+      isOverdue: true,
+    };
+  }
+  if (inst.status === 'PARTIAL') {
+    return {
+      label: 'Thu một phần',
+      badgeCls: 'debt-status-badge debt-status-badge--partial',
+      textCls: 'text-amber-700',
+      isOverdue: false,
+    };
+  }
+  return {
+    label: 'Chưa thu',
+    badgeCls: 'debt-status-badge debt-status-badge--unpaid',
+    textCls: 'text-slate-500',
+    isOverdue: false,
+  };
 }
 
 function getMethodLabel(method?: string | null): string {
@@ -329,9 +374,19 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         </span>
                       </td>
                       <td className="opc-nowrap">
-                        <div>{item.dueDate ? formatVnDate(item.dueDate) : '—'}</div>
+                        <div>
+                          {item.effectiveDueDate || item.dueDate
+                            ? formatVnDate(item.effectiveDueDate || item.dueDate)
+                            : '—'}
+                        </div>
                         {item.isOverdue && item.overdueDays > 0 && (
-                          <div className="debt-due-overdue">Quá hạn {item.overdueDays} ngày</div>
+                          <div className="debt-due-overdue">
+                            Quá hạn {item.overdueDays} ngày
+                            {(item.installmentProgress?.length || 0) > 1 &&
+                            item.overdueInstallmentNo
+                              ? ` · Đợt ${item.overdueInstallmentNo}`
+                              : ''}
+                          </div>
                         )}
                         {!item.isPaid && !item.isOverdue && item.isDueSoon && (
                           <div className="debt-due-soon">Sắp đến hạn</div>
@@ -498,16 +553,51 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                     </div>
                     <div>
                       <div className="debt-detail-label">Hạn thanh toán</div>
-                      <div
-                        className={`debt-detail-val ${
-                          detailRecord.isOverdue ? 'text-rose-600' : ''
-                        }`}
-                      >
-                        {detailItem.dueDate ? formatVnDate(detailItem.dueDate) : '—'}
-                        {detailRecord.isOverdue && detailRecord.overdueDays > 0
-                          ? ` (Quá hạn ${detailRecord.overdueDays} ngày)`
-                          : ''}
-                      </div>
+                      {(() => {
+                        const invoiceDueIso = detailItem.dueDate
+                          ? detailItem.dueDate.slice(0, 10)
+                          : '';
+                        const effectiveDueIso = detailRecord.effectiveDueDate
+                          ? detailRecord.effectiveDueDate.slice(0, 10)
+                          : '';
+                        const hasEarlierInstallmentDue =
+                          Boolean(effectiveDueIso) &&
+                          Boolean(invoiceDueIso) &&
+                          effectiveDueIso !== invoiceDueIso;
+                        return (
+                          <div
+                            className={`debt-detail-val ${
+                              detailRecord.isOverdue && !hasEarlierInstallmentDue
+                                ? 'text-rose-600'
+                                : ''
+                            }`}
+                          >
+                            {detailItem.dueDate ? formatVnDate(detailItem.dueDate) : '—'}
+                            {!hasEarlierInstallmentDue &&
+                            detailRecord.isOverdue &&
+                            detailRecord.overdueDays > 0
+                              ? ` (Quá hạn ${detailRecord.overdueDays} ngày)`
+                              : ''}
+                            {hasEarlierInstallmentDue && (
+                              <div
+                                className={`text-[11px] mt-0.5 ${
+                                  detailRecord.isOverdue
+                                    ? 'text-rose-600 font-semibold'
+                                    : 'text-amber-700 font-medium'
+                                }`}
+                              >
+                                {detailRecord.overdueInstallmentNo
+                                  ? `Đợt ${detailRecord.overdueInstallmentNo}: `
+                                  : 'Đợt gần nhất: '}
+                                {formatVnDate(detailRecord.effectiveDueDate!)}
+                                {detailRecord.isOverdue && detailRecord.overdueDays > 0
+                                  ? ` (Quá hạn ${detailRecord.overdueDays} ngày)`
+                                  : ''}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                     {detailItem.customer?.phone && (
                       <div>
@@ -546,12 +636,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                             </thead>
                             <tbody>
                               {installments.map((inst) => {
-                                const instStatus =
-                                  inst.status === 'PAID'
-                                    ? { label: 'Đã thu đủ', cls: 'debt-status-badge debt-status-badge--paid' }
-                                    : inst.status === 'PARTIAL'
-                                      ? { label: 'Thu một phần', cls: 'debt-status-badge debt-status-badge--partial' }
-                                      : { label: 'Chưa thu', cls: 'debt-status-badge debt-status-badge--unpaid' };
+                                const instStatus = getInstallmentStatusMeta(inst);
                                 return (
                                   <tr key={inst.installment}>
                                     <td>
@@ -570,7 +655,13 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                       {inst.percentage}%
                                     </td>
                                     <td className="whitespace-nowrap tabular-nums">
-                                      {inst.dueDate ? formatVnDate(inst.dueDate) : '—'}
+                                      <span
+                                        className={
+                                          instStatus.isOverdue ? 'text-rose-600 font-semibold' : ''
+                                        }
+                                      >
+                                        {inst.dueDate ? formatVnDate(inst.dueDate) : '—'}
+                                      </span>
                                     </td>
                                     <td className="text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums">
                                       {formatVND(inst.expectedAmount)}
@@ -582,7 +673,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                       {formatVND(inst.remainingAmount)}
                                     </td>
                                     <td className="text-center">
-                                      <span className={instStatus.cls}>{instStatus.label}</span>
+                                      <span className={instStatus.badgeCls}>{instStatus.label}</span>
                                     </td>
                                   </tr>
                                 );
@@ -779,7 +870,10 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                         {formatVND(selectedDebt.remainingDebt)}
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Hạn: {selectedDebt.dueDate ? formatVnDate(selectedDebt.dueDate) : '—'}
+                        Hạn:{' '}
+                        {selectedDebt.effectiveDueDate || selectedDebt.dueDate
+                          ? formatVnDate(selectedDebt.effectiveDueDate || selectedDebt.dueDate)
+                          : '—'}
                         {selectedDebt.overdueDays > 0
                           ? ` • Quá hạn ${selectedDebt.overdueDays} ngày`
                           : ''}
@@ -840,14 +934,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   </div>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {selectedDebt.installmentProgress.map((inst) => {
-                      const isPaidInst = inst.status === 'PAID' || inst.remainingAmount <= 0;
+                      const isPaidInst = inst.status === 'PAID' || inst.remainingAmount <= 0.01;
                       const isSelectedInst = paymentForm.installment === inst.installment;
-                      const instStatus =
-                        inst.status === 'PAID'
-                          ? { label: 'Đã thu đủ', cls: 'text-emerald-700' }
-                          : inst.status === 'PARTIAL'
-                            ? { label: 'Thu một phần', cls: 'text-amber-700' }
-                            : { label: 'Chưa thu', cls: 'text-slate-500' };
+                      const instStatus = getInstallmentStatusMeta(inst);
                       return (
                         <button
                           key={inst.installment}
@@ -868,7 +957,9 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               ? 'border-slate-200 bg-slate-50 opacity-60 cursor-not-allowed'
                               : isSelectedInst
                                 ? 'border-[#197a42] bg-[#f0f9f4] cursor-pointer'
-                                : 'border-slate-200 bg-white hover:border-[#197a42]/60 cursor-pointer'
+                                : instStatus.isOverdue
+                                  ? 'border-rose-200 bg-rose-50/40 hover:border-rose-400 cursor-pointer'
+                                  : 'border-slate-200 bg-white hover:border-[#197a42]/60 cursor-pointer'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -880,12 +971,12 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                                 ({inst.percentage}%)
                               </span>
                             </span>
-                            <span className={`text-[11px] font-semibold ${instStatus.cls}`}>
+                            <span className={`text-[11px] font-semibold ${instStatus.textCls}`}>
                               {instStatus.label}
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-slate-600 tabular-nums">
-                            <span>
+                            <span className={instStatus.isOverdue ? 'text-rose-600 font-semibold' : ''}>
                               Hạn: {inst.dueDate ? formatVnDate(inst.dueDate) : '—'}
                             </span>
                             <span>

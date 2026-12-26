@@ -19,6 +19,8 @@ export interface DebtRecord {
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string;
+  effectiveDueDate?: string | null;
+  overdueInstallmentNo?: number | null;
   recipientEmail?: string;
   companyName: string;
   taxId: string;

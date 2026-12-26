@@ -534,6 +534,9 @@ export const ContractModals: React.FC<ContractModalsProps> = ({
                 }
                 className="ctr-input"
               />
+              <p className="ctr-hint mt-1">
+                Có thể chỉnh theo ngày ký thực tế để tính hạn thanh toán các đợt.
+              </p>
             </div>
             <div>
               <label className="ctr-label">Ngày kết thúc</label>

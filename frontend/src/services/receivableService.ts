@@ -16,6 +16,8 @@ export interface ReceivableInstallmentProgress {
   paidAmount: number;
   remainingAmount: number;
   status: 'PAID' | 'PARTIAL' | 'UNPAID' | string;
+  isOverdue?: boolean;
+  overdueDays?: number;
 }
 
 export interface ReceivableSummary {
@@ -55,6 +57,7 @@ export interface ReceivableItem {
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string;
+  effectiveDueDate?: string | null;
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;

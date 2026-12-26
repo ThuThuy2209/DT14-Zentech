@@ -93,12 +93,20 @@ function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
     (item.invoiceNumber ? `Khách hàng (${item.invoiceNumber})` : 'Khách hàng công nợ');
   const outstanding = Number(item.outstandingAmount) || 0;
   const isPaid = item.agingStatus === 'PAID' || outstanding <= 0;
+  const installments = item.installmentProgress || [];
+  const overdueInstallments = installments
+    .filter((inst) => inst.remainingAmount > 0.01 && inst.isOverdue)
+    .sort((a, b) => (b.overdueDays ?? 0) - (a.overdueDays ?? 0));
+  const primaryOverdueInst = overdueInstallments[0];
   const isOverdue =
     !isPaid &&
     (item.agingStatus === 'OVERDUE' ||
       item.paymentStatus === 'OVERDUE' ||
-      (item.overdueDays ?? 0) > 0);
+      (item.overdueDays ?? 0) > 0 ||
+      Boolean(primaryOverdueInst));
   const isDueSoon = !isPaid && !isOverdue && item.agingStatus === 'DUE_SOON';
+  const effectiveDueDate =
+    item.effectiveDueDate || primaryOverdueInst?.dueDate || item.dueDate;
 
   return {
     id: String(item.id),
@@ -106,6 +114,8 @@ function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
     invoiceNumber: item.invoiceNumber,
     invoiceDate: item.invoiceDate,
     dueDate: item.dueDate,
+    effectiveDueDate,
+    overdueInstallmentNo: primaryOverdueInst?.installment ?? null,
     recipientEmail: item.customer?.email || undefined,
     companyName,
     taxId: item.customer?.taxCode || '—',
@@ -120,9 +130,9 @@ function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
     isOverdue,
     isDueSoon,
     isPaid,
-    overdueDays: item.overdueDays || 0,
+    overdueDays: item.overdueDays || primaryOverdueInst?.overdueDays || 0,
     latestReminder: item.latestReminder ?? null,
-    installmentProgress: item.installmentProgress || [],
+    installmentProgress: installments,
   };
 }
 
