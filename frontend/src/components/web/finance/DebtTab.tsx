@@ -198,6 +198,7 @@ interface DebtTabProps {
   onOpenPaymentModal: (debt: DebtRecord) => void;
   onClosePaymentModal: () => void;
   onSubmitPayment: (e: React.FormEvent) => void;
+  onDeletePendingPayment?: (paymentId: number) => void;
 
   formatVND: (num: number) => string;
 }
@@ -235,6 +236,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
   onOpenPaymentModal,
   onClosePaymentModal,
   onSubmitPayment,
+  onDeletePendingPayment,
   formatVND,
 }) => {
   const getFilterCount = (key: DebtTabType): number | undefined => {
@@ -702,32 +704,63 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               <th>Ngày TT</th>
                               <th>Số tiền</th>
                               <th>Phương thức</th>
+                              <th>Trạng thái</th>
                               <th>Mã GD / Ghi chú</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {detailItem.payments.map((p) => (
-                              <tr key={p.id}>
-                                <td className="whitespace-nowrap">
-                                  {formatVnDate(p.paymentDate)}
-                                </td>
-                                <td className="font-bold text-emerald-700 whitespace-nowrap tabular-nums">
-                                  {formatVND(Number(p.amount) || 0)}
-                                </td>
-                                <td className="whitespace-nowrap">
-                                  {getMethodLabel(p.paymentMethod)}
-                                </td>
-                                <td>
-                                  {p.transactionReference && (
-                                    <div className="font-mono text-[11px] font-semibold text-slate-800">
-                                      {p.transactionReference}
+                            {detailItem.payments.map((p) => {
+                              const isPending =
+                                (p.paymentStatus || p.status) === 'PENDING';
+                              return (
+                                <tr key={p.id}>
+                                  <td className="whitespace-nowrap">
+                                    {formatVnDate(p.paymentDate)}
+                                  </td>
+                                  <td
+                                    className={`font-bold whitespace-nowrap tabular-nums ${
+                                      isPending ? 'text-amber-700' : 'text-emerald-700'
+                                    }`}
+                                  >
+                                    {formatVND(Number(p.amount) || 0)}
+                                  </td>
+                                  <td className="whitespace-nowrap">
+                                    {getMethodLabel(p.paymentMethod)}
+                                  </td>
+                                  <td className="whitespace-nowrap">
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <span
+                                        className={
+                                          isPending
+                                            ? 'debt-status-badge debt-status-badge--partial'
+                                            : 'debt-status-badge debt-status-badge--paid'
+                                        }
+                                      >
+                                        {isPending ? 'Chờ sao kê' : 'Đã xác nhận'}
+                                      </span>
+                                      {isPending && onDeletePendingPayment && (
+                                        <button
+                                          type="button"
+                                          onClick={() => onDeletePendingPayment(p.id)}
+                                          className="opc-link opc-link--danger"
+                                        >
+                                          Hủy
+                                        </button>
+                                      )}
                                     </div>
-                                  )}
-                                  {p.note && <div className="text-[11px] text-slate-500">{p.note}</div>}
-                                  {!p.transactionReference && !p.note && '—'}
-                                </td>
-                              </tr>
-                            ))}
+                                  </td>
+                                  <td>
+                                    {p.transactionReference && (
+                                      <div className="font-mono text-[11px] font-semibold text-slate-800">
+                                        {p.transactionReference}
+                                      </div>
+                                    )}
+                                    {p.note && <div className="text-[11px] text-slate-500">{p.note}</div>}
+                                    {!p.transactionReference && !p.note && '—'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -1052,11 +1085,17 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                   >
                     <option value="BANK_TRANSFER">Chuyển khoản</option>
                     <option value="CASH">Tiền mặt</option>
-                    <option value="CREDIT_CARD">Thẻ tín dụng</option>
                     <option value="OTHER">Khác</option>
                   </select>
                 </div>
               </div>
+
+              {paymentForm.paymentMethod === 'BANK_TRANSFER' && (
+                <div className="px-3 py-2 rounded border border-amber-200 bg-amber-50 text-[11px] text-amber-800">
+                  Khoản <strong>Chuyển khoản</strong> sẽ ở trạng thái{' '}
+                  <strong>Chờ sao kê</strong>, chưa trừ nợ và chưa cộng Tổng Thu cho đến khi đối chiếu sao kê ngân hàng.
+                </div>
+              )}
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">

@@ -1,6 +1,6 @@
 // src/components/finance/ExpensesTab.tsx
 import React from 'react';
-import { RefreshCw, Receipt, Trash2, X } from 'lucide-react';
+import { Paperclip, RefreshCw, Receipt, X } from 'lucide-react';
 import type { CreateExpensePayload, ExpenseItem } from '../../../services/financeService';
 import { formatVnDate } from '../../../utils/dateVn';
 import { SkeletonTableRows } from '../../common';
@@ -10,11 +10,14 @@ interface ExpensesTabProps {
   expenses: ExpenseItem[];
   isLoading: boolean;
   onRefresh?: () => void;
+  onViewExpense: (id: number) => void;
   onDeleteExpense: (id: number) => void;
   isModalOpen: boolean;
   onCloseModal: () => void;
   expenseForm: CreateExpensePayload;
   onChangeExpenseForm: (form: CreateExpensePayload) => void;
+  selectedFile: File | null;
+  onChangeSelectedFile: (file: File | null) => void;
   onSubmitExpense: (e: React.FormEvent) => void;
   isSubmitting: boolean;
   formatVND: (num: number) => string;
@@ -23,11 +26,14 @@ interface ExpensesTabProps {
 export const ExpensesTab: React.FC<ExpensesTabProps> = ({
   expenses,
   isLoading,
+  onViewExpense,
   onDeleteExpense,
   isModalOpen,
   onCloseModal,
   expenseForm,
   onChangeExpenseForm,
+  selectedFile,
+  onChangeSelectedFile,
   onSubmitExpense,
   isSubmitting,
   formatVND,
@@ -67,7 +73,16 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  expenses.map((exp, idx) => (
+                  expenses.map((exp, idx) => {
+                    const matchedSum = (exp.bankReconciliations || []).reduce(
+                      (sum, r) => sum + Number(r.matchedAmount || 0),
+                      0
+                    );
+                    const hasConfirmedMatch =
+                      matchedSum > 0 || (exp._count?.bankReconciliations ?? 0) > 0;
+                    const isPartialMatch =
+                      matchedSum > 0 && matchedSum < Number(exp.amount || 0) - 0.005;
+                    return (
                     <tr key={exp.id} className="expenses-table-row transition-colors">
                       <td
                         className="py-3.5 px-4 font-mono font-bold text-slate-400"
@@ -78,13 +93,22 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                       <td className="py-3.5 px-4 font-semibold text-slate-900">{exp.category}</td>
                       <td className="py-3.5 px-4 text-slate-600">{exp.description || '—'}</td>
                       <td className="py-3.5 px-4 text-right font-extrabold text-[#145a32] text-sm whitespace-nowrap">
-                        {formatVND(exp.amount)}
+                        <div>{formatVND(exp.amount)}</div>
+                        {isPartialMatch && (
+                          <div className="text-[10.5px] font-semibold text-sky-700 mt-0.5">
+                            Đã khớp: {formatVND(matchedSum)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-center font-mono text-slate-500 whitespace-nowrap">
                         {formatVnDate(exp.expenseDate)}
                       </td>
                       <td className="py-3.5 px-4 text-center">
-                        {exp.status === 'PAID' ? (
+                        {isPartialMatch ? (
+                          <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-md text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                            Đối chiếu 1 phần
+                          </span>
+                        ) : exp.status === 'PAID' ? (
                           <span className="inline-flex items-center justify-center whitespace-nowrap px-2.5 py-1 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             Đã chi
                           </span>
@@ -95,16 +119,28 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
-                        <button
-                          onClick={() => onDeleteExpense(exp.id)}
-                          className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded transition-colors"
-                          title="Xóa khoản chi"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="opc-actions opc-actions--center">
+                          <button
+                            type="button"
+                            onClick={() => onViewExpense(exp.id)}
+                            className="opc-link opc-link--muted"
+                          >
+                            Chi tiết
+                          </button>
+                          {!hasConfirmedMatch && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteExpense(exp.id)}
+                              className="opc-link opc-link--danger"
+                            >
+                              Xóa
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -196,6 +232,36 @@ export const ExpensesTab: React.FC<ExpensesTabProps> = ({
                   <option value="PAID">Đã thanh toán (PAID)</option>
                   <option value="UNPAID">Chưa thanh toán (UNPAID)</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1">
+                  <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Tài liệu đính kèm</span>
+                  <span className="text-[11px] font-normal text-slate-400">(không bắt buộc)</span>
+                </label>
+                {selectedFile ? (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50/60 border border-emerald-200 rounded-md text-xs">
+                    <span className="truncate font-medium text-emerald-900">
+                      {selectedFile.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onChangeSelectedFile(null)}
+                      className="text-slate-400 hover:text-rose-600 p-0.5 rounded cursor-pointer shrink-0"
+                      title="Gỡ tệp"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                    onChange={(e) => onChangeSelectedFile(e.target.files?.[0] || null)}
+                    className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-200 file:text-xs file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer"
+                  />
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">

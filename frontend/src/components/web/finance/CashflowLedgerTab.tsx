@@ -1,23 +1,27 @@
 // src/components/web/finance/CashflowLedgerTab.tsx
 import React from 'react';
 import {
-  Check,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
   FileSpreadsheet,
+  History,
+  Paperclip,
   Plus,
   RotateCcw,
+  Search,
   Sparkles,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import {
-  getReconciliationTargetLabel,
+  getBankTransactionAmountSummary,
+  getConfirmedReconciliations,
   resolveStatementAccountLabel,
   type AutoMatchSuggestion,
   type BankAccountItem,
   type BankStatementItem,
   type BankTransactionItem,
-  type ReconciliationItem,
 } from '../../../services/financeService';
 import {
   EXPENSE_CATEGORIES,
@@ -31,52 +35,83 @@ export type LedgerFilterKey = 'all' | 'bank' | 'cash' | 'pending';
 
 export interface UnifiedLedgerEntry {
   key: string;
-  source: 'RECEIVABLE' | 'EXPENSE';
+  source: 'RECEIVABLE' | 'EXPENSE' | 'PURCHASE_INVOICE';
   numericId?: number;
   direction: 'INCOME' | 'EXPENSE';
   title: string;
   description: string;
   dateIso: string;
   dateDisplay: string;
-  channel: CashChannel;
+  channel: CashChannel | 'UNKNOWN';
   amount: number;
-  reconcileStatus: 'MATCHED' | 'PENDING' | 'NOT_NEEDED';
+  matchedAmount?: number;
+  reconcileStatus: 'MATCHED' | 'PARTIAL' | 'PENDING' | 'NOT_NEEDED';
   expenseStatus?: string;
+  paymentStatus?: string;
 }
 
 export interface MiscCashFormState {
-  channel: CashChannel;
   category: string;
   description: string;
   amount: string;
   date: string;
   expenseStatus: 'PAID' | 'UNPAID';
+  file: File | null;
 }
 
 interface CashflowLedgerTabProps {
+  mode?: 'cashflow' | 'reconcile';
   entries: UnifiedLedgerEntry[];
   filter: LedgerFilterKey;
   onChangeFilter: (filter: LedgerFilterKey) => void;
+  page?: number;
+  totalItems?: number;
+  totalPages?: number;
+  onChangePage?: (page: number) => void;
   isLoading: boolean;
   isAutoMatching: boolean;
   bankAccounts: BankAccountItem[];
   bankTransactions: BankTransactionItem[];
   bankStatements: BankStatementItem[];
   autoMatchSuggestions: AutoMatchSuggestion[];
-  apiReconcileItems: ReconciliationItem[];
-  linkedBankTxLabels: Record<string, string>;
   onRunAutoMatch: () => void;
   onConfirmAutoMatch: (
     transactionId: number,
-    suggestion: AutoMatchSuggestion['suggestions'][number]
+    suggestion: AutoMatchSuggestion['suggestions'][number],
+    overrideAmount?: number,
+    isManual?: boolean
   ) => void;
-  onRejectAutoMatch: (transactionId: number) => void;
+  onRejectAutoMatch: (
+    transactionId: number,
+    suggestion?: AutoMatchSuggestion['suggestions'][number]
+  ) => void;
   onRollbackReconciliation: (id: number) => void;
+  onOpenExpenseDetail: (id: number) => void;
   onDeleteExpense: (id: number) => void;
   onMarkExpensePaid: (id: number) => void;
+  onOpenStatementDetail?: (stmt: BankStatementItem) => void;
   onDeleteStatement: (id: number) => void;
-  onOpenCompensatingEntry: (tx: BankTransactionItem) => void;
-  onGoToDebt?: () => void;
+  onOpenTransactionDetail?: (tx: BankTransactionItem) => void;
+  onOpenSuggestMatch?: (
+    tx: BankTransactionItem,
+    excludeSuggestion?: AutoMatchSuggestion['suggestions'][number]
+  ) => void;
+  onOpenCompensatingEntry?: (tx: BankTransactionItem) => void;
+  onOpenReconcileHistory?: () => void;
+  reconcileStatusFilter?: 'ALL' | 'UNRECONCILED' | 'PARTIALLY_RECONCILED' | 'RECONCILED';
+  reconcileTypeFilter?: 'ALL' | 'IN' | 'OUT';
+  reconcileStatementFilter?: string;
+  reconcileSearch?: string;
+  reconcilePage?: number;
+  reconcileTotalItems?: number;
+  reconcileTotalPages?: number;
+  onChangeReconcileStatusFilter?: (
+    status: 'ALL' | 'UNRECONCILED' | 'PARTIALLY_RECONCILED' | 'RECONCILED'
+  ) => void;
+  onChangeReconcileTypeFilter?: (type: 'ALL' | 'IN' | 'OUT') => void;
+  onChangeReconcileStatementFilter?: (statementId: string) => void;
+  onChangeReconcileSearch?: (value: string) => void;
+  onChangeReconcilePage?: (page: number) => void;
   isMiscModalOpen: boolean;
   linkedBankTxLabel: string | null;
   miscForm: MiscCashFormState;
@@ -96,37 +131,46 @@ interface CashflowLedgerTabProps {
   formatVND: (num: number) => string;
 }
 
-function getTxAmounts(tx: BankTransactionItem): { credit: number; debit: number } {
-  const credit = Number(tx.creditAmount ?? 0);
-  const debit = Number(tx.debitAmount ?? 0);
-  if (credit > 0 || debit > 0) return { credit, debit };
-  const fallback = Number(tx.amount ?? 0);
-  if (String(tx.type).toUpperCase() === 'CREDIT') return { credit: fallback, debit: 0 };
-  if (String(tx.type).toUpperCase() === 'DEBIT') return { credit: 0, debit: fallback };
-  return { credit: 0, debit: 0 };
-}
-
 export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
+  mode = 'reconcile',
   entries,
   filter,
   onChangeFilter,
+  page = 1,
+  totalItems = entries.length,
+  totalPages = 1,
+  onChangePage,
   isLoading,
   isAutoMatching,
   bankAccounts,
   bankTransactions,
   bankStatements,
   autoMatchSuggestions,
-  apiReconcileItems,
-  linkedBankTxLabels,
   onRunAutoMatch,
   onConfirmAutoMatch,
   onRejectAutoMatch,
   onRollbackReconciliation,
+  onOpenExpenseDetail,
   onDeleteExpense,
   onMarkExpensePaid,
+  onOpenStatementDetail,
   onDeleteStatement,
+  onOpenTransactionDetail,
+  onOpenSuggestMatch,
   onOpenCompensatingEntry,
-  onGoToDebt,
+  onOpenReconcileHistory,
+  reconcileStatusFilter = 'ALL',
+  reconcileTypeFilter = 'ALL',
+  reconcileStatementFilter = 'ALL',
+  reconcileSearch = '',
+  reconcilePage = 1,
+  reconcileTotalItems = bankTransactions.length,
+  reconcileTotalPages = 1,
+  onChangeReconcileStatusFilter,
+  onChangeReconcileTypeFilter,
+  onChangeReconcileStatementFilter,
+  onChangeReconcileSearch,
+  onChangeReconcilePage,
   isMiscModalOpen,
   linkedBankTxLabel,
   miscForm,
@@ -145,28 +189,22 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
   onOpenUploadModal,
   formatVND,
 }) => {
-  const findConfirmedRec = (tx: BankTransactionItem): ReconciliationItem | undefined => {
-    const inline = (tx.reconciliations || []).find(
-      (r) => (r.matchStatus || r.status) === 'CONFIRMED'
-    );
-    if (inline) return inline;
-    return apiReconcileItems.find(
-      (r) => r.transactionId === tx.id && (r.matchStatus || r.status) === 'CONFIRMED'
-    );
-  };
+  const [partialTxId, setPartialTxId] = React.useState<number | null>(null);
+  const [partialAmountInput, setPartialAmountInput] = React.useState<string>('');
 
   const findSuggestion = (txId: number): AutoMatchSuggestion | undefined =>
-    autoMatchSuggestions.find((item) => item.transactionId === txId && item.suggestions?.length > 0);
+    autoMatchSuggestions.find((item) => item.transactionId === txId);
 
   return (
     <div className="space-y-5">
-      {/* 1. Sổ giao dịch Thu – Chi (Tự động tổng hợp) */}
-      <section className="cashflow-card">
-        <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h2 className="text-[15px] font-bold text-slate-900">
-            Sổ giao dịch Thu – Chi (Tự động tổng hợp)
-          </h2>
-          <div className="cashflow-filter-group">
+      {/* 1. Sổ giao dịch Thu – Chi (chỉ hiển thị ở mục Sổ Thu–Chi) */}
+      {mode === 'cashflow' && (
+        <section className="cashflow-card">
+          <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 className="text-[15px] font-bold text-slate-900 whitespace-nowrap">
+              Sổ giao dịch Thu – Chi
+            </h2>
+            <div className="cashflow-filter-group">
             {(
               [
                 { key: 'all', label: 'Tất cả' },
@@ -212,8 +250,22 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
               ) : (
                 entries.map((entry) => {
                   const isIncome = entry.direction === 'INCOME';
+                  const isPartialExpense =
+                    entry.source === 'EXPENSE' && entry.reconcileStatus === 'PARTIAL';
+                  const isMatchedExpense =
+                    entry.source === 'EXPENSE' && entry.reconcileStatus === 'MATCHED';
                   const isUnpaidExpense =
-                    entry.source === 'EXPENSE' && entry.expenseStatus === 'UNPAID';
+                    entry.source === 'EXPENSE' &&
+                    entry.expenseStatus === 'UNPAID' &&
+                    !isPartialExpense &&
+                    !isMatchedExpense;
+                  const isPendingPayment =
+                    entry.source === 'RECEIVABLE' && entry.paymentStatus === 'PENDING';
+                  const displayAmount = isPartialExpense
+                    ? Number(entry.matchedAmount ?? 0)
+                    : entry.amount;
+                  const showPartialRatio =
+                    isPartialExpense && displayAmount < entry.amount - 0.005;
 
                   return (
                     <tr key={entry.key}>
@@ -227,6 +279,11 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                               Chưa thanh toán
                             </span>
                           )}
+                          {isPendingPayment && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                              Chưa cộng Tổng Thu
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-500 mt-0.5">
                           {entry.dateDisplay}
@@ -234,27 +291,42 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                         </div>
                       </td>
                       <td className="text-center">
-                        <span
-                          className={`cashflow-channel-pill ${
-                            entry.channel === 'BANK'
-                              ? 'cashflow-channel-pill--bank'
-                              : 'cashflow-channel-pill--cash'
-                          }`}
-                        >
-                          {entry.channel === 'BANK' ? 'Ngân hàng' : 'Tiền mặt'}
-                        </span>
+                        {entry.channel === 'UNKNOWN' ? (
+                          <span className="text-xs text-slate-400">—</span>
+                        ) : (
+                          <span
+                            className={`cashflow-channel-pill ${
+                              entry.channel === 'BANK'
+                                ? 'cashflow-channel-pill--bank'
+                                : 'cashflow-channel-pill--cash'
+                            }`}
+                          >
+                            {entry.channel === 'BANK' ? 'Ngân hàng' : 'Tiền mặt'}
+                          </span>
+                        )}
                       </td>
                       <td
                         className={`text-right text-[13px] font-bold tabular-nums whitespace-nowrap ${
                           isIncome ? 'text-emerald-600' : 'text-rose-600'
                         }`}
                       >
-                        {isIncome ? `+${formatVND(entry.amount)}` : `-${formatVND(entry.amount)}`}
+                        <div>
+                          {isIncome ? `+${formatVND(displayAmount)}` : `-${formatVND(displayAmount)}`}
+                        </div>
+                        {showPartialRatio && (
+                          <div className="text-[10.5px] font-medium text-slate-500 mt-0.5">
+                            / {formatVND(entry.amount)}
+                          </div>
+                        )}
                       </td>
                       <td className="text-center">
                         {entry.reconcileStatus === 'MATCHED' ? (
                           <span className="cashflow-status-badge cashflow-status-badge--matched">
                             Đã khớp
+                          </span>
+                        ) : entry.reconcileStatus === 'PARTIAL' ? (
+                          <span className="cashflow-status-badge text-sky-700">
+                            Đối chiếu 1 phần
                           </span>
                         ) : entry.reconcileStatus === 'PENDING' ? (
                           <span className="cashflow-status-badge cashflow-status-badge--pending">
@@ -267,32 +339,38 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                         )}
                       </td>
                       <td className="text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          {isUnpaidExpense && entry.numericId && (
+                        {entry.source === 'EXPENSE' && entry.numericId ? (
+                          <div className="opc-actions">
                             <button
                               type="button"
-                              onClick={() => onMarkExpensePaid(entry.numericId!)}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded transition-colors cursor-pointer"
-                              title="Đánh dấu đã thanh toán"
+                              onClick={() => onOpenExpenseDetail(entry.numericId!)}
+                              className="opc-link opc-link--muted"
                             >
-                              <Check className="w-3 h-3" />
-                              <span>Đã chi</span>
+                              Chi tiết
                             </button>
-                          )}
-                          {entry.source === 'EXPENSE' && entry.numericId && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteExpense(entry.numericId!)}
-                              className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                              title="Xóa khoản chi"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                          {entry.source === 'RECEIVABLE' && (
-                            <span className="text-[11px] text-slate-300 px-1.5">—</span>
-                          )}
-                        </div>
+                            {isUnpaidExpense && (
+                              <button
+                                type="button"
+                                onClick={() => onMarkExpensePaid(entry.numericId!)}
+                                className="opc-link"
+                                title="Đánh dấu đã thanh toán"
+                              >
+                                Đã chi
+                              </button>
+                            )}
+                            {!isPartialExpense && !isMatchedExpense && (
+                              <button
+                                type="button"
+                                onClick={() => onDeleteExpense(entry.numericId!)}
+                                className="opc-link opc-link--danger"
+                              >
+                                Xóa
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-300 px-1.5">—</span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -301,28 +379,154 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
             </tbody>
           </table>
         </div>
-      </section>
 
-      {/* 2. Dữ liệu Sao kê Ngân hàng (.xlsx/.csv) */}
-      <section className="cashflow-card">
-        <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[15px] font-bold text-slate-900">
-              Dữ liệu Sao kê Ngân hàng (.xlsx/.csv)
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Khớp lệnh với Sổ Thu–Chi hoặc tạo bù giao dịch bị sót
-            </p>
+        {onChangePage && (
+          <div className="px-5 py-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+            <span>
+              Trang <strong>{page}</strong> / <strong>{Math.max(1, totalPages)}</strong> • Tổng{' '}
+              <strong>{totalItems}</strong> giao dịch
+            </span>
+            <div className="inline-flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onChangePage(page - 1)}
+                disabled={page <= 1 || isLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Trước</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangePage(page + 1)}
+                disabled={page >= Math.max(1, totalPages) || isLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span>Sau</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={onRunAutoMatch}
-            disabled={isAutoMatching}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] disabled:opacity-60 text-white text-xs font-bold rounded-lg shadow-sm transition-colors cursor-pointer shrink-0"
-          >
-            <Sparkles className={`w-3.5 h-3.5 ${isAutoMatching ? 'animate-pulse' : ''}`} />
-            <span>{isAutoMatching ? 'Đang đối chiếu...' : 'Khớp tự động'}</span>
-          </button>
+        )}
+      </section>
+      )}
+
+      {/* 2. Dữ liệu Sao kê Ngân hàng (.xlsx/.csv) (chỉ hiển thị ở mục Đối chiếu sao kê) */}
+      {mode === 'reconcile' && (
+      <section className="cashflow-card">
+        <div className="px-5 py-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[15px] font-bold text-slate-900">
+                Dữ liệu Sao kê Ngân hàng (.xlsx/.csv)
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Khớp lệnh với hóa đơn / khoản chi hoặc tạo bù giao dịch bị sót
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenReconcileHistory && (
+                <button
+                  type="button"
+                  onClick={onOpenReconcileHistory}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                >
+                  <History className="w-3.5 h-3.5" />
+                  <span>Lịch sử đối chiếu</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onRunAutoMatch}
+                disabled={isAutoMatching}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#197a42] hover:bg-[#145a32] disabled:opacity-60 text-white text-xs font-bold rounded-lg shadow-sm transition-colors cursor-pointer"
+              >
+                <Sparkles className={`w-3.5 h-3.5 ${isAutoMatching ? 'animate-pulse' : ''}`} />
+                <span>{isAutoMatching ? 'Đang quét...' : 'Gợi ý đối chiếu'}</span>
+              </button>
+            </div>
+          </div>
+
+          {(onChangeReconcileStatusFilter || onChangeReconcileTypeFilter || onChangeReconcileSearch) && (
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {onChangeReconcileStatusFilter &&
+                  (
+                    [
+                      { key: 'ALL', label: 'Tất cả' },
+                      { key: 'UNRECONCILED', label: 'Chờ đối chiếu' },
+                      { key: 'PARTIALLY_RECONCILED', label: 'Đối chiếu 1 phần' },
+                      { key: 'RECONCILED', label: 'Đã đối chiếu' },
+                    ] as const
+                  ).map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => onChangeReconcileStatusFilter(pill.key)}
+                      className={`cashflow-filter-pill ${
+                        reconcileStatusFilter === pill.key ? 'cashflow-filter-pill--active' : ''
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                {onChangeReconcileTypeFilter &&
+                  (
+                    [
+                      { key: 'IN', label: 'Tiền vào' },
+                      { key: 'OUT', label: 'Tiền ra' },
+                    ] as const
+                  ).map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() =>
+                        onChangeReconcileTypeFilter(
+                          reconcileTypeFilter === pill.key ? 'ALL' : pill.key
+                        )
+                      }
+                      className={`cashflow-filter-pill ${
+                        reconcileTypeFilter === pill.key ? 'cashflow-filter-pill--active' : ''
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+              </div>
+
+              {(onChangeReconcileStatementFilter || onChangeReconcileSearch) && (
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  {onChangeReconcileStatementFilter && bankStatements.length > 0 && (
+                    <select
+                      value={reconcileStatementFilter}
+                      onChange={(e) => onChangeReconcileStatementFilter(e.target.value)}
+                      className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-[#197a42] max-w-full sm:max-w-[230px]"
+                      aria-label="Lọc theo file sao kê"
+                    >
+                      <option value="ALL">Tất cả file sao kê</option>
+                      {bankStatements.map((stmt) => (
+                        <option key={stmt.id} value={String(stmt.id)}>
+                          {stmt.fileName}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {onChangeReconcileSearch && (
+                    <div className="relative w-full sm:w-56">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={reconcileSearch}
+                        onChange={(e) => onChangeReconcileSearch(e.target.value)}
+                        placeholder="Tìm nội dung hoặc mã GD..."
+                        className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-[#197a42]"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {isLoading && bankTransactions.length === 0 ? (
@@ -332,66 +536,228 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
         ) : bankTransactions.length === 0 ? (
           <div className="px-5 py-10 text-center border-t border-slate-100 space-y-3">
             <p className="text-xs text-slate-500">
-              Chưa có dòng giao dịch sao kê ngân hàng nào được nạp.
+              {reconcileSearch ||
+              reconcileStatusFilter !== 'ALL' ||
+              reconcileTypeFilter !== 'ALL' ||
+              reconcileStatementFilter !== 'ALL'
+                ? 'Không có giao dịch sao kê nào phù hợp bộ lọc.'
+                : 'Chưa có dòng giao dịch sao kê ngân hàng nào được nạp.'}
             </p>
-            <button
-              type="button"
-              onClick={onOpenUploadModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Nạp file sao kê (.xlsx/.csv)</span>
-            </button>
+            {!reconcileSearch &&
+              reconcileStatusFilter === 'ALL' &&
+              reconcileTypeFilter === 'ALL' &&
+              reconcileStatementFilter === 'ALL' && (
+              <button
+                type="button"
+                onClick={onOpenUploadModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-md cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Nạp file sao kê (.xlsx/.csv)</span>
+              </button>
+            )}
           </div>
         ) : (
           <div>
             {bankTransactions.map((tx) => {
-              const { credit, debit } = getTxAmounts(tx);
-              const isMoneyIn = credit >= debit && credit > 0;
-              const amount = isMoneyIn ? credit : debit;
+              const { isMoneyIn, amount } = getBankTransactionAmountSummary(tx);
               const refCode = tx.referenceCode || tx.referenceNumber || `SK-${tx.id}`;
               const bankName = tx.statement?.bankAccount?.bankName;
-              const confirmedRec = findConfirmedRec(tx);
+              const confirmedRecs = getConfirmedReconciliations(tx);
+              const singleConfirmedRec = confirmedRecs.length === 1 ? confirmedRecs[0] : null;
               const matchItem = findSuggestion(tx.id);
-              const topSuggestion = matchItem?.suggestions?.[0];
-              const localCompLabel = linkedBankTxLabels[String(tx.id)];
+              const topSuggestion =
+                matchItem?.matchStatus === 'UNMATCHED_MONEY_OUT' ||
+                matchItem?.matchStatus === 'UNMATCHED_MONEY_IN'
+                  ? undefined
+                  : matchItem?.suggestions?.[0];
+              const otherMatchesCount = matchItem?.otherMatchesCount ?? 0;
+              const isPartialOpen = partialTxId === tx.id;
+              const maxSugAmt = Number(topSuggestion?.suggestedAmount ?? topSuggestion?.amount ?? 0);
+              const parsedPartialAmt = Number(partialAmountInput);
+              const partialExceedsMax =
+                Number.isFinite(parsedPartialAmt) && maxSugAmt > 0 && parsedPartialAmt > maxSugAmt + 0.005;
+              const partialValid =
+                Number.isFinite(parsedPartialAmt) && parsedPartialAmt > 0 && !partialExceedsMax;
+              const isDuplicate = tx.duplicateStatus === 'DUPLICATE';
+              const isFullyReconciled = tx.reconciliationStatus === 'RECONCILED';
+              const isPartial = tx.reconciliationStatus === 'PARTIALLY_RECONCILED';
 
               return (
                 <div key={tx.id} className="cashflow-stmt-row">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-semibold text-slate-900 break-words">
-                      {tx.description || 'Giao dịch ngân hàng'}
-                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-[13px] font-semibold text-slate-900 break-words">
+                        {tx.description || 'Giao dịch ngân hàng'}
+                      </p>
+                      {isDuplicate && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          <AlertTriangle className="w-3 h-3" />
+                          Trùng lặp
+                        </span>
+                      )}
+                      {isPartial && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                          Đối chiếu 1 phần
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {formatVnDate(tx.transactionDate)} · Mã: {refCode}
                       {bankName ? ` · ${bankName}` : ''}
                     </p>
 
-                    {!confirmedRec && topSuggestion && (
-                      <div className="mt-2 inline-flex flex-wrap items-center gap-2 bg-emerald-50/70 border border-emerald-200 rounded-md px-2.5 py-1.5 text-[11px] text-emerald-900">
-                        <span className="font-medium">
-                          Gợi ý: {topSuggestion.description}
-                          {topSuggestion.matchScore > 0 ? ` (${topSuggestion.matchScore}%)` : ''}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onConfirmAutoMatch(tx.id, topSuggestion)}
-                          className="px-2 py-0.5 bg-[#197a42] hover:bg-[#145a32] text-white font-bold rounded cursor-pointer"
-                        >
-                          Xác nhận khớp
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onRejectAutoMatch(tx.id)}
-                          className="px-2 py-0.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-semibold rounded cursor-pointer"
-                        >
-                          Từ chối
-                        </button>
+                    {!isFullyReconciled && !isDuplicate && topSuggestion && (
+                      <div className="mt-2 space-y-2 bg-emerald-50/70 border border-emerald-200 rounded-md px-3 py-2 text-[11px] text-emerald-900">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">
+                            Gợi ý: <strong>{topSuggestion.description}</strong>
+                            {topSuggestion.matchScore > 0 ? ` (${topSuggestion.matchScore}%)` : ''}
+                            {topSuggestion.reasons?.[0] ? ` · ${topSuggestion.reasons[0]}` : ''}
+                            {maxSugAmt > 0 ? ` · Đề xuất: ${formatVND(maxSugAmt)}` : ''}
+                          </span>
+                          <div className="inline-flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPartialTxId(null);
+                                onConfirmAutoMatch(tx.id, topSuggestion);
+                              }}
+                              className="px-2 py-0.5 bg-[#197a42] hover:bg-[#145a32] text-white font-bold rounded cursor-pointer"
+                            >
+                              Xác nhận đối chiếu
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isPartialOpen) {
+                                  setPartialTxId(null);
+                                } else {
+                                  setPartialTxId(tx.id);
+                                  setPartialAmountInput(maxSugAmt > 0 ? String(maxSugAmt) : '');
+                                }
+                              }}
+                              className="px-2 py-0.5 bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 font-semibold rounded cursor-pointer"
+                            >
+                              Đối chiếu 1 phần
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPartialTxId(null);
+                                onRejectAutoMatch(tx.id, topSuggestion);
+                              }}
+                              className="px-2 py-0.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-semibold rounded cursor-pointer"
+                            >
+                              Từ chối
+                            </button>
+                            {otherMatchesCount > 0 && onOpenSuggestMatch && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenSuggestMatch(tx, topSuggestion)}
+                                className="px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800 hover:underline cursor-pointer"
+                              >
+                                Xem {otherMatchesCount} gợi ý khác
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {isPartialOpen && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-emerald-200/80">
+                            <label className="font-semibold text-emerald-900">Số tiền khớp:</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={maxSugAmt > 0 ? maxSugAmt : undefined}
+                              step="any"
+                              value={partialAmountInput}
+                              onChange={(e) => setPartialAmountInput(e.target.value)}
+                              className={`w-36 px-2 py-1 text-xs bg-white border rounded outline-none tabular-nums ${
+                                partialExceedsMax
+                                  ? 'border-rose-400 focus:border-rose-500'
+                                  : 'border-emerald-300 focus:border-[#197a42]'
+                              }`}
+                            />
+                            <button
+                              type="button"
+                              disabled={!partialValid}
+                              onClick={() => {
+                                if (!partialValid) return;
+                                onConfirmAutoMatch(tx.id, topSuggestion, parsedPartialAmt, true);
+                                setPartialTxId(null);
+                              }}
+                              className="px-2.5 py-1 bg-[#197a42] hover:bg-[#145a32] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded cursor-pointer"
+                            >
+                              Lưu đối chiếu
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPartialTxId(null)}
+                              className="px-2 py-1 bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 font-semibold rounded cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                            {partialExceedsMax && (
+                              <span className="text-[10.5px] font-semibold text-rose-600">
+                                Vượt quá tối đa ({formatVND(maxSugAmt)})
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
+
+                    {!isFullyReconciled &&
+                      !isDuplicate &&
+                      matchItem?.matchStatus === 'UNMATCHED_MONEY_OUT' && (
+                        <div className="mt-2 inline-flex flex-wrap items-center gap-2 bg-amber-50/80 border border-amber-200 rounded-md px-3 py-1.5 text-[11px] text-amber-900">
+                          <span className="font-medium">
+                            Chưa tìm thấy chứng từ khớp
+                            {matchItem.remainingAmount != null && isPartial
+                              ? ` (còn lại ${formatVND(matchItem.remainingAmount)})`
+                              : ''}
+                          </span>
+                          {onOpenCompensatingEntry && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenCompensatingEntry(tx)}
+                              className="px-2 py-0.5 bg-[#197a42] hover:bg-[#145a32] text-white font-bold rounded cursor-pointer"
+                            >
+                              + Tạo phiếu Chi bù
+                            </button>
+                          )}
+                          {otherMatchesCount > 0 && onOpenSuggestMatch && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenSuggestMatch(tx)}
+                              className="px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:underline cursor-pointer"
+                            >
+                              Xem {otherMatchesCount} gợi ý khác
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                    {!isFullyReconciled &&
+                      !isDuplicate &&
+                      matchItem?.matchStatus === 'UNMATCHED_MONEY_IN' && (
+                        <div className="mt-2 inline-flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-md px-3 py-1.5 text-[11px] text-slate-600">
+                          <span>Chưa có HĐ bán khớp — kiểm tra ở Hóa đơn / Công nợ.</span>
+                          {otherMatchesCount > 0 && onOpenSuggestMatch && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenSuggestMatch(tx)}
+                              className="px-1.5 py-0.5 text-[11px] font-semibold text-[#197a42] hover:underline cursor-pointer"
+                            >
+                              Xem {otherMatchesCount} gợi ý khác
+                            </button>
+                          )}
+                        </div>
+                      )}
                   </div>
 
-                  <div className="flex flex-col sm:items-end shrink-0 gap-1">
+                  <div className="flex flex-col sm:items-end shrink-0 gap-1.5">
                     <span
                       className={`text-[13px] font-bold tabular-nums whitespace-nowrap ${
                         isMoneyIn ? 'text-emerald-600' : 'text-rose-600'
@@ -400,52 +766,34 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                       {isMoneyIn ? `+${formatVND(amount)}` : `-${formatVND(amount)}`}
                     </span>
 
-                    {confirmedRec ? (
-                      <div className="inline-flex items-center gap-2">
-                        <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">
-                          Khớp với {getReconciliationTargetLabel(confirmedRec)}
-                        </span>
+                    {confirmedRecs.length === 0 && isFullyReconciled && (
+                      <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
+                        Đã đối chiếu
+                      </span>
+                    )}
+
+                    <div className="opc-actions flex-wrap">
+                      {onOpenTransactionDetail && (
                         <button
                           type="button"
-                          onClick={() => onRollbackReconciliation(confirmedRec.id)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                          onClick={() => onOpenTransactionDetail(tx)}
+                          className="opc-link opc-link--muted"
+                        >
+                          Chi tiết
+                        </button>
+                      )}
+                      {singleConfirmedRec && (
+                        <button
+                          type="button"
+                          onClick={() => onRollbackReconciliation(singleConfirmedRec.id)}
+                          className="opc-link opc-link--danger"
                           title="Hủy kết quả đối chiếu"
                         >
                           <RotateCcw className="w-3 h-3" />
-                          <span>Hủy khớp</span>
+                          <span>Hủy đối chiếu</span>
                         </button>
-                      </div>
-                    ) : tx.reconciliationStatus === 'RECONCILED' ? (
-                      <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">
-                        Đã đối chiếu
-                      </span>
-                    ) : localCompLabel ? (
-                      <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">
-                        Đã lập phiếu bù ({localCompLabel})
-                      </span>
-                    ) : isMoneyIn ? (
-                      onGoToDebt ? (
-                        <button
-                          type="button"
-                          onClick={onGoToDebt}
-                          className="text-xs font-semibold text-sky-700 hover:text-sky-800 hover:underline cursor-pointer whitespace-nowrap text-left sm:text-right"
-                        >
-                          Đối chiếu ở Công nợ →
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-slate-500 whitespace-nowrap">
-                          Thu qua hóa đơn / công nợ
-                        </span>
-                      )
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onOpenCompensatingEntry(tx)}
-                        className="text-xs font-bold text-amber-600 hover:text-amber-700 hover:underline cursor-pointer whitespace-nowrap text-left sm:text-right"
-                      >
-                        + Tạo phiếu Chi bù
-                      </button>
-                    )}
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -453,7 +801,37 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
           </div>
         )}
 
-        {/* Danh sách tệp sao kê đã tải lên (giữ đầy đủ tính năng xóa đợt sao kê) */}
+        {onChangeReconcilePage && (
+          <div className="px-5 py-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+            <span>
+              Trang <strong>{reconcilePage}</strong> /{' '}
+              <strong>{Math.max(1, reconcileTotalPages)}</strong> • Tổng{' '}
+              <strong>{reconcileTotalItems}</strong> giao dịch
+            </span>
+            <div className="inline-flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeReconcilePage(reconcilePage - 1)}
+                disabled={reconcilePage <= 1 || isLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Trước</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeReconcilePage(reconcilePage + 1)}
+                disabled={reconcilePage >= Math.max(1, reconcileTotalPages) || isLoading}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <span>Sau</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Danh sách tệp sao kê đã tải lên */}
         {bankStatements.length > 0 && (
           <div className="border-t border-slate-200 bg-slate-50/70 px-5 py-3.5">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
@@ -467,9 +845,9 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                 return (
                   <div
                     key={stmt.id}
-                    className="flex items-center justify-between gap-3 bg-white border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <FileSpreadsheet className="w-4 h-4 text-[#197a42] shrink-0" />
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-800 truncate">{stmt.fileName}</p>
@@ -479,15 +857,25 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteStatement(stmt.id)}
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded transition-colors cursor-pointer shrink-0"
-                      title="Xóa đợt sao kê"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Xóa</span>
-                    </button>
+                    <div className="opc-actions">
+                      {onOpenStatementDetail && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenStatementDetail(stmt)}
+                          className="opc-link opc-link--muted"
+                        >
+                          Chi tiết
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onDeleteStatement(stmt.id)}
+                        className="opc-link opc-link--danger"
+                        title="Xóa đợt sao kê"
+                      >
+                        Xóa
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -495,6 +883,7 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
           </div>
         )}
       </section>
+      )}
 
       {/* Modal 1: Ghi nhận chi khác */}
       {isMiscModalOpen && (
@@ -532,52 +921,6 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
             </div>
 
             <form onSubmit={onSubmitMiscForm} className="p-5 space-y-4">
-              {/* Kênh thanh toán & Ngày */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Kênh thanh toán
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onChangeMiscForm((prev) => ({ ...prev, channel: 'CASH' }))}
-                      className={`py-1.5 rounded-md text-xs font-semibold border cursor-pointer ${
-                        miscForm.channel === 'CASH'
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      Tiền mặt
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeMiscForm((prev) => ({ ...prev, channel: 'BANK' }))}
-                      className={`py-1.5 rounded-md text-xs font-semibold border cursor-pointer ${
-                        miscForm.channel === 'BANK'
-                          ? 'bg-sky-700 text-white border-sky-700'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      Ngân hàng
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Ngày chi
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={miscForm.date}
-                    onChange={(e) => onChangeMiscForm((prev) => ({ ...prev, date: e.target.value }))}
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-[#197a42]"
-                  />
-                </div>
-              </div>
-
               {/* Danh mục & Số tiền */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -608,34 +951,65 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                     min={1}
                     step="any"
                     required
+                    readOnly={Boolean(linkedBankTxLabel)}
                     placeholder="VD: 150000"
                     value={miscForm.amount}
-                    onChange={(e) =>
-                      onChangeMiscForm((prev) => ({ ...prev, amount: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-[#197a42]"
+                    onChange={(e) => {
+                      if (linkedBankTxLabel) return;
+                      onChangeMiscForm((prev) => ({ ...prev, amount: e.target.value }));
+                    }}
+                    className={`w-full px-3 py-2 text-xs border rounded-md outline-none tabular-nums ${
+                      linkedBankTxLabel
+                        ? 'bg-slate-100 border-slate-200 text-slate-700 cursor-not-allowed'
+                        : 'bg-white border-slate-200 focus:border-[#197a42]'
+                    }`}
                   />
+                  {linkedBankTxLabel && (
+                    <p className="text-[10.5px] text-slate-500 mt-1">
+                      Bắt buộc bằng đúng số dư còn lại của giao dịch sao kê.
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Trạng thái thanh toán */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Trạng thái chi
-                </label>
-                <select
-                  value={miscForm.expenseStatus}
-                  onChange={(e) =>
-                    onChangeMiscForm((prev) => ({
-                      ...prev,
-                      expenseStatus: e.target.value === 'UNPAID' ? 'UNPAID' : 'PAID',
-                    }))
-                  }
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-[#197a42]"
-                >
-                  <option value="PAID">Đã thanh toán</option>
-                  <option value="UNPAID">Chưa thanh toán (ghi nhận công nợ chi)</option>
-                </select>
+              {/* Ngày chi & Trạng thái thanh toán */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Ngày chi
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={miscForm.date}
+                    onChange={(e) => onChangeMiscForm((prev) => ({ ...prev, date: e.target.value }))}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-[#197a42]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Trạng thái chi
+                  </label>
+                  <select
+                    value={linkedBankTxLabel ? 'PAID' : miscForm.expenseStatus}
+                    disabled={Boolean(linkedBankTxLabel)}
+                    onChange={(e) =>
+                      onChangeMiscForm((prev) => ({
+                        ...prev,
+                        expenseStatus: e.target.value === 'UNPAID' ? 'UNPAID' : 'PAID',
+                      }))
+                    }
+                    className={`w-full px-3 py-2 text-xs border border-slate-200 rounded-md outline-none ${
+                      linkedBankTxLabel
+                        ? 'bg-slate-100 text-slate-700 cursor-not-allowed'
+                        : 'bg-white focus:border-[#197a42]'
+                    }`}
+                  >
+                    <option value="PAID">Đã thanh toán</option>
+                    <option value="UNPAID">Chưa thanh toán (chưa cộng Tổng Chi)</option>
+                  </select>
+                </div>
               </div>
 
               {/* Diễn giải */}
@@ -653,6 +1027,42 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                   placeholder="VD: Mua nước uống tiếp khách, đồ dùng văn phòng, gửi xe, mua vật tư lẻ không có hóa đơn..."
                   className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md outline-none focus:border-[#197a42] resize-none"
                 />
+              </div>
+
+              {/* Tài liệu đính kèm (tùy chọn) */}
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-1.5">
+                  <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Tài liệu đính kèm</span>
+                  <span className="text-[11px] font-normal text-slate-400">(không bắt buộc)</span>
+                </label>
+                {miscForm.file ? (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50/60 border border-emerald-200 rounded-md text-xs">
+                    <span className="truncate font-medium text-emerald-900">
+                      {miscForm.file.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onChangeMiscForm((prev) => ({ ...prev, file: null }))}
+                      className="text-slate-400 hover:text-rose-600 p-0.5 rounded cursor-pointer shrink-0"
+                      title="Gỡ tệp"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    type="file"
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                    onChange={(e) =>
+                      onChangeMiscForm((prev) => ({
+                        ...prev,
+                        file: e.target.files?.[0] || null,
+                      }))
+                    }
+                    className="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-slate-200 file:text-xs file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer"
+                  />
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -706,7 +1116,7 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                 </label>
                 {bankAccounts.length === 0 ? (
                   <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-                    Chưa có tài khoản ngân hàng nào. Vui lòng thêm tài khoản tại mục Hồ sơ trước khi nạp sao kê.
+                    Chưa có tài khoản ngân hàng nào. Vui lòng thêm tài khoản tại mục Tài khoản ngân hàng trước khi nạp sao kê.
                   </p>
                 ) : (
                   <select

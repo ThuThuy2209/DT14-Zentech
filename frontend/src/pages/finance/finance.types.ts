@@ -1,7 +1,7 @@
 // src/pages/finance/finance.types.ts
 import type { ReceivableInstallmentProgress } from '../../services/receivableService';
 
-export type MainTabType = 'debt' | 'reconcile' | 'expenses' | 'bank';
+export type MainTabType = 'debt' | 'cashflow' | 'reconcile' | 'expenses' | 'bank';
 export type DebtTabType = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'NOT_DUE' | 'PAID';
 export type ReconcileFilterType = 'all' | 'fully_paid' | 'partial' | 'unpaid' | 'overdue';
 
