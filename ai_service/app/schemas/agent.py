@@ -8,6 +8,17 @@ from pydantic import AliasChoices, BaseModel, Field
 # CÁC SCHEMA CHO TÍNH NĂNG SOẠN BẢN NHÁP EMAIL NHẮC NỢ (BR-AI-06)
 # ============================================================================
 
+class ReminderInstallmentItem(BaseModel):
+    label: str = Field(default="", description="Tên đợt thanh toán (vd: Đợt 1)")
+    description: str = Field(default="", description="Nội dung/điều kiện đợt thanh toán")
+    due_date: str = Field(default="", description="Hạn thanh toán của đợt (YYYY-MM-DD hoặc DD/MM/YYYY)")
+    amount: float = Field(default=0.0, description="Số tiền của đợt (VNĐ)")
+    remaining_amount: Optional[float] = Field(
+        default=None, description="Số tiền còn phải thu của đợt (VNĐ)"
+    )
+    overdue_days: int = Field(default=0, description="Số ngày quá hạn của đợt")
+
+
 class ReminderEmailRequest(BaseModel):
     customer_name: str = Field(description="Tên khách hàng hoặc doanh nghiệp cần nhắc nợ")
     invoice_no: str = Field(description="Mã số hóa đơn nợ (ví dụ: HD-00123)")
@@ -49,6 +60,10 @@ class ReminderEmailRequest(BaseModel):
     )
     company_name: Optional[str] = Field(
         default=None, description="Tên doanh nghiệp gửi email nhắc nợ (multi-tenant)"
+    )
+    installments: List[ReminderInstallmentItem] = Field(
+        default_factory=list,
+        description="Danh sách các đợt thanh toán quá hạn/đến hạn (nếu hóa đơn chia theo đợt hợp đồng)",
     )
 
 
