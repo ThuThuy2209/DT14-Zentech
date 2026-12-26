@@ -18,6 +18,7 @@ import {
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import { DEFAULT_AI_AGENT_TIMEOUT_MS } from '../../common/utils/ai-service.util.js';
 import {
   ApprovalStatus,
   ApprovalType,
@@ -872,7 +873,10 @@ ${params.companyName}`;
     // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
     const controller = new AbortController();
     //thời gian chờ ai trả lời
-    const timeoutId = setTimeout(() => controller.abort(), 15_000);
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      DEFAULT_AI_AGENT_TIMEOUT_MS,
+    );
 
     try {
       this.logger.log(
