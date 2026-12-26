@@ -491,10 +491,12 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
         f"(Hóa đơn {request.invoice_no}, {status_text}). Cần người dùng phê duyệt trước khi gửi."
     )
 
-    if not _is_offline_mode():
+    custom_prompt = (request.custom_prompt or "").strip()
+
+    if not _is_offline_mode() and custom_prompt:
         prompt = f"""
         Bạn là Trợ lý AI Kế toán của {company_name}.
-        Nhiệm vụ của bạn là soạn thảo một BẢN NHÁP EMAIL NHẮC NỢ QUÁ HẠN gửi cho khách hàng.
+        Nhiệm vụ của bạn là chỉnh sửa BẢN NHÁP EMAIL NHẮC NỢ dưới đây theo yêu cầu riêng của người dùng: "{custom_prompt}".
 
         THÔNG TIN CÔNG NỢ:
         - Đơn vị gửi: {company_name}
@@ -514,23 +516,10 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
         - Email: {company_email or 'Không cung cấp (không tự bịa)'}
         - Người đại diện: {representative or 'Bộ phận Kế toán'}
 
-        YÊU CẦU NỘI DUNG & BỐ CỤC BẮT BUỘC (PHẢI XUỐNG DÒNG RÕ RÀNG):
-        1. Giọng văn: Lịch sự, trang trọng, chuyên nghiệp nhưng rõ ràng và dứt khoát về nghĩa vụ thanh toán.
-        2. `email_body` BẮT BUỘC trình bày tách đoạn, xuống dòng (`\\n`) theo đúng bố cục chuẩn sau (tuyệt đối không viết gộp thành một đoạn văn dài):
-           - Đoạn 1: Lời chào `Kính gửi: Quý khách hàng {request.customer_name},` + 1 câu chào hỏi lịch sự từ `{company_name}`.
-           - Đoạn 2: Liệt kê chi tiết công nợ bằng gạch đầu dòng riêng từng dòng:
-             • Số hóa đơn: {request.invoice_no}
-             • Ngày phát hành: {request.issue_date or 'N/A'}
-             • Ngày đến hạn: {request.due_date or 'N/A'}
-             • Tình trạng: {status_text}
-             • Số tiền còn phải thanh toán: {formatted_amount} VND
-             (Nếu có chi tiết đợt thanh toán ở trên, BẮT BUỘC liệt kê rõ tên đợt, nội dung đợt, hạn thanh toán và số tiền của từng đợt đó)
-           - Đoạn 3: Thông tin thanh toán (mỗi ý 1 dòng riêng; chỉ ghi STK ngân hàng nếu được cung cấp ở trên, tuyệt đối không tự bịa số tài khoản hay tên công ty khác).
-           - Đoạn 4: Đề nghị phản hồi kèm ủy nhiệm chi/giấy báo có nếu đã thanh toán.
-           - Đoạn 5 (nếu có Hotline/Email): Thông tin liên hệ mỗi ý 1 dòng.
-           - Đoạn 6: Lời chúc & chữ ký (`Trân trọng,` xuống dòng tên người đại diện/bộ phận kế toán và `{company_name}`).
-        3. Trạng thái hành động luôn là "DRAFT" (bản nháp).
-        4. Cung cấp audit_explanation nêu rõ căn cứ AI Agent đề xuất bản nháp này để phục vụ nhật ký kiểm toán (Audit Log).
+        YÊU CẦU:
+        1. Giữ nguyên form tách đoạn rõ ràng bằng dấu `•` cho từng mục công nợ và tài khoản ngân hàng.
+        2. Nếu có chi tiết đợt thanh toán, giữ nguyên tên đợt, nội dung đợt, hạn thanh toán và số tiền của từng đợt.
+        3. Trạng thái luôn là "DRAFT".
         """
         cleaned_text = _call_gemini_structured(prompt, ReminderEmailData, temperature=0.1)
         if cleaned_text:
