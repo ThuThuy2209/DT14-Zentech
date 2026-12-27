@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import sys
+import uuid
 from typing import Any, Dict, List
 
 # Đảm bảo đường dẫn module
@@ -38,6 +39,7 @@ except ImportError:
 
 BASE_URL = os.getenv("AI_SERVICE_URL", "http://127.0.0.1:5000").rstrip("/")
 GROUND_TRUTH_PATH = CURRENT_DIR / "ground_truth.json"
+EVAL_COMPANY_ID = f"eval_{uuid.uuid4().hex[:8]}"
 
 
 def load_ground_truth() -> List[Dict[str, Any]]:
@@ -51,15 +53,16 @@ def load_ground_truth() -> List[Dict[str, Any]]:
 def post_invoice_http(file_path: pathlib.Path) -> Dict[str, Any]:
     """Gửi file PDF hóa đơn đến endpoint trích xuất OCR của AI Service qua HTTP."""
     url = f"{BASE_URL}/api/v1/ai/invoices/extract-ocr"
+    form_data = {"company_id": EVAL_COMPANY_ID}
     with open(file_path, "rb") as f:
         files = {"file": (file_path.name, f, "application/pdf")}
         if HAS_REQUESTS:
-            resp = requests.post(url, files=files, timeout=30)
+            resp = requests.post(url, files=files, data=form_data, timeout=30)
             resp.raise_for_status()
             payload = resp.json()
         elif HAS_HTTPX:
             with httpx.Client(timeout=30.0) as client:
-                resp = client.post(url, files=files)
+                resp = client.post(url, files=files, data=form_data)
             resp.raise_for_status()
             payload = resp.json()
         else:
@@ -86,6 +89,7 @@ def extract_invoice_direct(file_path: pathlib.Path) -> Dict[str, Any]:
         supplier_tax_id=structured_data.supplier_tax_id,
         invoice_number=structured_data.invoice_number,
         invoice_date=structured_data.invoice_date,
+        company_id=EVAL_COMPANY_ID,
     )
     flags.update(duplicate_flags)
 
