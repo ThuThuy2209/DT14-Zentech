@@ -936,7 +936,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div>
                   <div className="tax-row-inline tax-row-inline--wrap">
                     <h2 className="tax-card-title">
-                      Bản nháp Tờ khai thuế{' '}
+                      {!selectedDraftId
+                        ? 'Bản xem trước Tờ khai thuế'
+                        : selectedDraftStatus === ApprovalStatus.APPROVED
+                          ? 'Tờ khai thuế'
+                          : 'Bản nháp Tờ khai thuế'}{' '}
                       {taxCalculation?.periodName ||
                         (taxPeriodType === 'MONTH'
                           ? `Tháng ${taxPeriodValue}/${taxYear}`
@@ -1033,10 +1037,10 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <Check className="w-3.5 h-3.5" />
                   <span>
                     {taxSubmitting
-                      ? 'Đang lưu...'
+                      ? 'Đang tạo...'
                       : approvedDraftForPeriodId
                         ? 'Đã phê duyệt'
-                        : 'Lưu bản nháp'}
+                        : 'Tạo bản nháp'}
                   </span>
                 </Button>
               </div>
@@ -1071,7 +1075,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div className="tax-quick-strip">
                   <div className="tax-quick-strip-badges">
                     <span className="tax-badge tax-badge--blue">
-                      1. Chọn kỳ &rarr; 2. Kiểm tra HĐ &rarr; 3. Lưu nháp &rarr; 4. Phê duyệt &amp; Xuất Excel
+                      1. Chọn kỳ &rarr; 2. Kiểm tra HĐ &rarr; 3. Tạo nháp &rarr; 4. Phê duyệt &amp; Xuất Excel
                     </span>
                     <span className="tax-badge tax-badge--emerald">
                       [25] Khấu trừ: {formatVND(ind?.item25_deductibleInputTax)} ({validInputCount} HĐ hợp lệ)

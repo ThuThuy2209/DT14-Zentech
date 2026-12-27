@@ -392,6 +392,22 @@ describe('ApprovalsService', () => {
   });
 
   describe('sendApprovedEmail (FR-112, FR-113, FR-126, BR-21, BR-22, BR-30)', () => {
+    it('chặn gửi email đối với yêu cầu không phải nhắc công nợ (vd: TAX_DECLARATION)', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 29,
+        approvalType: 'TAX_DECLARATION',
+        title: 'Bản nháp Tờ khai thuế GTGT Quý 4/2026 (Mẫu 01/GTGT)',
+        content: '{}',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [],
+      });
+
+      await expect(
+        dispatchApprovedEmail(29, { recipient: 'ketoan@example.com' }, 1),
+      ).rejects.toThrow(BadRequestException);
+      expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+    });
+
     it('chặn gửi email khi yêu cầu chưa được phê duyệt (PENDING)', async () => {
       prismaMock.approvalRequest.findUnique.mockResolvedValue({
         id: 30,

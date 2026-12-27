@@ -850,6 +850,12 @@ export class ApprovalsService {
       throw new NotFoundException(`Không tìm thấy yêu cầu phê duyệt ID #${id}`);
     }
 
+    if (approval.approvalType !== ApprovalType.DEBT_REMINDER) {
+      throw new BadRequestException(
+        'Chỉ hỗ trợ gửi email đối với yêu cầu nhắc công nợ',
+      );
+    }
+
     const resolvedCompanyId = companyId ?? approval.companyId ?? undefined;
 
     // Bắt buộc phải ở trạng thái APPROVED mới được gửi

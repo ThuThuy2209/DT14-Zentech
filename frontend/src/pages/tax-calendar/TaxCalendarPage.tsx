@@ -955,7 +955,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       id || selectedDraftId || approvedDraftForPeriod?.id || null;
     if (!targetId) {
       void notifyError(
-        'Vui lòng nhấn "Lưu bản nháp" hoặc chọn một bản nháp đã lưu để xuất Excel (.xlsx)',
+        'Vui lòng nhấn "Tạo bản nháp" hoặc chọn một bản nháp đã lưu để xuất Excel (.xlsx)',
       );
       return;
     }
