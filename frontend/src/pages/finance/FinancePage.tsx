@@ -808,7 +808,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt' })
       paymentMethod: 'BANK_TRANSFER',
       transactionReference: '',
       note: firstOpen
-        ? `Thu tiền Đợt ${firstOpen.installment} hóa đơn ${debt.invoiceNumber}`
+        ? `[Đợt ${firstOpen.installment}] Thu tiền Đợt ${firstOpen.installment} hóa đơn ${debt.invoiceNumber}`
         : `Thu tiền công nợ ${debt.invoiceNumber}`,
       installment: firstOpen?.installment,
     });
@@ -1162,7 +1162,8 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt' })
     transactionId: number,
     suggestion: AutoMatchSuggestion['suggestions'][number],
     overrideAmount?: number,
-    isManual = false
+    isManual = false,
+    overrideInstallment?: number | null
   ) => {
     try {
       const matchedAmount = Number(
@@ -1172,7 +1173,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt' })
         transactionId,
         matchedAmount,
         notes: `${isManual ? 'Đối chiếu thủ công' : 'Đối chiếu tự động'}: ${suggestion.description}`,
-        ...buildReconciliationTargetPayload(suggestion, true),
+        ...buildReconciliationTargetPayload(suggestion, true, overrideInstallment),
       };
 
       const res = await confirmReconciliation(payload);
@@ -1874,7 +1875,9 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt' })
           setIsSuggestModalOpen(false);
           setSuggestTargetTx(null);
         }}
-        onConfirm={(txId, sug, amount) => void handleConfirmAutoMatch(txId, sug, amount, true)}
+        onConfirm={(txId, sug, amount, installment) =>
+          void handleConfirmAutoMatch(txId, sug, amount, true, installment)
+        }
         onReject={(txId, sug) => void handleRejectAutoMatch(txId, sug)}
         onOpenCompensatingEntry={handleOpenCompensatingEntry}
         formatVND={formatVND}
