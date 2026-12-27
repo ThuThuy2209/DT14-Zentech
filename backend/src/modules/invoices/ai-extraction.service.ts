@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { formatVnDate } from '../../common/utils/date-vn.util.js';
+import { DEFAULT_AI_OCR_TIMEOUT_MS } from '../../common/utils/ai-service.util.js';
 
 export interface ExtractedInvoiceResult {
   supplierName: string;
@@ -53,8 +54,11 @@ export class AiExtractionService {
       if (fs.existsSync(filePath)) {
         // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
         const controller = new AbortController();
-        // thời gian chờ AI trả lời (tối đa 30s)
-        const timeoutId = setTimeout(() => controller.abort(), 90_000);
+        // thời gian chờ AI OCR trả lời
+        const timeoutId = setTimeout(
+          () => controller.abort(),
+          DEFAULT_AI_OCR_TIMEOUT_MS,
+        );
 
         try {
           const formData = new FormData();

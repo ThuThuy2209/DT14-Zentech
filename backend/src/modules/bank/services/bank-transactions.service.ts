@@ -58,7 +58,23 @@ export class BankTransactionsService {
               },
             },
           },
-          reconciliations: true,
+          reconciliations: {
+            orderBy: { confirmedAt: 'desc' },
+            include: {
+              salesInvoice: { select: { id: true, invoiceNumber: true } },
+              purchaseInvoice: {
+                select: { id: true, invoiceNumber: true, supplierName: true },
+              },
+              expense: {
+                select: {
+                  id: true,
+                  category: true,
+                  description: true,
+                  amount: true,
+                },
+              },
+            },
+          },
         },
       }),
       this.prisma.bankTransaction.count({ where }),
@@ -80,7 +96,23 @@ export class BankTransactionsService {
             bankAccount: true,
           },
         },
-        reconciliations: true,
+        reconciliations: {
+          orderBy: { confirmedAt: 'desc' },
+          include: {
+            salesInvoice: { select: { id: true, invoiceNumber: true } },
+            purchaseInvoice: {
+              select: { id: true, invoiceNumber: true, supplierName: true },
+            },
+            expense: {
+              select: {
+                id: true,
+                category: true,
+                description: true,
+                amount: true,
+              },
+            },
+          },
+        },
       },
     });
 

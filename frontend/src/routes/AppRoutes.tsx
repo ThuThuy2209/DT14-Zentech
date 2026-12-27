@@ -47,6 +47,8 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
     // TÀI CHÍNH
     case 'bank-accounts':
       return <FinancePage initialTab="bank" onNavigate={onNavigate} />;
+    case 'cashflow-ledger':
+      return <FinancePage initialTab="cashflow" onNavigate={onNavigate} />;
     case 'bank-reconcile':
       return <FinancePage initialTab="reconcile" onNavigate={onNavigate} />;
     case 'debt-reminders':
@@ -57,7 +59,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
     case 'invoices':
       return <InvoicesPage />;
     case 'expenses':
-      return <FinancePage initialTab="reconcile" onNavigate={onNavigate} />;
+      return <FinancePage initialTab="cashflow" onNavigate={onNavigate} />;
     case 'tax-declarations':
       return <TaxCalendarPage initialMode="declarations" onNavigate={onNavigate} />;
     case 'documents':

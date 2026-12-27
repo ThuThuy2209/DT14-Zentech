@@ -10,6 +10,7 @@ export const VALID_TABS = [
   'acceptances',
   // TÀI CHÍNH
   'bank-accounts',
+  'cashflow-ledger',
   'bank-reconcile',
   'debt-reminders',
   'finance', // giữ tạm để không vỡ link cũ

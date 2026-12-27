@@ -5,6 +5,15 @@ import type { ApiResponse } from '../utils/request';
 // ==========================================
 // 1. Interfaces Khoản chi phí (Expenses)
 // ==========================================
+export interface ExpenseDocumentInfo {
+  id: number;
+  documentName: string;
+  filePath?: string | null;
+  fileType?: string | null;
+  fileSize?: number | null;
+  uploadedAt?: string | null;
+}
+
 export interface ExpenseItem {
   id: number;
   category: string;
@@ -14,6 +23,9 @@ export interface ExpenseItem {
   dueDate?: string | null;
   status: 'PAID' | 'UNPAID' | 'CANCELLED' | string;
   documentId?: number | null;
+  document?: ExpenseDocumentInfo | null;
+  bankReconciliations?: { matchedAmount: number | string }[];
+  _count?: { bankReconciliations?: number };
   createdAt: string;
   updatedAt: string;
 }
@@ -44,6 +56,42 @@ export interface CreateExpensePayload {
 }
 
 export interface UpdateExpensePayload extends Partial<CreateExpensePayload> {}
+
+export type CashflowLedgerFilter = 'all' | 'bank' | 'cash' | 'pending';
+
+export interface CashflowLedgerItem {
+  key: string;
+  source: 'RECEIVABLE' | 'PURCHASE_INVOICE' | 'EXPENSE';
+  numericId: number;
+  direction: 'INCOME' | 'EXPENSE';
+  title: string;
+  description: string;
+  dateIso: string;
+  channel: 'BANK' | 'CASH' | 'UNKNOWN';
+  amount: number;
+  matchedAmount?: number;
+  reconcileStatus: 'MATCHED' | 'PARTIAL' | 'PENDING' | 'NOT_NEEDED';
+  expenseStatus?: string;
+  paymentStatus?: string;
+  hasDocument?: boolean;
+}
+
+export interface CashflowLedgerSummary {
+  totalIn: number;
+  totalOut: number;
+  netCashflow: number;
+  bankNet: number;
+  cashNet: number;
+}
+
+export interface CashflowLedgerResponse {
+  items: CashflowLedgerItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  summary: CashflowLedgerSummary;
+}
 
 // ==========================================
 // 2. Interfaces Tài khoản ngân hàng (Bank Accounts)
@@ -86,6 +134,9 @@ export interface BankTransactionItem {
   description: string;
   referenceNumber?: string | null;
   referenceCode?: string | null;
+  externalTransactionId?: string | null;
+  balanceAfter?: number | string | null;
+  duplicateStatus?: string | null;
   reconciliationStatus: 'UNRECONCILED' | 'RECONCILED' | 'PARTIALLY_RECONCILED' | 'IGNORED' | string;
   statement?: {
     id?: number;
@@ -133,6 +184,27 @@ export async function getExpenses(params?: {
 export async function getExpenseStatistics(year?: number): Promise<ApiResponse<ExpenseStatistics>> {
   const endpoint = year ? `/expenses/statistics?year=${year}` : '/expenses/statistics';
   return get<ExpenseStatistics>(endpoint);
+}
+
+// GET /api/v1/expenses/cashflow-ledger
+export async function getCashflowLedger(params?: {
+  page?: number;
+  limit?: number;
+  filter?: CashflowLedgerFilter;
+}): Promise<ApiResponse<CashflowLedgerResponse>> {
+  const query = new URLSearchParams();
+  if (params?.page) query.append('page', String(params.page));
+  if (params?.limit) query.append('limit', String(params.limit));
+  if (params?.filter) query.append('filter', params.filter);
+  const qs = query.toString();
+  return get<CashflowLedgerResponse>(
+    qs ? `/expenses/cashflow-ledger?${qs}` : '/expenses/cashflow-ledger'
+  );
+}
+
+// GET /api/v1/expenses/:id
+export async function getExpenseById(id: number): Promise<ApiResponse<ExpenseItem>> {
+  return get<ExpenseItem>(`/expenses/${id}`);
 }
 
 // POST /api/v1/expenses
@@ -215,18 +287,28 @@ export async function deleteBankAccount(id: number): Promise<ApiResponse<null>> 
 export async function getBankTransactions(params?: {
   page?: number;
   limit?: number;
+  accountId?: number;
   bankAccountId?: number;
+  statementId?: number;
+  reconciliationStatus?: string;
   status?: string;
-}): Promise<ApiResponse<{ items: BankTransactionItem[]; total: number }>> {
+  type?: 'IN' | 'OUT' | 'ALL';
+  search?: string;
+}): Promise<ApiResponse<{ items: BankTransactionItem[]; total: number; page?: number; limit?: number; totalPages?: number }>> {
   const query = new URLSearchParams();
   if (params?.page) query.append('page', params.page.toString());
   if (params?.limit) query.append('limit', params.limit.toString());
-  if (params?.bankAccountId) query.append('bankAccountId', params.bankAccountId.toString());
-  if (params?.status) query.append('status', params.status);
+  const accId = params?.accountId ?? params?.bankAccountId;
+  if (accId) query.append('accountId', accId.toString());
+  if (params?.statementId) query.append('statementId', params.statementId.toString());
+  const recStatus = params?.reconciliationStatus ?? params?.status;
+  if (recStatus) query.append('reconciliationStatus', recStatus);
+  if (params?.type) query.append('type', params.type);
+  if (params?.search) query.append('search', params.search);
 
   const queryString = query.toString();
   const endpoint = queryString ? `/bank-transactions?${queryString}` : '/bank-transactions';
-  return get<{ items: BankTransactionItem[]; total: number }>(endpoint);
+  return get<{ items: BankTransactionItem[]; total: number; page?: number; limit?: number; totalPages?: number }>(endpoint);
 }
 
 // GET /api/v1/bank-transactions/:id
@@ -250,10 +332,19 @@ export interface BankStatementItem {
   bankAccountId: number;
   accountId?: number;
   fileName: string;
+  periodStart?: string;
+  periodEnd?: string;
   uploadedAt: string;
   importedAt?: string;
+  importStatus?: string;
+  fileHash?: string | null;
   totalTransactions: number;
   status: string;
+  importer?: {
+    id: number;
+    fullName?: string | null;
+    username: string;
+  } | null;
   bankAccount?: {
     id: number;
     bankName: string;
@@ -303,12 +394,20 @@ export interface ReconciliationItem {
   } | null;
 }
 
+export type AutoMatchRowStatus =
+  | 'MATCHED_SUGGESTION'
+  | 'UNMATCHED_MONEY_OUT'
+  | 'UNMATCHED_MONEY_IN';
+
 export interface AutoMatchSuggestion {
   transactionId: number;
   transactionAmount: number;
+  remainingAmount?: number;
   transactionDate: string;
   transactionDescription: string;
   transaction?: BankTransactionItem;
+  matchStatus?: AutoMatchRowStatus;
+  otherMatchesCount?: number;
   suggestions: {
     type?: 'SALES_INVOICE' | 'PURCHASE_INVOICE' | 'EXPENSE';
     document?: Record<string, unknown>;
@@ -328,6 +427,7 @@ export interface ConfirmReconciliationPayload {
   salesInvoiceId?: number;
   purchaseInvoiceId?: number;
   expenseId?: number;
+  pendingPaymentId?: number;
   documentId?: number;
   contractId?: number;
   matchedAmount: number;
@@ -367,8 +467,19 @@ export async function deleteBankStatement(id: number): Promise<ApiResponse<{ mes
 // ==========================================
 
 // GET /api/v1/bank-reconciliations/auto-match
-export async function getAutoMatch(): Promise<ApiResponse<AutoMatchSuggestion[]>> {
-  return get<AutoMatchSuggestion[]>('/bank-reconciliations/auto-match');
+export async function getAutoMatch(params?: {
+  statementId?: number;
+  includeUnmatched?: boolean;
+}): Promise<ApiResponse<AutoMatchSuggestion[]>> {
+  const query = new URLSearchParams();
+  if (params?.statementId) query.append('statementId', String(params.statementId));
+  if (params?.includeUnmatched !== undefined) {
+    query.append('includeUnmatched', String(params.includeUnmatched));
+  }
+  const qs = query.toString();
+  return get<AutoMatchSuggestion[]>(
+    qs ? `/bank-reconciliations/auto-match?${qs}` : '/bank-reconciliations/auto-match'
+  );
 }
 
 // GET /api/v1/bank-reconciliations/suggest/:transactionId
@@ -397,15 +508,21 @@ export async function deleteReconciliation(id: number): Promise<ApiResponse<{ me
 export async function getReconciliationHistory(params?: {
   page?: number;
   limit?: number;
+  matchStatus?: string;
   status?: string;
-}): Promise<ApiResponse<{ items: ReconciliationItem[]; total: number }>> {
+  transactionId?: number;
+  statementId?: number;
+}): Promise<ApiResponse<{ items: ReconciliationItem[]; total: number; page?: number; limit?: number; totalPages?: number }>> {
   const query = new URLSearchParams();
   if (params?.page) query.append('page', params.page.toString());
   if (params?.limit) query.append('limit', params.limit.toString());
-  if (params?.status) query.append('status', params.status);
+  const statusVal = params?.matchStatus ?? params?.status;
+  if (statusVal) query.append('matchStatus', statusVal);
+  if (params?.transactionId) query.append('transactionId', params.transactionId.toString());
+  if (params?.statementId) query.append('statementId', params.statementId.toString());
   const queryString = query.toString();
   const endpoint = queryString ? `/bank-reconciliations?${queryString}` : '/bank-reconciliations';
-  return get<{ items: ReconciliationItem[]; total: number }>(endpoint);
+  return get<{ items: ReconciliationItem[]; total: number; page?: number; limit?: number; totalPages?: number }>(endpoint);
 }
 
 // ==========================================
@@ -455,4 +572,82 @@ export function getReconciliationTargetLabel(
     return desc ? `Chi phí: ${desc}` : `Chi phí (${rec.expense.category})`;
   }
   return fallbackLabel;
+}
+
+/** Chuẩn hóa chiều dòng tiền và số tiền gốc của giao dịch sao kê (dùng chung FE). */
+export function getBankTransactionAmountSummary(tx: BankTransactionItem): {
+  isMoneyIn: boolean;
+  amount: number;
+} {
+  const credit = Number(tx.creditAmount ?? 0);
+  const debit = Number(tx.debitAmount ?? 0);
+  if (credit > 0 || debit > 0) {
+    return credit >= debit
+      ? { isMoneyIn: true, amount: credit }
+      : { isMoneyIn: false, amount: debit };
+  }
+  return {
+    isMoneyIn: String(tx.type).toUpperCase() === 'CREDIT',
+    amount: Number(tx.amount ?? 0),
+  };
+}
+
+/** Lấy danh sách các bản ghi đối chiếu đã xác nhận (từ tx.reconciliations). */
+export function getConfirmedReconciliations(tx: BankTransactionItem): ReconciliationItem[] {
+  return (tx.reconciliations || []).filter(
+    (r) => (r.matchStatus || r.status) === 'CONFIRMED'
+  );
+}
+
+/** Tính số dư còn lại chưa đối chiếu của một giao dịch sao kê. */
+export function getBankTransactionRemainingAmount(tx: BankTransactionItem): number {
+  const { amount } = getBankTransactionAmountSummary(tx);
+  const alreadyMatched = getConfirmedReconciliations(tx).reduce(
+    (sum, r) => sum + (Number(r.matchedAmount) || 0),
+    0
+  );
+  return Math.round(Math.max(amount - alreadyMatched, 0) * 100) / 100;
+}
+
+type MatchSuggestionItem = AutoMatchSuggestion['suggestions'][number];
+
+export function getSuggestionDocumentId(suggestion?: MatchSuggestionItem): number {
+  return Number(suggestion?.document?.id ?? suggestion?.documentId ?? 0);
+}
+
+export function isSameMatchSuggestion(
+  a?: MatchSuggestionItem,
+  b?: MatchSuggestionItem
+): boolean {
+  if (!a || !b) return false;
+  return a.type === b.type && getSuggestionDocumentId(a) === getSuggestionDocumentId(b);
+}
+
+/** Ánh xạ suggestion sang payload target ID dùng chung cho confirm/reject. */
+export function buildReconciliationTargetPayload(
+  suggestion?: MatchSuggestionItem,
+  includePendingPayment = false
+): {
+  salesInvoiceId?: number;
+  purchaseInvoiceId?: number;
+  expenseId?: number;
+  pendingPaymentId?: number;
+} {
+  if (!suggestion) return {};
+  const docId = getSuggestionDocumentId(suggestion);
+  if (suggestion.type === 'SALES_INVOICE' && docId > 0) {
+    return {
+      salesInvoiceId: docId,
+      ...(includePendingPayment && suggestion.document?.pendingPaymentId
+        ? { pendingPaymentId: Number(suggestion.document.pendingPaymentId) }
+        : {}),
+    };
+  }
+  if (suggestion.type === 'PURCHASE_INVOICE' && docId > 0) {
+    return { purchaseInvoiceId: docId };
+  }
+  if (suggestion.type === 'EXPENSE' && docId > 0) {
+    return { expenseId: docId };
+  }
+  return docId > 0 ? { salesInvoiceId: docId } : {};
 }

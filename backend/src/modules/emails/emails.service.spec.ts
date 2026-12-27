@@ -734,14 +734,29 @@ describe('EmailsService', () => {
         {
           id: 102,
           emailId: 2,
-          fileName: 'hd-002.xml',
-          fileType: 'application/xml',
+          fileName: 'hd-002.webp',
+          fileType: 'image/webp',
           fileSize: 800,
           emailMessage: {
             id: 2,
             subject: 'Hoa don 002',
             sender: 'ncc2@example.com',
             receivedAt: new Date('2026-12-20T09:00:00Z'),
+            category: EmailCategory.INVOICE,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+        {
+          id: 104,
+          emailId: 4,
+          fileName: 'hd-004.xml',
+          fileType: 'application/xml',
+          fileSize: 800,
+          emailMessage: {
+            id: 4,
+            subject: 'Hoa don XML chua ho tro OCR',
+            sender: 'ncc4@example.com',
+            receivedAt: new Date('2026-12-20T09:30:00Z'),
             category: EmailCategory.INVOICE,
             syncStatus: EmailSyncStatus.SYNCED,
           },
@@ -773,7 +788,49 @@ describe('EmailsService', () => {
 
       expect(res.count).toBe(1);
       expect(res.items[0].id).toBe(102);
-      expect(res.items[0].fileName).toBe('hd-002.xml');
+      expect(res.items[0].fileName).toBe('hd-002.webp');
+    });
+
+    it('không đánh dấu PROCESSED khi email còn tệp hóa đơn hợp lệ chưa nhập', async () => {
+      const stagedMockFile = {
+        path: '/mock/uploads/documents/hd-a-staged.pdf',
+      } as unknown as Express.Multer.File;
+      vi.mocked(emailStorageUtil.stageAttachmentToDocuments).mockReturnValue(
+        stagedMockFile,
+      );
+      prismaMock.emailAttachment.findUnique.mockResolvedValueOnce({
+        id: 301,
+        emailId: 50,
+        fileName: 'hd-a.pdf',
+        fileType: 'application/pdf',
+        filePath: 'uploads/emails/hd-a.pdf',
+        fileSize: 100,
+        emailMessage: { id: 50, category: EmailCategory.INVOICE },
+      });
+      prismaMock.emailAttachment.findMany.mockResolvedValueOnce([
+        { id: 301, fileName: 'hd-a.pdf' },
+        { id: 302, fileName: 'hd-b.png' },
+      ]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValueOnce([]);
+      purchaseInvoicesServiceMock.uploadInvoice.mockResolvedValueOnce({
+        invoice: { id: 201, invoiceNumber: 'HD-201' },
+        document: { id: 301 },
+        aiExtraction: { status: 'COMPLETED' },
+        alerts: [],
+      });
+      prismaMock.purchaseInvoice.update.mockResolvedValueOnce({
+        id: 201,
+        emailMessageId: 50,
+      });
+      prismaMock.document.update.mockResolvedValueOnce({ id: 301 });
+      prismaMock.emailMessage.update.mockResolvedValueOnce({ id: 50 });
+
+      await service.importAttachmentAsInvoice(301, 5);
+
+      expect(prismaMock.emailMessage.update).toHaveBeenCalledWith({
+        where: { id: 50 },
+        data: { category: EmailCategory.INVOICE },
+      });
     });
 
     it('đẩy tuần tự tối đa 10 tệp mỗi lượt và báo đúng số remainingCount', async () => {
@@ -808,6 +865,44 @@ describe('EmailsService', () => {
       expect(res.processedCount).toBe(10);
       expect(res.failedCount).toBe(0);
       expect(res.remainingCount).toBe(2);
+    });
+
+    it('không trừ errors.length khỏi remainingCount khi có tệp OCR lỗi', async () => {
+      const pendingItems = Array.from({ length: 3 }, (_, i) => ({
+        id: 400 + i,
+        emailId: 500 + i,
+        fileName: `hd-${i + 1}.pdf`,
+        fileType: 'application/pdf',
+        fileSize: 500,
+        subject: `HD ${i + 1}`,
+        sender: `ncc${i + 1}@example.com`,
+        receivedAt: new Date('2026-12-20T08:00:00Z'),
+      }));
+
+      vi.spyOn(service, 'getPendingInvoiceAttachments').mockResolvedValueOnce({
+        count: 3,
+        items: pendingItems,
+      });
+      vi.spyOn(service, 'importAttachmentAsInvoice')
+        .mockResolvedValueOnce({
+          invoice: { id: 1, invoiceNumber: 'HD-1' } as any,
+          document: { id: 1 } as any,
+          aiExtraction: { status: 'COMPLETED' } as any,
+          alerts: {} as any,
+        })
+        .mockRejectedValueOnce(new Error('OCR lỗi'))
+        .mockResolvedValueOnce({
+          invoice: { id: 3, invoiceNumber: 'HD-3' } as any,
+          document: { id: 3 } as any,
+          aiExtraction: { status: 'COMPLETED' } as any,
+          alerts: {} as any,
+        });
+
+      const res = await service.importPendingInvoiceAttachments(5, 10);
+
+      expect(res.processedCount).toBe(2);
+      expect(res.failedCount).toBe(1);
+      expect(res.remainingCount).toBe(1);
     });
   });
 });

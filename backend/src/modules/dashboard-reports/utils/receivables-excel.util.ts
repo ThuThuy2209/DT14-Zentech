@@ -20,6 +20,7 @@ export function buildReceivablesSheet(
     contract?: { contractCode: string } | null;
     invoiceDate: Date;
     dueDate: Date | null;
+    effectiveDueDate?: Date | null;
     totalAmount: number;
     paidAmount: number;
     outstandingAmount: number;
@@ -44,7 +45,7 @@ export function buildReceivablesSheet(
       item.customer?.phone ?? '',
       item.contract?.contractCode ?? '',
       formatReportDate(item.invoiceDate),
-      formatReportDate(item.dueDate),
+      formatReportDate(item.effectiveDueDate ?? item.dueDate),
       item.totalAmount,
       item.paidAmount,
       item.outstandingAmount,

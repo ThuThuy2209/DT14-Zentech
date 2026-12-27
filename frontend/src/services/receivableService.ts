@@ -1,5 +1,5 @@
 // src/services/receivableService.ts
-import { get, post } from '../utils/request';
+import { del, get, post } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
 import type { ApprovalRequestItem } from './approvalService';
 import type { ApiPaymentTerm } from '../utils/paymentSchedule';
@@ -40,6 +40,7 @@ export interface ReceivablePaymentItem {
   paymentDate: string;
   paymentMethod?: string | null;
   transactionReference?: string | null;
+  paymentStatus?: 'CONFIRMED' | 'PENDING' | 'FAILED' | string;
   note?: string | null;
   status?: string;
 }
@@ -146,6 +147,12 @@ export async function recordReceivablePayment(
   payload: RecordPaymentPayload
 ): Promise<ApiResponse<{ message?: string; payment?: ReceivablePaymentItem }>> {
   return post<{ message?: string; payment?: ReceivablePaymentItem }>('/receivables/payments', payload);
+}
+
+export async function deletePendingReceivablePayment(
+  paymentId: number
+): Promise<ApiResponse<{ message?: string }>> {
+  return del<{ message?: string }>(`/receivables/payments/${paymentId}`);
 }
 
 export async function createReminderDraft(

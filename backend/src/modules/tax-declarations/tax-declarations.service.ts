@@ -28,6 +28,8 @@ import { formatVnDate } from '../../common/utils/date-vn.util.js';
 import {
   ApprovalStatus,
   ApprovalType,
+  PurchaseOcrStatus,
+  PurchasePaymentStatus,
   SalesInvoiceStatus,
 } from '../../common/constants/status.constant.js';
 
@@ -84,13 +86,22 @@ export class TaxDeclarationsService {
       orderBy: { invoiceDate: 'asc' },
     });
 
-    // 3. Lấy danh sách Hóa đơn mua vào (Đầu vào)
+    // 3. Lấy danh sách Hóa đơn mua vào (Đầu vào) — kèm HĐ lỗi OCR thiếu ngày để đưa vào cảnh báo
     const purchaseInvoices = await this.prisma.purchaseInvoice.findMany({
       where: {
-        invoiceDate: {
-          gte: startDate,
-          lte: endDate,
-        },
+        OR: [
+          {
+            invoiceDate: {
+              gte: startDate,
+              lte: endDate,
+            },
+          },
+          {
+            invoiceDate: null,
+            ocrStatus: PurchaseOcrStatus.FAILED,
+            paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+          },
+        ],
         ...(companyId ? { companyId } : {}),
       },
       orderBy: { invoiceDate: 'asc' },

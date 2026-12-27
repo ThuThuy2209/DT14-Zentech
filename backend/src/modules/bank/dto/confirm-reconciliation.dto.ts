@@ -4,7 +4,9 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Min,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class ConfirmReconciliationDto {
   @IsInt({ message: 'ID giao dịch phải là số nguyên' })
@@ -21,6 +23,18 @@ export class ConfirmReconciliationDto {
   @IsOptional()
   @IsInt({ message: 'ID khoản chi phí phải là số nguyên' })
   expenseId?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'ID khoản thu chờ sao kê phải là số nguyên' })
+  @Min(1, { message: 'ID khoản thu chờ sao kê không hợp lệ' })
+  pendingPaymentId?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Số đợt thanh toán phải là số nguyên' })
+  @Min(1, { message: 'Số đợt thanh toán phải từ 1 trở lên' })
+  installment?: number;
 
   @IsNumber({}, { message: 'Số tiền đối chiếu phải là số' })
   @IsPositive({ message: 'Số tiền đối chiếu phải lớn hơn 0' })

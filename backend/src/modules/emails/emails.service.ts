@@ -41,13 +41,13 @@ import {
   ImapClientService,
 } from './imap-client.service.js';
 
+// Đồng bộ đúng các định dạng Multer & AI Service hỗ trợ OCR (chưa có parser XML)
 const INVOICE_ATTACHMENT_EXTS = new Set([
   '.pdf',
   '.png',
   '.jpg',
   '.jpeg',
   '.webp',
-  '.xml',
 ]);
 
 const SAFE_ACCOUNT_SELECT = {
@@ -1075,15 +1075,14 @@ export class EmailsService {
     const ext = path.extname(attachment.fileName).toLowerCase();
     if (!INVOICE_ATTACHMENT_EXTS.has(ext)) {
       throw new BadRequestException(
-        `Chỉ hỗ trợ trích xuất OCR hóa đơn cho tệp PDF/Ảnh (.pdf, .png, .jpg, .jpeg). Tệp hiện tại: "${ext || 'không xác định'}"`,
+        `Chỉ hỗ trợ trích xuất OCR hóa đơn cho tệp PDF/Ảnh (.pdf, .png, .jpg, .jpeg, .webp). Tệp hiện tại: "${ext || 'không xác định'}"`,
       );
     }
 
-    // Chặn import lặp cùng 1 tệp đính kèm từ cùng email (M-06)
+    // Chặn import lặp cùng 1 tệp đính kèm từ cùng email (kể cả hóa đơn đã REJECTED)
     const alreadyImported = await this.prisma.purchaseInvoice.findFirst({
       where: {
         emailMessageId: attachment.emailId,
-        paymentStatus: { not: 'REJECTED' },
         document: { documentName: attachment.fileName },
         ...(companyId ? { companyId } : {}),
       },
@@ -1110,6 +1109,38 @@ export class EmailsService {
         companyId,
       );
 
+      // Chỉ đánh dấu email là PROCESSED khi mọi tệp hóa đơn hợp lệ trong email đã được nhập
+      const [siblingAttachments, importedInvoices] = await Promise.all([
+        this.prisma.emailAttachment.findMany({
+          where: { emailId: attachment.emailId },
+          select: { id: true, fileName: true },
+        }),
+        this.prisma.purchaseInvoice.findMany({
+          where: {
+            emailMessageId: attachment.emailId,
+            ...(companyId ? { companyId } : {}),
+          },
+          select: {
+            document: { select: { documentName: true } },
+          },
+        }),
+      ]);
+      const importedFileNames = new Set(
+        importedInvoices
+          .map((inv) => inv.document?.documentName)
+          .filter((name): name is string => Boolean(name)),
+      );
+      importedFileNames.add(attachment.fileName);
+
+      const hasOtherPendingAttachment = siblingAttachments.some(
+        (att) =>
+          att.id !== attachment.id &&
+          INVOICE_ATTACHMENT_EXTS.has(
+            path.extname(att.fileName).toLowerCase(),
+          ) &&
+          !importedFileNames.has(att.fileName),
+      );
+
       // cập nhật hóa đơn, tài liệu đính kèm
       const [linkedInvoice] = await this.prisma.$transaction([
         this.prisma.purchaseInvoice.update({
@@ -1124,7 +1155,9 @@ export class EmailsService {
           where: { id: attachment.emailId },
           data: {
             category: EmailCategory.INVOICE,
-            syncStatus: EmailSyncStatus.PROCESSED,
+            ...(hasOtherPendingAttachment
+              ? {}
+              : { syncStatus: EmailSyncStatus.PROCESSED }),
           },
         }),
         this.prisma.activityLog.create({
@@ -1213,7 +1246,6 @@ export class EmailsService {
     const existingInvoices = await this.prisma.purchaseInvoice.findMany({
       where: {
         emailMessageId: { in: emailIds },
-        paymentStatus: { not: 'REJECTED' },
         ...(companyId ? { companyId } : {}),
       },
       select: {
@@ -1293,10 +1325,8 @@ export class EmailsService {
       }
     }
 
-    const remainingCount = Math.max(
-      0,
-      pending.count - results.length - errors.length,
-    );
+    // Các tệp lỗi vẫn còn trong danh sách chờ xử lý lại nên không trừ errors.length
+    const remainingCount = Math.max(0, pending.count - results.length);
 
     return {
       totalPendingBefore: pending.count,
