@@ -471,7 +471,7 @@ export class PurchaseInvoicesService {
         where,
         skip,
         take: limit,
-        orderBy: { id: 'asc' },
+        orderBy: { id: 'desc' },
         include: {
           document: true,
         },
