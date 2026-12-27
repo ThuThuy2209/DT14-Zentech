@@ -982,7 +982,7 @@ export const DebtTab: React.FC<DebtTabProps> = ({
                               amount: String(
                                 Math.min(inst.remainingAmount, selectedDebt.remainingDebt)
                               ),
-                              note: `Thu tiền Đợt ${inst.installment} hóa đơn ${selectedDebt.invoiceNumber}`,
+                              note: `[Đợt ${inst.installment}] Thu tiền Đợt ${inst.installment} hóa đơn ${selectedDebt.invoiceNumber}`,
                             })
                           }
                           className={`w-full text-left px-3 py-2 rounded border transition-colors ${

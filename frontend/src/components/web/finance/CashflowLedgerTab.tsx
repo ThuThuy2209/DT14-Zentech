@@ -612,6 +612,11 @@ export const CashflowLedgerTab: React.FC<CashflowLedgerTabProps> = ({
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">
                             Gợi ý: <strong>{topSuggestion.description}</strong>
+                            {Number(topSuggestion.document?.suggestedInstallment || 0) > 0 && (
+                              <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">
+                                Đợt {Number(topSuggestion.document?.suggestedInstallment)}
+                              </span>
+                            )}
                             {topSuggestion.matchScore > 0 ? ` (${topSuggestion.matchScore}%)` : ''}
                             {topSuggestion.reasons?.[0] ? ` · ${topSuggestion.reasons[0]}` : ''}
                             {maxSugAmt > 0 ? ` · Đề xuất: ${formatVND(maxSugAmt)}` : ''}
