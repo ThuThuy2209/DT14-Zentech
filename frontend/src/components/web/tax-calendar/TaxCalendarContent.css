@@ -713,6 +713,614 @@
   background-color: #10b981;
 }
 
+.tax-legend-dot--slate {
+  background-color: #94a3b8;
+}
+
+/* Khung trên 2 cột: Lịch gọn bên trái + Tiến độ hồ sơ bên phải */
+.tax-cal-top-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .tax-cal-top-grid {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+}
+
+/* Lịch thu gọn vừa màn hình (tham khảo Moodle Calendar) */
+.tax-cal-card {
+  padding: 12px 14px;
+}
+
+.tax-cal-progress-card {
+  padding: 14px 16px;
+}
+
+/* Tổng quan hạn tháng & Việc sắp tới (cột phải cạnh lịch) */
+.tax-overview-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tax-overview-kpi {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tax-overview-kpi--rose {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+}
+
+.tax-overview-kpi--amber {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+}
+
+.tax-overview-kpi--purple {
+  background-color: #faf5ff;
+  border-color: #e9d5ff;
+}
+
+.tax-overview-kpi--emerald {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.tax-overview-kpi-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.tax-overview-kpi-value {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.tax-overview-kpi--rose .tax-overview-kpi-value {
+  color: #be123c;
+}
+
+.tax-overview-kpi--amber .tax-overview-kpi-value {
+  color: #b45309;
+}
+
+.tax-overview-kpi--purple .tax-overview-kpi-value {
+  color: #7e22ce;
+}
+
+.tax-overview-kpi--emerald .tax-overview-kpi-value {
+  color: #047857;
+}
+
+.tax-overview-section-title {
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.tax-overview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tax-overview-item {
+  font-family: inherit;
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.tax-overview-item:hover {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.tax-overview-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tax-overview-item-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.tax-overview-item-dot--rose {
+  background-color: #f43f5e;
+}
+
+.tax-overview-item-dot--amber {
+  background-color: #f59e0b;
+}
+
+.tax-overview-item-dot--purple {
+  background-color: #9333ea;
+}
+
+.tax-overview-item-text {
+  min-width: 0;
+}
+
+.tax-overview-item-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tax-overview-item-sub {
+  font-size: 11px;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tax-overview-empty {
+  font-size: 11px;
+  color: #64748b;
+  padding: 6px 0;
+}
+
+.tax-overview-footnote {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.tax-cal-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media (min-width: 768px) {
+  .tax-cal-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.tax-cal-header-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tax-cal-filter {
+  font-family: inherit;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #334155;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  outline: none;
+}
+
+.tax-cal-filter:focus {
+  border-color: #229954;
+}
+
+.tax-cal-board {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background-color: #e2e8f0;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tax-cal-weekday {
+  background-color: #f8fafc;
+  padding: 5px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #334155;
+  text-align: center;
+}
+
+.tax-cal-cell {
+  background-color: #ffffff;
+  min-height: 58px;
+  padding: 4px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+@media (min-width: 768px) and (max-width: 1099px) {
+  .tax-overview-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .tax-cal-card {
+    padding: 10px;
+  }
+  .tax-cal-progress-card {
+    padding: 12px;
+  }
+  .tax-cal-header-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tax-cal-filter {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .tax-cal-weekday {
+    padding: 4px 2px;
+    font-size: 10px;
+  }
+  .tax-cal-cell {
+    position: relative;
+    min-height: 46px;
+    padding: 3px;
+    align-items: center;
+  }
+}
+
+@media (max-width: 639px) {
+  .tax-cal-events {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    margin-top: 2px;
+  }
+  .tax-cal-event-btn {
+    width: auto;
+    padding: 0;
+    border: none;
+    background: transparent !important;
+  }
+  .tax-cal-event-text {
+    display: none;
+  }
+  .tax-cal-event-dot {
+    width: 8px;
+    height: 8px;
+  }
+  .tax-cal-more-btn {
+    font-size: 9px;
+    padding: 0 2px;
+    line-height: 1;
+  }
+  .tax-cal-cell-mobile-tap {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .tax-cal-card .tax-calendar-legend {
+    justify-content: flex-start;
+    gap: 8px 12px;
+    font-size: 10px;
+  }
+  .tax-detail-footer {
+    justify-content: stretch;
+  }
+  .tax-detail-footer .opc-btn {
+    flex: 1 1 auto;
+  }
+}
+
+.tax-cal-cell-mobile-tap {
+  display: none;
+}
+
+.tax-cal-cell--other {
+  background-color: #f8fafc;
+}
+
+.tax-cal-cell--other .tax-cal-day-num {
+  color: #94a3b8;
+}
+
+.tax-cal-cell--today {
+  background-color: #f0faf4;
+}
+
+.tax-cal-day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.tax-cal-day-num--today {
+  background-color: #197a42;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tax-cal-events {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tax-cal-event-btn {
+  font-family: inherit;
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 2px 4px;
+  background-color: #f8fafc;
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: filter 0.12s ease, border-color 0.12s ease;
+}
+
+.tax-cal-event-btn:hover {
+  filter: brightness(0.96);
+}
+
+.tax-cal-event-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.tax-cal-event-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.tax-cal-event-btn--overdue {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+  color: #9f1239;
+}
+
+.tax-cal-event-btn--overdue .tax-cal-event-dot {
+  background-color: #f43f5e;
+}
+
+.tax-cal-event-btn--upcoming {
+  background-color: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.tax-cal-event-btn--upcoming .tax-cal-event-dot {
+  background-color: #f59e0b;
+}
+
+.tax-cal-event-btn--pending {
+  background-color: #faf5ff;
+  border-color: #e9d5ff;
+  color: #6b21a8;
+}
+
+.tax-cal-event-btn--pending .tax-cal-event-dot {
+  background-color: #9333ea;
+}
+
+.tax-cal-event-btn--completed {
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.tax-cal-event-btn--completed .tax-cal-event-dot {
+  background-color: #10b981;
+}
+
+.tax-cal-event-btn--neutral {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+.tax-cal-event-btn--neutral .tax-cal-event-dot {
+  background-color: #94a3b8;
+}
+
+.tax-cal-more-btn {
+  font-family: inherit;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #145a32;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.tax-cal-more-btn:hover {
+  background-color: #e8f5ee;
+}
+
+.tax-cal-card .tax-calendar-legend {
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
+.tax-cal-delete-btn {
+  color: #be123c !important;
+}
+
+.tax-cal-delete-btn:hover:not(:disabled) {
+  background-color: #fff1f2 !important;
+  color: #9f1239 !important;
+}
+
+/* Modal chi tiết kỳ nghĩa vụ */
+.tax-detail-status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.tax-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tax-detail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.tax-detail-icon {
+  width: 15px;
+  height: 15px;
+  color: #64748b;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.tax-detail-label {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.tax-detail-link {
+  color: #145a32;
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.tax-detail-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tax-detail-footer svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.tax-day-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tax-day-list-item {
+  font-family: inherit;
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tax-day-list-item:hover {
+  background-color: #f1f5f9;
+}
+
+.tax-day-list-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.tax-day-list-sub {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+/* Progress card compact toàn chiều rộng */
+.tax-progress-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 992px) {
+  .tax-progress-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+  }
+}
+
 .tax-pulse-dot {
   width: 6px;
   height: 6px;

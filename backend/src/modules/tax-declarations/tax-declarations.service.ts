@@ -23,6 +23,11 @@ import {
   requestTaxDeclarationDraftFromAi,
   type TaxAiDraftRequestPayload,
 } from './utils/tax-ai-client.util.js';
+import {
+  extractPeriodNameFromContent,
+  findMatchingVatObligationPeriodId,
+  matchesTaxPeriodName,
+} from './utils/tax-period-match.util.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
 import { formatVnDate } from '../../common/utils/date-vn.util.js';
 import {
@@ -126,9 +131,9 @@ export class TaxDeclarationsService {
         dto.periodValue,
         dto.year,
       );
-      // nếu có tên thì tìm theo tên
+      // nếu có tên thì tìm theo tên (ưu tiên title chuẩn, fallback dò theo content.periodName nếu từng đổi tiêu đề)
       if (prevPeriodName) {
-        const prevApprovedDraft = await this.prisma.approvalRequest.findFirst({
+        let prevApprovedDraft = await this.prisma.approvalRequest.findFirst({
           where: {
             approvalType: ApprovalType.TAX_DECLARATION,
             title: this.buildDraftTitle(prevPeriodName),
@@ -136,6 +141,23 @@ export class TaxDeclarationsService {
             ...(companyId ? { companyId } : {}),
           },
         });
+        if (!prevApprovedDraft && this.prisma.approvalRequest.findMany) {
+          const approvedList = await this.prisma.approvalRequest.findMany({
+            where: {
+              approvalType: ApprovalType.TAX_DECLARATION,
+              status: ApprovalStatus.APPROVED,
+              ...(companyId ? { companyId } : {}),
+            },
+            orderBy: { id: 'desc' },
+          });
+          prevApprovedDraft =
+            approvedList.find((item) =>
+              matchesTaxPeriodName(
+                extractPeriodNameFromContent(item.content),
+                prevPeriodName,
+              ),
+            ) ?? null;
+        }
         // nếu có nội dung khai thuế
         if (prevApprovedDraft?.content) {
           try {
@@ -277,8 +299,8 @@ export class TaxDeclarationsService {
     // tiêu đề bản nháp theo tên kỳ
     const title = this.buildDraftTitle(inputs.periodName);
 
-    // Kiểm tra chính xác theo tiêu đề xem đã có bản nháp PENDING hoặc APPROVED cho kỳ này chưa
-    const existingDraft = await this.prisma.approvalRequest.findFirst({
+    // Kiểm tra chính xác theo tiêu đề (fallback dò theo content.periodName nếu người dùng từng sửa title)
+    let existingDraft = await this.prisma.approvalRequest.findFirst({
       where: {
         approvalType: ApprovalType.TAX_DECLARATION,
         title,
@@ -286,6 +308,26 @@ export class TaxDeclarationsService {
         ...(companyId ? { companyId } : {}),
       },
     });
+    if (!existingDraft && this.prisma.approvalRequest.findMany) {
+      const periodCandidates = await this.prisma.approvalRequest.findMany({
+        where: {
+          approvalType: ApprovalType.TAX_DECLARATION,
+          status: { in: [ApprovalStatus.PENDING, ApprovalStatus.APPROVED] },
+          ...(companyId ? { companyId } : {}),
+        },
+        orderBy: { id: 'desc' },
+      });
+      const matched = periodCandidates.filter((item) =>
+        matchesTaxPeriodName(
+          extractPeriodNameFromContent(item.content),
+          inputs.periodName,
+        ),
+      );
+      existingDraft =
+        matched.find((item) => item.status === ApprovalStatus.APPROVED) ??
+        matched[0] ??
+        null;
+    }
 
     // kt bản nháp này phải chưa phê duyệt
     if (existingDraft?.status === ApprovalStatus.APPROVED) {
@@ -318,29 +360,48 @@ export class TaxDeclarationsService {
       );
     const usedAi = Boolean(aiCalculation);
 
-    // Tìm nghĩa vụ pháp lý thuế GTGT tương ứng trong CSDL theo tên kỳ (nếu có để gắn referenceId)
-    const matchingPeriod = await this.prisma.legalObligationPeriod.findFirst({
-      where: {
-        periodName: { contains: calculation.periodName, mode: 'insensitive' },
-        obligation: {
-          obligationName: { contains: 'GTGT', mode: 'insensitive' },
-          ...(companyId ? { companyId } : {}),
-        },
-      },
-    });
-
-    // Nếu có nghĩa vụ pháp lý GTGT tương ứng thì gắn referenceId để liên kết, không thì để null
-    // mục đích là để khi từ bản nháp phê duyệt -> bên Lịch(kỳ nghĩa vụ pháp lý) sang COMPLETED
-    const referenceId = matchingPeriod?.id ?? null;
+    // Tìm nghĩa vụ pháp lý thuế GTGT tương ứng trong CSDL (hỗ trợ cả "Quý 4/2026", "Q4/2026", "Tháng 04/2026"...)
+    // mục đích là để khi từ bản nháp phê duyệt -> bên Lịch(kỳ nghĩa vụ pháp lý) đồng bộ trạng thái
+    const referenceId = await findMatchingVatObligationPeriodId(
+      this.prisma,
+      calculation.periodName,
+      companyId,
+    );
 
     // chuyển object javascript -> JSON để lưu vào CSDL
-    const content = JSON.stringify(calculation);
+    const buildContentWithInteraction = (aiInteractionId?: number): string => {
+      const payload: TaxDeclarationCalculationResult = aiInteractionId
+        ? {
+            ...calculation,
+            aiInteractionId,
+            ...(calculation.aiSummary
+              ? { aiSummary: { ...calculation.aiSummary, aiInteractionId } }
+              : {}),
+          }
+        : calculation;
+      return JSON.stringify(payload);
+    };
+    const content = buildContentWithInteraction();
 
     // Có AI chạy → ghi thêm  - AI Agent đã kiểm tra đủ ....
     // Không có AI (dùng dự phòng BE) → thành '' (tránh bị dính chữ  - undefined).
     const auditNote = calculation.aiSummary?.auditExplanation
       ? ` - ${calculation.aiSummary.auditExplanation}`
       : '';
+
+    const sourceInvoiceIds = [
+      ...inputs.salesInvoices.map((i) => `S#${i.id}`),
+      ...inputs.purchaseInvoices.map((i) => `P#${i.id}`),
+    ];
+    const aiInteractionLog = {
+      interactionType: 'TAX_DECLARATION_DRAFT',
+      inputContent: `Lập bản nháp Tờ khai thuế GTGT ${calculation.periodName} ([22]=${inputs.previousDeduction.toLocaleString('vi-VN')} đ)`,
+      outputContent:
+        calculation.aiSummary?.executiveExplanation ||
+        `[25]=${calculation.indicators.item25_deductibleInputTax.toLocaleString('vi-VN')} đ, [35]=${calculation.indicators.item35_totalOutputTax.toLocaleString('vi-VN')} đ, [40]=${calculation.indicators.item40_taxPayable.toLocaleString('vi-VN')} đ, [43]=${calculation.indicators.item43_taxCarriedForward.toLocaleString('vi-VN')} đ.${auditNote}`,
+      sourceReference: `Kỳ ${calculation.periodName} (${calculation.startDate}..${calculation.endDate}) | Hóa đơn: ${sourceInvoiceIds.join(', ') || 'không có'}`,
+      status: usedAi ? 'SUCCESS' : 'FALLBACK',
+    };
 
     // nhật ký hoạt động
     const activityLog = {
@@ -354,8 +415,8 @@ export class TaxDeclarationsService {
     const approval = existingDraft
       ? await this.approvalsService.updatePendingDraft(
           existingDraft.id,
-          { referenceId, content },
-          { companyId, userId, activityLog },
+          { referenceId, content, buildContent: buildContentWithInteraction },
+          { companyId, userId, activityLog, aiInteractionLog },
         )
       : await this.approvalsService.createDraft({
           companyId,
@@ -364,14 +425,30 @@ export class TaxDeclarationsService {
           referenceId,
           title,
           content,
+          buildContent: buildContentWithInteraction,
           activityLog,
+          aiInteractionLog,
         });
+
+    let savedCalculation: TaxDeclarationCalculationResult = calculation;
+    if (typeof approval.content === 'string') {
+      try {
+        savedCalculation = JSON.parse(
+          approval.content,
+        ) as TaxDeclarationCalculationResult;
+      } catch {
+        savedCalculation = calculation;
+      }
+    }
 
     return {
       id: approval.id,
       title: approval.title,
       status: approval.status,
-      calculation,
+      ...(savedCalculation.aiInteractionId !== undefined
+        ? { aiInteractionId: savedCalculation.aiInteractionId }
+        : {}),
+      calculation: savedCalculation,
     };
   }
 

@@ -58,6 +58,7 @@ export interface TaxDeclarationAiSummary {
   warnings: string[];
   disclaimer?: string;
   auditExplanation?: string;
+  aiInteractionId?: number;
 }
 
 interface RawTaxAiDraftResponse {
