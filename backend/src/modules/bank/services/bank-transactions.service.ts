@@ -3,6 +3,7 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import { getVnDayRange } from '../../../common/utils/date-vn.util.js';
 import { FilterTransactionDto } from '../dto/filter-transaction.dto.js';
 import { TransactionType } from '../constants/bank.constant.js';
+import { attachInstallmentsToReconciliations } from '../utils/reconciliation-matcher.util.js';
 
 @Injectable()
 export class BankTransactionsService {
@@ -80,7 +81,29 @@ export class BankTransactionsService {
       this.prisma.bankTransaction.count({ where }),
     ]);
 
-    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+    const allRecs = items.flatMap((item) => item.reconciliations || []);
+    const enrichedRecs = await attachInstallmentsToReconciliations(
+      this.prisma.payment,
+      allRecs,
+    );
+    const installmentById = new Map(
+      enrichedRecs.map((rec) => [rec.id, rec.installment]),
+    );
+    const enrichedItems = items.map((item) => ({
+      ...item,
+      reconciliations: (item.reconciliations || []).map((rec) => ({
+        ...rec,
+        installment: installmentById.get(rec.id) ?? null,
+      })),
+    }));
+
+    return {
+      items: enrichedItems,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   // 2. Lấy chi tiết 1 giao dịch ngân hàng
@@ -120,6 +143,14 @@ export class BankTransactionsService {
       throw new NotFoundException(`Không tìm thấy giao dịch ID #${id}`);
     }
 
-    return item;
+    const enrichedRecs = await attachInstallmentsToReconciliations(
+      this.prisma.payment,
+      item.reconciliations || [],
+    );
+
+    return {
+      ...item,
+      reconciliations: enrichedRecs,
+    };
   }
 }

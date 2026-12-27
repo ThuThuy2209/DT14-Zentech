@@ -367,6 +367,7 @@ export interface ReconciliationItem {
   salesInvoiceId?: number | null;
   purchaseInvoiceId?: number | null;
   expenseId?: number | null;
+  installment?: number | null;
   matchedAmount: number;
   status: 'CONFIRMED' | 'PENDING' | 'CANCELLED' | string;
   matchStatus?: 'CONFIRMED' | 'PENDING' | 'REJECTED' | 'CANCELLED' | string;
@@ -422,12 +423,24 @@ export interface AutoMatchSuggestion {
   }[];
 }
 
+export interface SuggestionInstallmentItem {
+  installment: number;
+  percentage: number;
+  description?: string | null;
+  dueDate?: string | null;
+  expectedAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: 'PAID' | 'PARTIAL' | 'UNPAID' | string;
+}
+
 export interface ConfirmReconciliationPayload {
   transactionId: number;
   salesInvoiceId?: number;
   purchaseInvoiceId?: number;
   expenseId?: number;
   pendingPaymentId?: number;
+  installment?: number;
   documentId?: number;
   contractId?: number;
   matchedAmount: number;
@@ -626,20 +639,32 @@ export function isSameMatchSuggestion(
 /** Ánh xạ suggestion sang payload target ID dùng chung cho confirm/reject. */
 export function buildReconciliationTargetPayload(
   suggestion?: MatchSuggestionItem,
-  includePendingPayment = false
+  includePendingPayment = false,
+  overrideInstallment?: number | null
 ): {
   salesInvoiceId?: number;
   purchaseInvoiceId?: number;
   expenseId?: number;
   pendingPaymentId?: number;
+  installment?: number;
 } {
   if (!suggestion) return {};
   const docId = getSuggestionDocumentId(suggestion);
   if (suggestion.type === 'SALES_INVOICE' && docId > 0) {
+    const rawSuggestedInst = suggestion.document?.suggestedInstallment;
+    const resolvedInstallment =
+      overrideInstallment !== undefined
+        ? overrideInstallment
+        : rawSuggestedInst
+          ? Number(rawSuggestedInst)
+          : null;
     return {
       salesInvoiceId: docId,
       ...(includePendingPayment && suggestion.document?.pendingPaymentId
         ? { pendingPaymentId: Number(suggestion.document.pendingPaymentId) }
+        : {}),
+      ...(includePendingPayment && resolvedInstallment && resolvedInstallment > 0
+        ? { installment: resolvedInstallment }
         : {}),
     };
   }

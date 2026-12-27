@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   getBankTransactionAmountSummary,
+  getBankTransactionRemainingAmount,
   getReconciliationTargetLabel,
   resolveStatementAccountLabel,
   type AutoMatchSuggestion,
@@ -18,8 +19,22 @@ import {
   type BankStatementItem,
   type BankTransactionItem,
   type ReconciliationItem,
+  type SuggestionInstallmentItem,
 } from '../../../services/financeService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
+
+function parseInstallmentProgress(
+  doc?: Record<string, unknown>
+): SuggestionInstallmentItem[] {
+  const raw = doc?.installmentProgress;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is SuggestionInstallmentItem =>
+      Boolean(item) &&
+      typeof item === 'object' &&
+      typeof (item as SuggestionInstallmentItem).installment === 'number'
+  );
+}
 
 function getConfidenceBadge(confidence?: string): { label: string; cls: string } {
   const upper = String(confidence || '').toUpperCase();
@@ -50,7 +65,8 @@ interface SuggestMatchModalProps {
   onConfirm: (
     transactionId: number,
     suggestion: AutoMatchSuggestion['suggestions'][number],
-    matchedAmount: number
+    matchedAmount: number,
+    installment?: number | null
   ) => void;
   onReject: (
     transactionId: number,
@@ -72,10 +88,14 @@ export const SuggestMatchModal: React.FC<SuggestMatchModalProps> = ({
   formatVND,
 }) => {
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
+  const [selectedInstallments, setSelectedInstallments] = useState<Record<string, number | null>>(
+    {}
+  );
 
   if (!isOpen) return null;
 
   const txInfo = transaction ? getBankTransactionAmountSummary(transaction) : null;
+  const remainingTx = transaction ? getBankTransactionRemainingAmount(transaction) : 0;
   const isDuplicate = transaction?.duplicateStatus === 'DUPLICATE';
 
   return (
@@ -159,11 +179,51 @@ export const SuggestMatchModal: React.FC<SuggestMatchModalProps> = ({
               {suggestions.map((sug, idx) => {
                 const badge = getConfidenceBadge(sug.confidence);
                 const key = `${sug.type || 'DOC'}-${String(sug.document?.id ?? sug.documentId ?? idx)}`;
+                const doc = sug.document;
                 const defaultAmt = Number(sug.suggestedAmount ?? sug.amount ?? 0);
-                const maxAmt = defaultAmt;
+                const installmentProgress =
+                  sug.type === 'SALES_INVOICE' ? parseInstallmentProgress(doc) : [];
+                const matchedPendingId = doc?.pendingPaymentId
+                  ? Number(doc.pendingPaymentId)
+                  : undefined;
+                const pendingPaymentInst = doc?.pendingPaymentInstallment
+                  ? Number(doc.pendingPaymentInstallment)
+                  : undefined;
+                const suggestedInst = doc?.suggestedInstallment
+                  ? Number(doc.suggestedInstallment)
+                  : null;
+                const hasPendingInstLock = Boolean(matchedPendingId && pendingPaymentInst);
+                const selectedInstNo: number | null =
+                  sug.type !== 'SALES_INVOICE'
+                    ? null
+                    : hasPendingInstLock
+                      ? pendingPaymentInst!
+                      : key in selectedInstallments
+                        ? selectedInstallments[key]
+                        : suggestedInst;
+                const selectedInst = selectedInstNo
+                  ? installmentProgress.find((i) => i.installment === selectedInstNo)
+                  : undefined;
+                const debt = Number(doc?.outstandingAmount ?? defaultAmt);
+                const capByTx = remainingTx > 0 ? remainingTx : defaultAmt;
+                const computeMaxForInst = (inst?: SuggestionInstallmentItem): number => {
+                  if (inst && inst.remainingAmount > 0.01) {
+                    return Math.min(
+                      capByTx,
+                      inst.remainingAmount,
+                      debt > 0 ? debt : inst.remainingAmount
+                    );
+                  }
+                  if (sug.type === 'SALES_INVOICE' && remainingTx > 0 && debt > 0) {
+                    return Math.min(remainingTx, debt);
+                  }
+                  return defaultAmt;
+                };
+                const maxAmt = computeMaxForInst(selectedInst);
                 const inputVal = customAmounts[key] ?? String(defaultAmt);
                 const parsedAmt = Number(inputVal);
-                const exceedsMax = Number.isFinite(parsedAmt) && maxAmt > 0 && parsedAmt > maxAmt + 0.005;
+                const exceedsMax =
+                  Number.isFinite(parsedAmt) && maxAmt > 0 && parsedAmt > maxAmt + 0.005;
                 const validAmt = Number.isFinite(parsedAmt) && parsedAmt > 0 && !exceedsMax;
 
                 return (
@@ -177,6 +237,11 @@ export const SuggestMatchModal: React.FC<SuggestMatchModalProps> = ({
                           <span className="text-[13px] font-bold text-slate-900">
                             {sug.description}
                           </span>
+                          {selectedInstNo && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                              Đợt {selectedInstNo}
+                            </span>
+                          )}
                           <span
                             className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${badge.cls}`}
                           >
@@ -195,6 +260,60 @@ export const SuggestMatchModal: React.FC<SuggestMatchModalProps> = ({
                         Gợi ý: <strong className="text-slate-900">{formatVND(defaultAmt)}</strong>
                       </div>
                     </div>
+
+                    {sug.type === 'SALES_INVOICE' &&
+                      (hasPendingInstLock || installmentProgress.length > 0) && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-[11px]">
+                          {hasPendingInstLock ? (
+                            <span className="inline-flex items-center px-2 py-1 rounded bg-sky-50 border border-sky-200 text-sky-800 font-semibold">
+                              Khớp khoản chờ sao kê #{matchedPendingId} (Đợt {pendingPaymentInst})
+                            </span>
+                          ) : (
+                            <>
+                              <label className="font-semibold text-slate-600 whitespace-nowrap">
+                                Đợt thanh toán:
+                              </label>
+                              <select
+                                value={selectedInstNo ? String(selectedInstNo) : ''}
+                                onChange={(e) => {
+                                  const nextInstNo = e.target.value
+                                    ? Number(e.target.value)
+                                    : null;
+                                  const nextInst = nextInstNo
+                                    ? installmentProgress.find(
+                                        (item) => item.installment === nextInstNo
+                                      )
+                                    : undefined;
+                                  const nextMax = computeMaxForInst(nextInst);
+                                  setSelectedInstallments((prev) => ({
+                                    ...prev,
+                                    [key]: nextInstNo,
+                                  }));
+                                  setCustomAmounts((prev) => ({
+                                    ...prev,
+                                    [key]: String(nextMax),
+                                  }));
+                                }}
+                                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded outline-none focus:border-[#197a42] max-w-full"
+                              >
+                                <option value="">Không gắn đợt (tự phân bổ FIFO)</option>
+                                {installmentProgress.map((inst) => {
+                                  const isPaidInst = inst.remainingAmount <= 0.01;
+                                  return (
+                                    <option
+                                      key={inst.installment}
+                                      value={String(inst.installment)}
+                                      disabled={isPaidInst}
+                                    >
+                                      {`Đợt ${inst.installment} — còn ${formatVND(inst.remainingAmount)}${inst.dueDate ? ` (hạn ${formatVnDate(inst.dueDate)})` : ''}${isPaidInst ? ' [Đã thu đủ]' : ''}`}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </>
+                          )}
+                        </div>
+                      )}
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
                       <div className="flex flex-col gap-1">
@@ -220,7 +339,9 @@ export const SuggestMatchModal: React.FC<SuggestMatchModalProps> = ({
                         </div>
                         {exceedsMax && (
                           <span className="text-[10.5px] font-semibold text-rose-600">
-                            Vượt quá số tiền tối đa ({formatVND(maxAmt)})
+                            {selectedInst
+                              ? `Vượt quá số tiền còn lại của Đợt ${selectedInst.installment} (${formatVND(maxAmt)}). Hãy tách làm 2 lần đối chiếu.`
+                              : `Vượt quá số tiền tối đa (${formatVND(maxAmt)})`}
                           </span>
                         )}
                       </div>
@@ -230,7 +351,13 @@ export const SuggestMatchModal: React.FC<SuggestMatchModalProps> = ({
                           type="button"
                           disabled={isDuplicate || !validAmt || !transaction}
                           onClick={() =>
-                            transaction && onConfirm(transaction.id, sug, parsedAmt)
+                            transaction &&
+                            onConfirm(
+                              transaction.id,
+                              sug,
+                              parsedAmt,
+                              sug.type === 'SALES_INVOICE' ? selectedInstNo : undefined
+                            )
                           }
                           className="opc-link"
                         >
@@ -448,6 +575,11 @@ export const BankTransactionDetailModal: React.FC<BankTransactionDetailModalProp
                               <span className="font-semibold text-slate-900">
                                 {getReconciliationTargetLabel(rec)}
                               </span>
+                              {rec.installment && rec.installment > 0 && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                                  Đợt {rec.installment}
+                                </span>
+                              )}
                               <span
                                 className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                                   isConfirmed
@@ -732,6 +864,11 @@ export const ReconciliationHistoryModal: React.FC<ReconciliationHistoryModalProp
                         <span className="font-bold text-slate-900">
                           GD #{rec.transactionId} → {getReconciliationTargetLabel(rec)}
                         </span>
+                        {rec.installment && rec.installment > 0 && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                            Đợt {rec.installment}
+                          </span>
+                        )}
                         <span
                           className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                             isConfirmed

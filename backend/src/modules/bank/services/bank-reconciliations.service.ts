@@ -8,7 +8,16 @@ import { ConfirmReconciliationDto } from '../dto/confirm-reconciliation.dto.js';
 import { RejectReconciliationDto } from '../dto/reject-reconciliation.dto.js';
 import { FilterReconciliationDto } from '../dto/filter-reconciliation.dto.js';
 import { FilterAutoMatchDto } from '../dto/filter-auto-match.dto.js';
-import { ReconciliationMatcherUtil } from '../utils/reconciliation-matcher.util.js';
+import {
+  attachInstallmentsToReconciliations,
+  pickBestPendingPayment,
+  ReconciliationMatcherUtil,
+} from '../utils/reconciliation-matcher.util.js';
+import {
+  computeInstallmentSnapshots,
+  formatInstallmentPaymentNote,
+  parseInstallmentFromBankMemo,
+} from '../../receivables/receivable-aging.js';
 import { toVnDate } from '../../../common/utils/date-vn.util.js';
 import {
   BankDuplicateStatus,
@@ -27,15 +36,6 @@ import {
 const ELIGIBLE_PURCHASE_OCR_WHERE = {
   OR: [{ ocrStatus: null }, { ocrStatus: { not: PurchaseOcrStatus.FAILED } }],
 };
-
-const INSTALLMENT_TAG_REGEX = /\[Đợt\s+(\d+)\]/i;
-
-function formatInstallmentNote(note: string, installment?: number): string {
-  if (!installment) return note;
-  const match = note.match(INSTALLMENT_TAG_REGEX);
-  if (match && Number(match[1]) === installment) return note;
-  return `[Đợt ${installment}] ${note}`;
-}
 
 function parseLocalizedMoney(raw: string): number {
   const cleaned = raw.trim();
@@ -142,8 +142,31 @@ export class BankReconciliationsService {
             take: 200,
             include: {
               customer: true,
+              contract: {
+                select: {
+                  id: true,
+                  contractCode: true,
+                  contractValue: true,
+                  paymentTerms: true,
+                },
+              },
               payments: {
-                where: { paymentStatus: PaymentRecordStatus.PENDING },
+                where: {
+                  paymentStatus: {
+                    in: [
+                      PaymentRecordStatus.PENDING,
+                      PaymentRecordStatus.CONFIRMED,
+                    ],
+                  },
+                },
+                select: {
+                  id: true,
+                  amount: true,
+                  paymentStatus: true,
+                  transactionReference: true,
+                  note: true,
+                  createdAt: true,
+                },
                 orderBy: { createdAt: 'asc' },
               },
             },
@@ -433,6 +456,22 @@ export class BankReconciliationsService {
             id: dto.salesInvoiceId,
             ...(companyId ? { companyId } : {}),
           },
+          include: {
+            contract: {
+              select: {
+                contractValue: true,
+                paymentTerms: true,
+              },
+            },
+            payments: {
+              where: { paymentStatus: PaymentRecordStatus.CONFIRMED },
+              select: {
+                amount: true,
+                paymentStatus: true,
+                note: true,
+              },
+            },
+          },
         });
         if (!invoice) {
           throw new NotFoundException(
@@ -458,6 +497,36 @@ export class BankReconciliationsService {
           throw new BadRequestException(
             `Số tiền đối chiếu (${matchedAmount.toLocaleString('vi-VN')} đ) vượt quá số nợ hiện tại của hóa đơn (${currentDebt.toLocaleString('vi-VN')} đ)!`,
           );
+        }
+
+        // Tính tiến độ các đợt để validate số đợt người dùng chọn (Phương án A: không cho trả lố 1 đợt)
+        const installmentSnapshots = computeInstallmentSnapshots(
+          invoice.contract,
+          invoice.payments,
+          currentPaid,
+        );
+        const openInstallments = installmentSnapshots.filter(
+          (item) => item.remainingAmount > 0.01,
+        );
+        if (dto.installment !== undefined) {
+          if (installmentSnapshots.length === 0) {
+            throw new BadRequestException(
+              'Hóa đơn này không có lịch thanh toán theo đợt trong hợp đồng, không thể gắn số đợt!',
+            );
+          }
+          const selectedInst = installmentSnapshots.find(
+            (item) => item.installment === dto.installment,
+          );
+          if (!selectedInst) {
+            throw new BadRequestException(
+              `Đợt ${dto.installment} không tồn tại trong lịch thanh toán hợp đồng của hóa đơn này!`,
+            );
+          }
+          if (matchedAmount > selectedInst.remainingAmount + 0.005) {
+            throw new BadRequestException(
+              `Số tiền đối chiếu (${matchedAmount.toLocaleString('vi-VN')} đ) vượt quá số tiền còn lại của Đợt ${selectedInst.installment} (${selectedInst.remainingAmount.toLocaleString('vi-VN')} đ). Vui lòng tách thành 2 lần đối chiếu riêng cho từng đợt!`,
+            );
+          }
         }
 
         // cập nhật lại tờ hóa đơn
@@ -487,6 +556,9 @@ export class BankReconciliationsService {
           transaction.referenceCode ||
           transaction.externalTransactionId ||
           null;
+        const memoInstallment = parseInstallmentFromBankMemo(
+          transaction.description || '',
+        );
         let pendingPayment: any = null;
 
         if (dto.pendingPaymentId) {
@@ -510,23 +582,23 @@ export class BankReconciliationsService {
             },
             orderBy: { createdAt: 'asc' },
           });
-          if (pendingList.length > 0) {
-            const normalizedTxRef = txRef ? txRef.trim().toLowerCase() : '';
-            pendingPayment =
-              (normalizedTxRef
-                ? pendingList.find(
-                    (p) =>
-                      p.transactionReference &&
-                      p.transactionReference.trim().toLowerCase() ===
-                        normalizedTxRef,
-                  )
-                : null) ||
-              pendingList.find(
-                (p) => Math.abs(Number(p.amount) - matchedAmount) < 0.005,
-              ) ||
-              (pendingList.length === 1 ? pendingList[0] : null);
-          }
+          pendingPayment = pickBestPendingPayment({
+            pendingPayments: pendingList,
+            availableAmount: matchedAmount,
+            txRefNoSpace: ReconciliationMatcherUtil.stripAll(txRef || ''),
+            descNoSpace: ReconciliationMatcherUtil.stripAll(
+              transaction.description || '',
+            ),
+            targetInstallment: dto.installment ?? memoInstallment,
+            allowSingleFallback: true,
+            openInstallments,
+          }).payment;
         }
+
+        // Chỉ gắn thẻ [Đợt X] khi người dùng chọn rõ hoặc kế thừa từ khoản PENDING (không tự đoán ghi đè từ sao kê)
+        const resolvedInstallment =
+          dto.installment ??
+          parseInstallmentFromBankMemo(pendingPayment?.note);
 
         if (pendingPayment) {
           const declaredAmount = this.roundMoney(Number(pendingPayment.amount));
@@ -538,9 +610,9 @@ export class BankReconciliationsService {
           const diffNote = hasDiff
             ? ` (Khai báo ${declaredAmount.toLocaleString('vi-VN')} đ → Thực nhận ${matchedAmount.toLocaleString('vi-VN')} đ)`
             : '';
-          const paymentNote = formatInstallmentNote(
+          const paymentNote = formatInstallmentPaymentNote(
             `${baseNote}${diffNote} [REC-PEND-${reconciliation.id}]`,
-            dto.installment,
+            resolvedInstallment,
           );
           await tx.payment.update({
             where: { id: pendingPayment.id },
@@ -560,9 +632,9 @@ export class BankReconciliationsService {
           // Tạo bản ghi Thanh toán (Payment) mới có gắn mã [REC-#id] để Hủy kết quả đối chiếu chính xác
           const baseNote =
             dto.notes?.trim() || 'Thanh toán đối chiếu từ sao kê ngân hàng';
-          const paymentNote = formatInstallmentNote(
+          const paymentNote = formatInstallmentPaymentNote(
             `${baseNote} [REC-${reconciliation.id}]`,
-            dto.installment,
+            resolvedInstallment,
           );
           await tx.payment.create({
             data: {
@@ -1184,6 +1256,17 @@ export class BankReconciliationsService {
       this.prisma.bankReconciliation.count({ where }),
     ]);
 
-    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+    const enrichedItems = await attachInstallmentsToReconciliations(
+      this.prisma.payment,
+      items,
+    );
+
+    return {
+      items: enrichedItems,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 }
