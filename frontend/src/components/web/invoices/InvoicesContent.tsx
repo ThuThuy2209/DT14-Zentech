@@ -306,11 +306,18 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
               <div className="inv-batch-list">
                 {batchState.items.map((item, idx) => (
                   <div key={item.key} className="inv-batch-row">
-                    <div className="inv-batch-file" title={item.fileName}>
-                      <span className="text-slate-400 shrink-0">{idx + 1}.</span>
-                      <span className="inv-batch-filename">{item.fileName}</span>
-                      {item.fileSize != null && (
-                        <span className="inv-batch-size">({formatFileSize(item.fileSize)})</span>
+                    <div className="inv-batch-file-col">
+                      <div className="inv-batch-file" title={item.fileName}>
+                        <span className="text-slate-400 shrink-0">{idx + 1}.</span>
+                        <span className="inv-batch-filename">{item.fileName}</span>
+                        {item.fileSize != null && (
+                          <span className="inv-batch-size">({formatFileSize(item.fileSize)})</span>
+                        )}
+                      </div>
+                      {item.status === 'ERROR' && (
+                        <div className="inv-batch-error-msg">
+                          {item.errorMessage || 'Không thể xử lý tệp.'}
+                        </div>
                       )}
                     </div>
 
@@ -331,14 +338,6 @@ export const InvoicesContent: React.FC<InvoicesContentProps> = ({
                     )}
                     {item.status === 'PENDING' && (
                       <span className="inv-batch-pill inv-batch-pill--pending">Chờ xử lý</span>
-                    )}
-                    {item.status === 'ERROR' && (
-                      <span
-                        className="inv-batch-pill inv-batch-pill--error"
-                        title={item.errorMessage}
-                      >
-                        Lỗi
-                      </span>
                     )}
                   </div>
                 ))}
