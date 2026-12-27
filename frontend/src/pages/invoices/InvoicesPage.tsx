@@ -558,6 +558,7 @@ export const InvoicesPage: React.FC = () => {
     let lastInvoiceId: string | undefined;
     let lastWarningNote: string | undefined;
     let lastNeedsReview = false;
+    let lastErrorMessage: string | undefined;
 
     // Gửi tuần tự từng file để AI Service & Backend giữ đỉnh RAM ở mức 1 file
     for (let i = 0; i < items.length; i += 1) {
@@ -604,6 +605,7 @@ export const InvoicesPage: React.FC = () => {
         void fetchInvoices({ page: 1, overrideTab: 'ALL', silent: true });
       } else {
         errorCount += 1;
+        lastErrorMessage = result.errorMessage;
         setBatchState((prev) =>
           prev
             ? {
@@ -651,9 +653,17 @@ export const InvoicesPage: React.FC = () => {
           : `Bóc tách và lưu "${items[0].fileName}" thành công!`,
       });
     } else if (errorCount > 0) {
+      let message: string;
+      if (items.length === 1 && errorCount === 1) {
+        message = `Không hợp lệ: ${lastErrorMessage || 'Tệp không phải hóa đơn GTGT hợp lệ.'}`;
+      } else if (successCount === 0) {
+        message = `Không lưu được hóa đơn nào (${errorCount} tệp lỗi).`;
+      } else {
+        message = `Đã lưu ${successCount}/${items.length} hóa đơn (${errorCount} tệp bỏ qua).`;
+      }
       setApiNotice({
         type: successCount > 0 ? 'success' : 'error',
-        message: `Hoàn tất: ${successCount}/${items.length} tệp đã lưu DB (${errorCount} tệp lỗi).`,
+        message,
       });
     } else {
       setApiNotice({
