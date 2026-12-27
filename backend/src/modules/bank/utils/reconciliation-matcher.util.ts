@@ -1,10 +1,184 @@
 import { diffVnDays } from '../../../common/utils/date-vn.util.js';
-import { MatchStatus } from '../../../common/constants/status.constant.js';
+import {
+  MatchStatus,
+  PaymentRecordStatus,
+} from '../../../common/constants/status.constant.js';
+import {
+  computeInstallmentSnapshots,
+  parseInstallmentFromBankMemo,
+  parseInstallmentFromNote,
+  type InstallmentSnapshot,
+} from '../../receivables/receivable-aging.js';
 import {
   ReconciliationConfidence,
   BUSINESS_STOP_WORDS,
   EXPENSE_STOP_WORDS,
 } from '../constants/bank.constant.js';
+
+export interface PendingPaymentCandidate {
+  id: number;
+  amount: unknown;
+  paymentStatus?: string | null;
+  transactionReference?: string | null;
+  note?: string | null;
+  createdAt?: Date | string | null;
+}
+
+export interface PickPendingPaymentResult {
+  payment: PendingPaymentCandidate | null;
+  matchedByRef: boolean;
+}
+
+export interface ReconciliationInstallmentLookupItem {
+  id: number;
+  salesInvoiceId?: number | null;
+  notes?: string | null;
+}
+
+/**
+ * Chọn khoản thu PENDING phù hợp nhất cho giao dịch sao kê (dùng chung cho matcher và confirm).
+ * Ưu tiên: (1) mã tham chiếu -> (2) đúng đợt + đúng tiền -> (3) đúng đợt
+ * -> (4) đúng tiền không xung đột đợt -> (5) duy nhất không xung đột đợt và không trùng khít đợt mở khác.
+ */
+export function pickBestPendingPayment(params: {
+  pendingPayments: PendingPaymentCandidate[];
+  availableAmount: number;
+  txRefNoSpace?: string;
+  descNoSpace?: string;
+  targetInstallment?: number;
+  allowSingleFallback: boolean;
+  openInstallments?: InstallmentSnapshot[];
+}): PickPendingPaymentResult {
+  const {
+    pendingPayments,
+    availableAmount,
+    txRefNoSpace = '',
+    descNoSpace = '',
+    targetInstallment,
+    allowSingleFallback,
+    openInstallments = [],
+  } = params;
+
+  if (!pendingPayments.length) {
+    return { payment: null, matchedByRef: false };
+  }
+
+  const getInst = (pp: PendingPaymentCandidate) =>
+    parseInstallmentFromBankMemo(pp.note);
+  const isConflict = (pp: PendingPaymentCandidate) => {
+    const ppInst = getInst(pp);
+    return Boolean(targetInstallment && ppInst && ppInst !== targetInstallment);
+  };
+  const isExactAmt = (pp: PendingPaymentCandidate) =>
+    Math.abs(Number(pp.amount || 0) - availableAmount) < 1;
+
+  // 1. Khớp mã tham chiếu giao dịch
+  const matchedByRef = pendingPayments.find((pp) => {
+    const ppRef = ReconciliationMatcherUtil.stripAll(
+      pp.transactionReference || '',
+    );
+    return (
+      ppRef.length > 2 &&
+      ((txRefNoSpace.length > 2 && ppRef === txRefNoSpace) ||
+        (descNoSpace.length > 0 && descNoSpace.includes(ppRef)))
+    );
+  });
+  if (matchedByRef) {
+    return { payment: matchedByRef, matchedByRef: true };
+  }
+
+  // 2. Đúng số đợt và đúng số tiền
+  if (targetInstallment) {
+    const byInstAndAmt = pendingPayments.find(
+      (pp) => getInst(pp) === targetInstallment && isExactAmt(pp),
+    );
+    if (byInstAndAmt) return { payment: byInstAndAmt, matchedByRef: false };
+
+    // 3. Đúng số đợt (cho phép chênh lệch nhỏ, vd phí ngân hàng)
+    const byInst = pendingPayments.find(
+      (pp) => getInst(pp) === targetInstallment,
+    );
+    if (byInst) return { payment: byInst, matchedByRef: false };
+  }
+
+  // 4. Đúng số tiền và không xung đột đợt
+  const byExactAmt = pendingPayments.find(
+    (pp) => isExactAmt(pp) && !isConflict(pp),
+  );
+  if (byExactAmt) return { payment: byExactAmt, matchedByRef: false };
+
+  // 5. Fallback chỉ có 1 khoản PENDING — chặn cướp nhầm nếu xung đột đợt hoặc khớp đúng đợt mở khác
+  if (allowSingleFallback && pendingPayments.length === 1) {
+    const sole = pendingPayments[0];
+    if (isConflict(sole)) return { payment: null, matchedByRef: false };
+
+    const soleInst = getInst(sole);
+    const matchesDifferentOpenInstallment =
+      Boolean(soleInst) &&
+      openInstallments.some(
+        (inst) =>
+          inst.installment !== soleInst &&
+          Math.abs(inst.remainingAmount - availableAmount) < 1,
+      );
+    if (!matchesDifferentOpenInstallment) {
+      return { payment: sole, matchedByRef: false };
+    }
+  }
+
+  return { payment: null, matchedByRef: false };
+}
+
+/**
+ * Gắn số đợt (`installment`) vào danh sách bản ghi đối chiếu từ tag `[REC-#id]` / `[REC-PEND-#id]`
+ * trên bảng Payment CONFIRMED (chỉ 1 query batch, không N+1).
+ */
+export async function attachInstallmentsToReconciliations<
+  T extends ReconciliationInstallmentLookupItem,
+>(
+  paymentModel:
+    | {
+        findMany?: (args: any) => Promise<Array<{ note?: string | null }>>;
+      }
+    | undefined,
+  reconciliations: T[],
+): Promise<Array<T & { installment: number | null }>> {
+  if (!reconciliations.length) return [];
+
+  const invoiceIds = Array.from(
+    new Set(
+      reconciliations
+        .map((r) => r.salesInvoiceId)
+        .filter((id): id is number => typeof id === 'number' && id > 0),
+    ),
+  );
+
+  const installmentByRecId = new Map<number, number>();
+  if (invoiceIds.length > 0 && typeof paymentModel?.findMany === 'function') {
+    const payments = await paymentModel.findMany({
+      where: {
+        salesInvoiceId: { in: invoiceIds },
+        paymentStatus: PaymentRecordStatus.CONFIRMED,
+        note: { contains: '[REC-' },
+      },
+      select: { note: true },
+    });
+
+    for (const p of payments) {
+      const note = p.note || '';
+      const recMatch = note.match(/\[REC-(?:PEND-)?(\d+)\]/i);
+      const instNo = parseInstallmentFromNote(note);
+      if (recMatch && instNo) {
+        installmentByRecId.set(Number(recMatch[1]), instNo);
+      }
+    }
+  }
+
+  return reconciliations.map((rec) => ({
+    ...rec,
+    installment:
+      installmentByRecId.get(rec.id) ?? parseInstallmentFromNote(rec.notes) ?? null,
+  }));
+}
 
 export interface MatchSuggestionItem {
   type: 'SALES_INVOICE' | 'PURCHASE_INVOICE' | 'EXPENSE';
@@ -160,6 +334,9 @@ export class ReconciliationMatcherUtil {
       const txRefNoSpace = this.stripAll(
         transaction.referenceCode || transaction.externalTransactionId || '',
       );
+      const memoInstallment = parseInstallmentFromBankMemo(
+        transaction.description || '',
+      );
 
       for (const inv of salesInvoices) {
         const debt = Number(inv.outstandingAmount || 0);
@@ -179,26 +356,76 @@ export class ReconciliationMatcherUtil {
           descNoSpace,
         );
 
-        // Kiểm tra khoản chuyển khoản chờ sao kê (PENDING) của hóa đơn
-        const pendingPayments = Array.isArray(inv.payments) ? inv.payments : [];
-        const matchedRefPending = pendingPayments.find((pp: any) => {
-          const ppRef = this.stripAll(pp.transactionReference || '');
-          return (
-            ppRef.length > 2 &&
-            ((txRefNoSpace.length > 2 && ppRef === txRefNoSpace) ||
-              descNoSpace.includes(ppRef))
-          );
-        });
-        const matchedAmountPending = pendingPayments.find(
+        // Tách Payment PENDING và CONFIRMED (giữ tương thích mock cũ không truyền paymentStatus)
+        const allPayments = Array.isArray(inv.payments) ? inv.payments : [];
+        const pendingPayments = allPayments.filter(
           (pp: any) =>
-            Math.abs(Number(pp.amount || 0) - availableAmount) < 1,
+            !pp.paymentStatus ||
+            pp.paymentStatus === PaymentRecordStatus.PENDING,
         );
-        const matchedPending =
-          matchedRefPending ||
-          matchedAmountPending ||
-          (pendingPayments.length === 1 && (hasInvoiceCode || hasCustomerName)
-            ? pendingPayments[0]
-            : null);
+        const confirmedPayments = allPayments.filter(
+          (pp: any) => pp.paymentStatus === PaymentRecordStatus.CONFIRMED,
+        );
+
+        // Tính tiến độ các đợt theo hợp đồng để so khớp trực tiếp khi không có PENDING
+        const installmentSnapshots = computeInstallmentSnapshots(
+          inv.contract,
+          confirmedPayments,
+          Number(inv.paidAmount || 0),
+        );
+        const openInstallments = installmentSnapshots.filter(
+          (item) => item.remainingAmount > 0.01,
+        );
+
+        // Chọn khoản chuyển khoản chờ sao kê (PENDING) theo bộ quy tắc ưu tiên dùng chung
+        const { payment: matchedPending, matchedByRef: matchedRefPending } =
+          pickBestPendingPayment({
+            pendingPayments,
+            availableAmount,
+            txRefNoSpace,
+            descNoSpace,
+            targetInstallment: memoInstallment,
+            allowSingleFallback: hasInvoiceCode || hasCustomerName,
+            openInstallments,
+          });
+
+        const pendingPaymentInstallment = matchedPending
+          ? parseInstallmentFromBankMemo(matchedPending.note)
+          : undefined;
+
+        // Xác định đợt mở phù hợp nhất cho gợi ý
+        const exactOpenMatches = openInstallments.filter(
+          (inst) => Math.abs(inst.remainingAmount - availableAmount) < 1,
+        );
+        let matchedInstallment: InstallmentSnapshot | undefined;
+        let hasAmbiguousEqualInstallments = false;
+        if (pendingPaymentInstallment) {
+          matchedInstallment = openInstallments.find(
+            (inst) => inst.installment === pendingPaymentInstallment,
+          );
+        } else if (memoInstallment) {
+          matchedInstallment = openInstallments.find(
+            (inst) => inst.installment === memoInstallment,
+          );
+        } else if (exactOpenMatches.length > 0) {
+          matchedInstallment = exactOpenMatches[0];
+          hasAmbiguousEqualInstallments = exactOpenMatches.length > 1;
+        }
+
+        const isInstExact = Boolean(
+          matchedInstallment &&
+            Math.abs(matchedInstallment.remainingAmount - availableAmount) < 1,
+        );
+        const hasMemoInstMatch = Boolean(
+          memoInstallment &&
+            matchedInstallment &&
+            matchedInstallment.installment === memoInstallment,
+        );
+        const suggestedInstallment =
+          pendingPaymentInstallment ??
+          (matchedInstallment && (hasMemoInstMatch || isInstExact)
+            ? matchedInstallment.installment
+            : undefined);
 
         // Khoảng cách ngày giữa ngày giao dịch và ngày lập hóa đơn
         const daysDiff = Math.abs(
@@ -211,9 +438,13 @@ export class ReconciliationMatcherUtil {
         if (matchedPending) {
           const pendingAmt = Number(matchedPending.amount || 0);
           const isPendingExact = Math.abs(pendingAmt - availableAmount) < 1;
+          const instTagLabel = pendingPaymentInstallment
+            ? ` (Đợt ${pendingPaymentInstallment})`
+            : '';
           if (
             matchedRefPending ||
-            (isPendingExact && (hasInvoiceCode || hasCustomerName))
+            (isPendingExact &&
+              (hasInvoiceCode || hasCustomerName || hasMemoInstMatch))
           ) {
             confidence = 'HIGH';
           } else {
@@ -221,21 +452,35 @@ export class ReconciliationMatcherUtil {
           }
           if (matchedRefPending) {
             reasons.push(
-              `Khớp mã tham chiếu khoản chuyển khoản chờ sao kê #${matchedPending.id}`,
+              `Khớp mã tham chiếu khoản chuyển khoản chờ sao kê #${matchedPending.id}${instTagLabel}`,
             );
           } else if (isPendingExact) {
             reasons.push(
-              `Khớp số tiền khoản chuyển khoản chờ sao kê #${matchedPending.id} (${pendingAmt.toLocaleString('vi-VN')} đ)`,
+              `Khớp số tiền khoản chuyển khoản chờ sao kê #${matchedPending.id}${instTagLabel} (${pendingAmt.toLocaleString('vi-VN')} đ)`,
             );
           } else {
             reasons.push(
-              `Có khoản chuyển khoản chờ sao kê #${matchedPending.id} (khai báo ${pendingAmt.toLocaleString('vi-VN')} đ, sao kê thực nhận ${availableAmount.toLocaleString('vi-VN')} đ)`,
+              `Có khoản chuyển khoản chờ sao kê #${matchedPending.id}${instTagLabel} (khai báo ${pendingAmt.toLocaleString('vi-VN')} đ, sao kê thực nhận ${availableAmount.toLocaleString('vi-VN')} đ)`,
             );
           }
+        } else if (
+          isInstExact &&
+          matchedInstallment &&
+          (hasInvoiceCode || hasCustomerName || hasMemoInstMatch)
+        ) {
+          confidence = 'HIGH';
+          reasons.push(
+            `Khớp chính xác số tiền Đợt ${matchedInstallment.installment} (${matchedInstallment.remainingAmount.toLocaleString('vi-VN')} đ) và thông tin khách hàng/số hóa đơn/nội dung đợt`,
+          );
         } else if (isExactAmount && (hasInvoiceCode || hasCustomerName)) {
           confidence = 'HIGH';
           reasons.push(
             'Khớp chính xác số tiền và thông tin khách hàng/số hóa đơn',
+          );
+        } else if (isInstExact && matchedInstallment) {
+          confidence = 'MEDIUM';
+          reasons.push(
+            `Khớp chính xác số tiền Đợt ${matchedInstallment.installment} (${matchedInstallment.remainingAmount.toLocaleString('vi-VN')} đ)`,
           );
         } else if (hasInvoiceCode) {
           confidence = isExactAmount ? 'HIGH' : 'MEDIUM';
@@ -258,13 +503,25 @@ export class ReconciliationMatcherUtil {
           reasons.push('Gần thời điểm phát hành hóa đơn');
         }
 
+        if (hasAmbiguousEqualInstallments && matchedInstallment) {
+          reasons.push(
+            `Lưu ý: có ${exactOpenMatches.length} đợt cùng số tiền còn lại ${matchedInstallment.remainingAmount.toLocaleString('vi-VN')} đ, vui lòng kiểm tra lại đợt trước khi xác nhận`,
+          );
+        }
+
         // Chỉ thêm gợi ý nếu có ít nhất 1 căn cứ xác đáng
         if (
           matchedPending ||
           isExactAmount ||
+          isInstExact ||
           hasInvoiceCode ||
           hasCustomerName
         ) {
+          const suggestedAmount =
+            suggestedInstallment && matchedInstallment
+              ? Math.min(availableAmount, matchedInstallment.remainingAmount, debt)
+              : Math.min(availableAmount, debt);
+
           suggestions.push({
             type: 'SALES_INVOICE',
             document: {
@@ -279,10 +536,22 @@ export class ReconciliationMatcherUtil {
                 ? {
                     pendingPaymentId: matchedPending.id,
                     pendingPaymentAmount: Number(matchedPending.amount || 0),
+                    ...(pendingPaymentInstallment
+                      ? { pendingPaymentInstallment }
+                      : {}),
                   }
                 : {}),
+              ...(suggestedInstallment
+                ? {
+                    suggestedInstallment,
+                    suggestedInstallmentLabel: `Đợt ${suggestedInstallment}`,
+                  }
+                : {}),
+              ...(installmentSnapshots.length > 0
+                ? { installmentProgress: installmentSnapshots }
+                : {}),
             },
-            suggestedAmount: Math.min(availableAmount, debt),
+            suggestedAmount,
             confidence,
             reasons,
           });

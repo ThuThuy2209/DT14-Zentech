@@ -132,6 +132,14 @@ describe('BankReconciliationsService', () => {
       invoiceStatus: SalesInvoiceStatus.ISSUED,
       paidAmount: 0,
       outstandingAmount: 10_000_000,
+      contract: {
+        contractValue: 10_000_000,
+        paymentTerms: [
+          { installment: 1, percentage: 50, dueDate: '2026-12-10' },
+          { installment: 2, percentage: 50, dueDate: '2026-12-25' },
+        ],
+      },
+      payments: [],
     });
     const service = new BankReconciliationsService(
       prisma as unknown as PrismaService,
@@ -651,5 +659,340 @@ describe('BankReconciliationsService', () => {
         },
       }),
     );
+  });
+
+  it('confirm không cướp nhầm PENDING Đợt 2 khi CK trực tiếp 12tr cho Đợt 1', async () => {
+    const prisma = createPrismaMock() as any;
+    prisma.bankTransaction.findFirst.mockResolvedValueOnce({
+      id: 31,
+      creditAmount: 12_000_000,
+      debitAmount: 0,
+      description: 'HOANG GIA TAM UNG DOT 1',
+      transactionDate: new Date('2026-12-20T00:00:00.000Z'),
+      referenceCode: 'FT12000',
+      reconciliations: [],
+      statement: { bankAccount: { companyId: 1 } },
+    });
+    prisma.salesInvoice.findFirst.mockResolvedValueOnce({
+      id: 40,
+      companyId: 1,
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      paidAmount: 0,
+      outstandingAmount: 30_000_000,
+      contract: {
+        contractValue: 30_000_000,
+        paymentTerms: [
+          { installment: 1, percentage: 40, dueDate: '2026-12-15' },
+          { installment: 2, percentage: 60, dueDate: '2026-12-30' },
+        ],
+      },
+      payments: [],
+    });
+    prisma.payment.findMany = vi.fn().mockResolvedValueOnce([
+      {
+        id: 102,
+        salesInvoiceId: 40,
+        amount: 18_000_000,
+        paymentStatus: PaymentRecordStatus.PENDING,
+        note: '[Đợt 2] Thu tiền Đợt 2 hóa đơn HD-BAN-2026-001',
+      },
+    ]);
+    prisma.payment.update = vi.fn();
+    const service = new BankReconciliationsService(
+      prisma as unknown as PrismaService,
+    );
+
+    await service.confirm(
+      {
+        transactionId: 31,
+        salesInvoiceId: 40,
+        matchedAmount: 12_000_000,
+        installment: 1,
+        notes: 'Đối chiếu Đợt 1',
+      },
+      1,
+      1,
+    );
+
+    expect(prisma.payment.update).not.toHaveBeenCalled();
+    expect(prisma.payment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          amount: 12_000_000,
+          note: '[Đợt 1] Đối chiếu Đợt 1 [REC-77]',
+        }),
+      }),
+    );
+  });
+
+  it('confirm kế thừa số đợt từ ghi chú PENDING cũ không ngoặc vuông', async () => {
+    const prisma = createPrismaMock() as any;
+    prisma.bankTransaction.findFirst.mockResolvedValueOnce({
+      id: 32,
+      creditAmount: 18_000_000,
+      debitAmount: 0,
+      description: 'CTY HOANG GIA CHUYEN KHOAN',
+      transactionDate: new Date('2026-12-20T00:00:00.000Z'),
+      referenceCode: 'FT18000',
+      reconciliations: [],
+      statement: { bankAccount: { companyId: 1 } },
+    });
+    prisma.salesInvoice.findFirst.mockResolvedValueOnce({
+      id: 41,
+      companyId: 1,
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      paidAmount: 0,
+      outstandingAmount: 30_000_000,
+      contract: {
+        contractValue: 30_000_000,
+        paymentTerms: [
+          { installment: 1, percentage: 40, dueDate: '2026-12-15' },
+          { installment: 2, percentage: 60, dueDate: '2026-12-30' },
+        ],
+      },
+      payments: [],
+    });
+    prisma.payment.findMany = vi.fn().mockResolvedValueOnce([
+      {
+        id: 103,
+        salesInvoiceId: 41,
+        amount: 18_000_000,
+        paymentStatus: PaymentRecordStatus.PENDING,
+        note: 'Thu tiền Đợt 2 hóa đơn HD-01',
+      },
+    ]);
+    prisma.payment.update = vi.fn().mockResolvedValue({});
+    const service = new BankReconciliationsService(
+      prisma as unknown as PrismaService,
+    );
+
+    await service.confirm(
+      { transactionId: 32, salesInvoiceId: 41, matchedAmount: 18_000_000 },
+      1,
+      1,
+    );
+
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+    expect(prisma.payment.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 103 },
+        data: expect.objectContaining({
+          paymentStatus: PaymentRecordStatus.CONFIRMED,
+          note: '[Đợt 2] Thu tiền Đợt 2 hóa đơn HD-01 [REC-PEND-77]',
+        }),
+      }),
+    );
+  });
+
+  it('confirm từ chối số đợt không tồn tại trong hợp đồng hoặc số tiền vượt quá đợt (Phương án A)', async () => {
+    const prisma = createPrismaMock() as any;
+    prisma.bankTransaction.findFirst.mockResolvedValue({
+      id: 33,
+      creditAmount: 20_000_000,
+      debitAmount: 0,
+      description: 'CK HOANG GIA',
+      transactionDate: new Date('2026-12-20T00:00:00.000Z'),
+      reconciliations: [],
+      statement: { bankAccount: { companyId: 1 } },
+    });
+    prisma.salesInvoice.findFirst.mockResolvedValue({
+      id: 42,
+      companyId: 1,
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      paidAmount: 0,
+      outstandingAmount: 30_000_000,
+      contract: {
+        contractValue: 30_000_000,
+        paymentTerms: [
+          { installment: 1, percentage: 40, dueDate: '2026-12-15' },
+          { installment: 2, percentage: 60, dueDate: '2026-12-30' },
+        ],
+      },
+      payments: [],
+    });
+    const service = new BankReconciliationsService(
+      prisma as unknown as PrismaService,
+    );
+
+    await expect(
+      service.confirm(
+        {
+          transactionId: 33,
+          salesInvoiceId: 42,
+          matchedAmount: 12_000_000,
+          installment: 5,
+        },
+        1,
+        1,
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.confirm(
+        {
+          transactionId: 33,
+          salesInvoiceId: 42,
+          matchedAmount: 15_000_000,
+          installment: 1,
+        },
+        1,
+        1,
+      ),
+    ).rejects.toThrow(/vượt quá số tiền còn lại của Đợt 1/);
+  });
+
+  it('tách 1 giao dịch 30tr thành Đợt 1 (12tr) + Đợt 2 (18tr) và hủy Đợt 2 giữ nguyên Đợt 1', async () => {
+    const prisma = createPrismaMock() as any;
+    prisma.bankReconciliation.create
+      .mockResolvedValueOnce({ id: 77 })
+      .mockResolvedValueOnce({ id: 78 });
+    prisma.bankTransaction.findFirst
+      .mockResolvedValueOnce({
+        id: 34,
+        creditAmount: 30_000_000,
+        debitAmount: 0,
+        description: 'HOANG GIA THANH TOAN DU',
+        transactionDate: new Date('2026-12-20T00:00:00.000Z'),
+        reconciliations: [],
+      })
+      .mockResolvedValueOnce({
+        id: 34,
+        creditAmount: 30_000_000,
+        debitAmount: 0,
+        description: 'HOANG GIA THANH TOAN DU',
+        transactionDate: new Date('2026-12-20T00:00:00.000Z'),
+        reconciliations: [
+          { matchStatus: MatchStatus.CONFIRMED, matchedAmount: 12_000_000 },
+        ],
+      });
+    const contract = {
+      contractValue: 30_000_000,
+      paymentTerms: [
+        { installment: 1, percentage: 40, dueDate: '2026-12-15' },
+        { installment: 2, percentage: 60, dueDate: '2026-12-30' },
+      ],
+    };
+    prisma.salesInvoice.findFirst
+      .mockResolvedValueOnce({
+        id: 43,
+        companyId: 1,
+        invoiceStatus: SalesInvoiceStatus.ISSUED,
+        paidAmount: 0,
+        outstandingAmount: 30_000_000,
+        contract,
+        payments: [],
+      })
+      .mockResolvedValueOnce({
+        id: 43,
+        companyId: 1,
+        invoiceStatus: SalesInvoiceStatus.PARTIALLY_PAID,
+        paidAmount: 12_000_000,
+        outstandingAmount: 18_000_000,
+        contract,
+        payments: [
+          {
+            amount: 12_000_000,
+            paymentStatus: PaymentRecordStatus.CONFIRMED,
+            note: '[Đợt 1] Tách Đợt 1 [REC-77]',
+          },
+        ],
+      });
+    prisma.payment.findMany = vi.fn().mockResolvedValue([]);
+    const service = new BankReconciliationsService(
+      prisma as unknown as PrismaService,
+    );
+
+    await service.confirm(
+      {
+        transactionId: 34,
+        salesInvoiceId: 43,
+        matchedAmount: 12_000_000,
+        installment: 1,
+        notes: 'Tách Đợt 1',
+      },
+      1,
+      1,
+    );
+    await service.confirm(
+      {
+        transactionId: 34,
+        salesInvoiceId: 43,
+        matchedAmount: 18_000_000,
+        installment: 2,
+        notes: 'Tách Đợt 2',
+      },
+      1,
+      1,
+    );
+
+    // Hủy riêng bản ghi Đợt 2 (#78)
+    prisma.bankReconciliation.findFirst = vi.fn().mockResolvedValueOnce({
+      id: 78,
+      transactionId: 34,
+      salesInvoiceId: 43,
+      purchaseInvoiceId: null,
+      expenseId: null,
+      matchedAmount: 18_000_000,
+      matchStatus: MatchStatus.CONFIRMED,
+      transaction: { id: 34, creditAmount: 30_000_000, debitAmount: 0 },
+    });
+    prisma.bankReconciliation.delete = vi.fn().mockResolvedValue({});
+    prisma.bankReconciliation.findMany = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { id: 77, matchStatus: MatchStatus.CONFIRMED, matchedAmount: 12_000_000 },
+      ]);
+    prisma.salesInvoice.findUnique = vi.fn().mockResolvedValueOnce({
+      id: 43,
+      totalAmount: 30_000_000,
+      paidAmount: 30_000_000,
+      outstandingAmount: 0,
+      issueDate: new Date('2026-12-01T00:00:00.000Z'),
+    });
+    prisma.payment.findFirst = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        id: 202,
+        note: '[Đợt 2] Tách Đợt 2 [REC-78]',
+      });
+    prisma.payment.delete = vi.fn().mockResolvedValue({});
+
+    await service.remove(78, 1, 1);
+
+    expect(prisma.payment.delete).toHaveBeenCalledWith({ where: { id: 202 } });
+    expect(prisma.salesInvoice.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paidAmount: 12_000_000,
+          outstandingAmount: 18_000_000,
+        }),
+      }),
+    );
+    expect(prisma.bankTransaction.update).toHaveBeenLastCalledWith({
+      where: { id: 34 },
+      data: { reconciliationStatus: 'PARTIALLY_RECONCILED' },
+    });
+  });
+
+  it('findAll gắn trường installment từ Payment CONFIRMED trong 1 query batch', async () => {
+    const prisma = createPrismaMock() as any;
+    prisma.bankReconciliation.findMany = vi.fn().mockResolvedValueOnce([
+      { id: 77, salesInvoiceId: 43, notes: 'Đối chiếu thủ công' },
+      { id: 78, salesInvoiceId: 43, notes: 'Đối chiếu tự động' },
+      { id: 79, salesInvoiceId: null, purchaseInvoiceId: 10, notes: 'HĐ mua' },
+    ]);
+    prisma.bankReconciliation.count = vi.fn().mockResolvedValueOnce(3);
+    prisma.payment.findMany = vi.fn().mockResolvedValueOnce([
+      { note: '[Đợt 1] Tách Đợt 1 [REC-77]' },
+      { note: '[Đợt 2] Khách CK [REC-PEND-78]' },
+    ]);
+    const service = new BankReconciliationsService(
+      prisma as unknown as PrismaService,
+    );
+
+    const result = await service.findAll({ page: 1, limit: 10 }, 1);
+    expect(prisma.payment.findMany).toHaveBeenCalledTimes(1);
+    expect(result.items.map((i) => i.installment)).toEqual([1, 2, null]);
   });
 });
