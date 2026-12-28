@@ -1,5 +1,8 @@
 // src/services/businessService.ts
 import { del, get, patch, post, uploadFormData, type ApiResponse } from '../utils/request';
+import type { ApiPaymentTerm } from '../utils/paymentSchedule';
+
+export type { ApiPaymentTerm };
 
 export interface CustomerItem {
   id: number;
@@ -62,6 +65,7 @@ export interface QuotationItem {
   totalAmount: number;
   status: string;
   validUntil: string | null;
+  paymentTerms?: ApiPaymentTerm[] | null;
   createdAt: string;
   items?: QuotationLineItem[];
 }
@@ -77,6 +81,7 @@ export interface CreateQuotePayload {
     unitPrice: number;
     taxRate?: number;
   }[];
+  paymentTerms?: ApiPaymentTerm[];
 }
 
 export interface ContractSigner {
@@ -123,6 +128,7 @@ export interface ContractItem {
   startDate?: string | null;
   endDate?: string | null;
   contractContent?: string | null;
+  paymentTerms?: ApiPaymentTerm[] | null;
   status: string;
   createdAt: string;
   signers?: ContractSigner[];
@@ -137,6 +143,7 @@ export interface SaveContractPayload {
   endDate?: string;
   contractContent?: string;
   templateVersionId?: number;
+  paymentTerms?: ApiPaymentTerm[];
 }
 
 export type AcceptanceResultType = 'PASSED' | 'FAILED' | 'NEED_FIX';
@@ -271,9 +278,17 @@ export async function sendQuoteEmail(id: number): Promise<ApiResponse<{ message?
 }
 
 export async function convertQuoteToContract(
-  id: number
+  id: number,
+  body?: {
+    selectedPaymentOption?: number;
+    paymentTerms?: ApiPaymentTerm[];
+    startDate?: string;
+  }
 ): Promise<ApiResponse<{ contractCode?: string; message?: string }>> {
-  return post<{ contractCode?: string; message?: string }>(`/quotes/${id}/convert-to-contract`);
+  return post<{ contractCode?: string; message?: string }>(
+    `/quotes/${id}/convert-to-contract`,
+    body
+  );
 }
 
 export async function getContracts(params?: {

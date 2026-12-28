@@ -43,6 +43,19 @@ export interface BankTransactionItem {
   reconciliations?: ReconciliationItem[];
 }
 
+export interface SuggestionInstallmentItem {
+  installment: number;
+  percentage: number;
+  description?: string | null;
+  dueDate?: string | null;
+  expectedAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: 'PAID' | 'PARTIAL' | 'UNPAID' | string;
+  isOverdue?: boolean;
+  overdueDays?: number;
+}
+
 export interface AutoMatchItem {
   transaction: BankTransactionItem;
   bestMatch: {
@@ -51,12 +64,15 @@ export interface AutoMatchItem {
       id: number;
       invoiceNumber?: string;
       customer?: { customerName?: string } | null;
+      contract?: { id?: number; contractCode?: string | null } | null;
       supplierName?: string;
       category?: string;
       description?: string;
       totalAmount?: number | string;
       outstandingAmount?: number | string;
       amount?: number | string;
+      suggestedInstallment?: number | null;
+      installments?: SuggestionInstallmentItem[];
     };
     suggestedAmount: number;
     confidence: 'HIGH' | 'MEDIUM' | 'LOW' | string;
@@ -71,6 +87,7 @@ export interface ReconciliationItem {
   salesInvoiceId?: number | null;
   purchaseInvoiceId?: number | null;
   expenseId?: number | null;
+  installment?: number | null;
   matchedAmount: number | string;
   matchStatus: string;
   confirmedAt?: string | null;
@@ -86,6 +103,7 @@ export interface ConfirmReconciliationPayload {
   salesInvoiceId?: number;
   purchaseInvoiceId?: number;
   expenseId?: number;
+  installment?: number;
   matchedAmount: number;
   notes?: string;
 }

@@ -25,6 +25,7 @@ import { ApprovalStatus, LegalPeriodComputedStatus } from '../../constants/statu
 import { useAuth } from '../../context/AuthContext';
 import {
   completeLegalObligationPeriod,
+  deleteLegalObligationPeriod,
   getLegalObligationPeriods,
   getLegalObligationTypes,
   type LegalObligationPeriodData,
@@ -38,6 +39,7 @@ import {
   type TaxDeclarationCalculationResult,
   type TaxDeclarationDetail,
   type TaxDeclarationSummary,
+  type TaxPeriodType,
 } from '../../services/taxService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
@@ -89,13 +91,18 @@ export const TaxCalendarScreen: React.FC = () => {
   const [obligationTypes, setObligationTypes] = useState<LegalObligationTypeItem[]>([]);
   const [isLoadingLegal, setIsLoadingLegal] = useState<boolean>(true);
   const [completingId, setCompletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [createLegalOpen, setCreateLegalOpen] = useState<boolean>(false);
   const [updatePeriodTarget, setUpdatePeriodTarget] = useState<LegalObligationPeriodData | null>(
     null
   );
 
+  const [taxPeriodType, setTaxPeriodType] = useState<TaxPeriodType>('QUARTER');
   const [selectedQuarter, setSelectedQuarter] = useState<number>(getCurrentQuarter(now));
+  const [selectedTaxMonth, setSelectedTaxMonth] = useState<number>(currentMonth);
+  const [taxYear, setTaxYear] = useState<number>(currentYear);
   const [item22Input, setItem22Input] = useState<string>('0');
+  const [hasManualItem22, setHasManualItem22] = useState<boolean>(false);
   const [taxCalc, setTaxCalc] = useState<TaxDeclarationCalculationResult | null>(null);
   const [taxDrafts, setTaxDrafts] = useState<TaxDeclarationSummary[]>([]);
   const [approvedDraftId, setApprovedDraftId] = useState<number | null>(null);
@@ -158,8 +165,8 @@ export const TaxCalendarScreen: React.FC = () => {
         amount: formatVND(totalBhxhAmount),
         payDate: paidDateStr,
         bankRef: `FT${String(Date.now()).slice(-10)}`,
-        status: 'Cơ quan BHXH đã ghi nhận',
-        agency: 'BHXH TP.HCM',
+        status: 'Đã đánh dấu nộp (chưa đồng bộ BHXH)',
+        agency: bhxhConfig.agencyName || 'Chưa cấu hình',
       },
       ...bhxhHistory,
     ];
@@ -195,48 +202,62 @@ export const TaxCalendarScreen: React.FC = () => {
     [currentYear, legalFilter]
   );
 
+  const activePeriodValue = taxPeriodType === 'MONTH' ? selectedTaxMonth : selectedQuarter;
+  const activePeriodLabel =
+    taxPeriodType === 'MONTH'
+      ? `Tháng ${selectedTaxMonth}/${taxYear}`
+      : `Quý ${selectedQuarter}/${taxYear}`;
+
   const loadVat = useCallback(
     async (isPull = false, overrideItem22?: number) => {
       if (!isPull) setIsLoadingVat(true);
       try {
-        const targetPeriod = `Quý ${selectedQuarter}/${currentYear}`;
-        const draftsRes = await getTaxDeclarations({ year: currentYear });
+        const draftsRes = await getTaxDeclarations({ year: taxYear });
         const drafts =
           draftsRes.success && Array.isArray(draftsRes.data) ? draftsRes.data : [];
         setTaxDrafts(drafts);
 
         const approved = drafts.find(
-          (d) => d.status === ApprovalStatus.APPROVED && d.periodName === targetPeriod
+          (d) => d.status === ApprovalStatus.APPROVED && d.periodName === activePeriodLabel
         );
         if (approved && overrideItem22 === undefined) {
           const detailRes = await getTaxDeclarationById(approved.id);
           if (detailRes.success && detailRes.data) {
             setTaxCalc(detailRes.data.calculation);
+            setItem22Input(
+              String(detailRes.data.calculation.indicators.item22_previousVatDeduction || 0)
+            );
+            setHasManualItem22(false);
             setApprovedDraftId(approved.id);
             return;
           }
         }
 
         setApprovedDraftId(null);
-        const dedVal =
+        const manualVal =
           overrideItem22 !== undefined
             ? overrideItem22
-            : Number(item22Input.replace(/[^\d]/g, '')) || 0;
+            : hasManualItem22
+              ? Number(item22Input.replace(/[^\d]/g, '')) || 0
+              : undefined;
         const previewRes = await previewTaxDeclaration({
-          periodType: 'QUARTER',
-          periodValue: selectedQuarter,
-          year: currentYear,
-          item22PreviousDeduction: dedVal,
+          periodType: taxPeriodType,
+          periodValue: activePeriodValue,
+          year: taxYear,
+          ...(manualVal !== undefined ? { item22PreviousDeduction: manualVal } : {}),
         });
         if (previewRes.success && previewRes.data) {
           setTaxCalc(previewRes.data);
+          if (manualVal === undefined) {
+            setItem22Input(String(previewRes.data.indicators.item22_previousVatDeduction || 0));
+          }
         }
       } finally {
         setIsLoadingVat(false);
         setRefreshing(false);
       }
     },
-    [selectedQuarter, currentYear, item22Input]
+    [taxPeriodType, activePeriodValue, activePeriodLabel, taxYear, item22Input, hasManualItem22]
   );
 
   useEffect(() => {
@@ -245,9 +266,9 @@ export const TaxCalendarScreen: React.FC = () => {
     } else {
       void loadVat();
     }
-    // Chỉ tự tải lại khi chuyển tab hoặc đổi quý; item22Input dùng nút "Tính lại"
+    // Chỉ tự tải lại khi chuyển tab hoặc đổi kỳ/năm; item22Input dùng nút "Tính lại"
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedQuarter, legalFilter]);
+  }, [activeTab, taxPeriodType, selectedQuarter, selectedTaxMonth, taxYear, legalFilter]);
 
   const handleOpenCreateLegal = async () => {
     if (obligationTypes.length === 0) {
@@ -260,14 +281,14 @@ export const TaxCalendarScreen: React.FC = () => {
   };
 
   const handleGenerateVatDraft = async () => {
-    const dedVal = Number(item22Input.replace(/[^\d]/g, '')) || 0;
+    const manualVal = hasManualItem22 ? Number(item22Input.replace(/[^\d]/g, '')) || 0 : undefined;
     setIsGeneratingDraft(true);
     try {
       const res = await generateTaxDeclaration({
-        periodType: 'QUARTER',
-        periodValue: selectedQuarter,
-        year: currentYear,
-        item22PreviousDeduction: dedVal,
+        periodType: taxPeriodType,
+        periodValue: activePeriodValue,
+        year: taxYear,
+        ...(manualVal !== undefined ? { item22PreviousDeduction: manualVal } : {}),
       });
       if (res.success && res.data) {
         Alert.alert('Đã lập bản nháp', `Tạo ${res.data.title} thành công!`);
@@ -315,6 +336,34 @@ export const TaxCalendarScreen: React.FC = () => {
               }
             } finally {
               setCompletingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDeletePeriod = (item: LegalObligationPeriodData) => {
+    Alert.alert(
+      'Xóa kỳ nghĩa vụ pháp lý?',
+      `${item.obligation.obligationName}\nKỳ: ${item.periodName}`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingId(item.id);
+            try {
+              const res = await deleteLegalObligationPeriod(item.id);
+              if (res.success) {
+                Alert.alert('Thành công', 'Đã xóa kỳ nghĩa vụ pháp lý!');
+                await loadLegal(true);
+              } else {
+                Alert.alert('Lỗi', res.message || 'Không thể xóa kỳ nghĩa vụ.');
+              }
+            } finally {
+              setDeletingId(null);
             }
           },
         },
@@ -576,6 +625,21 @@ export const TaxCalendarScreen: React.FC = () => {
                           </Text>
                         </TouchableOpacity>
                       )}
+
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        disabled={deletingId === item.id}
+                        onPress={() => handleDeletePeriod(item)}
+                        style={[
+                          styles.miniActionBtn,
+                          { borderColor: COLORS.dangerBorder, backgroundColor: COLORS.dangerBg },
+                        ]}
+                      >
+                        <Ionicons name="trash-outline" size={14} color={COLORS.danger} />
+                        <Text style={[styles.miniActionText, { color: COLORS.danger }]}>
+                          {deletingId === item.id ? '...' : 'Xóa'}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
                   </AppCard>
                 );
@@ -584,14 +648,22 @@ export const TaxCalendarScreen: React.FC = () => {
           </>
         ) : (
           <>
-            {/* Chọn quý */}
+            {/* Chọn loại kỳ (Quý / Tháng) & Năm đồng bộ web */}
             <View style={styles.chipsRow}>
-              {[1, 2, 3, 4].map((q) => {
-                const active = selectedQuarter === q;
+              {(
+                [
+                  { key: 'QUARTER', label: 'Theo Quý' },
+                  { key: 'MONTH', label: 'Theo Tháng' },
+                ] as { key: TaxPeriodType; label: string }[]
+              ).map((pt) => {
+                const active = taxPeriodType === pt.key;
                 return (
                   <TouchableOpacity
-                    key={q}
-                    onPress={() => setSelectedQuarter(q)}
+                    key={pt.key}
+                    onPress={() => {
+                      setHasManualItem22(false);
+                      setTaxPeriodType(pt.key);
+                    }}
                     style={[styles.chip, styles.flex, active && styles.chipActive]}
                   >
                     <Text
@@ -601,12 +673,80 @@ export const TaxCalendarScreen: React.FC = () => {
                         active && styles.chipTextActive,
                       ]}
                     >
-                      Quý {q}/{currentYear}
+                      {pt.label}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
+              {[currentYear - 1, currentYear, currentYear + 1].map((yr) => {
+                const active = taxYear === yr;
+                return (
+                  <TouchableOpacity
+                    key={yr}
+                    onPress={() => {
+                      setHasManualItem22(false);
+                      setTaxYear(yr);
+                    }}
+                    style={[styles.chip, active && styles.chipActive]}
+                  >
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{yr}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
+
+            {/* Chọn Quý hoặc Tháng */}
+            {taxPeriodType === 'QUARTER' ? (
+              <View style={styles.chipsRow}>
+                {[1, 2, 3, 4].map((q) => {
+                  const active = selectedQuarter === q;
+                  return (
+                    <TouchableOpacity
+                      key={q}
+                      onPress={() => {
+                        setHasManualItem22(false);
+                        setSelectedQuarter(q);
+                      }}
+                      style={[styles.chip, styles.flex, active && styles.chipActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { textAlign: 'center' },
+                          active && styles.chipTextActive,
+                        ]}
+                      >
+                        Quý {q}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipsRow}
+              >
+                {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => {
+                  const active = selectedTaxMonth === m;
+                  return (
+                    <TouchableOpacity
+                      key={m}
+                      onPress={() => {
+                        setHasManualItem22(false);
+                        setSelectedTaxMonth(m);
+                      }}
+                      style={[styles.chip, active && styles.chipActive]}
+                    >
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        Tháng {m}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
 
             {/* Nhập chỉ tiêu [22] */}
             <AppCard style={styles.item22Card}>
@@ -614,7 +754,10 @@ export const TaxCalendarScreen: React.FC = () => {
               <View style={styles.item22Row}>
                 <TextInput
                   value={item22Input}
-                  onChangeText={(v) => setItem22Input(v.replace(/[^\d]/g, ''))}
+                  onChangeText={(v) => {
+                    setHasManualItem22(true);
+                    setItem22Input(v.replace(/[^\d]/g, ''));
+                  }}
                   keyboardType="numeric"
                   placeholder="0"
                   placeholderTextColor={COLORS.textMuted}
@@ -625,7 +768,7 @@ export const TaxCalendarScreen: React.FC = () => {
                   variant="secondary"
                   onPress={() => {
                     const num = Number(item22Input.replace(/[^\d]/g, '')) || 0;
-                    void loadVat(false, num);
+                    void loadVat(false, hasManualItem22 ? num : undefined);
                   }}
                   style={styles.recalcBtn}
                 />
@@ -635,10 +778,10 @@ export const TaxCalendarScreen: React.FC = () => {
             <AppCard style={styles.vatCard}>
               <View style={styles.rowBetween}>
                 <Text style={styles.vatTitle}>
-                  Mẫu 01/GTGT • {taxCalc?.periodName || `Quý ${selectedQuarter}/${currentYear}`}
+                  Mẫu 01/GTGT • {taxCalc?.periodName || activePeriodLabel}
                 </Text>
                 <StatusBadge
-                  label={approvedDraftId ? `Đã duyệt #${approvedDraftId}` : 'Tính trực tiếp'}
+                  label={approvedDraftId ? 'Đã duyệt' : 'Tính trực tiếp'}
                   tone={approvedDraftId ? 'success' : 'primary'}
                 />
               </View>
@@ -685,7 +828,7 @@ export const TaxCalendarScreen: React.FC = () => {
 
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>
-                Bản nháp tờ khai năm {currentYear} ({taxDrafts.length})
+                Bản nháp tờ khai năm {taxYear} ({taxDrafts.length})
               </Text>
               <TouchableOpacity activeOpacity={0.75} onPress={() => setVatHistoryOpen(true)}>
                 <Text style={styles.linkBtnText}>Lịch sử nộp ({taxDrafts.length})</Text>
