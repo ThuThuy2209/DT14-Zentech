@@ -54,11 +54,27 @@ type PurchaseTabFilter = 'ALL' | 'NEEDS_REVIEW' | 'VALID' | 'REJECTED';
 type SalesStatusFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID';
 type InvoicesNav = BottomTabNavigationProp<MainTabParamList, 'Invoices'>;
 
+const isUnresolvedOcrFailure = (item: PurchaseInvoiceItem): boolean => {
+  if (item.ocrStatus !== 'FAILED') return false;
+  const supplier = (item.supplierName || '').trim();
+  const hasPlaceholderSupplier = !supplier || /OCR lỗi|Chưa nhận diện được/i.test(supplier);
+  return (
+    !item.invoiceNumber?.trim() ||
+    !item.buyerTaxCode?.trim() ||
+    !item.sellerTaxCode?.trim() ||
+    hasPlaceholderSupplier ||
+    (Number(item.totalAmount) || 0) <= 0
+  );
+};
+
 const getPurchaseStatusBadge = (
   item: PurchaseInvoiceItem
 ): { label: string; tone: BadgeTone } => {
   if (item.paymentStatus === 'REJECTED') {
     return { label: 'Đã từ chối', tone: 'danger' };
+  }
+  if (isUnresolvedOcrFailure(item)) {
+    return { label: 'Lỗi OCR', tone: 'danger' };
   }
   if (item.duplicateStatus === 'DUPLICATE') {
     return { label: 'Trùng lặp', tone: 'danger' };
@@ -548,15 +564,18 @@ export const InvoicesScreen: React.FC = () => {
               }
               renderItem={({ item }) => {
                 const badge = getPurchaseStatusBadge(item);
+                const ocrFailed = isUnresolvedOcrFailure(item);
                 const hasWarning =
-                  item.duplicateStatus === 'DUPLICATE' || item.buyerTaxStatus === 'MISMATCHED';
+                  item.duplicateStatus === 'DUPLICATE' ||
+                  item.buyerTaxStatus === 'MISMATCHED' ||
+                  ocrFailed;
                 const isRejected = item.paymentStatus === 'REJECTED';
 
                 return (
                   <AppCard style={[styles.itemCard, hasWarning && !isRejected && styles.cardWarn]}>
                     <View style={styles.itemTop}>
                       <Text style={styles.invCode} numberOfLines={1}>
-                        HĐ #{item.invoiceNumber}
+                        {item.invoiceNumber ? `HĐ ${item.invoiceNumber}` : 'Chưa rõ số HĐ'}
                       </Text>
                       <StatusBadge label={badge.label} tone={badge.tone} />
                     </View>
@@ -576,9 +595,11 @@ export const InvoicesScreen: React.FC = () => {
                       <View style={styles.warnStrip}>
                         <Ionicons name="warning-outline" size={14} color={COLORS.danger} />
                         <Text style={styles.warnStripText}>
-                          {item.duplicateStatus === 'DUPLICATE'
-                            ? 'Phát hiện trùng số hóa đơn và nhà cung cấp.'
-                            : `MST người mua (${item.buyerTaxCode || 'trống'}) không khớp MST doanh nghiệp.`}
+                          {ocrFailed
+                            ? 'AI không phản hồi hoặc chưa đọc đủ dữ liệu hóa đơn. Vui lòng bấm Sửa để bổ sung tay trước khi xác nhận.'
+                            : item.duplicateStatus === 'DUPLICATE'
+                              ? 'Phát hiện trùng số hóa đơn và nhà cung cấp.'
+                              : `MST người mua (${item.buyerTaxCode || 'trống'}) không khớp MST doanh nghiệp.`}
                         </Text>
                       </View>
                     )}
@@ -601,6 +622,18 @@ export const InvoicesScreen: React.FC = () => {
                         <Ionicons name="create-outline" size={14} color={COLORS.textSecondary} />
                         <Text style={styles.miniBtnText}>Sửa</Text>
                       </TouchableOpacity>
+
+                      {isRejected && !hasWarning && (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          disabled={processingId === item.id}
+                          onPress={() => handleConfirmPurchase(item)}
+                          style={[styles.miniBtn, styles.miniBtnPrimary]}
+                        >
+                          <Ionicons name="refresh-outline" size={14} color={COLORS.textInverse} />
+                          <Text style={styles.miniBtnTextLight}>Khôi phục &amp; Hợp lệ</Text>
+                        </TouchableOpacity>
+                      )}
 
                       {!isRejected && item.paymentStatus !== 'PAID' && (
                         <TouchableOpacity
@@ -820,7 +853,11 @@ export const InvoicesScreen: React.FC = () => {
       {/* Modal Chi tiết Hóa đơn mua vào (AppModal boxed - cuộn trọn vẹn không cắt chữ) */}
       <AppModal
         visible={Boolean(detailPurchase)}
-        title={`Hóa đơn #${detailPurchase?.invoiceNumber ?? ''}`}
+        title={
+          detailPurchase?.invoiceNumber
+            ? `Hóa đơn ${detailPurchase.invoiceNumber}`
+            : 'Chi tiết hóa đơn'
+        }
         boxed
         onClose={() => setDetailPurchase(null)}
         footer={
@@ -832,6 +869,15 @@ export const InvoicesScreen: React.FC = () => {
           />
         }
       >
+        {detailPurchase && isUnresolvedOcrFailure(detailPurchase) && (
+          <View style={[styles.warnStrip, { marginBottom: 8 }]}>
+            <Ionicons name="warning-outline" size={14} color={COLORS.danger} />
+            <Text style={styles.warnStripText}>
+              SỰ CỐ OCR: AI không phản hồi hoặc chưa đọc đủ dữ liệu hóa đơn. Vui lòng sửa bổ sung
+              tay trước khi xác nhận.
+            </Text>
+          </View>
+        )}
         <DetailRow label="Nhà cung cấp" value={detailPurchase?.supplierName} />
         <DetailRow label="MST người bán" value={detailPurchase?.sellerTaxCode || '—'} />
         <DetailRow label="MST người mua" value={detailPurchase?.buyerTaxCode || '—'} />

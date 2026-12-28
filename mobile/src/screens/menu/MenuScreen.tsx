@@ -33,14 +33,8 @@ interface MenuModuleItem {
 
 const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
   {
-    title: 'Tổng quan & Kinh doanh',
+    title: 'Kinh doanh',
     items: [
-      {
-        label: 'Báo cáo & Biểu đồ',
-        subtitle: 'Thu chi, công nợ và hợp đồng',
-        route: 'Reports',
-        icon: 'bar-chart-outline',
-      },
       {
         label: 'Kinh doanh',
         subtitle: 'Dịch vụ, khách hàng, báo giá, HĐ & nghiệm thu',
@@ -75,8 +69,8 @@ const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
     title: 'Thuế và pháp lý',
     items: [
       {
-        label: 'Tờ khai & Lịch nghĩa vụ pháp lý',
-        subtitle: 'Lịch thuế, BHXH và tờ khai GTGT',
+        label: 'Lịch nghĩa vụ pháp lý & Tờ khai thuế',
+        subtitle: 'Lịch pháp lý, BHXH và tờ khai 01/GTGT',
         route: 'TaxCalendar',
         icon: 'calendar-outline',
       },

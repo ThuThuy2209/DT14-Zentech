@@ -226,6 +226,8 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           companyName={companyName}
           currentYear={currentYear}
           selectedPeriod={periodLabel}
+          periodPreset={periodPreset}
+          onChangePeriodPreset={onChangePeriodPreset}
           isLoading={isLoading}
           onRefresh={onRefresh}
           onUploadInvoiceFile={onUploadInvoiceFile}
@@ -243,6 +245,9 @@ export const DashboardContent: React.FC<DashboardContentProps> = ({
           expenseStats={expenseStats}
           legalPeriods={legalPeriods}
           overviewReport={overview}
+          weeklySummary={reportBundle.weeklySummary}
+          isLoadingWeeklySummary={isLoadingWeeklySummary}
+          onRefreshWeeklySummary={onRefreshWeeklySummary}
         />
       </div>
     );

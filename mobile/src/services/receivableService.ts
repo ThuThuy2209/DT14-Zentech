@@ -28,11 +28,25 @@ export interface ReceivablePaymentItem {
   status?: string;
 }
 
+export interface ReceivableInstallmentProgress {
+  installment: number;
+  percentage: number;
+  description: string;
+  dueDate: string | null;
+  expectedAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: 'PAID' | 'PARTIAL' | 'UNPAID' | string;
+  isOverdue?: boolean;
+  overdueDays?: number;
+}
+
 export interface ReceivableItem {
   id: number;
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string;
+  effectiveDueDate?: string | null;
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;
@@ -52,6 +66,7 @@ export interface ReceivableItem {
     contractCode: string;
     contractName?: string | null;
   } | null;
+  installmentProgress?: ReceivableInstallmentProgress[];
   payments?: ReceivablePaymentItem[];
 }
 
@@ -69,6 +84,7 @@ export interface RecordPaymentPayload {
   paymentDate?: string;
   paymentMethod?: PaymentMethodType;
   note?: string;
+  installment?: number;
 }
 
 export async function getReceivableSummary(): Promise<ApiResponse<ReceivableSummary>> {
