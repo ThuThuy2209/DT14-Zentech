@@ -21,10 +21,157 @@ import type {
   QuoteHistoryEntry,
   SigningStatusResponse,
 } from '../../services/businessService';
+import {
+  buildDefaultPaymentTerms,
+  PAYMENT_MODE_OPTIONS,
+  sumPaymentTermPercentages,
+  type ApiPaymentTerm,
+  type PaymentScheduleMode,
+} from '../../utils/paymentSchedule';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate, formatVnDateTime } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
+
+const MobilePaymentTermsEditor: React.FC<{
+  terms: ApiPaymentTerm[];
+  totalAmount: number;
+  onChange: (next: ApiPaymentTerm[]) => void;
+}> = ({ terms, totalAmount, onChange }) => {
+  const mode: PaymentScheduleMode =
+    terms.length === 2 ? 2 : terms.length >= 3 ? 3 : 1;
+  const pctSum = sumPaymentTermPercentages(terms);
+  const sumValid = Math.abs(pctSum - 100) <= 0.01;
+
+  const updateRow = (idx: number, patch: Partial<ApiPaymentTerm>) => {
+    onChange(terms.map((t, i) => (i === idx ? { ...t, ...patch } : t)));
+  };
+
+  return (
+    <View style={styles.payBox}>
+      <View style={styles.payHead}>
+        <Text style={styles.label}>Đợt thanh toán</Text>
+        <Text style={[styles.paySum, !sumValid && { color: COLORS.danger }]}>
+          Tổng: {pctSum}%
+        </Text>
+      </View>
+
+      <View style={styles.chipsRow}>
+        {PAYMENT_MODE_OPTIONS.map((opt) => {
+          const active = mode === opt.value;
+          return (
+            <TouchableOpacity
+              key={opt.value}
+              onPress={() => onChange(buildDefaultPaymentTerms(opt.value))}
+              style={[styles.chip, styles.flex, active && styles.chipActive]}
+            >
+              <Text
+                style={[
+                  styles.chipText,
+                  { textAlign: 'center' },
+                  active && styles.chipTextActive,
+                ]}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {terms.map((term, idx) => {
+        const estAmount = Math.round(((totalAmount || 0) * (Number(term.percentage) || 0)) / 100);
+        return (
+          <View key={term.installment} style={styles.payRowCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.boxTitle}>
+                {terms.length === 1 ? 'Thanh toán 1 lần' : `Đợt ${idx + 1}`}
+              </Text>
+              <Text style={styles.boxRowRight}>{formatVND(estAmount)}</Text>
+            </View>
+            <View style={styles.row2}>
+              <View style={{ width: 84 }}>
+                <Text style={styles.payFieldLabel}>Tỷ lệ (%)</Text>
+                <TextInput
+                  value={String(term.percentage ?? '')}
+                  onChangeText={(v) =>
+                    updateRow(idx, {
+                      percentage: Math.max(0, Math.min(100, Number(v.replace(/[^\d.]/g, '')) || 0)),
+                    })
+                  }
+                  keyboardType="numeric"
+                  style={styles.input}
+                />
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.payFieldLabel}>Hạn thanh toán (YYYY-MM-DD)</Text>
+                <TextInput
+                  value={term.dueDate || ''}
+                  onChangeText={(v) => updateRow(idx, { dueDate: v })}
+                  placeholder="Tự tính nếu trống"
+                  placeholderTextColor={COLORS.textMuted}
+                  style={styles.input}
+                />
+              </View>
+            </View>
+            <Text style={styles.payFieldLabel}>Điều kiện / mô tả</Text>
+            <TextInput
+              value={term.description || ''}
+              onChangeText={(v) => updateRow(idx, { description: v })}
+              placeholder="Điều kiện thanh toán..."
+              placeholderTextColor={COLORS.textMuted}
+              style={styles.input}
+            />
+          </View>
+        );
+      })}
+
+      {!sumValid && (
+        <Text style={styles.payWarn}>Tổng tỷ lệ các đợt phải đúng bằng 100%.</Text>
+      )}
+    </View>
+  );
+};
+
+const MobilePaymentTermsList: React.FC<{
+  terms?: ApiPaymentTerm[] | null;
+  totalAmount?: number;
+}> = ({ terms, totalAmount = 0 }) => {
+  if (!Array.isArray(terms) || terms.length === 0) return null;
+  return (
+    <View style={styles.boxList}>
+      <Text style={styles.boxTitle}>
+        Đợt &amp; hạn thanh toán (
+        {terms.length === 1 ? 'Thanh toán 1 lần' : `${terms.length} đợt`})
+      </Text>
+      {terms.map((t, idx) => {
+        const amt =
+          t.amount != null
+            ? Number(t.amount)
+            : Math.round((totalAmount * (Number(t.percentage) || 0)) / 100);
+        return (
+          <View key={t.installment ?? idx} style={styles.histItem}>
+            <View style={styles.boxRow}>
+              <Text style={styles.boxRowLeft}>
+                {terms.length === 1
+                  ? 'Thanh toán toàn bộ (1 lần)'
+                  : `Đợt ${t.installment || idx + 1}`}{' '}
+                ({t.percentage}%)
+              </Text>
+              <Text style={styles.boxRowRight}>{formatVND(amt)}</Text>
+            </View>
+            {Boolean(t.description) && (
+              <Text style={styles.metaText}>{t.description}</Text>
+            )}
+            {Boolean(t.dueDate) && (
+              <Text style={styles.histTime}>Hạn: {formatVnDate(t.dueDate!)}</Text>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+};
 
 export const BusinessCustomerModal: React.FC<{
   visible: boolean;
@@ -138,11 +285,13 @@ export const QuoteCreateModal: React.FC<{
   quantity: string;
   validUntil: string;
   note: string;
+  paymentTerms: ApiPaymentTerm[];
   onSelectCustomer: (id: number) => void;
   onSelectService: (id: number) => void;
   onChangeQuantity: (v: string) => void;
   onChangeValidUntil: (v: string) => void;
   onChangeNote: (v: string) => void;
+  onChangePaymentTerms: (next: ApiPaymentTerm[]) => void;
   onClose: () => void;
   onSubmit: () => void;
 }> = ({
@@ -155,11 +304,13 @@ export const QuoteCreateModal: React.FC<{
   quantity,
   validUntil,
   note,
+  paymentTerms,
   onSelectCustomer,
   onSelectService,
   onChangeQuantity,
   onChangeValidUntil,
   onChangeNote,
+  onChangePaymentTerms,
   onClose,
   onSubmit,
 }) => {
@@ -244,6 +395,12 @@ export const QuoteCreateModal: React.FC<{
         </View>
       )}
 
+      <MobilePaymentTermsEditor
+        terms={paymentTerms}
+        totalAmount={estSubtotal}
+        onChange={onChangePaymentTerms}
+      />
+
       <Text style={styles.label}>Ghi chú</Text>
       <TextInput
         value={note}
@@ -304,6 +461,8 @@ export const QuoteDetailModal: React.FC<{
           </View>
         )}
 
+        <MobilePaymentTermsList terms={quote.paymentTerms} totalAmount={Number(quote.totalAmount) || 0} />
+
         {quote.status !== 'CONVERTED' && (
           <View style={styles.actionBar}>
             {quote.status !== 'ACCEPTED' && (
@@ -362,6 +521,7 @@ export const ContractFormModal: React.FC<{
   startDate: string;
   endDate: string;
   contractContent: string;
+  paymentTerms: ApiPaymentTerm[];
   onSelectCustomer: (id: number) => void;
   onSelectTemplateVersion: (versionId: number | null, content?: string) => void;
   onChangeName: (v: string) => void;
@@ -370,6 +530,7 @@ export const ContractFormModal: React.FC<{
   onChangeStartDate: (v: string) => void;
   onChangeEndDate: (v: string) => void;
   onChangeContent: (v: string) => void;
+  onChangePaymentTerms: (next: ApiPaymentTerm[]) => void;
   onClose: () => void;
   onSubmit: () => void;
 }> = ({
@@ -386,6 +547,7 @@ export const ContractFormModal: React.FC<{
   startDate,
   endDate,
   contractContent,
+  paymentTerms,
   onSelectCustomer,
   onSelectTemplateVersion,
   onChangeName,
@@ -394,6 +556,7 @@ export const ContractFormModal: React.FC<{
   onChangeStartDate,
   onChangeEndDate,
   onChangeContent,
+  onChangePaymentTerms,
   onClose,
   onSubmit,
 }) => (
@@ -518,6 +681,12 @@ export const ContractFormModal: React.FC<{
       </View>
     </View>
 
+    <MobilePaymentTermsEditor
+      terms={paymentTerms}
+      totalAmount={Number(contractValue) || 0}
+      onChange={onChangePaymentTerms}
+    />
+
     <Text style={styles.label}>Nội dung điều khoản</Text>
     <TextInput
       value={contractContent}
@@ -601,6 +770,11 @@ export const ContractDetailModal: React.FC<{
           <Text style={styles.metaText}>
             Thời hạn: {formatVnDate(contract.startDate)} → {formatVnDate(contract.endDate)}
           </Text>
+
+          <MobilePaymentTermsList
+            terms={contract.paymentTerms}
+            totalAmount={Number(contract.contractValue) || 0}
+          />
 
           {signingStatus && (
             <View style={styles.boxList}>
@@ -864,4 +1038,80 @@ const styles = StyleSheet.create({
   histText: { fontSize: FONT_SIZE.xs, color: COLORS.textPrimary },
   histTime: { fontSize: 10.5, color: COLORS.textMuted },
   actionBar: { flexDirection: 'row', gap: 8 },
+  payBox: { gap: 8, marginTop: 4 },
+  payHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  paySum: { fontSize: FONT_SIZE.xs, fontWeight: '800', color: COLORS.primary },
+  payRowCard: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceMuted,
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
+    gap: 6,
+  },
+  payFieldLabel: { fontSize: 10.5, fontWeight: '700', color: COLORS.textSecondary },
+  payWarn: { fontSize: FONT_SIZE.xs, color: COLORS.danger, fontWeight: '600' },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
 });
+
+export const ConvertQuoteModal: React.FC<{
+  quote: QuotationItem | null;
+  startDate: string;
+  isConverting: boolean;
+  onChangeStartDate: (v: string) => void;
+  onClose: () => void;
+  onConfirm: () => void;
+}> = ({ quote, startDate, isConverting, onChangeStartDate, onClose, onConfirm }) => (
+  <AppModal
+    visible={Boolean(quote)}
+    title={quote ? `Chuyển báo giá ${quote.quotationCode}` : 'Chuyển báo giá thành HĐ'}
+    subtitle="Chọn ngày bắt đầu (ngày ký) hợp đồng"
+    onClose={onClose}
+    footer={
+      <View style={styles.footerRow}>
+        <AppButton
+          title="Hủy"
+          variant="secondary"
+          disabled={isConverting}
+          onPress={onClose}
+          style={styles.flex}
+        />
+        <AppButton
+          title={isConverting ? 'Đang tạo...' : 'Tạo hợp đồng'}
+          isLoading={isConverting}
+          onPress={onConfirm}
+          style={styles.flex}
+        />
+      </View>
+    }
+  >
+    {quote && (
+      <View style={styles.stack}>
+        <View style={styles.summaryStrip}>
+          <Text style={styles.summaryLabel}>Tổng giá trị:</Text>
+          <Text style={styles.summaryVal}>{formatVND(quote.totalAmount)}</Text>
+        </View>
+        <Text style={styles.metaText}>
+          Khách hàng: {quote.customer?.customerName || `ID ${quote.customerId}`}
+        </Text>
+        <Text style={styles.label}>Ngày bắt đầu hợp đồng (YYYY-MM-DD)</Text>
+        <TextInput
+          value={startDate}
+          onChangeText={onChangeStartDate}
+          placeholder="VD: 2026-12-10"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.input}
+        />
+        <Text style={styles.metaText}>
+          Các đợt thanh toán chưa có ngày hạn sẽ được tự động tính từ ngày này. Bỏ trống sẽ lấy
+          ngày hôm nay.
+        </Text>
+      </View>
+    )}
+  </AppModal>
+);

@@ -535,9 +535,23 @@ export const FinanceScreen: React.FC = () => {
     }
   };
 
-  const handleConfirmMatch = async (item: AutoMatchItem) => {
+  const handleConfirmMatch = async (
+    item: AutoMatchItem,
+    selectedInstallment?: number,
+    overrideAmount?: number
+  ) => {
     const txId = item.transaction.id;
     const best = item.bestMatch;
+    const resolvedInst =
+      best.type === 'SALES_INVOICE'
+        ? (selectedInstallment ?? best.document.suggestedInstallment ?? undefined)
+        : undefined;
+    const baseNote = best.reasons[0] || `Khớp sao kê #${txId}`;
+    const noteWithInst =
+      resolvedInst && !/\[Đợt\s+\d+\]/i.test(baseNote)
+        ? `[Đợt ${resolvedInst}] ${baseNote}`
+        : baseNote;
+
     setProcessingTxId(txId);
     try {
       const res = await confirmReconciliation({
@@ -545,8 +559,9 @@ export const FinanceScreen: React.FC = () => {
         salesInvoiceId: best.type === 'SALES_INVOICE' ? best.document.id : undefined,
         purchaseInvoiceId: best.type === 'PURCHASE_INVOICE' ? best.document.id : undefined,
         expenseId: best.type === 'EXPENSE' ? best.document.id : undefined,
-        matchedAmount: best.suggestedAmount,
-        notes: best.reasons[0],
+        ...(resolvedInst ? { installment: resolvedInst } : {}),
+        matchedAmount: overrideAmount ?? best.suggestedAmount,
+        notes: noteWithInst,
       });
       if (res.success) {
         Alert.alert('Thành công', res.message || 'Đã xác nhận đối chiếu và gạch nợ!');

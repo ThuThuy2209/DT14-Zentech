@@ -73,10 +73,18 @@ import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
 import { formatVnDate, getTodayIso } from '../../utils/dateVn';
 import { formatVND } from '../../utils/format';
 import {
+  buildDefaultPaymentTerms,
+  fromApiPaymentTerms,
+  normalizePaymentTermsPayload,
+  sumPaymentTermPercentages,
+  type ApiPaymentTerm,
+} from '../../utils/paymentSchedule';
+import {
   AcceptanceFormModal,
   BusinessCustomerModal,
   ContractDetailModal,
   ContractFormModal,
+  ConvertQuoteModal,
   QuoteCreateModal,
   QuoteDetailModal,
 } from './BusinessModals';
@@ -174,6 +182,12 @@ export const BusinessHubScreen: React.FC = () => {
   const [qQuantity, setQQuantity] = useState<string>('1');
   const [qValidUntil, setQValidUntil] = useState<string>(getFutureIso(14));
   const [qNote, setQNote] = useState<string>('');
+  const [qPaymentTerms, setQPaymentTerms] = useState<ApiPaymentTerm[]>(() =>
+    buildDefaultPaymentTerms(1)
+  );
+  const [convertTarget, setConvertTarget] = useState<QuotationItem | null>(null);
+  const [convertStartDate, setConvertStartDate] = useState<string>(getTodayIso());
+  const [isConvertingQuote, setIsConvertingQuote] = useState<boolean>(false);
   const [isSavingQuote, setIsSavingQuote] = useState<boolean>(false);
   const [detailQuote, setDetailQuote] = useState<QuotationItem | null>(null);
   const [quoteHistory, setQuoteHistory] = useState<QuoteHistoryEntry[]>([]);
@@ -190,6 +204,9 @@ export const BusinessHubScreen: React.FC = () => {
   const [ctrStartDate, setCtrStartDate] = useState<string>(getTodayIso());
   const [ctrEndDate, setCtrEndDate] = useState<string>(getFutureIso(90));
   const [ctrContent, setCtrContent] = useState<string>('');
+  const [ctrPaymentTerms, setCtrPaymentTerms] = useState<ApiPaymentTerm[]>(() =>
+    buildDefaultPaymentTerms(1)
+  );
   const [isSavingContract, setIsSavingContract] = useState<boolean>(false);
 
   const [detailContract, setDetailContract] = useState<ContractItem | null>(null);
@@ -445,6 +462,7 @@ export const BusinessHubScreen: React.FC = () => {
     setQQuantity('1');
     setQValidUntil(getFutureIso(14));
     setQNote('');
+    setQPaymentTerms(buildDefaultPaymentTerms(1));
     setShowQuoteModal(true);
   };
 
@@ -452,6 +470,10 @@ export const BusinessHubScreen: React.FC = () => {
     const svc = services.find((s) => s.id === qServiceId);
     if (!qCustomerId || !svc) {
       Alert.alert('Thiếu thông tin', 'Vui lòng chọn khách hàng và dịch vụ.');
+      return;
+    }
+    if (Math.abs(sumPaymentTermPercentages(qPaymentTerms) - 100) > 0.01) {
+      Alert.alert('Đợt thanh toán chưa hợp lệ', 'Tổng tỷ lệ các đợt thanh toán phải bằng 100%.');
       return;
     }
     setIsSavingQuote(true);
@@ -468,6 +490,7 @@ export const BusinessHubScreen: React.FC = () => {
             unitPrice: Number(svc.unitPrice) || 0,
           },
         ],
+        paymentTerms: normalizePaymentTermsPayload(qPaymentTerms),
       });
       if (res.success) {
         setShowQuoteModal(false);
@@ -564,31 +587,33 @@ export const BusinessHubScreen: React.FC = () => {
   };
 
   const handleConvertQuote = (item: QuotationItem) => {
-    Alert.alert('Tạo hợp đồng?', `Chuyển báo giá ${item.quotationCode} thành Hợp đồng?`, [
-      { text: 'Hủy', style: 'cancel' },
-      {
-        text: 'Tạo HĐ',
-        onPress: async () => {
-          setProcessingId(item.id);
-          try {
-            const res = await convertQuoteToContract(item.id);
-            if (res.success) {
-              Alert.alert(
-                'Thành công',
-                res.data?.contractCode
-                  ? `Đã tạo hợp đồng ${res.data.contractCode}!`
-                  : 'Đã chuyển thành hợp đồng!'
-              );
-              setActiveTab('contracts');
-            } else {
-              Alert.alert('Lỗi', res.message || 'Không thể chuyển đổi báo giá.');
-            }
-          } finally {
-            setProcessingId(null);
-          }
-        },
-      },
-    ]);
+    setConvertTarget(item);
+    setConvertStartDate(getTodayIso());
+  };
+
+  const handleConfirmConvertQuote = async () => {
+    if (!convertTarget) return;
+    const item = convertTarget;
+    setIsConvertingQuote(true);
+    try {
+      const res = await convertQuoteToContract(item.id, {
+        startDate: convertStartDate.trim() || undefined,
+      });
+      if (res.success) {
+        setConvertTarget(null);
+        Alert.alert(
+          'Thành công',
+          res.data?.contractCode
+            ? `Đã tạo hợp đồng ${res.data.contractCode}!`
+            : 'Đã chuyển thành hợp đồng!'
+        );
+        setActiveTab('contracts');
+      } else {
+        Alert.alert('Lỗi', res.message || 'Không thể chuyển đổi báo giá.');
+      }
+    } finally {
+      setIsConvertingQuote(false);
+    }
   };
 
   // Contracts Actions
@@ -603,6 +628,7 @@ export const BusinessHubScreen: React.FC = () => {
     setCtrStartDate(getTodayIso());
     setCtrEndDate(getFutureIso(90));
     setCtrContent(templates[0]?.versions?.[0]?.content || '');
+    setCtrPaymentTerms(buildDefaultPaymentTerms(1));
     setShowContractModal(true);
   };
 
@@ -616,6 +642,7 @@ export const BusinessHubScreen: React.FC = () => {
     setCtrStartDate(c.startDate ? c.startDate.slice(0, 10) : getTodayIso());
     setCtrEndDate(c.endDate ? c.endDate.slice(0, 10) : getFutureIso(90));
     setCtrContent(c.contractContent || '');
+    setCtrPaymentTerms(fromApiPaymentTerms(c.paymentTerms));
     setShowContractModal(true);
   };
 
@@ -632,6 +659,10 @@ export const BusinessHubScreen: React.FC = () => {
       Alert.alert('Thiếu thông tin', 'Vui lòng chọn khách hàng.');
       return;
     }
+    if (Math.abs(sumPaymentTermPercentages(ctrPaymentTerms) - 100) > 0.01) {
+      Alert.alert('Đợt thanh toán chưa hợp lệ', 'Tổng tỷ lệ các đợt thanh toán phải bằng 100%.');
+      return;
+    }
 
     setIsSavingContract(true);
     try {
@@ -644,6 +675,7 @@ export const BusinessHubScreen: React.FC = () => {
         endDate: ctrEndDate.trim() || undefined,
         contractContent: ctrContent.trim() || undefined,
         templateVersionId: !editingContract ? ctrTemplateVerId || undefined : undefined,
+        paymentTerms: normalizePaymentTermsPayload(ctrPaymentTerms),
       };
       const res = editingContract
         ? await updateContract(editingContract.id, payload)
@@ -1494,13 +1526,26 @@ export const BusinessHubScreen: React.FC = () => {
         quantity={qQuantity}
         validUntil={qValidUntil}
         note={qNote}
+        paymentTerms={qPaymentTerms}
         onSelectCustomer={setQCustomerId}
         onSelectService={setQServiceId}
         onChangeQuantity={setQQuantity}
         onChangeValidUntil={setQValidUntil}
         onChangeNote={setQNote}
+        onChangePaymentTerms={setQPaymentTerms}
         onClose={() => setShowQuoteModal(false)}
         onSubmit={() => void handleCreateQuote()}
+      />
+
+      <ConvertQuoteModal
+        quote={convertTarget}
+        startDate={convertStartDate}
+        isConverting={isConvertingQuote}
+        onChangeStartDate={setConvertStartDate}
+        onClose={() => {
+          if (!isConvertingQuote) setConvertTarget(null);
+        }}
+        onConfirm={() => void handleConfirmConvertQuote()}
       />
 
       <QuoteDetailModal
@@ -1527,6 +1572,7 @@ export const BusinessHubScreen: React.FC = () => {
         startDate={ctrStartDate}
         endDate={ctrEndDate}
         contractContent={ctrContent}
+        paymentTerms={ctrPaymentTerms}
         onSelectCustomer={setCtrCustomerId}
         onSelectTemplateVersion={(vid, content) => {
           setCtrTemplateVerId(vid);
@@ -1538,6 +1584,7 @@ export const BusinessHubScreen: React.FC = () => {
         onChangeStartDate={setCtrStartDate}
         onChangeEndDate={setCtrEndDate}
         onChangeContent={setCtrContent}
+        onChangePaymentTerms={setCtrPaymentTerms}
         onClose={() => setShowContractModal(false)}
         onSubmit={() => void handleSaveContract()}
       />
