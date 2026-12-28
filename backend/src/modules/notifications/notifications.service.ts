@@ -9,16 +9,16 @@ import {
   getTodayVnDate,
 } from '../../common/utils/date-vn.util.js';
 import {
-  BuyerTaxStatus,
   LegalApplicability,
   LegalPeriodStatus,
   PaymentRecordStatus,
   PurchaseDuplicateStatus,
   PurchaseOcrStatus,
   PurchasePaymentStatus,
-  RecordStatus,
   SalesInvoiceStatus,
+  BuyerTaxStatus,
 } from '../../common/constants/status.constant.js';
+import { buildActiveObligationWhere } from '../legals/utils/legal-period-status.util.js';
 import { computeReceivableAging } from '../receivables/receivable-aging.js';
 
 @Injectable()
@@ -128,9 +128,8 @@ export class NotificationsService {
           },
           dueDate: { lte: upcomingDate },
           obligation: {
+            ...buildActiveObligationWhere(companyId),
             applicability: LegalApplicability.APPLICABLE,
-            status: RecordStatus.ACTIVE,
-            ...(companyId ? { companyId } : {}),
           },
         },
         include: { obligation: true },

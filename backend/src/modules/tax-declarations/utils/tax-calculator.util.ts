@@ -66,6 +66,8 @@ export interface TaxDeclarationCalculationResult {
   };
   // Phần giải trình & cảnh báo do AI Agent sinh thêm (nếu có)
   aiSummary?: TaxDeclarationAiSummary;
+  // Mã bản ghi nhật ký ai_interactions liên kết với đề xuất lập bản nháp (nếu có)
+  aiInteractionId?: number;
 }
 
 export class TaxCalculatorUtil {

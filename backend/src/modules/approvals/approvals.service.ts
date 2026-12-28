@@ -15,11 +15,23 @@ import {
   getTodayVnDate,
   getVnDayRange,
 } from '../../common/utils/date-vn.util.js';
+import {
+  extractPeriodNameFromContent,
+  findMatchingVatObligationPeriodId,
+} from '../tax-declarations/utils/tax-period-match.util.js';
 import { FilterApprovalDto } from './dto/filter-approval.dto.js';
 import { FilterEmailLogDto } from './dto/filter-email-log.dto.js';
 import { UpdateApprovalDto } from './dto/update-approval.dto.js';
 import { RejectApprovalDto } from './dto/reject-approval.dto.js';
 import { SendApprovalEmailDto } from './dto/send-approval-email.dto.js';
+
+export interface CreateAiInteractionLogInput {
+  interactionType: string;
+  inputContent: string;
+  outputContent: string;
+  sourceReference?: string | null;
+  status: string;
+}
 
 export interface CreateApprovalDraftInput {
   companyId?: number;
@@ -28,6 +40,7 @@ export interface CreateApprovalDraftInput {
   referenceId?: number | null;
   title: string;
   content: string;
+  buildContent?: (aiInteractionId?: number) => string;
   emailDraft?: {
     recipient: string;
     subject: string;
@@ -37,6 +50,7 @@ export interface CreateApprovalDraftInput {
     action: string;
     description: string;
   };
+  aiInteractionLog?: CreateAiInteractionLogInput;
 }
 
 export interface ApprovalTransitionOptions {
@@ -421,6 +435,27 @@ export class ApprovalsService {
         });
       }
 
+      if (
+        approvalRevoked &&
+        existing.approvalType === ApprovalType.TAX_DECLARATION &&
+        existing.referenceId
+      ) {
+        await tx.legalObligationPeriod.updateMany({
+          where: {
+            id: existing.referenceId,
+            status: LegalPeriodStatus.COMPLETED,
+            ...(resolvedCompanyId
+              ? { obligation: { companyId: resolvedCompanyId } }
+              : {}),
+          },
+          data: {
+            status: LegalPeriodStatus.PENDING,
+            completedDate: null,
+            note: `Bản nháp tờ khai #${id} đã chỉnh sửa sau khi duyệt và chuyển về chờ duyệt lại`,
+          },
+        });
+      }
+
       if (hasActualChange) {
         await tx.activityLog.create({
           data: {
@@ -455,13 +490,33 @@ export class ApprovalsService {
    */
   async createDraft(input: CreateApprovalDraftInput) {
     return this.prisma.$transaction(async (tx) => {
+      let aiInteractionId: number | undefined;
+      if (input.aiInteractionLog && tx.aiInteraction?.create) {
+        const savedInteraction = await tx.aiInteraction.create({
+          data: {
+            companyId: input.companyId ?? null,
+            userId: input.userId ?? null,
+            interactionType: input.aiInteractionLog.interactionType,
+            inputContent: input.aiInteractionLog.inputContent,
+            outputContent: input.aiInteractionLog.outputContent,
+            sourceReference: input.aiInteractionLog.sourceReference ?? null,
+            status: input.aiInteractionLog.status,
+          },
+        });
+        aiInteractionId = savedInteraction.id;
+      }
+
+      const resolvedContent = input.buildContent
+        ? input.buildContent(aiInteractionId)
+        : input.content;
+
       const approval = await tx.approvalRequest.create({
         data: {
           companyId: input.companyId ?? null,
           approvalType: input.approvalType,
           referenceId: input.referenceId ?? null,
           title: input.title,
-          content: input.content,
+          content: resolvedContent,
           status: ApprovalStatus.PENDING,
           ...(input.emailDraft
             ? {
@@ -502,14 +557,40 @@ export class ApprovalsService {
    */
   async updatePendingDraft(
     id: number,
-    data: { referenceId?: number | null; content: string; title?: string },
+    data: {
+      referenceId?: number | null;
+      content: string;
+      title?: string;
+      buildContent?: (aiInteractionId?: number) => string;
+    },
     options?: {
       companyId?: number;
       userId?: number;
       activityLog?: { action: string; description: string };
+      aiInteractionLog?: CreateAiInteractionLogInput;
     },
   ) {
     return this.prisma.$transaction(async (tx) => {
+      let aiInteractionId: number | undefined;
+      if (options?.aiInteractionLog && tx.aiInteraction?.create) {
+        const savedInteraction = await tx.aiInteraction.create({
+          data: {
+            companyId: options.companyId ?? null,
+            userId: options.userId ?? null,
+            interactionType: options.aiInteractionLog.interactionType,
+            inputContent: options.aiInteractionLog.inputContent,
+            outputContent: options.aiInteractionLog.outputContent,
+            sourceReference: options.aiInteractionLog.sourceReference ?? null,
+            status: options.aiInteractionLog.status,
+          },
+        });
+        aiInteractionId = savedInteraction.id;
+      }
+
+      const resolvedContent = data.buildContent
+        ? data.buildContent(aiInteractionId)
+        : data.content;
+
       const saved = await tx.approvalRequest.update({
         where: { id },
         data: {
@@ -517,7 +598,7 @@ export class ApprovalsService {
             ? { referenceId: data.referenceId }
             : {}),
           ...(data.title !== undefined ? { title: data.title } : {}),
-          content: data.content,
+          content: resolvedContent,
         },
         include: APPROVAL_DETAIL_INCLUDE,
       });
@@ -605,20 +686,44 @@ export class ApprovalsService {
       // Đồng bộ giấy tờ liên quan
       // nếu yc phê duyệt này là tờ khai báo thuế
       // thì cập nhật phê duyệt kéo theo -> kỳ pháp lý
-      if (existing.approvalType === ApprovalType.TAX_DECLARATION && existing.referenceId) {
-        await tx.legalObligationPeriod.updateMany({
-          where: {
-            id: existing.referenceId,
-            ...(resolvedCompanyId
-              ? { obligation: { companyId: resolvedCompanyId } }
-              : {}),
-          },
-          data: {
-            status: LegalPeriodStatus.COMPLETED,
-            completedDate: getTodayVnDate(),
-            note: `Đã hoàn thành nộp tờ khai thuế (Duyệt bản nháp ID #${id})`,
-          },
-        });
+      // (nếu referenceId chưa có do kỳ được tạo sau khi lập nháp thì dò lại ngay lúc duyệt)
+      if (existing.approvalType === ApprovalType.TAX_DECLARATION) {
+        let linkedPeriodId = existing.referenceId;
+        if (!linkedPeriodId) {
+          const periodName = extractPeriodNameFromContent(existing.content);
+          if (periodName) {
+            linkedPeriodId = await findMatchingVatObligationPeriodId(
+              tx,
+              periodName,
+              resolvedCompanyId,
+            );
+            if (linkedPeriodId) {
+              await tx.approvalRequest.updateMany({
+                where: {
+                  id,
+                  ...(companyId ? { companyId } : {}),
+                },
+                data: { referenceId: linkedPeriodId },
+              });
+            }
+          }
+        }
+
+        if (linkedPeriodId) {
+          await tx.legalObligationPeriod.updateMany({
+            where: {
+              id: linkedPeriodId,
+              ...(resolvedCompanyId
+                ? { obligation: { companyId: resolvedCompanyId } }
+                : {}),
+            },
+            data: {
+              status: LegalPeriodStatus.COMPLETED,
+              completedDate: getTodayVnDate(),
+              note: `Đã hoàn thành nộp tờ khai thuế (Duyệt bản nháp ID #${id})`,
+            },
+          });
+        }
       }
 
       await tx.activityLog.create({
@@ -743,6 +848,12 @@ export class ApprovalsService {
 
     if (!approval) {
       throw new NotFoundException(`Không tìm thấy yêu cầu phê duyệt ID #${id}`);
+    }
+
+    if (approval.approvalType !== ApprovalType.DEBT_REMINDER) {
+      throw new BadRequestException(
+        'Chỉ hỗ trợ gửi email đối với yêu cầu nhắc công nợ',
+      );
     }
 
     const resolvedCompanyId = companyId ?? approval.companyId ?? undefined;

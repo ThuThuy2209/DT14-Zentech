@@ -242,7 +242,7 @@ export const TaxDeclarationPreviewModal: React.FC<TaxDeclarationPreviewModalProp
             {!draftId && !approvedDraftForPeriodId && (
               <Button variant="primary" isLoading={isSubmitting} onClick={onGenerateDraft}>
                 <Check className="w-3.5 h-3.5" />
-                <span>Lưu bản nháp</span>
+                <span>Tạo bản nháp</span>
               </Button>
             )}
             {(draftId || approvedDraftForPeriodId) && (

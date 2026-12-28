@@ -31,6 +31,7 @@ import {
   type ReceivableAgingInvoiceInput,
 } from '../receivables/receivable-aging.js';
 import {
+  buildActiveObligationWhere,
   evaluateLegalPeriodStatus,
   LEGAL_REPORT_STATUSES,
 } from '../legals/utils/legal-period-status.util.js';
@@ -245,7 +246,7 @@ export class DashboardReportsService {
       this.prisma.legalObligationPeriod.findMany({
         where: {
           ...(dateRange ? { dueDate: dateRange } : {}),
-          ...(companyId ? { obligation: { companyId } } : {}),
+          obligation: buildActiveObligationWhere(companyId),
         },
         select: {
           id: true,
@@ -746,7 +747,7 @@ export class DashboardReportsService {
     const periods = await this.prisma.legalObligationPeriod.findMany({
       where: {
         ...(dueDateRange ? { dueDate: dueDateRange } : {}),
-        ...(companyId ? { obligation: { companyId } } : {}),
+        obligation: buildActiveObligationWhere(companyId),
       },
       orderBy: [{ dueDate: 'asc' }, { id: 'desc' }],
       include: {

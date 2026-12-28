@@ -81,7 +81,12 @@ export const mergeMobileSessions = (
   }
 
   const untracked = remoteItems
-    .filter((it) => it.interactionType !== 'WEEKLY_SUMMARY' && !knownIds.has(it.id))
+    .filter(
+      (it) =>
+        it.interactionType !== 'WEEKLY_SUMMARY' &&
+        it.interactionType !== 'TAX_DECLARATION_DRAFT' &&
+        !knownIds.has(it.id),
+    )
     .slice()
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 

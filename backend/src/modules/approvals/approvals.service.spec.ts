@@ -34,7 +34,12 @@ function createPrismaMock() {
       create: vi.fn(),
     },
     legalObligationPeriod: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn(),
+    },
+    aiInteraction: {
+      create: vi.fn().mockResolvedValue({ id: 501 }),
     },
     activityLog: {
       create: vi.fn(),
@@ -181,6 +186,46 @@ describe('ApprovalsService', () => {
       });
     });
 
+    it('thu hồi duyệt TAX_DECLARATION khi chỉnh sửa -> hoàn tác kỳ nghĩa vụ pháp lý COMPLETED về PENDING', async () => {
+      prismaMock.approvalRequest.findFirst.mockResolvedValueOnce({
+        id: 15,
+        companyId: 1,
+        approvalType: 'TAX_DECLARATION',
+        referenceId: 7,
+        title: 'Bản nháp Tờ khai thuế GTGT Quý 4/2026 (Mẫu 01/GTGT)',
+        content: JSON.stringify({ periodName: 'Quý 4/2026', note: 'cũ' }),
+        status: ApprovalStatus.APPROVED,
+        reviewedBy: 1,
+        reviewedAt: new Date('2026-12-01T00:00:00Z'),
+        emailLogs: [],
+      });
+      txMock.approvalRequest.findUnique.mockResolvedValueOnce({
+        id: 15,
+        status: ApprovalStatus.PENDING,
+        emailLogs: [],
+      });
+
+      const result = await service.update(
+        15,
+        { content: JSON.stringify({ periodName: 'Quý 4/2026', note: 'mới' }) },
+        2,
+        1,
+      );
+
+      expect(result.approvalRevoked).toBe(true);
+      expect(txMock.legalObligationPeriod.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 7,
+          status: LegalPeriodStatus.COMPLETED,
+          obligation: { companyId: 1 },
+        },
+        data: expect.objectContaining({
+          status: LegalPeriodStatus.PENDING,
+          completedDate: null,
+        }),
+      });
+    });
+
     it('chặn chỉnh sửa yêu cầu đã bị từ chối (REJECTED)', async () => {
       prismaMock.approvalRequest.findUnique.mockResolvedValue({
         id: 11,
@@ -254,6 +299,42 @@ describe('ApprovalsService', () => {
       });
     });
 
+    it('phê duyệt TAX_DECLARATION chưa có referenceId -> tự dò kỳ nghĩa vụ GTGT theo content.periodName và gắn liên kết', async () => {
+      txMock.approvalRequest.findFirst = vi.fn().mockResolvedValueOnce({
+        id: 25,
+        companyId: 1,
+        approvalType: 'TAX_DECLARATION',
+        referenceId: null,
+        title: 'Tờ khai Quý 4/2026',
+        content: JSON.stringify({ periodName: 'Quý 4/2026' }),
+        status: ApprovalStatus.PENDING,
+      });
+      txMock.approvalRequest.findUnique.mockResolvedValueOnce({
+        id: 25,
+        companyId: 1,
+        referenceId: 44,
+        status: ApprovalStatus.APPROVED,
+      });
+      txMock.approvalRequest.updateMany.mockResolvedValue({ count: 1 });
+      txMock.legalObligationPeriod.findMany.mockResolvedValueOnce([
+        { id: 44, periodName: 'Q4/2026' },
+      ]);
+
+      const result = await service.approve(25, 3, 1);
+
+      expect(result?.status).toBe(ApprovalStatus.APPROVED);
+      expect(txMock.approvalRequest.updateMany).toHaveBeenCalledWith({
+        where: { id: 25, companyId: 1 },
+        data: { referenceId: 44 },
+      });
+      expect(txMock.legalObligationPeriod.updateMany).toHaveBeenCalledWith({
+        where: { id: 44, obligation: { companyId: 1 } },
+        data: expect.objectContaining({
+          status: LegalPeriodStatus.COMPLETED,
+        }),
+      });
+    });
+
     it('chặn phê duyệt lại yêu cầu đã APPROVED', async () => {
       txMock.approvalRequest.findUnique.mockResolvedValue({
         id: 21,
@@ -311,6 +392,22 @@ describe('ApprovalsService', () => {
   });
 
   describe('sendApprovedEmail (FR-112, FR-113, FR-126, BR-21, BR-22, BR-30)', () => {
+    it('chặn gửi email đối với yêu cầu không phải nhắc công nợ (vd: TAX_DECLARATION)', async () => {
+      prismaMock.approvalRequest.findUnique.mockResolvedValue({
+        id: 29,
+        approvalType: 'TAX_DECLARATION',
+        title: 'Bản nháp Tờ khai thuế GTGT Quý 4/2026 (Mẫu 01/GTGT)',
+        content: '{}',
+        status: ApprovalStatus.APPROVED,
+        emailLogs: [],
+      });
+
+      await expect(
+        dispatchApprovedEmail(29, { recipient: 'ketoan@example.com' }, 1),
+      ).rejects.toThrow(BadRequestException);
+      expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+    });
+
     it('chặn gửi email khi yêu cầu chưa được phê duyệt (PENDING)', async () => {
       prismaMock.approvalRequest.findUnique.mockResolvedValue({
         id: 30,

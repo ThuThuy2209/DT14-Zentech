@@ -22,7 +22,8 @@ export class TaxExcelUtil {
   }
 
   /**
-   * Xuất tờ khai Mẫu 01/GTGT và Bảng kê đối chiếu ra buffer file Excel (.xlsx) gồm 3 sheet
+   * Xuất tờ khai Mẫu 01/GTGT và Bảng kê đối chiếu ra buffer file Excel (.xlsx) gồm 4 sheet
+   * (Tờ khai 01/GTGT, Mua vào hợp lệ, Hóa đơn bị loại trừ, Bảng kê bán ra)
    */
   static exportToBuffer(calc: TaxDeclarationCalculationResult): Buffer {
     const wb = XLSX.utils.book_new();
@@ -309,6 +310,43 @@ export class TaxExcelUtil {
     ];
     this.formatCurrencyColumns(ws3, ['F'], 3);
     XLSX.utils.book_append_sheet(wb, ws3, 'HoaDon_BiLoaiTru');
+
+    // Sheet 4: Bảng kê hóa đơn bán ra (đầu ra)
+    const salesRows = [
+      ['BẢNG KÊ HÓA ĐƠN BÁN RA (ĐẦU RA)'],
+      [
+        'STT',
+        'Số hóa đơn',
+        'Khách hàng',
+        'Ngày HĐ',
+        'Doanh thu chưa thuế',
+        'Thuế GTGT',
+        'Tổng thanh toán',
+      ],
+      ...(calc.outputInvoicesSummary.salesInvoices || []).map(
+        (inv: any, idx: number) => [
+          idx + 1,
+          inv.invoiceNumber || '',
+          inv.customerName || 'Khách lẻ',
+          inv.invoiceDate ? formatVnDate(inv.invoiceDate, 'iso') : '',
+          Number(inv.subtotal || 0),
+          Number(inv.taxAmount || 0),
+          Number(inv.totalAmount || 0),
+        ],
+      ),
+    ];
+    const ws4 = XLSX.utils.aoa_to_sheet(salesRows);
+    ws4['!cols'] = [
+      { wch: 6 },
+      { wch: 18 },
+      { wch: 42 },
+      { wch: 14 },
+      { wch: 20 },
+      { wch: 18 },
+      { wch: 20 },
+    ];
+    this.formatCurrencyColumns(ws4, ['E', 'F', 'G'], 3);
+    XLSX.utils.book_append_sheet(wb, ws4, 'BangKe_BanRa');
 
     return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
   }

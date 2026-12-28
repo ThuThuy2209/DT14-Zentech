@@ -6,6 +6,9 @@ import { TaxDeclarationsService } from './tax-declarations.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { ApprovalsService } from '../approvals/approvals.service.js';
 import { TaxPeriodType } from './dto/generate-tax-declaration.dto.js';
+import * as XLSX from 'xlsx';
+import { TaxExcelUtil } from './utils/tax-excel.util.js';
+import { matchesTaxPeriodName } from './utils/tax-period-match.util.js';
 import {
   ApprovalStatus,
   ApprovalType,
@@ -61,9 +64,11 @@ function createMocks() {
     },
     approvalRequest: {
       findFirst: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     legalObligationPeriod: {
       findFirst: vi.fn().mockResolvedValue({ id: 55 }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
   };
 
@@ -72,6 +77,7 @@ function createMocks() {
       id: 77,
       title: input.title,
       status: ApprovalStatus.PENDING,
+      content: input.buildContent ? input.buildContent(901) : input.content,
     })),
     updatePendingDraft: vi.fn(),
     approve: vi.fn(),
@@ -220,12 +226,19 @@ describe('TaxDeclarationsService (AI Agent Integration)', () => {
     });
 
     expect(res.calculation.indicators.item40_taxPayable).toBe(350_000);
+    expect(res.aiInteractionId).toBe(901);
+    expect(res.calculation.aiInteractionId).toBe(901);
     expect(res.calculation.aiSummary?.source).toBe('AI_AGENT');
+    expect(res.calculation.aiSummary?.aiInteractionId).toBe(901);
     expect(res.calculation.aiSummary?.executiveExplanation).toContain('350.000 đ');
     expect(approvalsMock.createDraft).toHaveBeenCalledWith(
       expect.objectContaining({
         approvalType: ApprovalType.TAX_DECLARATION,
         referenceId: 55,
+        aiInteractionLog: expect.objectContaining({
+          interactionType: 'TAX_DECLARATION_DRAFT',
+          status: 'SUCCESS',
+        }),
         activityLog: expect.objectContaining({
           description: expect.stringContaining('AI Agent'),
         }),
@@ -367,5 +380,88 @@ describe('TaxDeclarationsService (AI Agent Integration)', () => {
       invoiceDate: null,
       warnings: expect.arrayContaining([expect.stringContaining('FAILED')]),
     });
+  });
+
+  it('khớp tên kỳ linh hoạt (Q4/2026, Quý 4 năm 2026, T04/2026) và không khớp nhầm Tháng 1/2026 với Tháng 11/2026', async () => {
+    expect(matchesTaxPeriodName('Q4/2026', 'Quý 4/2026')).toBe(true);
+    expect(matchesTaxPeriodName('Quý 4 năm 2026', 'Quý 4/2026')).toBe(true);
+    expect(matchesTaxPeriodName('T04/2026', 'Tháng 4/2026')).toBe(true);
+    expect(matchesTaxPeriodName('Tháng 11/2026', 'Tháng 1/2026')).toBe(false);
+    expect(matchesTaxPeriodName('Q1/2027', 'Quý 4/2026')).toBe(false);
+
+    prismaMock.approvalRequest.findFirst.mockResolvedValue(null);
+    prismaMock.legalObligationPeriod.findFirst.mockResolvedValueOnce(null);
+    prismaMock.legalObligationPeriod.findMany.mockResolvedValueOnce([
+      { id: 88, periodName: 'Q3/2026' },
+    ]);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new Error('offline'));
+
+    await service.generate(
+      { periodType: TaxPeriodType.QUARTER, periodValue: 3, year: 2026 },
+      7,
+      1,
+    );
+
+    expect(approvalsMock.createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        referenceId: 88,
+        aiInteractionLog: expect.objectContaining({
+          interactionType: 'TAX_DECLARATION_DRAFT',
+          status: 'FALLBACK',
+        }),
+      }),
+    );
+  });
+
+  it('giữ nguyên [22] = 0 khi người dùng nhập tay và xuất được tờ khai Excel đủ 4 sheet (có BangKe_BanRa)', async () => {
+    prismaMock.approvalRequest.findFirst.mockResolvedValueOnce({
+      id: 12,
+      status: ApprovalStatus.APPROVED,
+      content: JSON.stringify({
+        periodName: 'Quý 2/2026',
+        indicators: { item43_taxCarriedForward: 999_000 },
+      }),
+    });
+
+    const calc = await service.calculate(
+      {
+        periodType: TaxPeriodType.QUARTER,
+        periodValue: 3,
+        year: 2026,
+        item22PreviousDeduction: 0,
+      },
+      1,
+    );
+    expect(calc.indicators.item22_previousVatDeduction).toBe(0);
+
+    const buf = TaxExcelUtil.exportToBuffer(calc);
+    const wb = XLSX.read(buf, { type: 'buffer' });
+    expect(wb.SheetNames).toEqual([
+      'ToKhai_01_GTGT',
+      'BangKe_MuaVao_HopLe',
+      'HoaDon_BiLoaiTru',
+      'BangKe_BanRa',
+    ]);
+  });
+
+  it('fallback tìm kỳ trước [22] theo content.periodName khi tiêu đề bản duyệt đã bị đổi', async () => {
+    prismaMock.approvalRequest.findFirst.mockResolvedValueOnce(null);
+    prismaMock.approvalRequest.findMany.mockResolvedValueOnce([
+      {
+        id: 15,
+        title: 'Tiêu đề đã sửa tay',
+        status: ApprovalStatus.APPROVED,
+        content: JSON.stringify({
+          periodName: 'Quý 2/2026',
+          indicators: { item43_taxCarriedForward: 420_000 },
+        }),
+      },
+    ]);
+
+    const calc = await service.calculate(
+      { periodType: TaxPeriodType.QUARTER, periodValue: 3, year: 2026 },
+      1,
+    );
+    expect(calc.indicators.item22_previousVatDeduction).toBe(420_000);
   });
 });

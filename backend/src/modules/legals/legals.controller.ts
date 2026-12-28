@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -180,6 +181,44 @@ export class LegalsController {
     return {
       success: true,
       message: 'Cập nhật hoàn thành nghĩa vụ pháp lý thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({ summary: 'Xóa một kỳ thực hiện nghĩa vụ pháp lý' })
+  @Delete('periods/:periodId')
+  async removePeriod(
+    @Param('periodId', ParseIntPipe) periodId: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.removePeriod(
+      periodId,
+      user?.id,
+      requireCompanyId(user),
+    );
+    return {
+      success: true,
+      message: 'Xóa kỳ nghĩa vụ pháp lý thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Xóa nghĩa vụ pháp lý (kèm toàn bộ các kỳ thực hiện)',
+  })
+  @Delete(':id')
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.remove(
+      id,
+      user?.id,
+      requireCompanyId(user),
+    );
+    return {
+      success: true,
+      message: 'Xóa nghĩa vụ pháp lý thành công',
       data,
     };
   }

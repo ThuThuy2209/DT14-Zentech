@@ -10,6 +10,14 @@ import {
 } from '../../common';
 import type { ApprovalRequestItem } from '../../../services/approvalService';
 import type {
+  TaxDeclarationCalculationResult,
+  TaxDeclarationStatus,
+} from '../../../services/taxService';
+import {
+  TaxDeclarationPreviewModal,
+  type TaxPreviewTab,
+} from '../tax-calendar/TaxDeclarationPreviewModal';
+import type {
   ApprovalStatusFilter,
   ApprovalTypeFilter,
   EditApprovalForm,
@@ -38,6 +46,9 @@ interface ApprovalsContentProps {
   onApprove: (item: ApprovalRequestItem) => void;
   onSendEmailClick: (item: ApprovalRequestItem) => void;
   detailTarget: ApprovalRequestItem | null;
+  taxDetailTab: TaxPreviewTab;
+  onChangeTaxDetailTab: (tab: TaxPreviewTab) => void;
+  onExportTaxExcel: (id?: number) => void;
   onOpenDetail: (item: ApprovalRequestItem) => void;
   onCloseDetail: () => void;
 
@@ -105,6 +116,26 @@ const getSendStatusLabel = (status?: string | null): string => {
   return 'Chưa gửi';
 };
 
+const parseTaxCalculation = (raw?: string | null): TaxDeclarationCalculationResult | null => {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<TaxDeclarationCalculationResult>;
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      parsed.company &&
+      parsed.indicators &&
+      parsed.inputInvoicesSummary &&
+      parsed.outputInvoicesSummary
+    ) {
+      return parsed as TaxDeclarationCalculationResult;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
 export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   approvals,
   pendingCount,
@@ -125,6 +156,9 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
   onApprove,
   onSendEmailClick,
   detailTarget,
+  taxDetailTab,
+  onChangeTaxDetailTab,
+  onExportTaxExcel,
   onOpenDetail,
   onCloseDetail,
   editTarget,
@@ -150,6 +184,8 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
 }) => {
   const approvedInPage = approvals.filter((a) => a.status === 'APPROVED').length;
   const detailEmailLog = detailTarget?.emailLogs?.[0];
+  const isTaxDetail = detailTarget?.approvalType === 'TAX_DECLARATION';
+  const detailTaxCalculation = isTaxDetail ? parseTaxCalculation(detailTarget?.content) : null;
   const editHasEmailFields = Boolean(
     editTarget &&
       (editTarget.approvalType === 'DEBT_REMINDER' || (editTarget.emailLogs?.length ?? 0) > 0)
@@ -231,7 +267,8 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
                   const isPending = item.status === 'PENDING';
                   const isApproved = item.status === 'APPROVED';
                   const canEdit = (isPending || isApproved) && !isSent;
-                  const canSendEmail = isApproved && !isSent;
+                  const canSendEmail =
+                    item.approvalType === 'DEBT_REMINDER' && isApproved && !isSent;
 
                   return (
                     <tr key={item.id}>
@@ -346,78 +383,96 @@ export const ApprovalsContent: React.FC<ApprovalsContentProps> = ({
         </div>
       </PageShell>
 
-      {/* Modal xem chi tiết (chỉ xem) */}
-      <Modal
-        isOpen={!!detailTarget}
-        onClose={onCloseDetail}
-        title={detailTarget?.title || 'Chi tiết yêu cầu phê duyệt'}
-        maxWidthClass="max-w-2xl"
-      >
-        {detailTarget && (
-          <div className="apr-modal-form">
-            <div className="apr-meta-grid">
-              <div>
-                <div className="apr-meta-label">Loại nghiệp vụ</div>
-                <div className="apr-meta-value">
-                  {getApprovalTypeLabel(detailTarget.approvalType)}
-                </div>
-              </div>
-              <div>
-                <div className="apr-meta-label">Ngày tạo</div>
-                <div className="apr-meta-value">
-                  {formatVnDateTime(detailTarget.createdAt) || '—'}
-                </div>
-              </div>
-              {detailTarget.reviewer?.fullName && (
+      {/* Modal xem chi tiết: tờ khai thuế dùng Mẫu 01/GTGT, các loại khác hiện nội dung thường */}
+      {isTaxDetail && detailTarget && detailTaxCalculation ? (
+        <TaxDeclarationPreviewModal
+          isOpen
+          onClose={onCloseDetail}
+          calculation={detailTaxCalculation}
+          draftId={detailTarget.id}
+          draftTitle={detailTarget.title}
+          draftStatus={detailTarget.status as TaxDeclarationStatus}
+          activeTab={taxDetailTab}
+          onChangeTab={onChangeTaxDetailTab}
+          isSubmitting={false}
+          onGenerateDraft={() => {}}
+          onExportExcel={onExportTaxExcel}
+        />
+      ) : (
+        <Modal
+          isOpen={!!detailTarget}
+          onClose={onCloseDetail}
+          title={detailTarget?.title || 'Chi tiết yêu cầu phê duyệt'}
+          maxWidthClass="max-w-2xl"
+        >
+          {detailTarget && (
+            <div className="apr-modal-form">
+              <div className="apr-meta-grid">
                 <div>
-                  <div className="apr-meta-label">Người duyệt</div>
-                  <div className="apr-meta-value">{detailTarget.reviewer.fullName}</div>
-                </div>
-              )}
-              {detailEmailLog?.recipient && (
-                <div>
-                  <div className="apr-meta-label">Email người nhận</div>
+                  <div className="apr-meta-label">Loại nghiệp vụ</div>
                   <div className="apr-meta-value">
-                    {detailEmailLog.recipient} ({getSendStatusLabel(detailEmailLog.sendStatus)})
+                    {getApprovalTypeLabel(detailTarget.approvalType)}
                   </div>
                 </div>
-              )}
-              {detailEmailLog?.subject && (
-                <div className="sm:col-span-2">
-                  <div className="apr-meta-label">Tiêu đề email</div>
-                  <div className="apr-meta-value">{detailEmailLog.subject}</div>
+                <div>
+                  <div className="apr-meta-label">Ngày tạo</div>
+                  <div className="apr-meta-value">
+                    {formatVnDateTime(detailTarget.createdAt) || '—'}
+                  </div>
+                </div>
+                {detailTarget.reviewer?.fullName && (
+                  <div>
+                    <div className="apr-meta-label">Người duyệt</div>
+                    <div className="apr-meta-value">{detailTarget.reviewer.fullName}</div>
+                  </div>
+                )}
+                {detailEmailLog?.recipient && (
+                  <div>
+                    <div className="apr-meta-label">Email người nhận</div>
+                    <div className="apr-meta-value">
+                      {detailEmailLog.recipient} ({getSendStatusLabel(detailEmailLog.sendStatus)})
+                    </div>
+                  </div>
+                )}
+                {detailEmailLog?.subject && (
+                  <div className="sm:col-span-2">
+                    <div className="apr-meta-label">Tiêu đề email</div>
+                    <div className="apr-meta-value">{detailEmailLog.subject}</div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="apr-field-label">Bản nháp / Nội dung</div>
+                <div className="apr-detail-box">
+                  {isTaxDetail
+                    ? 'Không thể hiển thị biểu mẫu tờ khai thuế do dữ liệu bản nháp không đúng định dạng.'
+                    : detailEmailLog?.content ||
+                      detailTarget.content ||
+                      'Không có nội dung chi tiết đính kèm.'}
+                </div>
+              </div>
+
+              {detailTarget.rejectionReason && (
+                <div className="text-xs text-rose-600 font-medium">
+                  Lý do từ chối: {detailTarget.rejectionReason}
                 </div>
               )}
-            </div>
+              {detailEmailLog?.errorMessage && (
+                <div className="text-xs text-rose-600 font-medium">
+                  Lỗi gửi email: {detailEmailLog.errorMessage}
+                </div>
+              )}
 
-            <div>
-              <div className="apr-field-label">Bản nháp / Nội dung</div>
-              <div className="apr-detail-box">
-                {detailEmailLog?.content ||
-                  detailTarget.content ||
-                  'Không có nội dung chi tiết đính kèm.'}
+              <div className="apr-modal-footer">
+                <Button variant="secondary" onClick={onCloseDetail}>
+                  Đóng
+                </Button>
               </div>
             </div>
-
-            {detailTarget.rejectionReason && (
-              <div className="text-xs text-rose-600 font-medium">
-                Lý do từ chối: {detailTarget.rejectionReason}
-              </div>
-            )}
-            {detailEmailLog?.errorMessage && (
-              <div className="text-xs text-rose-600 font-medium">
-                Lỗi gửi email: {detailEmailLog.errorMessage}
-              </div>
-            )}
-
-            <div className="apr-modal-footer">
-              <Button variant="secondary" onClick={onCloseDetail}>
-                Đóng
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+          )}
+        </Modal>
+      )}
 
       {/* Modal chỉnh sửa bản nháp */}
       <Modal

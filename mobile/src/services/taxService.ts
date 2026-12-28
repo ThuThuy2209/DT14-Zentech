@@ -20,6 +20,15 @@ export interface TaxDeclarationIndicators {
   item43_taxCarriedForward: number;
 }
 
+export interface TaxDeclarationAiSummary {
+  source: 'AI_AGENT';
+  executiveExplanation: string;
+  warnings: string[];
+  disclaimer?: string;
+  auditExplanation?: string;
+  aiInteractionId?: number;
+}
+
 export interface TaxDeclarationCalculationResult {
   periodName: string;
   startDate: string;
@@ -40,6 +49,8 @@ export interface TaxDeclarationCalculationResult {
     totalInvoicesCount: number;
     totalAmount: number;
   };
+  aiSummary?: TaxDeclarationAiSummary;
+  aiInteractionId?: number;
 }
 
 export interface TaxDeclarationSummary {
@@ -75,6 +86,7 @@ export interface GenerateTaxDeclarationResult {
   id: number;
   title: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  aiInteractionId?: number;
   calculation: TaxDeclarationCalculationResult;
 }
 

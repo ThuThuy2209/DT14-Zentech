@@ -1,8 +1,20 @@
 import {
   LegalApplicability,
   LegalPeriodStatus,
+  RecordStatus,
 } from '../../../common/constants/status.constant.js';
 import { diffVnDaysFromToday } from '../../../common/utils/date-vn.util.js';
+
+/**
+ * Điều kiện Prisma dùng chung cho các truy vấn lịch, báo cáo, thông báo, AI và khớp kỳ thuế GTGT:
+ * luôn lọc theo doanh nghiệp (multi-tenant) và chỉ lấy nghĩa vụ đang theo dõi (ACTIVE).
+ */
+export function buildActiveObligationWhere(companyId?: number) {
+  return {
+    status: RecordStatus.ACTIVE,
+    ...(companyId ? { companyId } : {}),
+  };
+}
 
 /**
  * Các trạng thái kỳ nghĩa vụ pháp lý dùng cho lọc báo cáo & hiển thị lịch

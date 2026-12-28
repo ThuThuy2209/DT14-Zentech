@@ -2,15 +2,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ApprovalStatus } from "../../constants/status.constant";
 import type { TaxPreviewTab } from "../../components/web/tax-calendar/TaxDeclarationPreviewModal";
-import type {
-  FilingHistoryItem,
-  InsuranceConfig,
-} from "./tax.types";
+import type { FilingHistoryItem } from "./tax.types";
 import {
   buildMonthGridCells,
   formatVnDateTime,
-  getDaysInMonth,
   getQuarter,
+  getTodayVnIso,
   stepMonth,
 } from "../../utils/dateVn";
 import { formatVND } from "../../utils/format";
@@ -32,19 +29,163 @@ import {
 import {
   completeLegalObligationPeriod,
   createLegalObligation,
+  createLegalObligationPeriod,
+  deleteLegalObligation,
+  deleteLegalObligationPeriod,
   getLegalObligationPeriods,
+  getLegalObligations,
   getLegalObligationTypes,
+  updateLegalObligation,
   updateLegalObligationPeriod,
   type CreateLegalObligationPayload,
+  type CreateObligationPeriodPayload,
+  type LegalObligationData,
   type LegalObligationPeriodData,
   type LegalObligationTypeItem,
+  type UpdateLegalObligationPayload,
   type UpdateObligationPeriodPayload,
 } from "../../services/legalService";
+import { getDocuments, type DocumentItem } from "../../services/documentService";
+
+const EMPTY_CREATE_LEGAL_FORM: CreateLegalObligationPayload = {
+  obligationName: "",
+  obligationTypeId: undefined,
+  frequencyType: "MONTHLY",
+  applicability: "APPLICABLE",
+  legalBasis: "",
+  description: "",
+  sourceUrl: "",
+  periodName: "",
+  startDate: "",
+  dueDate: "",
+  note: "",
+};
+
+const EMPTY_ADD_PERIOD_FORM: CreateObligationPeriodPayload = {
+  periodName: "",
+  startDate: "",
+  dueDate: "",
+  note: "",
+};
+
+export interface CompleteLegalPeriodFormState {
+  completedDate: string;
+  evidenceDocumentId?: number;
+  note: string;
+}
+
+const EMPTY_COMPLETE_PERIOD_FORM: CompleteLegalPeriodFormState = {
+  completedDate: "",
+  evidenceDocumentId: undefined,
+  note: "",
+};
 
 interface TaxCalendarPageProps {
   initialMode?: "calendar" | "declarations";
   onNavigate?: (tab: string) => void;
 }
+
+interface PlannedPeriod {
+  periodName: string;
+  startDate?: string;
+  dueDate: string;
+  note?: string;
+}
+
+const buildClampedIsoDate = (
+  year: number,
+  month1Based: number,
+  day: number,
+): string => {
+  const maxDay = new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+  const clampedDay = Math.min(Math.max(day, 1), maxDay);
+  return `${year}-${String(month1Based).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+};
+
+const buildYearlyPeriodsPlan = (
+  frequencyType: string | undefined,
+  dueDate: string,
+  startDate: string,
+  customPeriodName: string,
+  note: string,
+): PlannedPeriod[] => {
+  const [yStr, mStr, dStr] = dueDate.split("-");
+  const dueYear = Number(yStr);
+  const dueMonth = Number(mStr);
+  const dueDay = Number(dStr);
+  if (!dueYear || !dueMonth || !dueDay) return [];
+
+  let monthDiff = 0;
+  let startDay = 0;
+  if (startDate) {
+    const [syStr, smStr, sdStr] = startDate.split("-");
+    const sy = Number(syStr);
+    const sm = Number(smStr);
+    const sd = Number(sdStr);
+    if (sy && sm && sd) {
+      monthDiff = (dueYear - sy) * 12 + (dueMonth - sm);
+      startDay = sd;
+    }
+  }
+
+  const resolveStartDate = (
+    targetYear: number,
+    targetMonth: number,
+    targetDue: string,
+  ): string | undefined => {
+    if (!startDay) return undefined;
+    const shifted = new Date(
+      Date.UTC(targetYear, targetMonth - 1 - monthDiff, 1),
+    );
+    const sYear = shifted.getUTCFullYear();
+    const sMonth = shifted.getUTCMonth() + 1;
+    const candidate = buildClampedIsoDate(sYear, sMonth, startDay);
+    return candidate > targetDue ? targetDue : candidate;
+  };
+
+  if (frequencyType === "MONTHLY") {
+    const items: PlannedPeriod[] = [];
+    for (let m = 1; m <= 12; m += 1) {
+      const pDue = buildClampedIsoDate(dueYear, m, dueDay);
+      items.push({
+        periodName:
+          m === dueMonth && customPeriodName
+            ? customPeriodName
+            : `Tháng ${m}/${dueYear}`,
+        startDate: resolveStartDate(dueYear, m, pDue),
+        dueDate: pDue,
+        note: note || undefined,
+      });
+    }
+    return items;
+  }
+
+  if (frequencyType === "QUARTERLY") {
+    const offset = ((dueMonth - 1) % 3) + 1;
+    const months = [offset, offset + 3, offset + 6, offset + 9];
+    return months.map((m, idx) => {
+      const pDue = buildClampedIsoDate(dueYear, m, dueDay);
+      return {
+        periodName:
+          m === dueMonth && customPeriodName
+            ? customPeriodName
+            : `Quý ${idx + 1}/${dueYear}`,
+        startDate: resolveStartDate(dueYear, m, pDue),
+        dueDate: pDue,
+        note: note || undefined,
+      };
+    });
+  }
+
+  return [
+    {
+      periodName: customPeriodName || `Năm ${dueYear}`,
+      startDate: startDate || undefined,
+      dueDate,
+      note: note || undefined,
+    },
+  ];
+};
 
 export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   initialMode = "calendar",
@@ -53,14 +194,10 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   const now = new Date();
   const [viewYear, setViewYear] = useState<number>(now.getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(now.getMonth() + 1);
-  const [selectedDay, setSelectedDay] = useState<number>(now.getDate());
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
-  const [showInsuranceModal, setShowInsuranceModal] = useState<boolean>(false);
-  const [showPaymentModal, setShowPaymentModal] = useState<boolean>(false);
 
   const calendarDays = buildMonthGridCells(viewYear, viewMonth, now);
   const currentMonthLabel = `Tháng ${viewMonth}, ${viewYear}`;
-  const currentQuarter = getQuarter(viewMonth);
 
   const [taxPeriodType, setTaxPeriodType] = useState<TaxPeriodType>("QUARTER");
   const [taxPeriodValue, setTaxPeriodValue] = useState<number>(
@@ -93,37 +230,62 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   const [legalPeriods, setLegalPeriods] = useState<LegalObligationPeriodData[]>(
     [],
   );
+  const [obligationsList, setObligationsList] = useState<LegalObligationData[]>(
+    [],
+  );
   const [legalTypes, setLegalTypes] = useState<LegalObligationTypeItem[]>([]);
   const [legalFilterStatus, setLegalFilterStatus] = useState<string>("");
+  const [legalApplicabilityFilter, setLegalApplicabilityFilter] =
+    useState<string>("");
+  const [legalTrackingFilter, setLegalTrackingFilter] = useState<string>("");
   const [legalLoading, setLegalLoading] = useState<boolean>(false);
   const [legalSubmitting, setLegalSubmitting] = useState<boolean>(false);
+  const [documentsList, setDocumentsList] = useState<DocumentItem[]>([]);
+  const [documentsLoading, setDocumentsLoading] = useState<boolean>(false);
+
   const [showCreateLegalModal, setShowCreateLegalModal] =
     useState<boolean>(false);
   const [createLegalForm, setCreateLegalForm] =
-    useState<CreateLegalObligationPayload>({
-      obligationName: "",
-      frequencyType: "MONTHLY",
-      periodName: "",
-      dueDate: "",
-      legalBasis: "",
-    });
+    useState<CreateLegalObligationPayload>(EMPTY_CREATE_LEGAL_FORM);
+  const [autoGenerateYearPeriods, setAutoGenerateYearPeriods] =
+    useState<boolean>(false);
+
+  const [editingObligation, setEditingObligation] =
+    useState<LegalObligationData | null>(null);
+  const [editObligationForm, setEditObligationForm] =
+    useState<UpdateLegalObligationPayload>({});
+
+  const [addingPeriodForObligation, setAddingPeriodForObligation] =
+    useState<LegalObligationData | null>(null);
+  const [addPeriodForm, setAddPeriodForm] =
+    useState<CreateObligationPeriodPayload>(EMPTY_ADD_PERIOD_FORM);
+
   const [editingLegalPeriod, setEditingLegalPeriod] =
     useState<LegalObligationPeriodData | null>(null);
   const [editLegalPeriodForm, setEditLegalPeriodForm] =
     useState<UpdateObligationPeriodPayload>({});
 
+  const [completingPeriod, setCompletingPeriod] =
+    useState<LegalObligationPeriodData | null>(null);
+  const [completePeriodForm, setCompletePeriodForm] =
+    useState<CompleteLegalPeriodFormState>(EMPTY_COMPLETE_PERIOD_FORM);
+
   const loadLegalData = useCallback(async () => {
     setLegalLoading(true);
     try {
-      const [periodsRes, typesRes] = await Promise.all([
+      const [periodsRes, obligationsRes, typesRes] = await Promise.all([
         getLegalObligationPeriods({
           month: viewMonth,
           year: viewYear,
         }),
+        getLegalObligations(),
         getLegalObligationTypes(),
       ]);
       if (periodsRes.success && Array.isArray(periodsRes.data)) {
         setLegalPeriods(periodsRes.data);
+      }
+      if (obligationsRes.success && Array.isArray(obligationsRes.data)) {
+        setObligationsList(obligationsRes.data);
       }
       if (typesRes.success && Array.isArray(typesRes.data)) {
         setLegalTypes(typesRes.data);
@@ -137,6 +299,28 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     ? legalPeriods.filter((p) => p.computedStatus === legalFilterStatus)
     : legalPeriods;
 
+  // Nghĩa vụ mới tạo (id lớn hơn) nằm đầu; nghĩa vụ Ngừng theo dõi luôn nằm cuối
+  const filteredObligations = obligationsList
+    .filter((ob) => {
+      if (
+        legalApplicabilityFilter &&
+        ob.applicability !== legalApplicabilityFilter
+      ) {
+        return false;
+      }
+      if (legalTrackingFilter && ob.status !== legalTrackingFilter) {
+        return false;
+      }
+      return true;
+    })
+    .slice()
+    .sort((a, b) => {
+      const aInactive = a.status === "INACTIVE" ? 1 : 0;
+      const bInactive = b.status === "INACTIVE" ? 1 : 0;
+      if (aInactive !== bInactive) return aInactive - bInactive;
+      return b.id - a.id;
+    });
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void loadLegalData();
@@ -144,23 +328,48 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     return () => window.clearTimeout(timer);
   }, [loadLegalData]);
 
-  const handleCompleteLegalPeriod = async (periodId: number) => {
-    const ok = await confirmAction({
-      title: "Xác nhận hoàn thành nghĩa vụ?",
-      text: "Đánh dấu kỳ nghĩa vụ pháp lý này đã hoàn tất đúng quy định.",
-      confirmText: "Hoàn thành",
-    });
-    if (!ok) return;
+  const loadDocumentsForEvidence = useCallback(async () => {
+    setDocumentsLoading(true);
+    try {
+      const res = await getDocuments({ limit: 50 });
+      if (res.success && Array.isArray(res.data?.items)) {
+        setDocumentsList(res.data.items);
+      }
+    } catch {
+      // Tài liệu bằng chứng là tùy chọn, không chặn luồng hoàn thành kỳ
+    } finally {
+      setDocumentsLoading(false);
+    }
+  }, []);
 
+  const handleOpenCompleteLegalPeriod = (period: LegalObligationPeriodData) => {
+    setCompletingPeriod(period);
+    setCompletePeriodForm({
+      completedDate: getTodayVnIso(),
+      evidenceDocumentId: period.evidenceDocument?.id,
+      note: period.note || "",
+    });
+    void loadDocumentsForEvidence();
+  };
+
+  const handleSubmitCompleteLegalPeriod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!completingPeriod) return;
     setLegalSubmitting(true);
     try {
-      const res = await completeLegalObligationPeriod(periodId);
+      const res = await completeLegalObligationPeriod(completingPeriod.id, {
+        completedDate: completePeriodForm.completedDate || undefined,
+        evidenceDocumentId: completePeriodForm.evidenceDocumentId || undefined,
+        note: completePeriodForm.note.trim() || undefined,
+      });
       if (res.success) {
+        setCompletingPeriod(null);
+        setCompletePeriodForm(EMPTY_COMPLETE_PERIOD_FORM);
         void notifySuccess("Đã đánh dấu hoàn thành kỳ nghĩa vụ pháp lý!");
         refreshSidebarBadges();
         await loadLegalData();
       } else {
-        void notifyError(res.message || "Không thể cập nhật kỳ nghĩa vụ");
+        void notifyError(res.message || "Không thể hoàn thành kỳ nghĩa vụ");
       }
     } finally {
       setLegalSubmitting(false);
@@ -171,6 +380,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     setEditingLegalPeriod(period);
     setEditLegalPeriodForm({
       periodName: period.periodName,
+      startDate: period.startDate ? period.startDate.slice(0, 10) : "",
       dueDate: period.dueDate ? period.dueDate.slice(0, 10) : "",
       status: (period.status === "IN_PROGRESS" ||
       period.status === "NOT_APPLICABLE"
@@ -183,13 +393,23 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
   const handleSubmitEditLegalPeriod = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingLegalPeriod) return;
+    const startDate = editLegalPeriodForm.startDate?.trim() || "";
+    const dueDate = editLegalPeriodForm.dueDate?.trim() || "";
+    if (startDate && dueDate && startDate > dueDate) {
+      void notifyError("Ngày bắt đầu kỳ không được lớn hơn hạn hoàn thành");
+      return;
+    }
     setLegalSubmitting(true);
     try {
       const res = await updateLegalObligationPeriod(editingLegalPeriod.id, {
         periodName: editLegalPeriodForm.periodName?.trim() || undefined,
-        dueDate: editLegalPeriodForm.dueDate || undefined,
+        startDate: startDate || undefined,
+        dueDate: dueDate || undefined,
         status: editLegalPeriodForm.status,
-        note: editLegalPeriodForm.note?.trim() || undefined,
+        note:
+          editLegalPeriodForm.note !== undefined
+            ? editLegalPeriodForm.note.trim()
+            : undefined,
       });
       if (res.success) {
         setEditingLegalPeriod(null);
@@ -204,34 +424,249 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     }
   };
 
-  const handleCreateLegalObligation = async (e: React.FormEvent) => {
+  const handleOpenEditObligation = (obligation: LegalObligationData) => {
+    setEditingObligation(obligation);
+    setEditObligationForm({
+      obligationName: obligation.obligationName,
+      obligationTypeId: obligation.obligationTypeId
+        ? Number(obligation.obligationTypeId)
+        : undefined,
+      frequencyType: obligation.frequencyType || "MONTHLY",
+      applicability: (obligation.applicability ||
+        "APPLICABLE") as UpdateLegalObligationPayload["applicability"],
+      status: (obligation.status === "INACTIVE"
+        ? "INACTIVE"
+        : "ACTIVE") as UpdateLegalObligationPayload["status"],
+      legalBasis: obligation.legalBasis || "",
+      sourceUrl: obligation.sourceUrl || "",
+      description: obligation.description || "",
+    });
+  };
+
+  const handleSubmitEditObligation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!createLegalForm.obligationName.trim()) {
+    if (!editingObligation) return;
+    if (!editObligationForm.obligationName?.trim()) {
       void notifyError("Vui lòng nhập tên nghĩa vụ pháp lý");
       return;
     }
     setLegalSubmitting(true);
     try {
+      const payload: UpdateLegalObligationPayload = {
+        obligationName: editObligationForm.obligationName.trim(),
+        ...(editObligationForm.obligationTypeId
+          ? { obligationTypeId: Number(editObligationForm.obligationTypeId) }
+          : {}),
+        frequencyType: editObligationForm.frequencyType || undefined,
+        applicability: editObligationForm.applicability || undefined,
+        status: editObligationForm.status || undefined,
+        legalBasis: editObligationForm.legalBasis?.trim() ?? "",
+        sourceUrl: editObligationForm.sourceUrl?.trim() ?? "",
+        description: editObligationForm.description?.trim() ?? "",
+      };
+      const res = await updateLegalObligation(editingObligation.id, payload);
+      if (res.success) {
+        setEditingObligation(null);
+        void notifySuccess("Đã cập nhật nghĩa vụ pháp lý!");
+        refreshSidebarBadges();
+        await loadLegalData();
+      } else {
+        void notifyError(res.message || "Không thể cập nhật nghĩa vụ pháp lý");
+      }
+    } finally {
+      setLegalSubmitting(false);
+    }
+  };
+
+  const handleDeleteLegalObligation = async (
+    obligation: LegalObligationData,
+  ) => {
+    const periodCount = obligation.periods?.length ?? 0;
+    const ok = await confirmAction({
+      title: "Xóa nghĩa vụ pháp lý?",
+      text:
+        periodCount > 0
+          ? `Sẽ xóa "${obligation.obligationName}" cùng toàn bộ ${periodCount} kỳ thực hiện liên quan. Hành động này không thể hoàn tác.`
+          : `Sẽ xóa "${obligation.obligationName}". Hành động này không thể hoàn tác.`,
+      confirmText: "Xóa nghĩa vụ",
+    });
+    if (!ok) return;
+
+    setLegalSubmitting(true);
+    try {
+      const res = await deleteLegalObligation(obligation.id);
+      if (res.success) {
+        void notifySuccess("Đã xóa nghĩa vụ pháp lý!");
+        refreshSidebarBadges();
+        await loadLegalData();
+      } else {
+        void notifyError(res.message || "Không thể xóa nghĩa vụ pháp lý");
+      }
+    } finally {
+      setLegalSubmitting(false);
+    }
+  };
+
+  const handleDeleteLegalPeriod = async (period: LegalObligationPeriodData) => {
+    const ok = await confirmAction({
+      title: "Xóa kỳ thực hiện?",
+      text: `Sẽ xóa kỳ "${period.periodName}" của "${period.obligation?.obligationName || "nghĩa vụ"}".`,
+      confirmText: "Xóa kỳ",
+    });
+    if (!ok) return;
+
+    setLegalSubmitting(true);
+    try {
+      const res = await deleteLegalObligationPeriod(period.id);
+      if (res.success) {
+        void notifySuccess("Đã xóa kỳ thực hiện!");
+        refreshSidebarBadges();
+        await loadLegalData();
+      } else {
+        void notifyError(res.message || "Không thể xóa kỳ thực hiện");
+      }
+    } finally {
+      setLegalSubmitting(false);
+    }
+  };
+
+  const handleOpenAddPeriod = (obligation: LegalObligationData) => {
+    setAddingPeriodForObligation(obligation);
+    setAddPeriodForm(EMPTY_ADD_PERIOD_FORM);
+  };
+
+  const handleSubmitAddPeriod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!addingPeriodForObligation) return;
+    const periodName = addPeriodForm.periodName.trim();
+    const startDate = addPeriodForm.startDate?.trim() || "";
+    const dueDate = addPeriodForm.dueDate.trim();
+    if (!periodName) {
+      void notifyError("Vui lòng nhập tên kỳ thực hiện");
+      return;
+    }
+    if (!dueDate) {
+      void notifyError("Vui lòng chọn hạn hoàn thành");
+      return;
+    }
+    if (startDate && startDate > dueDate) {
+      void notifyError("Ngày bắt đầu kỳ không được lớn hơn hạn hoàn thành");
+      return;
+    }
+    setLegalSubmitting(true);
+    try {
+      const res = await createLegalObligationPeriod(
+        addingPeriodForObligation.id,
+        {
+          periodName,
+          startDate: startDate || undefined,
+          dueDate,
+          note: addPeriodForm.note?.trim() || undefined,
+        },
+      );
+      if (res.success) {
+        setAddingPeriodForObligation(null);
+        setAddPeriodForm(EMPTY_ADD_PERIOD_FORM);
+        void notifySuccess("Đã thêm kỳ thực hiện mới!");
+        refreshSidebarBadges();
+        await loadLegalData();
+      } else {
+        void notifyError(res.message || "Không thể thêm kỳ thực hiện");
+      }
+    } finally {
+      setLegalSubmitting(false);
+    }
+  };
+
+  const handleCreateLegalObligation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const obligationName = createLegalForm.obligationName.trim();
+    const frequencyType = createLegalForm.frequencyType || "MONTHLY";
+    const dueDate = createLegalForm.dueDate?.trim() || "";
+    const shouldGenerateYear =
+      autoGenerateYearPeriods &&
+      (frequencyType === "MONTHLY" || frequencyType === "QUARTERLY");
+
+    if (!obligationName) {
+      void notifyError("Vui lòng nhập tên nghĩa vụ pháp lý");
+      return;
+    }
+    if (shouldGenerateYear && !dueDate) {
+      void notifyError(
+        "Vui lòng chọn Hạn hoàn thành để tự động tạo các kỳ trong năm",
+      );
+      return;
+    }
+
+    const plan =
+      shouldGenerateYear && dueDate
+        ? buildYearlyPeriodsPlan(frequencyType, dueDate, "", "", "")
+        : [];
+
+    const firstPeriod =
+      plan.find((item) => item.dueDate === dueDate) ?? plan[0] ?? null;
+    const remainingPeriods = firstPeriod
+      ? plan.filter((item) => item !== firstPeriod)
+      : [];
+
+    setLegalSubmitting(true);
+    try {
       const payload: CreateLegalObligationPayload = {
-        obligationName: createLegalForm.obligationName.trim(),
+        obligationName,
         obligationTypeId: createLegalForm.obligationTypeId || undefined,
-        frequencyType: createLegalForm.frequencyType || undefined,
-        periodName: createLegalForm.periodName?.trim() || undefined,
-        dueDate: createLegalForm.dueDate?.trim() || undefined,
+        frequencyType,
+        applicability: createLegalForm.applicability || undefined,
         legalBasis: createLegalForm.legalBasis?.trim() || undefined,
+        description: createLegalForm.description?.trim() || undefined,
+        sourceUrl: createLegalForm.sourceUrl?.trim() || undefined,
+        ...(firstPeriod
+          ? {
+              periodName: firstPeriod.periodName,
+              dueDate: firstPeriod.dueDate,
+            }
+          : {}),
       };
 
       const res = await createLegalObligation(payload);
-      if (res.success) {
+      if (res.success && res.data) {
+        let createdCount = firstPeriod ? 1 : 0;
+        let failedCount = 0;
+
+        for (const extra of remainingPeriods) {
+          try {
+            const periodRes = await createLegalObligationPeriod(
+              res.data.id,
+              extra,
+            );
+            if (periodRes.success) {
+              createdCount += 1;
+            } else {
+              failedCount += 1;
+            }
+          } catch {
+            failedCount += 1;
+          }
+        }
+
         setShowCreateLegalModal(false);
-        setCreateLegalForm({
-          obligationName: "",
-          frequencyType: "MONTHLY",
-          periodName: "",
-          dueDate: "",
-          legalBasis: "",
-        });
-        void notifySuccess("Đã thêm nghĩa vụ pháp lý mới!");
+        setCreateLegalForm(EMPTY_CREATE_LEGAL_FORM);
+        setAutoGenerateYearPeriods(false);
+
+        if (plan.length === 0) {
+          void notifySuccess(
+            "Đã thêm nghĩa vụ vào Danh mục pháp lý (dùng nút + Thêm kỳ để thêm từng kỳ)!",
+          );
+        } else if (failedCount > 0) {
+          void notifyError(
+            `Đã tạo nghĩa vụ với ${createdCount}/${plan.length} kỳ (${failedCount} kỳ lỗi). Bạn có thể bổ sung ở Danh mục pháp lý.`,
+          );
+        } else {
+          const planYear = dueDate.split("-")[0];
+          void notifySuccess(
+            `Đã thêm nghĩa vụ pháp lý kèm đủ ${createdCount} kỳ cho năm ${planYear}!`,
+          );
+        }
+
         refreshSidebarBadges();
         await loadLegalData();
       } else {
@@ -520,7 +955,7 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       id || selectedDraftId || approvedDraftForPeriod?.id || null;
     if (!targetId) {
       void notifyError(
-        'Vui lòng nhấn "Lưu bản nháp" hoặc chọn một bản nháp đã lưu để xuất Excel (.xlsx)',
+        'Vui lòng nhấn "Tạo bản nháp" hoặc chọn một bản nháp đã lưu để xuất Excel (.xlsx)',
       );
       return;
     }
@@ -570,67 +1005,10 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
     };
   });
 
-  const [insuranceConfig, setInsuranceConfig] = useState<InsuranceConfig>({
-    deadlineDay: 20,
-    remindDaysBefore: 3,
-    baseSalary: 0,
-    employeesCount: 0,
-    unitCode: "",
-    agencyName: "",
-    bankAccount: "",
-    isPaid: false,
-    paidDate: "",
-    autoRemindEnabled: false,
-    notifyEmail: false,
-    notifyInApp: true,
-  });
-
-  const totalInsuranceAmount = Math.round(
-    insuranceConfig.baseSalary * 0.32 * insuranceConfig.employeesCount,
-  );
-  const employerAmount = Math.round(
-    insuranceConfig.baseSalary * 0.215 * insuranceConfig.employeesCount,
-  );
-  const employeeAmount = Math.round(
-    insuranceConfig.baseSalary * 0.105 * insuranceConfig.employeesCount,
-  );
-
-  const deadlineDate = new Date(
-    viewYear,
-    viewMonth - 1,
-    insuranceConfig.deadlineDay,
-  );
-  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysUntilInsurance = Math.round(
-    (deadlineDate.getTime() - startToday.getTime()) / (1000 * 60 * 60 * 24),
-  );
-
-  const isInsuranceReminderActive =
-    !insuranceConfig.isPaid &&
-    insuranceConfig.autoRemindEnabled &&
-    totalInsuranceAmount > 0 &&
-    daysUntilInsurance >= 0 &&
-    daysUntilInsurance <= insuranceConfig.remindDaysBefore;
-
   const handleChangeMonth = (delta: -1 | 1) => {
     const next = stepMonth(viewYear, viewMonth, delta);
     setViewYear(next.year);
     setViewMonth(next.month);
-    const maxDay = getDaysInMonth(next.year, next.month);
-    if (selectedDay > maxDay) setSelectedDay(maxDay);
-  };
-
-  const handleMarkAsPaid = () => {
-    const paidAt = formatVnDateTime(new Date());
-    setInsuranceConfig((prev) => ({
-      ...prev,
-      isPaid: true,
-      paidDate: paidAt,
-    }));
-    setShowPaymentModal(false);
-    void notifySuccess(
-      `Đã đánh dấu tạm đã nộp BHXH Tháng ${viewMonth}/${viewYear} (${formatVND(totalInsuranceAmount)}) trên phiên làm việc hiện tại.`,
-    );
   };
 
   return (
@@ -640,53 +1018,63 @@ export const TaxCalendarPage: React.FC<TaxCalendarPageProps> = ({
       currentMonth={currentMonthLabel}
       viewYear={viewYear}
       viewMonth={viewMonth}
-      currentQuarter={currentQuarter}
       todayDay={now.getDate()}
       todayMonth={now.getMonth() + 1}
       todayYear={now.getFullYear()}
       onPrevMonth={() => handleChangeMonth(-1)}
       onNextMonth={() => handleChangeMonth(1)}
-      selectedDay={selectedDay}
-      onSelectDay={setSelectedDay}
       calendarDays={calendarDays}
-      insuranceConfig={insuranceConfig}
-      onChangeInsuranceConfig={setInsuranceConfig}
-      totalInsuranceAmount={totalInsuranceAmount}
-      employerAmount={employerAmount}
-      employeeAmount={employeeAmount}
-      daysUntilInsurance={daysUntilInsurance}
-      isInsuranceReminderActive={isInsuranceReminderActive}
-      onMarkAsPaid={handleMarkAsPaid}
-      showInsuranceModal={showInsuranceModal}
-      onOpenInsuranceModal={() => setShowInsuranceModal(true)}
-      onCloseInsuranceModal={() => setShowInsuranceModal(false)}
-      showPaymentModal={showPaymentModal}
-      onOpenPaymentModal={() => setShowPaymentModal(true)}
-      onClosePaymentModal={() => setShowPaymentModal(false)}
       showHistoryModal={showHistoryModal}
       onOpenHistoryModal={() => setShowHistoryModal(true)}
       onCloseHistoryModal={() => setShowHistoryModal(false)}
-      legalPeriods={filteredLegalPeriods}
-      calendarLegalPeriods={legalPeriods}
+      calendarLegalPeriods={filteredLegalPeriods}
+      allMonthLegalPeriods={legalPeriods}
+      obligationsList={filteredObligations}
       legalTypes={legalTypes}
       legalFilterStatus={legalFilterStatus}
       onChangeLegalFilterStatus={setLegalFilterStatus}
+      legalApplicabilityFilter={legalApplicabilityFilter}
+      onChangeLegalApplicabilityFilter={setLegalApplicabilityFilter}
+      legalTrackingFilter={legalTrackingFilter}
+      onChangeLegalTrackingFilter={setLegalTrackingFilter}
       legalLoading={legalLoading}
       legalSubmitting={legalSubmitting}
+      documentsList={documentsList}
+      documentsLoading={documentsLoading}
       showCreateLegalModal={showCreateLegalModal}
       onOpenCreateLegalModal={() => setShowCreateLegalModal(true)}
       onCloseCreateLegalModal={() => setShowCreateLegalModal(false)}
       createLegalForm={createLegalForm}
       onChangeCreateLegalForm={setCreateLegalForm}
+      autoGenerateYearPeriods={autoGenerateYearPeriods}
+      onChangeAutoGenerateYearPeriods={setAutoGenerateYearPeriods}
       onSubmitCreateLegal={handleCreateLegalObligation}
-      onCompleteLegalPeriod={handleCompleteLegalPeriod}
+      editingObligation={editingObligation}
+      editObligationForm={editObligationForm}
+      onOpenEditObligation={handleOpenEditObligation}
+      onCloseEditObligation={() => setEditingObligation(null)}
+      onChangeEditObligationForm={setEditObligationForm}
+      onSubmitEditObligation={handleSubmitEditObligation}
+      addingPeriodForObligation={addingPeriodForObligation}
+      addPeriodForm={addPeriodForm}
+      onOpenAddPeriod={handleOpenAddPeriod}
+      onCloseAddPeriod={() => setAddingPeriodForObligation(null)}
+      onChangeAddPeriodForm={setAddPeriodForm}
+      onSubmitAddPeriod={handleSubmitAddPeriod}
       editingLegalPeriod={editingLegalPeriod}
       editLegalPeriodForm={editLegalPeriodForm}
       onOpenEditLegalPeriod={handleOpenEditLegalPeriod}
       onCloseEditLegalPeriod={() => setEditingLegalPeriod(null)}
       onChangeEditLegalPeriodForm={setEditLegalPeriodForm}
       onSubmitEditLegalPeriod={handleSubmitEditLegalPeriod}
-      insuranceHistory={[]}
+      completingPeriod={completingPeriod}
+      completePeriodForm={completePeriodForm}
+      onOpenCompleteLegalPeriod={handleOpenCompleteLegalPeriod}
+      onCloseCompleteLegalPeriod={() => setCompletingPeriod(null)}
+      onChangeCompletePeriodForm={setCompletePeriodForm}
+      onSubmitCompleteLegalPeriod={handleSubmitCompleteLegalPeriod}
+      onDeleteLegalObligation={(ob) => void handleDeleteLegalObligation(ob)}
+      onDeleteLegalPeriod={(p) => void handleDeleteLegalPeriod(p)}
       filingHistory={filingHistory}
       taxPeriodType={taxPeriodType}
       taxPeriodValue={taxPeriodValue}

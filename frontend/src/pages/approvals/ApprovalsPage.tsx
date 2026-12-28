@@ -8,6 +8,8 @@ import {
   updateApproval,
   type ApprovalRequestItem,
 } from '../../services/approvalService';
+import { exportTaxDeclarationExcel } from '../../services/taxService';
+import type { TaxPreviewTab } from '../../components/web/tax-calendar/TaxDeclarationPreviewModal';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import type {
@@ -36,6 +38,7 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [sendingId, setSendingId] = useState<number | null>(null);
   const [detailTarget, setDetailTarget] = useState<ApprovalRequestItem | null>(null);
+  const [taxDetailTab, setTaxDetailTab] = useState<TaxPreviewTab>('indicators');
 
   const [editTarget, setEditTarget] = useState<ApprovalRequestItem | null>(null);
   const [editForm, setEditForm] = useState<EditApprovalForm>({
@@ -110,6 +113,31 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
       void notifyError('Lỗi kết nối khi phê duyệt yêu cầu.');
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const handleOpenDetail = (item: ApprovalRequestItem) => {
+    setTaxDetailTab('indicators');
+    setDetailTarget(item);
+  };
+
+  const handleExportTaxExcel = async (id?: number) => {
+    const targetId = id || detailTarget?.id;
+    if (!targetId) return;
+    try {
+      const blob = await exportTaxDeclarationExcel(targetId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ToKhai_GTGT_${targetId}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      void notifySuccess(`Đã xuất tờ khai ToKhai_GTGT_${targetId}.xlsx!`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Xuất file Excel thất bại';
+      void notifyError(message);
     }
   };
 
@@ -288,7 +316,10 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
       onApprove={(item) => void handleApprove(item)}
       onSendEmailClick={(item) => void handleSendEmailClick(item)}
       detailTarget={detailTarget}
-      onOpenDetail={setDetailTarget}
+      taxDetailTab={taxDetailTab}
+      onChangeTaxDetailTab={setTaxDetailTab}
+      onExportTaxExcel={(id) => void handleExportTaxExcel(id)}
+      onOpenDetail={handleOpenDetail}
       onCloseDetail={() => setDetailTarget(null)}
       editTarget={editTarget}
       editForm={editForm}
