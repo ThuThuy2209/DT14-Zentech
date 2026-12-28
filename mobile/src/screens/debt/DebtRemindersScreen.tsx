@@ -26,7 +26,6 @@ import {
 import { useBadges } from '../../context/BadgeContext';
 import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
 import {
-  approveReminder,
   createReminderDraft,
   getReceivableDetail,
   getReceivables,
@@ -34,6 +33,7 @@ import {
   getReminderHistory,
   recordReceivablePayment,
   type PaymentMethodType,
+  type ReceivableInstallmentProgress,
   type ReceivableItem,
   type ReceivableSummary,
 } from '../../services/receivableService';
@@ -44,12 +44,46 @@ import { formatCompactVND, formatVND } from '../../utils/format';
 
 type DebtFilter = 'ALL' | 'OVERDUE' | 'DUE_SOON';
 
+const getInstallmentStatusMeta = (
+  inst: ReceivableInstallmentProgress
+): { label: string; tone: BadgeTone; isOverdue: boolean } => {
+  if (inst.status === 'PAID' || inst.remainingAmount <= 0.01) {
+    return { label: 'Đã thu đủ', tone: 'success', isOverdue: false };
+  }
+  if (inst.isOverdue) {
+    const overdueLabel =
+      (inst.overdueDays ?? 0) > 0 ? `Quá hạn (${inst.overdueDays} ngày)` : 'Quá hạn';
+    return {
+      label: inst.status === 'PARTIAL' ? `Thu một phần · ${overdueLabel}` : overdueLabel,
+      tone: 'danger',
+      isOverdue: true,
+    };
+  }
+  if (inst.status === 'PARTIAL') {
+    return { label: 'Thu một phần', tone: 'warning', isOverdue: false };
+  }
+  return { label: 'Chưa thu', tone: 'neutral', isOverdue: false };
+};
+
+const getPrimaryOverdueInstallment = (
+  item: ReceivableItem
+): ReceivableInstallmentProgress | undefined => {
+  return (item.installmentProgress || [])
+    .filter((inst) => inst.remainingAmount > 0.01 && inst.isOverdue)
+    .sort((a, b) => (b.overdueDays ?? 0) - (a.overdueDays ?? 0))[0];
+};
+
 const getAgingBadge = (item: ReceivableItem): { label: string; tone: BadgeTone } => {
   if (item.agingStatus === 'PAID' || Number(item.outstandingAmount) <= 0) {
     return { label: 'Đã thu đủ', tone: 'success' };
   }
-  if (item.agingStatus === 'OVERDUE' || (item.overdueDays ?? 0) > 0) {
-    return { label: `Quá hạn ${item.overdueDays || 0} ngày`, tone: 'danger' };
+  const overdueInst = getPrimaryOverdueInstallment(item);
+  const overdueDays = item.overdueDays || overdueInst?.overdueDays || 0;
+  if (item.agingStatus === 'OVERDUE' || overdueDays > 0 || overdueInst) {
+    return {
+      label: overdueDays > 0 ? `Quá hạn (${overdueDays} ngày)` : 'Quá hạn',
+      tone: 'danger',
+    };
   }
   if (item.agingStatus === 'DUE_SOON') {
     return { label: 'Sắp đến hạn', tone: 'warning' };
@@ -75,17 +109,21 @@ export const DebtRemindersScreen: React.FC = () => {
   const [payAmount, setPayAmount] = useState<string>('');
   const [payMethod, setPayMethod] = useState<PaymentMethodType>('BANK_TRANSFER');
   const [payNote, setPayNote] = useState<string>('');
+  const [payInstallment, setPayInstallment] = useState<number | undefined>(undefined);
   const [isRecordingPay, setIsRecordingPay] = useState<boolean>(false);
 
-  // Reminder approval modal
+  // Reminder draft preview modal (chỉ xem trước — duyệt & gửi tại Chờ phê duyệt đồng bộ web)
   const [draftReminder, setDraftReminder] = useState<{
     approval: ApprovalRequestItem;
-    salesInvoiceId: number;
+    invoiceNumber: string;
+    companyName: string;
+    remainingDebt: number;
+    dueDate: string;
+    overdueDays: number;
     recipient: string;
     subject: string;
     content: string;
   } | null>(null);
-  const [isSendingReminder, setIsSendingReminder] = useState<boolean>(false);
 
   // Detail modal (thanh toán + lịch sử nhắc nợ)
   const [detailItem, setDetailItem] = useState<ReceivableItem | null>(null);
@@ -145,10 +183,22 @@ export const DebtRemindersScreen: React.FC = () => {
   }, [loadData]);
 
   const handleOpenPayment = (item: ReceivableItem) => {
+    const firstOpen = (item.installmentProgress || []).find(
+      (inst) => inst.status !== 'PAID' && inst.remainingAmount > 0.01
+    );
+    const outstanding = Math.round(Number(item.outstandingAmount) || 0);
+    const suggested = firstOpen
+      ? Math.min(Math.round(firstOpen.remainingAmount), outstanding)
+      : outstanding;
     setPayTarget(item);
-    setPayAmount(String(Math.round(Number(item.outstandingAmount) || 0)));
+    setPayInstallment(firstOpen?.installment);
+    setPayAmount(String(suggested > 0 ? suggested : ''));
     setPayMethod('BANK_TRANSFER');
-    setPayNote(`Thu tiền hóa đơn ${item.invoiceNumber}`);
+    setPayNote(
+      firstOpen
+        ? `Thu tiền Đợt ${firstOpen.installment} hóa đơn ${item.invoiceNumber}`
+        : `Thu tiền hóa đơn ${item.invoiceNumber}`
+    );
   };
 
   const handleSubmitPayment = async () => {
@@ -166,9 +216,11 @@ export const DebtRemindersScreen: React.FC = () => {
         paymentDate: getTodayIso(),
         paymentMethod: payMethod,
         note: payNote.trim() || undefined,
+        ...(payInstallment ? { installment: payInstallment } : {}),
       });
       if (res.success) {
         setPayTarget(null);
+        setPayInstallment(undefined);
         Alert.alert(
           'Thành công',
           `Đã ghi nhận thu ${formatVND(amount)} cho ${payTarget.invoiceNumber}!`
@@ -188,47 +240,25 @@ export const DebtRemindersScreen: React.FC = () => {
     try {
       const res = await createReminderDraft(item.id);
       if (res.success && res.data) {
+        const overdueInst = getPrimaryOverdueInstallment(item);
+        const latestLog = res.data.emailLogs?.[0];
         setDraftReminder({
           approval: res.data,
-          salesInvoiceId: item.id,
-          recipient: item.customer?.email || '',
-          subject: res.data.title || `Nhắc thanh toán công nợ ${item.invoiceNumber}`,
-          content: res.data.content || '',
+          invoiceNumber: item.invoiceNumber,
+          companyName: item.customer?.customerName || 'Khách hàng',
+          remainingDebt: Number(item.outstandingAmount) || 0,
+          dueDate: item.effectiveDueDate || overdueInst?.dueDate || item.dueDate,
+          overdueDays: item.overdueDays || overdueInst?.overdueDays || 0,
+          recipient: latestLog?.recipient || item.customer?.email || '',
+          subject: latestLog?.subject || res.data.title || `Nhắc thanh toán công nợ ${item.invoiceNumber}`,
+          content: latestLog?.content || res.data.content || '',
         });
+        void refreshBadges();
       } else {
         Alert.alert('Lỗi', res.message || 'Không thể soạn bản nháp nhắc nợ.');
       }
     } finally {
       setDraftingId(null);
-    }
-  };
-
-  const handleSendReminder = async () => {
-    if (!draftReminder) return;
-    if (!draftReminder.recipient.trim()) {
-      Alert.alert('Thiếu email', 'Vui lòng nhập địa chỉ email khách hàng nhận nhắc nợ.');
-      return;
-    }
-    setIsSendingReminder(true);
-    try {
-      const res = await approveReminder(draftReminder.approval.id, {
-        recipient: draftReminder.recipient.trim(),
-        subject: draftReminder.subject.trim() || undefined,
-        content: draftReminder.content.trim() || undefined,
-      });
-      if (res.success) {
-        const sentInvId = draftReminder.salesInvoiceId;
-        setSentReminderInvoiceIds((prev) =>
-          prev.includes(sentInvId) ? prev : [...prev, sentInvId]
-        );
-        setDraftReminder(null);
-        Alert.alert('Thành công', res.message || 'Đã phê duyệt và gửi email nhắc nợ!');
-        void refreshBadges();
-      } else {
-        Alert.alert('Lỗi', res.message || 'Không thể gửi email nhắc nợ.');
-      }
-    } finally {
-      setIsSendingReminder(false);
     }
   };
 
@@ -397,10 +427,19 @@ export const DebtRemindersScreen: React.FC = () => {
                 <Text style={styles.customerName}>
                   {item.customer?.customerName || 'Khách hàng'}
                 </Text>
-                <Text style={styles.dateMeta}>
-                  Hạn thanh toán: {formatVnDate(item.dueDate)}
-                  {item.contract?.contractCode ? ` • ${item.contract.contractCode}` : ''}
-                </Text>
+                {(() => {
+                  const overdueInst = getPrimaryOverdueInstallment(item);
+                  const displayDue = item.effectiveDueDate || overdueInst?.dueDate || item.dueDate;
+                  return (
+                    <Text style={styles.dateMeta}>
+                      Hạn thanh toán: {formatVnDate(displayDue)}
+                      {(item.installmentProgress?.length || 0) > 1 && overdueInst
+                        ? ` · Đợt ${overdueInst.installment}`
+                        : ''}
+                      {item.contract?.contractCode ? ` • ${item.contract.contractCode}` : ''}
+                    </Text>
+                  );
+                })()}
 
                 <View style={styles.moneyGrid}>
                   <View style={styles.moneyCol}>
@@ -505,6 +544,57 @@ export const DebtRemindersScreen: React.FC = () => {
           </View>
         }
       >
+        {payTarget?.installmentProgress && payTarget.installmentProgress.length > 0 && (
+          <View style={styles.instList}>
+            <Text style={styles.modalLabel}>Chọn đợt thanh toán theo hợp đồng</Text>
+            {payTarget.installmentProgress.map((inst) => {
+              const isPaidInst = inst.status === 'PAID' || inst.remainingAmount <= 0.01;
+              const isSelectedInst = payInstallment === inst.installment;
+              const instMeta = getInstallmentStatusMeta(inst);
+              return (
+                <TouchableOpacity
+                  key={inst.installment}
+                  activeOpacity={0.8}
+                  disabled={isPaidInst}
+                  onPress={() => {
+                    const out = Math.round(Number(payTarget.outstandingAmount) || 0);
+                    setPayInstallment(inst.installment);
+                    setPayAmount(String(Math.min(Math.round(inst.remainingAmount), out)));
+                    setPayNote(`Thu tiền Đợt ${inst.installment} hóa đơn ${payTarget.invoiceNumber}`);
+                  }}
+                  style={[
+                    styles.instCard,
+                    isPaidInst && styles.instCardDisabled,
+                    isSelectedInst && styles.instCardSelected,
+                    !isPaidInst && !isSelectedInst && instMeta.isOverdue && styles.instCardOverdue,
+                  ]}
+                >
+                  <View style={styles.detailRow}>
+                    <Text style={styles.historyTitle}>
+                      {payTarget.installmentProgress!.length === 1
+                        ? 'Thanh toán 1 lần'
+                        : `Đợt ${inst.installment}`}{' '}
+                      ({inst.percentage}%)
+                    </Text>
+                    <StatusBadge label={instMeta.label} tone={instMeta.tone} />
+                  </View>
+                  <Text
+                    style={[
+                      styles.historyMeta,
+                      instMeta.isOverdue && { color: COLORS.danger, fontWeight: '700' },
+                    ]}
+                  >
+                    Hạn: {inst.dueDate ? formatVnDate(inst.dueDate) : '—'}
+                  </Text>
+                  <Text style={styles.historyMeta}>
+                    Cần thu: {formatVND(inst.expectedAmount)} • Đã thu: {formatVND(inst.paidAmount)} • Còn: {formatVND(inst.remainingAmount)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
         <Text style={styles.modalLabel}>Số tiền thu (VNĐ) *</Text>
         <TextInput
           value={payAmount}
@@ -537,58 +627,53 @@ export const DebtRemindersScreen: React.FC = () => {
         <TextInput value={payNote} onChangeText={setPayNote} style={styles.modalInput} />
       </AppModal>
 
-      {/* Modal Duyệt & Gửi nhắc nợ */}
+      {/* Modal Xem bản nháp nhắc nợ AI (đồng bộ web: chỉ xem trước, duyệt & gửi ở Chờ phê duyệt) */}
       <AppModal
         visible={Boolean(draftReminder)}
-        title="Phê duyệt & Gửi nhắc nợ"
-        onClose={() => setDraftReminder(null)}
-        footer={
-          <View style={styles.modalFooter}>
-            <AppButton
-              title="Để sau"
-              variant="secondary"
-              onPress={() => setDraftReminder(null)}
-              style={styles.flex}
-            />
-            <AppButton
-              title="Duyệt & Gửi ngay"
-              isLoading={isSendingReminder}
-              onPress={() => void handleSendReminder()}
-              style={styles.flex}
-            />
-          </View>
+        title={
+          draftReminder
+            ? `Bản nháp nhắc nợ — ${draftReminder.invoiceNumber}`
+            : 'Bản nháp nhắc nợ'
         }
+        subtitle="Chờ duyệt"
+        boxed
+        onClose={() => setDraftReminder(null)}
       >
-        <Text style={styles.modalLabel}>Email khách hàng *</Text>
-        <TextInput
-          value={draftReminder?.recipient || ''}
-          onChangeText={(val) =>
-            setDraftReminder((prev) => (prev ? { ...prev, recipient: val } : null))
-          }
-          keyboardType="email-address"
-          autoCapitalize="none"
-          placeholder="ketoan@khachhang.vn"
-          style={styles.modalInput}
-        />
-        <Text style={styles.modalLabel}>Tiêu đề Email</Text>
-        <TextInput
-          value={draftReminder?.subject || ''}
-          onChangeText={(val) =>
-            setDraftReminder((prev) => (prev ? { ...prev, subject: val } : null))
-          }
-          style={styles.modalInput}
-        />
-        <Text style={styles.modalLabel}>Nội dung nhắc nợ</Text>
-        <TextInput
-          value={draftReminder?.content || ''}
-          onChangeText={(val) =>
-            setDraftReminder((prev) => (prev ? { ...prev, content: val } : null))
-          }
-          multiline
-          numberOfLines={5}
-          textAlignVertical="top"
-          style={[styles.modalInput, { minHeight: 108 }]}
-        />
+        {draftReminder && (
+          <View style={styles.detailWrap}>
+            <View style={styles.detailSummaryBox}>
+              <View style={styles.detailRow}>
+                <Text style={styles.detailKey}>Người nhận (To)</Text>
+                <Text style={styles.detailVal}>
+                  {draftReminder.recipient || 'Chưa có email'}
+                </Text>
+              </View>
+              <Text style={styles.dateMeta}>{draftReminder.companyName}</Text>
+              <View style={[styles.detailRow, { marginTop: 4 }]}>
+                <Text style={styles.detailKey}>Còn phải thu</Text>
+                <Text style={[styles.detailVal, { color: COLORS.danger }]}>
+                  {formatVND(draftReminder.remainingDebt)}
+                </Text>
+              </View>
+              <Text style={styles.dateMeta}>
+                Hạn: {draftReminder.dueDate ? formatVnDate(draftReminder.dueDate) : '—'}
+                {draftReminder.overdueDays > 0
+                  ? ` • Quá hạn ${draftReminder.overdueDays} ngày`
+                  : ''}
+              </Text>
+            </View>
+
+            <Text style={styles.modalLabel}>Tiêu đề</Text>
+            <View style={styles.historyCard}>
+              <Text style={styles.historyTitle}>{draftReminder.subject || '—'}</Text>
+            </View>
+
+            <Text style={styles.modalLabel}>Bản nháp nhắc nợ</Text>
+            <View style={styles.historyCard}>
+              <Text style={styles.draftBodyText}>{draftReminder.content || '—'}</Text>
+            </View>
+          </View>
+        )}
       </AppModal>
 
       {/* Modal Chi tiết công nợ, lịch sử thanh toán & nhắc nợ */}
@@ -643,6 +728,55 @@ export const DebtRemindersScreen: React.FC = () => {
                 <Text style={styles.detailVal}>{formatVnDate(detailItem.dueDate)}</Text>
               </View>
             </View>
+
+            {detailItem.installmentProgress && detailItem.installmentProgress.length > 0 && (
+              <>
+                <Text style={styles.detailSectionTitle}>
+                  Đợt &amp; hạn thanh toán (
+                  {detailItem.installmentProgress.length === 1
+                    ? 'Thanh toán 1 lần'
+                    : `${detailItem.installmentProgress.length} đợt`}
+                  )
+                </Text>
+                {detailItem.installmentProgress.map((inst) => {
+                  const instMeta = getInstallmentStatusMeta(inst);
+                  return (
+                    <View
+                      key={inst.installment}
+                      style={[
+                        styles.historyCard,
+                        instMeta.isOverdue && styles.instCardOverdue,
+                      ]}
+                    >
+                      <View style={styles.detailRow}>
+                        <Text style={styles.historyTitle}>
+                          {detailItem.installmentProgress!.length === 1
+                            ? 'Thanh toán toàn bộ (1 lần)'
+                            : `Đợt ${inst.installment}`}{' '}
+                          ({inst.percentage}%)
+                        </Text>
+                        <StatusBadge label={instMeta.label} tone={instMeta.tone} />
+                      </View>
+                      {Boolean(inst.description) && (
+                        <Text style={styles.historyMeta}>{inst.description}</Text>
+                      )}
+                      <Text
+                        style={[
+                          styles.historyMeta,
+                          instMeta.isOverdue && { color: COLORS.danger, fontWeight: '700' },
+                        ]}
+                      >
+                        Hạn: {inst.dueDate ? formatVnDate(inst.dueDate) : '—'}
+                      </Text>
+                      <Text style={styles.historyMeta}>
+                        Số tiền đợt: {formatVND(inst.expectedAmount)} • Đã thu:{' '}
+                        {formatVND(inst.paidAmount)} • Còn: {formatVND(inst.remainingAmount)}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </>
+            )}
 
             <Text style={styles.detailSectionTitle}>
               Lịch sử thanh toán ({detailItem.payments?.length ?? 0})
@@ -876,4 +1010,30 @@ const styles = StyleSheet.create({
   },
   methodRow: { flexDirection: 'row', gap: 8 },
   modalFooter: { flexDirection: 'row', gap: SPACING.sm },
+  instList: { gap: 6, marginBottom: 4 },
+  instCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    borderRadius: RADIUS.md,
+    padding: SPACING.sm,
+    gap: 3,
+  },
+  instCardSelected: {
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.primarySoft,
+  },
+  instCardOverdue: {
+    borderColor: COLORS.dangerBorder,
+    backgroundColor: COLORS.dangerBg,
+  },
+  instCardDisabled: {
+    opacity: 0.55,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  draftBodyText: {
+    fontSize: FONT_SIZE.xs,
+    color: COLORS.textPrimary,
+    lineHeight: 19,
+  },
 });

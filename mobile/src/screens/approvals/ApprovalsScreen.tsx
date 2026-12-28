@@ -584,7 +584,7 @@ export const ApprovalsScreen: React.FC = () => {
                         </>
                       )}
 
-                      {isApproved && (
+                      {isApproved && item.approvalType === 'DEBT_REMINDER' && (
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={() => handleOpenSendEmail(item)}
