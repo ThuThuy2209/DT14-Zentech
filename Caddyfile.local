@@ -1,0 +1,26 @@
+{
+	auto_https off
+	admin off
+}
+
+:3000 {
+	# Cho phép upload chứng từ/sao kê (khớp giới hạn 15MB của Backend)
+	request_body {
+		max_size 20MB
+	}
+
+	encode zstd gzip
+
+	header {
+		-Server
+	}
+
+	# Tách luồng giống production: /api/* thẳng sang Backend (giữ nguyên prefix /api/v1 & /api/docs)
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

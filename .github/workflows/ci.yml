@@ -242,6 +242,7 @@ jobs:
           DATABASE_PASSWORD: ci_dummy_password
           DOCKER_REGISTRY: ghcr.io/thuthuy2209
           IMAGE_TAG: 1.0.0
+          DOMAIN: example.com
         run: |
           docker compose -f docker-compose.yml config --quiet
           docker compose -f docker-compose.dev.yml config --quiet

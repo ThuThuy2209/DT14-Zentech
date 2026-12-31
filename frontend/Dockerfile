@@ -12,25 +12,34 @@ RUN npm ci
 # Copy mã nguồn vào (file thừa & .env đã được loại bỏ qua .dockerignore)
 COPY . .
 
-# Dùng /api/v1 để 1 image chạy mọi server (Nginx sẽ proxy sang backend)
+# Dùng /api/v1 để 1 image chạy mọi server (Caddy Edge sẽ chuyển tiếp sang backend)
 ARG VITE_API_URL=/api/v1
 ENV VITE_API_URL=${VITE_API_URL}
 
 # Build ra thư mục tĩnh /app/dist
 RUN npm run build
 
-# ---- Stage 2: Production (Nginx chạy non-root) ----
-FROM nginx/nginx-unprivileged:1.30.9-alpine-slim AS production
+# ---- Stage 2: Production (Caddy chạy non-root chỉ phục vụ file tĩnh SPA) ----
+FROM caddy:2.11.9-alpine AS production
 
-# Copy cấu hình Nginx (SPA fallback cho React)
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Gộp tạo user non-root và thư mục runtime vào 1 layer để tối ưu image
+RUN addgroup -S -g 10001 caddygroup \
+    && adduser -S -D -H -u 10001 -G caddygroup caddyuser \
+    && mkdir -p /tmp/caddy/data /tmp/caddy/config \
+    && chown -R caddyuser:caddygroup /tmp/caddy
+
+ENV XDG_DATA_HOME=/tmp/caddy/data \
+    XDG_CONFIG_HOME=/tmp/caddy/config
+
+# Copy cấu hình Caddy trước dist để giữ cache layer khi chỉ sửa mã nguồn giao diện
+COPY Caddyfile /etc/caddy/Caddyfile
 
 # Chỉ copy thư mục tĩnh dist từ Stage 1 sang (bỏ lại node_modules, src...)
-COPY --from=builder /app/dist /usr/share/nginx/html
+COPY --from=builder /app/dist /srv
 
-# Chạy container bằng user không phải root (nginx - UID 101)
-USER 101:101
+# Chạy container bằng user không phải root (UID/GID 10001)
+USER 10001:10001
 
 EXPOSE 3000
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
