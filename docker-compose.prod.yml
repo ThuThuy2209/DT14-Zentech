@@ -19,7 +19,7 @@
 # 2. Kéo image từ Registry về              : docker compose -f docker-compose.prod.yml pull
 # 3. Khởi chạy toàn bộ 4 container         : docker compose -f docker-compose.prod.yml up -d
 # 4. Tạo bảng DB (Prisma migration)        : docker compose -f docker-compose.prod.yml exec backend npx prisma migrate deploy
-# 5. Sinh dữ liệu mẫu (chỉ chạy nếu cần)   : docker compose -f docker-compose.prod.yml exec backend npm run db:seed
+# 5. Sinh dữ liệu mẫu (chỉ chạy nếu cần)   : docker compose -f docker-compose.prod.yml exec backend npm run db:seed:core
 #
 # --- Cập nhật phiên bản mới (sau khi build & push tag mới lên Registry và sửa IMAGE_TAG trong .env) ---
 # 1. Kéo image mới & khởi động lại         : docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
