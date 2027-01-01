@@ -15,6 +15,7 @@ import {
   normalizeFilename,
   resolveUploadPath,
 } from './multer.config.js';
+import { formatDocumentType } from '../../common/utils/activity-log-format.util.js';
 
 const DOCUMENT_TYPE_GROUPS: Record<string, string[]> = {
   CONTRACT: ['CONTRACT'],
@@ -133,7 +134,7 @@ export class DocumentsService {
             action: 'UPLOAD_DOCUMENT',
             entityType: 'DOCUMENT',
             entityId: created.id,
-            description: `Tải lên tài liệu "${created.documentName}" (Loại: ${documentType})`,
+            description: `Tải lên tài liệu "${created.documentName}" (Loại: ${formatDocumentType(documentType)})`,
           },
         });
 

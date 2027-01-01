@@ -1240,7 +1240,7 @@ ${params.companyName}`;
       subject: finalSubject,
       content: finalContent,
       sentAction: 'SEND_REMINDER_EMAIL',
-      sentDescription: `Gửi email nhắc nợ thành công tới ${finalRecipient} (yêu cầu #${approvalId})`,
+      sentDescription: `Gửi email nhắc nợ thành công tới ${finalRecipient} (Tiêu đề: "${finalSubject}")`,
       failedDescription: `Gửi email nhắc nợ thất bại tới ${finalRecipient}`,
       badGatewayMessage:
         'Gửi email nhắc nợ thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',

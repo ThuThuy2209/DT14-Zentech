@@ -17,6 +17,7 @@ import {
 } from '../../common/utils/date-vn.util.js';
 import { getDocRelPath } from '../documents/multer.config.js';
 import { ContractStatus } from '../../common/constants/status.constant.js';
+import { formatAcceptanceResult } from '../../common/utils/activity-log-format.util.js';
 
 @Injectable()
 export class AcceptanceService {
@@ -124,7 +125,7 @@ export class AcceptanceService {
         action: 'CREATE_ACCEPTANCE_RECORD',
         entityType: 'CONTRACT',
         entityId: dto.contractId,
-        description: `Tạo hồ sơ nghiệm thu ${acceptance.acceptanceCode} cho hợp đồng ${contract.contractCode} (Kết quả: ${acceptance.result})`,
+        description: `Tạo hồ sơ nghiệm thu ${acceptance.acceptanceCode} cho hợp đồng ${contract.contractCode} (Kết quả: ${formatAcceptanceResult(acceptance.result)})`,
       },
     });
 
@@ -332,7 +333,7 @@ export class AcceptanceService {
         action: 'UPDATE_ACCEPTANCE_RECORD',
         entityType: 'CONTRACT',
         entityId: existing.contractId,
-        description: `Cập nhật hồ sơ nghiệm thu ${existing.acceptanceCode} (Kết quả: ${updated.result})`,
+        description: `Cập nhật hồ sơ nghiệm thu ${existing.acceptanceCode} (Kết quả: ${formatAcceptanceResult(updated.result)})`,
       },
     });
 
@@ -421,7 +422,9 @@ export class AcceptanceService {
         action: 'ATTACH_ACCEPTANCE_EVIDENCE',
         entityType: 'CONTRACT',
         entityId: existing.contractId,
-        description: `Đính kèm tài liệu minh chứng (Doc #${docId}) vào hồ sơ nghiệm thu ${existing.acceptanceCode}`,
+        description: updated.evidenceDocument?.documentName
+          ? `Đính kèm tài liệu minh chứng "${updated.evidenceDocument.documentName}" vào hồ sơ nghiệm thu ${existing.acceptanceCode}`
+          : `Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu ${existing.acceptanceCode}`,
       },
     });
 

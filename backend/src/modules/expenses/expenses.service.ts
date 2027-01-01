@@ -333,7 +333,7 @@ export class ExpensesService {
           action: 'UPDATE_EXPENSE',
           entityType: 'EXPENSE',
           entityId: id,
-          description: `Cập nhật khoản chi #${id} (${updated.category} - ${Number(updated.amount).toLocaleString('vi-VN')} đ)`,
+          description: `Cập nhật khoản chi "${updated.category}" (${Number(updated.amount).toLocaleString('vi-VN')} đ)`,
         },
       });
 
@@ -369,7 +369,7 @@ export class ExpensesService {
           action: 'DELETE_EXPENSE',
           entityType: 'EXPENSE',
           entityId: id,
-          description: `Xóa khoản chi #${id} (${expense.category} - ${Number(expense.amount).toLocaleString('vi-VN')} đ)`,
+          description: `Xóa khoản chi "${expense.category}" (${Number(expense.amount).toLocaleString('vi-VN')} đ)`,
         },
       });
     });

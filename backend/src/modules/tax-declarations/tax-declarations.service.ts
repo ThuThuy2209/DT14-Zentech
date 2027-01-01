@@ -599,7 +599,7 @@ export class TaxDeclarationsService {
           emptyReasonMessage:
             'Vui lòng nhập lý do từ chối khi không duyệt bản nháp tờ khai!',
           action: 'REJECT_TAX_DECLARATION',
-          description: `Đã từ chối bản nháp: ${dto.rejectionReason || dto.notes}.`,
+          description: `Đã từ chối bản nháp tờ khai thuế. Lý do: ${reason}`,
         },
       );
 

@@ -2,6 +2,7 @@ import { BadGatewayException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
 import { EmailSendStatus } from '../../common/constants/status.constant.js';
+import { formatFriendlyEmailError } from '../../common/utils/activity-log-format.util.js';
 import { SmtpMailerService } from './smtp-mailer.service.js';
 import {
   EmailAccountNotConnectedException,
@@ -109,7 +110,7 @@ export class EmailDispatchService {
             action: 'SEND_EMAIL_FAILED',
             entityType: 'EMAIL_LOG',
             entityId: failedLog.id,
-            description: `${input.failedDescription}: ${errorMessage}`,
+            description: `${input.failedDescription}: ${formatFriendlyEmailError(errorMessage)}`,
           },
         });
       });

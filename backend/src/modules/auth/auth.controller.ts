@@ -49,9 +49,10 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(
-    @CurrentUser() user?: { id?: number; companyId?: number | null },
+    @CurrentUser()
+    user?: { id?: number; companyId?: number | null; username?: string },
   ) {
-    await this.authService.logout(user?.id, user?.companyId);
+    await this.authService.logout(user?.id, user?.companyId, user?.username);
     return {
       success: true,
       message: 'Đăng xuất thành công',

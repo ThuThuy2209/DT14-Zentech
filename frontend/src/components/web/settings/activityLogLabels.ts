@@ -2,6 +2,8 @@
 
 export const ENTITY_TYPE_LABELS: Record<string, string> = {
   APPROVAL_REQUEST: 'Phê duyệt / Tờ khai',
+  CUSTOMER: 'Khách hàng',
+  SERVICE: 'Danh mục dịch vụ',
   QUOTATION: 'Báo giá',
   CONTRACT: 'Hợp đồng / Nghiệm thu',
   PURCHASE_INVOICE: 'Hóa đơn đầu vào',
@@ -35,8 +37,19 @@ export const ACTION_LABELS: Record<string, string> = {
   ADMIN_CREATE_COMPANY: 'Tạo doanh nghiệp mới',
   ADMIN_UPDATE_COMPANY: 'Cập nhật doanh nghiệp',
   ADMIN_LOCK_COMPANY: 'Khóa doanh nghiệp',
+  ADMIN_UNLOCK_COMPANY: 'Mở khóa doanh nghiệp',
   ADMIN_DELETE_COMPANY: 'Xóa doanh nghiệp',
   ADMIN_RESET_USER_PASSWORD: 'Đặt lại mật khẩu người dùng',
+
+  // Khách hàng & Dịch vụ
+  CREATE_CUSTOMER: 'Thêm khách hàng',
+  UPDATE_CUSTOMER: 'Cập nhật khách hàng',
+  DELETE_CUSTOMER: 'Xóa / ngừng khách hàng',
+  CREATE_SERVICE: 'Thêm dịch vụ',
+  UPDATE_SERVICE: 'Cập nhật dịch vụ',
+  UPDATE_SERVICE_PRICE: 'Cập nhật đơn giá dịch vụ',
+  UPDATE_SERVICE_STATUS: 'Đổi trạng thái dịch vụ',
+  DELETE_SERVICE: 'Xóa / ngừng dịch vụ',
 
   // Báo giá, Hợp đồng & Nghiệm thu
   CREATE_QUOTATION: 'Tạo báo giá',
@@ -64,8 +77,11 @@ export const ACTION_LABELS: Record<string, string> = {
   UPDATE_SALES_INVOICE: 'Cập nhật hóa đơn đầu ra',
   ISSUE_SALES_INVOICE: 'Phát hành hóa đơn đầu ra',
   CANCEL_SALES_INVOICE: 'Hủy hóa đơn đầu ra',
+  RECORD_PENDING_PAYMENT: 'Ghi nhận chuyển khoản chờ sao kê',
   RECORD_PAYMENT: 'Ghi nhận thanh toán',
+  DELETE_PENDING_PAYMENT: 'Hủy chuyển khoản chờ sao kê',
   AI_DRAFT_DEBT_REMINDER: 'AI soạn email nhắc nợ',
+  SEND_REMINDER_EMAIL: 'Gửi email nhắc nợ',
   APPROVE_AND_SEND_DEBT_REMINDER: 'Duyệt & gửi nhắc nợ',
   CREATE_EXPENSE: 'Tạo chi phí',
   UPDATE_EXPENSE: 'Cập nhật chi phí',
@@ -164,6 +180,16 @@ export const formatActivityDescription = (description?: string | null): string =
   if (!description) return '—';
 
   let text = description.trim();
+
+  // Chuẩn hóa mô tả lịch sử cũ chứa ID người dùng nội bộ hoặc mã nhà cung cấp email thô
+  text = text.replace(
+    /^Người dùng ID #\d+\s+đăng xuất khỏi hệ thống$/i,
+    'Đăng xuất khỏi hệ thống',
+  );
+  text = text
+    .replace(/\s*\(GMAIL\)/g, ' (Gmail)')
+    .replace(/\s*\(OUTLOOK\)/g, ' (Outlook)')
+    .replace(/\s*\(CUSTOM\)/g, ' (IMAP/SMTP tùy chỉnh)');
 
   // Rút gọn chuỗi lỗi thô từ Gmail / IMAP trong các bản ghi lịch sử cũ
   text = text.replace(

@@ -10,6 +10,7 @@ import {
   RecordStatus,
   UserRole,
 } from '../../common/constants/status.constant.js';
+import { formatRecordStatus } from '../../common/utils/activity-log-format.util.js';
 import { CreateCompanyDto } from './dto/create-company.dto.js';
 import { UpdateCompanyAdminDto } from './dto/update-company-admin.dto.js';
 import { FilterCompaniesDto } from './dto/filter-companies.dto.js';
@@ -300,14 +301,16 @@ export class AdminService {
       }
 
       const changedFields: string[] = [];
-      if (dto.companyName) changedFields.push('companyName');
-      if (dto.taxCode) changedFields.push('taxCode');
-      if (dto.address !== undefined) changedFields.push('address');
+      if (dto.companyName) changedFields.push('tên doanh nghiệp');
+      if (dto.taxCode) changedFields.push('mã số thuế');
+      if (dto.address !== undefined) changedFields.push('địa chỉ');
       if (dto.email !== undefined) changedFields.push('email');
-      if (dto.phone !== undefined) changedFields.push('phone');
-      if (dto.representative !== undefined) changedFields.push('representative');
-      if (dto.status) changedFields.push(`status=${dto.status}`);
-      if (passwordHash) changedFields.push('password=RESET');
+      if (dto.phone !== undefined) changedFields.push('số điện thoại');
+      if (dto.representative !== undefined) changedFields.push('người đại diện');
+      if (dto.status) {
+        changedFields.push(`trạng thái (${formatRecordStatus(dto.status)})`);
+      }
+      if (passwordHash) changedFields.push('đặt lại mật khẩu');
 
       await tx.activityLog.create({
         data: {
@@ -316,7 +319,7 @@ export class AdminService {
           action: 'ADMIN_UPDATE_COMPANY',
           entityType: 'COMPANY',
           entityId: company.id,
-          description: `Super Admin cập nhật doanh nghiệp "${company.companyName}" (MST: ${company.taxCode})${changedFields.length > 0 ? ` [${changedFields.join(', ')}]` : ''}.`,
+          description: `Super Admin cập nhật doanh nghiệp "${company.companyName}" (MST: ${company.taxCode})${changedFields.length > 0 ? ` — ${changedFields.join(', ')}` : ''}.`,
         },
       });
 

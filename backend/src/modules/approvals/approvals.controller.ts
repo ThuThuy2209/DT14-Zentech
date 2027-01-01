@@ -171,8 +171,8 @@ export class ApprovalsController {
       ...emailPayload,
       userId: user?.id,
       sentAction: 'SEND_APPROVED_EMAIL',
-      sentDescription: `Gửi email thành công tới ${emailPayload.recipient} cho yêu cầu phê duyệt #${id} (Tiêu đề: ${emailPayload.subject})`,
-      failedDescription: `Gửi email thất bại tới ${emailPayload.recipient} cho yêu cầu phê duyệt #${id}`,
+      sentDescription: `Gửi email thành công tới ${emailPayload.recipient} (Tiêu đề: "${emailPayload.subject}")`,
+      failedDescription: `Gửi email thất bại tới ${emailPayload.recipient} (Tiêu đề: "${emailPayload.subject}")`,
     });
     return {
       success: true,
