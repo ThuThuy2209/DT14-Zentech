@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Tag,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { logout } from '../../../services/authService';
@@ -78,7 +79,8 @@ const DRAWER_GROUPS: NavDrawerGroup[] = [
   {
     title: 'Ngân hàng và quỹ',
     items: [
-      { id: 'bank-reconcile', label: 'Thu/Chi & Sao kê', subtitle: 'Sổ thu–chi, chi khác & đối chiếu sao kê', icon: ArrowLeftRight },
+      { id: 'cashflow-ledger', label: 'Sổ Thu–Chi', subtitle: 'Sổ giao dịch thu–chi & chi khác', icon: Wallet },
+      { id: 'bank-reconcile', label: 'Đối chiếu sao kê', subtitle: 'Nạp sao kê & khớp giao dịch', icon: ArrowLeftRight },
     ],
   },
   {

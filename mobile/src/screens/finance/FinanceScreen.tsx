@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   AppButton,
@@ -65,7 +65,7 @@ import { formatVnDate, getTodayIso } from '../../utils/dateVn';
 import { formatCompactVND, formatVND } from '../../utils/format';
 import { ReconcileSection } from './ReconcileSection';
 
-type FinanceTab = 'ledger' | 'bank';
+type FinanceTab = 'ledger' | 'reconcile' | 'bank';
 type LedgerFilter = 'all' | 'bank' | 'cash' | 'pending';
 
 interface UnifiedLedgerEntry {
@@ -134,9 +134,18 @@ function getTxAmountInfo(tx: BankTransactionItem): { isMoneyIn: boolean; amount:
 
 export const FinanceScreen: React.FC = () => {
   const navigation = useNavigation<FinanceNav>();
+  const route = useRoute<RouteProp<MainStackParamList, 'Finance'>>();
   const { user, company } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<FinanceTab>('ledger');
+  const [activeTab, setActiveTab] = useState<FinanceTab>(
+    route.params?.initialTab || 'ledger'
+  );
+
+  useEffect(() => {
+    if (route.params?.initialTab) {
+      setActiveTab(route.params.initialTab);
+    }
+  }, [route.params?.initialTab]);
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('all');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAutoMatching, setIsAutoMatching] = useState<boolean>(false);
@@ -546,7 +555,7 @@ export const FinanceScreen: React.FC = () => {
       best.type === 'SALES_INVOICE'
         ? (selectedInstallment ?? best.document.suggestedInstallment ?? undefined)
         : undefined;
-    const baseNote = best.reasons[0] || `Khớp sao kê #${txId}`;
+    const baseNote = best.reasons[0] || `Khớp sao kê ${txId}`;
     const noteWithInst =
       resolvedInst && !/\[Đợt\s+\d+\]/i.test(baseNote)
         ? `[Đợt ${resolvedInst}] ${baseNote}`
@@ -753,7 +762,13 @@ export const FinanceScreen: React.FC = () => {
   return (
     <View style={styles.root}>
       <ScreenHeader
-        title="Thu/Chi & Sao kê"
+        title={
+          activeTab === 'reconcile'
+            ? 'Đối chiếu sao kê'
+            : activeTab === 'bank'
+              ? 'Tài khoản ngân hàng'
+              : 'Sổ Thu–Chi'
+        }
         subtitle="Ngân hàng và quỹ"
         onPressBack={() => navigation.goBack()}
         rightSlot={
@@ -765,6 +780,15 @@ export const FinanceScreen: React.FC = () => {
             >
               <Ionicons name="add" size={16} color={COLORS.textInverse} />
               <Text style={styles.addHeaderText}>Chi khác</Text>
+            </TouchableOpacity>
+          ) : activeTab === 'reconcile' ? (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={openUploadStmt}
+              style={styles.addHeaderBtn}
+            >
+              <Ionicons name="cloud-upload-outline" size={15} color={COLORS.textInverse} />
+              <Text style={styles.addHeaderText}>Nạp sao kê</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
@@ -782,8 +806,9 @@ export const FinanceScreen: React.FC = () => {
       <View style={styles.tabSwitch}>
         {(
           [
-            { key: 'ledger', label: 'Thu/Chi & Sao kê' },
-            { key: 'bank', label: `Tài khoản NH (${accounts.length})` },
+            { key: 'ledger', label: 'Sổ Thu–Chi' },
+            { key: 'reconcile', label: 'Đối chiếu' },
+            { key: 'bank', label: `TK NH (${accounts.length})` },
           ] as { key: FinanceTab; label: string }[]
         ).map((t) => {
           const active = activeTab === t.key;
@@ -874,11 +899,11 @@ export const FinanceScreen: React.FC = () => {
               </TouchableOpacity>
               <TouchableOpacity
                 activeOpacity={0.82}
-                onPress={openUploadStmt}
+                onPress={() => setActiveTab('reconcile')}
                 style={styles.quickBtnPrimary}
               >
-                <Ionicons name="cloud-upload-outline" size={15} color={COLORS.textInverse} />
-                <Text style={styles.quickBtnPrimaryText}>Nạp sao kê</Text>
+                <Ionicons name="swap-horizontal-outline" size={15} color={COLORS.textInverse} />
+                <Text style={styles.quickBtnPrimaryText}>Đối chiếu sao kê</Text>
               </TouchableOpacity>
             </View>
 
@@ -1014,27 +1039,29 @@ export const FinanceScreen: React.FC = () => {
               })
             )}
 
-            {/* Dữ liệu Sao kê Ngân hàng */}
-            <ReconcileSection
-              transactions={transactions}
-              statements={statements}
-              autoMatches={autoMatches}
-              history={reconcileHistory}
-              linkedBankTxLabels={ledgerExtras.linkedBankTxLabels}
-              isLoading={isLoading}
-              isAutoMatching={isAutoMatching}
-              processingTxId={processingTxId}
-              rollingBackId={rollingBackId}
-              onScanAutoMatch={() => void handleScanAutoMatch()}
-              onConfirmMatch={(item) => void handleConfirmMatch(item)}
-              onRejectMatch={(item) => void handleRejectMatch(item)}
-              onRollback={handleRollback}
-              onOpenCompensatingExpense={openCompensatingExpense}
-              onGoToDebt={() => navigation.navigate('DebtReminders')}
-              onDeleteStatement={handleDeleteStatement}
-              onOpenUploadStmt={openUploadStmt}
-            />
           </>
+        ) : activeTab === 'reconcile' ? (
+          <ReconcileSection
+            transactions={transactions}
+            statements={statements}
+            autoMatches={autoMatches}
+            history={reconcileHistory}
+            linkedBankTxLabels={ledgerExtras.linkedBankTxLabels}
+            isLoading={isLoading}
+            isAutoMatching={isAutoMatching}
+            processingTxId={processingTxId}
+            rollingBackId={rollingBackId}
+            onScanAutoMatch={() => void handleScanAutoMatch()}
+            onConfirmMatch={(item, selectedInstallment, overrideAmount) =>
+              void handleConfirmMatch(item, selectedInstallment, overrideAmount)
+            }
+            onRejectMatch={(item) => void handleRejectMatch(item)}
+            onRollback={handleRollback}
+            onOpenCompensatingExpense={openCompensatingExpense}
+            onGoToDebt={() => navigation.navigate('DebtReminders')}
+            onDeleteStatement={handleDeleteStatement}
+            onOpenUploadStmt={openUploadStmt}
+          />
         ) : (
           <>
             <AppCard style={styles.heroCard}>

@@ -365,7 +365,7 @@ c) Vào thời điểm hệ thống xác nhận gửi thành công, nếu gửi 
 4. Hợp đồng này được lập thành {{total_copies}} bản gốc bằng tiếng Việt có giá trị pháp lý như nhau, mỗi Bên giữ {{copies_per_party}} bản để thực hiện.
 5. Hai Bên đã đọc, hiểu rõ và tự nguyện ký kết Hợp đồng này tại địa điểm và thời gian ghi ở phần đầu Hợp đồng để cùng thực hiện.
 Hai Bên cam kết thực hiện đúng và đầy đủ các điều khoản đã thỏa thuận trong Hợp đồng này. Trong quá trình thực hiện, nếu có vấn đề phát sinh, Hai Bên cùng nhau bàn bạc, giải quyết trên tinh thần hợp tác, thiện chí và bảo đảm hài hòa lợi ích của Hai Bên.
-Hai Bên đã cùng nhau ký tên, đóng dấu dưới đây để làm bằng.
+Hai Bên đã cùng nhau ký tên, đóng dấu dưới đây để làm căn cứ thực hiện.
 | ĐẠI DIỆN BÊN A (Ký, ghi rõ họ tên, đóng dấu) | ĐẠI DIỆN BÊN B (Ký, ghi rõ họ tên, đóng dấu) |`
     .replace(/\{\{payment_phase1_percent\}\}/g, terms.paymentPhase1Percent)
     .replace(/\{\{payment_phase1_days\}\}/g, terms.paymentPhase1Days)

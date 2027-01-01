@@ -47,7 +47,7 @@ export type MainStackParamList = {
   Notifications: undefined;
   Reports: undefined;
   DebtReminders: undefined;
-  Finance: undefined;
+  Finance: { initialTab?: 'ledger' | 'reconcile' | 'bank' } | undefined;
   TaxCalendar: undefined;
   Gemini: undefined;
   BusinessHub: undefined;

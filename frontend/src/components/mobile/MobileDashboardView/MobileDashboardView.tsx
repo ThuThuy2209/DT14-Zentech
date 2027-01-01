@@ -163,7 +163,7 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
       label: 'Thu/Chi',
       iconClass: 'mdv-action-icon--green',
       Icon: ArrowLeftRight,
-      tab: 'bank-reconcile',
+      tab: 'cashflow-ledger',
     },
     {
       label: 'Công nợ',

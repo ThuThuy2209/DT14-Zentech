@@ -608,7 +608,7 @@ export const ApprovalsScreen: React.FC = () => {
         visible={Boolean(detailTarget)}
         title={
           detailTarget && detailParsed
-            ? `#${detailTarget.id} • ${detailParsed.headline}`
+            ? detailParsed.headline
             : 'Chi tiết'
         }
         subtitle={detailParsed?.subline || undefined}
@@ -645,7 +645,7 @@ export const ApprovalsScreen: React.FC = () => {
       {/* Modal Sửa bản nháp */}
       <AppModal
         visible={Boolean(editTarget)}
-        title={`Sửa yêu cầu #${editTarget?.id ?? ''}`}
+        title={`Sửa yêu cầu ${editTarget?.id ?? ''}`}
         onClose={() => setEditTarget(null)}
         footer={
           <View style={styles.modalFooter}>
