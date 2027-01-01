@@ -108,7 +108,7 @@ describe('AdminService (Super Admin)', () => {
     expect(logArg.action).toBe('ADMIN_UPDATE_COMPANY');
     expect(logArg.companyId).toBeNull();
     expect(logArg.userId).toBe(99);
-    expect(logArg.description).toContain('password=RESET');
+    expect(logArg.description).toContain('đặt lại mật khẩu');
     expect(logArg.description).not.toContain('SuperSecretPassword!99');
   });
 

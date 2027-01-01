@@ -41,6 +41,7 @@ export class ServicesController {
     const data = await this.servicesService.create(
       createServiceDto,
       requireCompanyId(user),
+      user?.id,
     );
     return {
       success: true,
@@ -100,6 +101,7 @@ export class ServicesController {
       id,
       updateServiceDto,
       requireCompanyId(user),
+      user?.id,
     );
     return {
       success: true,
@@ -122,6 +124,7 @@ export class ServicesController {
       id,
       updatePriceDto,
       requireCompanyId(user),
+      user?.id,
     );
     return {
       success: true,
@@ -157,6 +160,7 @@ export class ServicesController {
       id,
       status,
       requireCompanyId(user),
+      user?.id,
     );
     return {
       success: true,
@@ -177,7 +181,11 @@ export class ServicesController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: AuthenticatedTenantUser,
   ) {
-    const result = await this.servicesService.remove(id, requireCompanyId(user));
+    const result = await this.servicesService.remove(
+      id,
+      requireCompanyId(user),
+      user?.id,
+    );
     return {
       success: true,
       message: result.message,

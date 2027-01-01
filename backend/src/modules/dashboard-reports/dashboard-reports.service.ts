@@ -26,6 +26,7 @@ import {
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import { formatReportType } from '../../common/utils/activity-log-format.util.js';
 import {
   computeReceivableAging as computeReceivableAgingUtil,
   type ReceivableAgingInvoiceInput,
@@ -925,7 +926,7 @@ export class DashboardReportsService {
         action: 'EXPORT_REPORT',
         entityType: 'REPORT',
         entityId: null,
-        description: `Xuất báo cáo Excel loại ${dto.reportType} (${periodLabel})`,
+        description: `Xuất báo cáo Excel: ${formatReportType(dto.reportType)} (${periodLabel})`,
       },
     });
 

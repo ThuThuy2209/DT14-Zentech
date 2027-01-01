@@ -37,6 +37,7 @@ export class CustomersController {
     const data = await this.customersService.create(
       createCustomerDto,
       requireCompanyId(user),
+      user?.id,
     );
     return {
       success: true,
@@ -90,6 +91,7 @@ export class CustomersController {
       id,
       updateCustomerDto,
       requireCompanyId(user),
+      user?.id,
     );
     return {
       success: true,
@@ -107,6 +109,7 @@ export class CustomersController {
     const result = await this.customersService.remove(
       id,
       requireCompanyId(user),
+      user?.id,
     );
     return {
       success: true,

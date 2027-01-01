@@ -8,6 +8,7 @@ import { CreateServiceDto } from './dto/create-service.dto.js';
 import { UpdateServiceDto } from './dto/update-service.dto.js';
 import { FilterServiceDto } from './dto/filter-service.dto.js';
 import { UpdateServicePriceDto } from './dto/update-service-price.dto.js';
+import { formatRecordStatus } from '../../common/utils/activity-log-format.util.js';
 
 @Injectable()
 export class ServicesService {
@@ -16,7 +17,11 @@ export class ServicesService {
   /**
    * 1. THÊM DỊCH VỤ MỚI
    */
-  async create(createServiceDto: CreateServiceDto, companyId?: number) {
+  async create(
+    createServiceDto: CreateServiceDto,
+    companyId?: number,
+    userId?: number,
+  ) {
     const normalizedName = createServiceDto.serviceName.trim();
 
     const existing = await this.prisma.service.findFirst({
@@ -32,15 +37,30 @@ export class ServicesService {
       );
     }
 
-    return this.prisma.service.create({
-      data: {
-        companyId: companyId ?? null,
-        serviceName: normalizedName,
-        description: createServiceDto.description?.trim() || null,
-        unit: createServiceDto.unit?.trim() || 'Gói',
-        unitPrice: createServiceDto.unitPrice,
-        status: createServiceDto.status ?? 'ACTIVE',
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.service.create({
+        data: {
+          companyId: companyId ?? null,
+          serviceName: normalizedName,
+          description: createServiceDto.description?.trim() || null,
+          unit: createServiceDto.unit?.trim() || 'Gói',
+          unitPrice: createServiceDto.unitPrice,
+          status: createServiceDto.status ?? 'ACTIVE',
+        },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          companyId: companyId ?? null,
+          userId: userId ?? null,
+          action: 'CREATE_SERVICE',
+          entityType: 'SERVICE',
+          entityId: created.id,
+          description: `Thêm dịch vụ "${created.serviceName}" (đơn giá: ${Number(created.unitPrice).toLocaleString('vi-VN')} đ/${created.unit})`,
+        },
+      });
+
+      return created;
     });
   }
 
@@ -127,6 +147,7 @@ export class ServicesService {
     id: number,
     updateServiceDto: UpdateServiceDto,
     companyId?: number,
+    userId?: number,
   ) {
     const current = await this.findOne(id, companyId);
     const resolvedCompanyId = companyId ?? current.companyId ?? undefined;
@@ -148,23 +169,38 @@ export class ServicesService {
       }
     }
 
-    return this.prisma.service.update({
-      where: { id },
-      data: {
-        ...(updateServiceDto.serviceName && {
-          serviceName: updateServiceDto.serviceName.trim(),
-        }),
-        ...(updateServiceDto.description !== undefined && {
-          description: updateServiceDto.description?.trim() || null,
-        }),
-        ...(updateServiceDto.unit !== undefined && {
-          unit: updateServiceDto.unit?.trim() || 'Gói',
-        }),
-        ...(updateServiceDto.unitPrice !== undefined && {
-          unitPrice: updateServiceDto.unitPrice,
-        }),
-        ...(updateServiceDto.status && { status: updateServiceDto.status }),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.service.update({
+        where: { id },
+        data: {
+          ...(updateServiceDto.serviceName && {
+            serviceName: updateServiceDto.serviceName.trim(),
+          }),
+          ...(updateServiceDto.description !== undefined && {
+            description: updateServiceDto.description?.trim() || null,
+          }),
+          ...(updateServiceDto.unit !== undefined && {
+            unit: updateServiceDto.unit?.trim() || 'Gói',
+          }),
+          ...(updateServiceDto.unitPrice !== undefined && {
+            unitPrice: updateServiceDto.unitPrice,
+          }),
+          ...(updateServiceDto.status && { status: updateServiceDto.status }),
+        },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          companyId: resolvedCompanyId ?? null,
+          userId: userId ?? null,
+          action: 'UPDATE_SERVICE',
+          entityType: 'SERVICE',
+          entityId: updated.id,
+          description: `Cập nhật dịch vụ "${updated.serviceName}" (đơn giá: ${Number(updated.unitPrice).toLocaleString('vi-VN')} đ/${updated.unit})`,
+        },
+      });
+
+      return updated;
     });
   }
 
@@ -175,40 +211,92 @@ export class ServicesService {
     id: number,
     updatePriceDto: UpdateServicePriceDto,
     companyId?: number,
+    userId?: number,
   ) {
-    await this.findOne(id, companyId);
+    const current = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? current.companyId ?? null;
 
-    return this.prisma.service.update({
-      where: { id },
-      data: { unitPrice: updatePriceDto.unitPrice },
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.service.update({
+        where: { id },
+        data: { unitPrice: updatePriceDto.unitPrice },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          companyId: resolvedCompanyId,
+          userId: userId ?? null,
+          action: 'UPDATE_SERVICE_PRICE',
+          entityType: 'SERVICE',
+          entityId: updated.id,
+          description: `Cập nhật đơn giá dịch vụ "${updated.serviceName}" từ ${Number(current.unitPrice).toLocaleString('vi-VN')} đ sang ${Number(updated.unitPrice).toLocaleString('vi-VN')} đ/${updated.unit}`,
+        },
+      });
+
+      return updated;
     });
   }
 
   /**
    * 6. NGỪNG KINH DOANH HOẶC KÍCH HOẠT LẠI DỊCH VỤ
    */
-  async toggleStatus(id: number, targetStatus?: string, companyId?: number) {
+  async toggleStatus(
+    id: number,
+    targetStatus?: string,
+    companyId?: number,
+    userId?: number,
+  ) {
     const service = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? service.companyId ?? null;
     const newStatus =
       targetStatus || (service.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE');
 
-    return this.prisma.service.update({
-      where: { id },
-      data: { status: newStatus },
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.service.update({
+        where: { id },
+        data: { status: newStatus },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          companyId: resolvedCompanyId,
+          userId: userId ?? null,
+          action: 'UPDATE_SERVICE_STATUS',
+          entityType: 'SERVICE',
+          entityId: updated.id,
+          description: `Chuyển trạng thái dịch vụ "${updated.serviceName}" sang ${formatRecordStatus(updated.status)}`,
+        },
+      });
+
+      return updated;
     });
   }
 
   /**
    * 7. XÓA DỊCH VỤ (Tự động xóa mềm nếu đã từng dùng trong báo giá)
    */
-  async remove(id: number, companyId?: number) {
+  async remove(id: number, companyId?: number, userId?: number) {
     const service = await this.findOne(id, companyId);
+    const resolvedCompanyId = companyId ?? service.companyId ?? null;
 
     if (service._count.quotationItems > 0) {
       // Đã có trong báo giá: Chuyển sang INACTIVE
-      await this.prisma.service.update({
-        where: { id },
-        data: { status: 'INACTIVE' },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.service.update({
+          where: { id },
+          data: { status: 'INACTIVE' },
+        });
+
+        await tx.activityLog.create({
+          data: {
+            companyId: resolvedCompanyId,
+            userId: userId ?? null,
+            action: 'DELETE_SERVICE',
+            entityType: 'SERVICE',
+            entityId: id,
+            description: `Ngừng kinh doanh dịch vụ "${service.serviceName}" (đã được dùng trong báo giá)`,
+          },
+        });
       });
 
       return {
@@ -218,7 +306,20 @@ export class ServicesService {
     }
 
     // Chưa từng dùng: Xóa hoàn toàn
-    await this.prisma.service.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.activityLog.create({
+        data: {
+          companyId: resolvedCompanyId,
+          userId: userId ?? null,
+          action: 'DELETE_SERVICE',
+          entityType: 'SERVICE',
+          entityId: id,
+          description: `Xóa dịch vụ "${service.serviceName}" khỏi danh mục`,
+        },
+      });
+
+      await tx.service.delete({ where: { id } });
+    });
 
     return {
       isSoftDeleted: false,

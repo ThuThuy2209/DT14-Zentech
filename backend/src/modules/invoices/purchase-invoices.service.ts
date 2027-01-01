@@ -24,6 +24,7 @@ import {
   normalizeFilename,
 } from '../documents/multer.config.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import { formatOcrStatus } from '../../common/utils/activity-log-format.util.js';
 import {
   BuyerTaxStatus,
   PurchaseDuplicateStatus,
@@ -373,7 +374,7 @@ export class PurchaseInvoicesService {
         action: 'UPLOAD_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',
         entityId: purchaseInvoice.id,
-        description: `Tải lên và bóc tách hóa đơn đầu vào: ${purchaseInvoice.invoiceNumber || '(Chưa có số HĐ)'} (${purchaseInvoice.supplierName}) - Trạng thái OCR: ${extracted.ocrStatus} (${Math.round((extracted.confidenceScore ?? 0) * 100)}%)`,
+        description: `Tải lên và trích xuất hóa đơn đầu vào ${purchaseInvoice.invoiceNumber || '(Chưa có số HĐ)'} (${purchaseInvoice.supplierName || 'Chưa rõ nhà cung cấp'}) - Trạng thái đọc tự động: ${formatOcrStatus(extracted.ocrStatus)} (${Math.round((extracted.confidenceScore ?? 0) * 100)}%)`,
       },
     });
 
@@ -688,7 +689,7 @@ export class PurchaseInvoicesService {
         action: 'UPDATE_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',
         entityId: id,
-        description: `Chỉnh sửa thông tin hóa đơn đầu vào #${id} (${updated.invoiceNumber})`,
+        description: `Chỉnh sửa thông tin hóa đơn đầu vào ${updated.invoiceNumber || '(Chưa có số HĐ)'}`,
       },
     });
 
@@ -743,7 +744,7 @@ export class PurchaseInvoicesService {
         action: 'CONFIRM_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',
         entityId: id,
-        description: `Chủ doanh nghiệp phê duyệt xác nhận hóa đơn đầu vào ${invoice.invoiceNumber} (${invoice.supplierName})`,
+        description: `Chủ doanh nghiệp phê duyệt xác nhận hóa đơn đầu vào ${invoice.invoiceNumber || '(Chưa có số HĐ)'} (${invoice.supplierName || 'Chưa rõ nhà cung cấp'})`,
       },
     });
 
@@ -779,7 +780,7 @@ export class PurchaseInvoicesService {
         action: 'REJECT_PURCHASE_INVOICE',
         entityType: 'PURCHASE_INVOICE',
         entityId: id,
-        description: `Chủ doanh nghiệp từ chối hóa đơn đầu vào ${invoice.invoiceNumber}${reason ? ` (Lý do: ${reason})` : ''}`,
+        description: `Chủ doanh nghiệp từ chối hóa đơn đầu vào ${invoice.invoiceNumber || '(Chưa có số HĐ)'}${reason ? ` (Lý do: ${reason})` : ''}`,
       },
     });
 

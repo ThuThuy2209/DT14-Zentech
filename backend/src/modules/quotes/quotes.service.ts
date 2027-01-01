@@ -22,6 +22,7 @@ import {
   buildDefaultContractSigners,
   getPrimaryCompanyInfo,
 } from '../../common/utils/company-info.util.js';
+import { formatQuoteStatus } from '../../common/utils/activity-log-format.util.js';
 import {
   fillContractPaymentTermDates,
   formatPaymentTermsSummary,
@@ -693,7 +694,7 @@ export class QuotesService {
         action: 'CHANGE_QUOTATION_STATUS',
         entityType: 'QUOTATION',
         entityId: id,
-        description: `Chuyển trạng thái báo giá ${quote.quotationCode} từ ${quote.status} sang ${dto.status}`,
+        description: `Chuyển trạng thái báo giá ${quote.quotationCode} từ ${formatQuoteStatus(quote.status)} sang ${formatQuoteStatus(dto.status)}`,
       },
     });
 

@@ -13,6 +13,7 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { UpdateCompanyDto } from './dto/update-company.dto.js';
 import { getVnYear } from '../../common/utils/date-vn.util.js';
 import { sanitizeSensitiveText } from '../../common/utils/security-sanitize.util.js';
+import { formatRecordStatus } from '../../common/utils/activity-log-format.util.js';
 import {
   RecordStatus,
   UserRole,
@@ -82,7 +83,7 @@ export class AuthService {
           action: 'LOGIN_FAILED',
           entityType: 'AUTH',
           entityId: companyByTaxCode.id,
-          description: `Từ chối đăng nhập do doanh nghiệp MST "${companyByTaxCode.taxCode}" đang ở trạng thái ${companyByTaxCode.status}`,
+          description: `Từ chối đăng nhập do doanh nghiệp "${companyByTaxCode.companyName}" (MST: ${companyByTaxCode.taxCode}) đang ở trạng thái ${formatRecordStatus(companyByTaxCode.status)}`,
         });
         throw new UnauthorizedException(
           'Tài khoản doanh nghiệp hiện đang bị khóa!',
@@ -176,7 +177,7 @@ export class AuthService {
         action: 'LOGIN_FAILED',
         entityType: 'AUTH',
         entityId: user.id,
-        description: `Từ chối đăng nhập do tài khoản "${user.username}" đang ở trạng thái ${user.status}`,
+        description: `Từ chối đăng nhập do tài khoản "${user.username}" đang ở trạng thái ${formatRecordStatus(user.status)}`,
       });
       throw new UnauthorizedException('Tài khoản của bạn hiện đang bị khóa!');
     }
@@ -262,7 +263,7 @@ export class AuthService {
         action: 'SUPER_ADMIN_LOGIN_FAILED',
         entityType: 'AUTH',
         entityId: user.id,
-        description: `Từ chối đăng nhập Super Admin "${user.username}" do tài khoản đang ở trạng thái ${user.status}`,
+        description: `Từ chối đăng nhập Super Admin "${user.username}" do tài khoản đang ở trạng thái ${formatRecordStatus(user.status)}`,
       });
       throw new UnauthorizedException(
         'Tài khoản quản trị hiện đang bị khóa!',
@@ -319,7 +320,7 @@ export class AuthService {
   /**
    * 1C. ĐĂNG XUẤT (GHI NHẬT KÝ PHIÊN)
    */
-  async logout(userId?: number, companyId?: number | null) {
+  async logout(userId?: number, companyId?: number | null, username?: string) {
     if (!userId) return;
     await this.recordAuthActivity({
       userId,
@@ -327,7 +328,9 @@ export class AuthService {
       action: 'LOGOUT',
       entityType: 'AUTH',
       entityId: userId,
-      description: `Người dùng ID #${userId} đăng xuất khỏi hệ thống`,
+      description: username
+        ? `Tài khoản "${username}" đăng xuất khỏi hệ thống`
+        : 'Đăng xuất khỏi hệ thống',
     });
   }
 

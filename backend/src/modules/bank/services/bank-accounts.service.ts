@@ -10,6 +10,7 @@ import { UpdateBankAccountDto } from '../dto/update-bank-account.dto.js';
 import { FilterBankAccountDto } from '../dto/filter-bank-account.dto.js';
 import { UpdateBankAccountStatusDto } from '../dto/update-status.dto.js';
 import { RecordStatus } from '../../../common/constants/status.constant.js';
+import { formatRecordStatus } from '../../../common/utils/activity-log-format.util.js';
 
 @Injectable()
 export class BankAccountsService {
@@ -234,7 +235,7 @@ export class BankAccountsService {
           action: 'UPDATE_BANK_ACCOUNT_STATUS',
           entityType: 'BANK_ACCOUNT',
           entityId: id,
-          description: `Chuyển trạng thái tài khoản ${updated.bankName} - ${updated.accountNumber} sang ${statusDto.status}`,
+          description: `Chuyển trạng thái tài khoản ${updated.bankName} - ${updated.accountNumber} sang ${formatRecordStatus(statusDto.status)}`,
         },
       });
 

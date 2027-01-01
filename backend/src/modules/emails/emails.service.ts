@@ -16,6 +16,11 @@ import {
   RecordStatus,
 } from '../../common/constants/status.constant.js';
 import { getVnDayRange, toVnDate } from '../../common/utils/date-vn.util.js';
+import {
+  formatEmailCategory,
+  formatEmailProvider,
+  formatFriendlyEmailError,
+} from '../../common/utils/activity-log-format.util.js';
 import { PurchaseInvoicesService } from '../invoices/purchase-invoices.service.js';
 import {
   ConnectEmailAccountDto,
@@ -271,8 +276,8 @@ export class EmailsService {
           entityType: 'EMAIL_ACCOUNT',
           entityId: account.id,
           description: connected
-            ? `Kết nối thành công hộp thư ${emailAddress} (${provider})`
-            : `Lưu tài khoản ${emailAddress} nhưng kết nối IMAP thất bại: ${errorMessage}`,
+            ? `Kết nối thành công hộp thư ${emailAddress} (${formatEmailProvider(provider)})`
+            : `Lưu tài khoản ${emailAddress} nhưng kết nối hộp thư thất bại: ${formatFriendlyEmailError(errorMessage)}`,
         },
       });
 
@@ -357,7 +362,7 @@ export class EmailsService {
             action: 'TEST_EMAIL_CONNECTION',
             entityType: 'EMAIL_ACCOUNT',
             entityId: accountId,
-            description: `Kiểm tra kết nối IMAP thành công cho hộp thư ${account.emailAddress}`,
+            description: `Kiểm tra kết nối thành công cho hộp thư ${account.emailAddress}`,
           },
         });
 
@@ -388,7 +393,7 @@ export class EmailsService {
             action: 'TEST_EMAIL_CONNECTION_FAILED',
             entityType: 'EMAIL_ACCOUNT',
             entityId: accountId,
-            description: `Kiểm tra kết nối IMAP thất bại (${account.emailAddress}): ${errorMessage}`,
+            description: `Kiểm tra kết nối thất bại cho hộp thư ${account.emailAddress}: ${formatFriendlyEmailError(errorMessage)}`,
           },
         });
       });
@@ -572,7 +577,7 @@ export class EmailsService {
             action: 'SYNC_EMAIL_FAILED',
             entityType: 'EMAIL_ACCOUNT',
             entityId: accountId,
-            description: `Đồng bộ email thất bại (${account.emailAddress}): ${errorMessage}`,
+            description: `Đồng bộ email thất bại cho hộp thư ${account.emailAddress}: ${formatFriendlyEmailError(errorMessage)}`,
           },
         });
       });
@@ -903,7 +908,7 @@ export class EmailsService {
           action: 'CLASSIFY_EMAIL',
           entityType: 'EMAIL_MESSAGE',
           entityId: id,
-          description: `Cập nhật phân loại email #${id} (${existing.subject ?? ''}) sang ${dto.category}`,
+          description: `Cập nhật phân loại email "${existing.subject?.trim() || '(Không có tiêu đề)'}" sang ${formatEmailCategory(dto.category)}`,
         },
       });
 
@@ -1028,7 +1033,7 @@ export class EmailsService {
           action: 'ARCHIVE_EMAIL_ATTACHMENT',
           entityType: 'DOCUMENT',
           entityId: created.id,
-          description: `Lưu tệp đính kèm "${attachment.fileName}" từ email #${attachment.emailId} vào kho tài liệu`,
+          description: `Lưu tệp đính kèm "${attachment.fileName}" từ email "${attachment.emailMessage?.subject?.trim() || '(Không có tiêu đề)'}" vào kho tài liệu`,
         },
       });
 
@@ -1167,7 +1172,7 @@ export class EmailsService {
             action: 'IMPORT_INVOICE_FROM_EMAIL',
             entityType: 'PURCHASE_INVOICE',
             entityId: uploadResult.invoice.id,
-            description: `Tiếp nhận hóa đơn ${uploadResult.invoice.invoiceNumber ?? `#${uploadResult.invoice.id}`} từ email #${attachment.emailId} (${attachment.fileName})`,
+            description: `Tiếp nhận hóa đơn ${uploadResult.invoice.invoiceNumber || '(Chưa có số HĐ)'} từ tệp "${attachment.fileName}" trong email "${attachment.emailMessage?.subject?.trim() || '(Không có tiêu đề)'}"`,
           },
         }),
       ]);
@@ -1198,7 +1203,7 @@ export class EmailsService {
           action: 'IMPORT_INVOICE_FROM_EMAIL_FAILED',
           entityType: 'EMAIL_MESSAGE',
           entityId: attachment.emailId,
-          description: `Chuyển tệp đính kèm "${attachment.fileName}" sang hóa đơn mua vào thất bại: ${errorMessage}`,
+          description: `Chuyển tệp đính kèm "${attachment.fileName}" sang hóa đơn mua vào thất bại: ${formatFriendlyEmailError(errorMessage)}`,
         },
       });
 

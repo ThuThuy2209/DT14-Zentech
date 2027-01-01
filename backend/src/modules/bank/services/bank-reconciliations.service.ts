@@ -19,6 +19,21 @@ import {
   parseInstallmentFromBankMemo,
 } from '../../receivables/receivable-aging.js';
 import { toVnDate } from '../../../common/utils/date-vn.util.js';
+import { formatMatchStatus } from '../../../common/utils/activity-log-format.util.js';
+
+function formatBankTxLabel(tx?: {
+  referenceCode?: string | null;
+  description?: string | null;
+}): string {
+  const ref = tx?.referenceCode?.trim();
+  if (ref) return `giao dịch (mã ${ref})`;
+  const memo = tx?.description?.trim();
+  if (memo) {
+    const shortMemo = memo.length > 60 ? `${memo.slice(0, 60)}...` : memo;
+    return `giao dịch "${shortMemo}"`;
+  }
+  return 'giao dịch ngân hàng';
+}
 import {
   BankDuplicateStatus,
   ExpenseStatus,
@@ -780,7 +795,7 @@ export class BankReconciliationsService {
           action: 'CONFIRM_BANK_RECONCILIATION',
           entityType: 'BANK_RECONCILIATION',
           entityId: reconciliation.id,
-          description: `Xác nhận đối chiếu giao dịch #${dto.transactionId} với số tiền ${matchedAmount.toLocaleString('vi-VN')} đ`,
+          description: `Xác nhận đối chiếu ${formatBankTxLabel(transaction)} với số tiền ${matchedAmount.toLocaleString('vi-VN')} đ`,
         },
       });
 
@@ -888,7 +903,7 @@ export class BankReconciliationsService {
           action: 'REJECT_BANK_RECONCILIATION',
           entityType: 'BANK_RECONCILIATION',
           entityId: reconciliation.id,
-          description: `Từ chối đề xuất đối chiếu giao dịch #${dto.transactionId}${dto.notes ? ` (Lý do: ${dto.notes.trim()})` : ''}`,
+          description: `Từ chối đề xuất đối chiếu ${formatBankTxLabel(transaction)}${dto.notes ? ` (Lý do: ${dto.notes.trim()})` : ''}`,
         },
       });
 
@@ -935,7 +950,7 @@ export class BankReconciliationsService {
             action: 'REMOVE_BANK_RECONCILIATION',
             entityType: 'BANK_RECONCILIATION',
             entityId: id,
-            description: `Xóa bản ghi đối chiếu #${id} (trạng thái ${reconciliation.matchStatus})`,
+            description: `Xóa bản ghi đối chiếu của ${formatBankTxLabel(reconciliation.transaction)} (trạng thái ${formatMatchStatus(reconciliation.matchStatus)})`,
           },
         });
         return { message: 'Đã xóa bản ghi đối chiếu' };
@@ -1180,7 +1195,7 @@ export class BankReconciliationsService {
           action: 'REMOVE_BANK_RECONCILIATION',
           entityType: 'BANK_RECONCILIATION',
           entityId: id,
-          description: `Hủy đối chiếu bản ghi #${id} của giao dịch #${reconciliation.transactionId}, hoàn trả ${matchedAmount.toLocaleString('vi-VN')} đ công nợ`,
+          description: `Hủy đối chiếu ${formatBankTxLabel(reconciliation.transaction)}, hoàn trả ${matchedAmount.toLocaleString('vi-VN')} đ công nợ`,
         },
       });
 

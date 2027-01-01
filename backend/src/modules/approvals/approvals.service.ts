@@ -467,8 +467,8 @@ export class ApprovalsService {
             entityType: 'APPROVAL_REQUEST',
             entityId: id,
             description: approvalRevoked
-              ? `Chỉnh sửa yêu cầu phê duyệt #${id} sau khi đã duyệt; đã hủy hiệu lực duyệt cũ và chuyển về PENDING để duyệt lại`
-              : `Cập nhật bản nháp yêu cầu phê duyệt #${id} (${nextTitle ?? existing.title})`,
+              ? `Chỉnh sửa yêu cầu "${nextTitle ?? existing.title}" sau khi đã duyệt; đã hủy hiệu lực duyệt cũ và chuyển về chờ duyệt lại`
+              : `Cập nhật bản nháp yêu cầu "${nextTitle ?? existing.title}"`,
           },
         });
       }
@@ -735,7 +735,7 @@ export class ApprovalsService {
           entityId: id,
           description:
             options?.description ??
-            `Chủ doanh nghiệp đã phê duyệt yêu cầu #${id} (${existing.title})`,
+            `Chủ doanh nghiệp đã phê duyệt yêu cầu "${existing.title}"`,
         },
       });
 
@@ -823,7 +823,7 @@ export class ApprovalsService {
           entityId: id,
           description:
             options?.description ??
-            `Từ chối yêu cầu phê duyệt #${id} (${existing.title}). Lý do: ${reason}`,
+            `Từ chối yêu cầu "${existing.title}". Lý do: ${reason}`,
         },
       });
 
