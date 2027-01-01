@@ -29,6 +29,7 @@ import {
   getDocuments,
   uploadMobileDocument,
   type DocumentItem,
+  type DocumentSummaryCounts,
 } from '../../services/documentService';
 import { COLORS } from '../../theme/colors';
 import { FONT_SIZE, RADIUS, SPACING } from '../../theme/tokens';
@@ -36,29 +37,67 @@ import { formatVnDate } from '../../utils/dateVn';
 
 const DOC_FILTERS: { key: string; label: string }[] = [
   { key: 'ALL', label: 'Tất cả' },
-  { key: 'INVOICE', label: 'Hóa đơn' },
   { key: 'CONTRACT', label: 'Hợp đồng' },
+  { key: 'INVOICE', label: 'Hóa đơn' },
   { key: 'ACCEPTANCE', label: 'Nghiệm thu' },
-  { key: 'TAX', label: 'Thuế' },
+  { key: 'TAX', label: 'Thuế & Pháp lý' },
   { key: 'OTHER', label: 'Khác' },
 ];
 
+const UPLOAD_TYPE_OPTIONS: { key: string; label: string }[] = [
+  { key: 'CONTRACT', label: 'Hợp đồng' },
+  { key: 'INVOICE', label: 'Hóa đơn' },
+  { key: 'ACCEPTANCE', label: 'Nghiệm thu' },
+  { key: 'TAX', label: 'Hồ sơ thuế & Tờ khai' },
+  { key: 'LEGAL_EVIDENCE', label: 'Chứng từ pháp lý' },
+  { key: 'OTHER', label: 'Tài liệu khác' },
+];
+
+const getFilterCount = (summary: DocumentSummaryCounts | null, key: string): number | null => {
+  if (!summary) return null;
+  switch (key) {
+    case 'ALL':
+      return summary.totalAll;
+    case 'CONTRACT':
+      return summary.contractCount;
+    case 'INVOICE':
+      return summary.invoiceCount;
+    case 'ACCEPTANCE':
+      return summary.acceptanceCount;
+    case 'TAX':
+      return summary.taxLegalCount;
+    case 'OTHER':
+      return summary.otherCount;
+    default:
+      return null;
+  }
+};
+
 const getDocBadge = (type?: string | null): { label: string; tone: BadgeTone } => {
-  switch ((type || '').toUpperCase()) {
+  switch ((type || '').trim().toUpperCase()) {
     case 'CONTRACT':
       return { label: 'Hợp đồng', tone: 'primary' };
     case 'INVOICE':
-    case 'PURCHASE_INVOICE':
-    case 'SALES_INVOICE':
       return { label: 'Hóa đơn', tone: 'info' };
+    case 'PURCHASE_INVOICE':
+      return { label: 'HĐ mua vào', tone: 'info' };
+    case 'SALES_INVOICE':
+      return { label: 'HĐ bán ra', tone: 'info' };
     case 'ACCEPTANCE':
     case 'ACCEPTANCE_EVIDENCE':
       return { label: 'Nghiệm thu', tone: 'success' };
     case 'TAX':
+      return { label: 'Hồ sơ thuế', tone: 'warning' };
+    case 'LEGAL':
     case 'LEGAL_EVIDENCE':
-      return { label: 'Thuế & Pháp lý', tone: 'warning' };
+      return { label: 'Chứng từ pháp lý', tone: 'warning' };
+    case 'EMAIL_ATTACHMENT':
+      return { label: 'Đính kèm email', tone: 'neutral' };
+    case 'OTHER':
+    case '':
+      return { label: 'Khác', tone: 'neutral' };
     default:
-      return { label: 'Tài liệu', tone: 'neutral' };
+      return { label: type || 'Khác', tone: 'neutral' };
   }
 };
 
@@ -72,6 +111,7 @@ const formatFileSize = (bytes?: number | null): string => {
 export const DocumentsScreen: React.FC = () => {
   const navigation = useNavigation();
   const [docs, setDocs] = useState<DocumentItem[]>([]);
+  const [summary, setSummary] = useState<DocumentSummaryCounts | null>(null);
   const [total, setTotal] = useState<number>(0);
   const [docType, setDocType] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
@@ -103,6 +143,7 @@ export const DocumentsScreen: React.FC = () => {
         if (res.success && res.data) {
           setDocs(res.data.items || []);
           setTotal(Number(res.data.total ?? res.data.items?.length ?? 0));
+          setSummary(res.data.summary ?? null);
         }
       } finally {
         setIsLoading(false);
@@ -227,6 +268,7 @@ export const DocumentsScreen: React.FC = () => {
         >
           {DOC_FILTERS.map((f) => {
             const active = docType === f.key;
+            const count = getFilterCount(summary, f.key);
             return (
               <TouchableOpacity
                 key={f.key}
@@ -234,7 +276,9 @@ export const DocumentsScreen: React.FC = () => {
                 onPress={() => setDocType(f.key)}
                 style={[styles.chip, active && styles.chipActive]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {count !== null ? `${f.label} (${count})` : f.label}
+                </Text>
               </TouchableOpacity>
             );
           })}
@@ -402,7 +446,7 @@ export const DocumentsScreen: React.FC = () => {
 
         <Text style={styles.modalLabel}>Phân loại</Text>
         <View style={styles.typeWrap}>
-          {DOC_FILTERS.filter((f) => f.key !== 'ALL').map((t) => {
+          {UPLOAD_TYPE_OPTIONS.map((t) => {
             const active = uploadType === t.key;
             return (
               <TouchableOpacity

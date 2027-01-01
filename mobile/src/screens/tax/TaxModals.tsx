@@ -361,7 +361,7 @@ export const VatDraftDetailModal: React.FC<{
   return (
     <AppModal
       visible={Boolean(draft)}
-      title={draft ? `Tờ khai #${draft.id}` : 'Chi tiết tờ khai'}
+      title={draft ? `Tờ khai ${draft.id}` : 'Chi tiết tờ khai'}
       subtitle={draft?.calculation.periodName}
       onClose={onClose}
       footer={

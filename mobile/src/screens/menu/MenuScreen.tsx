@@ -24,9 +24,11 @@ import { getNameInitials } from '../../utils/format';
 import { getApiBaseUrl, setApiBaseUrlOverride } from '../../utils/storage';
 
 interface MenuModuleItem {
+  key?: string;
   label: string;
   subtitle: string;
   route: Exclude<keyof MainStackParamList, 'MainTabs'> | 'Approvals';
+  financeTab?: 'ledger' | 'reconcile' | 'bank';
   icon: keyof typeof Ionicons.glyphMap;
   showPendingApprovals?: boolean;
 }
@@ -58,9 +60,19 @@ const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
     title: 'Ngân hàng và quỹ',
     items: [
       {
-        label: 'Thu/Chi & Sao kê',
-        subtitle: 'Sổ thu–chi, chi khác & đối chiếu sao kê',
+        key: 'Finance-ledger',
+        label: 'Sổ Thu–Chi',
+        subtitle: 'Sổ giao dịch thu–chi & chi khác',
         route: 'Finance',
+        financeTab: 'ledger',
+        icon: 'wallet-outline',
+      },
+      {
+        key: 'Finance-reconcile',
+        label: 'Đối chiếu sao kê',
+        subtitle: 'Nạp sao kê & khớp giao dịch',
+        route: 'Finance',
+        financeTab: 'reconcile',
         icon: 'swap-horizontal-outline',
       },
     ],
@@ -193,11 +205,13 @@ export const MenuScreen: React.FC = () => {
             <Text style={styles.listTitle}>{group.title}</Text>
             {group.items.map((item, idx) => (
               <TouchableOpacity
-                key={item.route}
+                key={item.key || item.route}
                 activeOpacity={0.78}
                 onPress={() => {
                   if (item.route === 'Approvals') {
                     navigation.navigate('Approvals');
+                  } else if (item.route === 'Finance') {
+                    navigation.navigate('Finance', { initialTab: item.financeTab || 'ledger' });
                   } else {
                     navigation.navigate(item.route);
                   }

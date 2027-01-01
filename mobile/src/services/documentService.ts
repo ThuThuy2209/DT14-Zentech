@@ -17,12 +17,22 @@ export interface DocumentItem {
   } | null;
 }
 
+export interface DocumentSummaryCounts {
+  totalAll: number;
+  contractCount: number;
+  invoiceCount: number;
+  acceptanceCount: number;
+  taxLegalCount: number;
+  otherCount: number;
+}
+
 export interface DocumentListResponse {
   items: DocumentItem[];
   total: number;
   page: number;
   limit: number;
   totalPages: number;
+  summary?: DocumentSummaryCounts;
 }
 
 export async function getDocuments(params?: {
