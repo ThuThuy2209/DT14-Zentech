@@ -1,0 +1,84 @@
+DT14 LAYER 2 INTEGRATION TEST v2 (MULTI-TENANT LOCAL)
+Timestamp : 2027-01-01 16:33:51
+Backend   : http://localhost:8080/api/v1
+AI Service: http://localhost:5000
+
+[PASS] INT-SEC-01 | Health check Backend GET /api/v1 & AI GET /health | 2060.7ms | BE=200 (Hello World!), AI=200
+[PASS] INT-SEC-02 | Swagger OpenAPI Spec GET /api/docs-json | 2.8ms | HTTP 200, 163 endpoints / 125 paths / 24 tags
+[PASS] INT-SEC-03 | Global JwtAuthGuard chặn 6 API tài chính & quản trị khi không có JWT | 7.7ms | {'/customers': 401, '/purchase-invoices': 401, '/sales-invoices': 401, '/approvals': 401, '/activity-logs': 401, '/admin/companies': 401}
+[PASS] INT-SEC-04 | JWT giả mạo / sai chữ ký bị từ chối 401 | 1.4ms | HTTP 401
+[PASS] INT-SEC-05 | OWASP HTTP Security Headers & ẩn X-Powered-By (Tái kiểm BUG-INT-01) | 0.9ms | x-powered-by=None, nosniff=True, xfo=DENY, referrer=strict-origin-when-cross-origin, cache-control=no-store, no-cache, must-revalidate, private | BUG-INT-01 CLOSED
+[PASS] INT-SEC-06 | Chặn truy cập thẳng thư mục tĩnh /uploads/ không có JWT (BR-51) | 1.3ms | HTTP 404 (bytes=174)
+[PASS] INT-SEC-07 | Đăng nhập sai mật khẩu bị từ chối 401 | 100.9ms | HTTP 401
+[PASS] INT-SEC-08 | Đăng nhập thành công 3 vai trò (Tenant 1 Minh, Tenant 2 Lan, Super Admin) | 201.1ms | T1=200(companyId=1), T2=200(companyId=2), Admin=200
+[PASS] INT-SEC-09 | LoginRateLimitGuard chặn Brute-force vượt ngưỡng bằng HTTP 429 | 102.4ms | attempts=11, statuses=[401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 429]
+[PASS] INT-MT-01 | RBAC (BR-43/AC-59): COMPANY_ADMIN gọi /admin/* bị chặn 403 Forbidden | 10.2ms | /admin/companies=403, /admin/overview=403
+[PASS] INT-MT-02 | RBAC (BR-43/AC-59): SUPER_ADMIN xem >=20 DN và bị chặn 403 khỏi API nghiệp vụ | 102.9ms | companies=20(HTTP 200), overview=200, blocked=/customers:403,/sales-invoices:403,/approvals:403
+[PASS] INT-MT-03 | Chống IDOR (BR-42/AC-58): Tenant 2 bị chặn 403/404 khi đọc/sửa/xóa KH & DV của Tenant 1 | 82.4ms | cid=26, sid=19, T2_results={'cust_get': 404, 'cust_patch': 404, 'cust_del': 404, 'svc_get': 404, 'svc_patch': 404, 'svc_del': 404}
+[PASS] INT-MT-04 | Chống IDOR Tài liệu (BR-42/AC-58): Tenant 2 không thể xem/tải/xóa file của Tenant 1 | 50.2ms | docId=24, T2_results={'get': 404, 'download': 404, 'delete': 404}
+[PASS] INT-MT-05 | Chống IDOR chứng từ seed (HĐ mua/bán, Hợp đồng, Chi phí, Phê duyệt) giữa Tenant 1 & 2 | 180.1ms | {'purchase_invoice#51': 404, 'sales_invoice#16': 404, 'contract#11': 404, 'expense#5': 404, 'approval#6': 404}
+[PASS] INT-MT-06 | Cô lập danh sách Activity Logs theo companyId (Tenant 2 không thấy log của Tenant 1) | 22.3ms | T2_logs=7, leaked_from_other_tenant=0
+[PASS] INT-MT-07 | Unique Scope (BR-45): trùng MST/tên DV cùng tenant -> 409, khác tenant -> 201 | 105.7ms | cust(T1=201, T1_dup=409, T2=201), svc(T1=201, T2=201)
+[PASS] INT-MT-08 | Chống giả mạo companyId từ client body (BR-42: chỉ tin companyId từ JWT) | 10.0ms | HTTP 201, assigned companyId=2 (expected T2=2)
+[PASS] INT-MOD-01 | GET /api/v1/auth/me | 7.2ms | HTTP 200 (keys=['user', 'company'])
+[PASS] INT-MOD-02 | GET /api/v1/auth/company | 8.2ms | HTTP 200 (keys=['id', 'companyName', 'taxCode', 'address', 'email', 'phone'])
+[PASS] INT-MOD-03 | GET /api/v1/auth/system-config | 4.4ms | HTTP 200 (keys=['systemName', 'version', 'description', 'currency', 'fiscalYear', 'modules'])
+[PASS] INT-MOD-04 | GET /api/v1/customers | 9.1ms | HTTP 200 (items=10, total=12)
+[PASS] INT-MOD-05 | GET /api/v1/services | 6.8ms | HTTP 200 (items=7, total=7)
+[PASS] INT-MOD-06 | GET /api/v1/quotes | 13.7ms | HTTP 200 (items=8, total=8)
+[PASS] INT-MOD-07 | GET /api/v1/quotes/services | 6.0ms | HTTP 200 (list_len=7)
+[PASS] INT-MOD-08 | GET /api/v1/contracts | 15.0ms | HTTP 200 (items=8, total=8)
+[PASS] INT-MOD-09 | GET /api/v1/contracts/templates | 12.3ms | HTTP 200 (list_len=4)
+[PASS] INT-MOD-10 | GET /api/v1/acceptances | 12.7ms | HTTP 200 (items=5, total=5)
+[PASS] INT-MOD-11 | GET /api/v1/purchase-invoices | 10.3ms | HTTP 200 (items=10, total=26)
+[PASS] INT-MOD-12 | GET /api/v1/sales-invoices | 11.5ms | HTTP 200 (items=10, total=16)
+[PASS] INT-MOD-13 | GET /api/v1/receivables | 20.8ms | HTTP 200 (items=6, total=6)
+[PASS] INT-MOD-14 | GET /api/v1/receivables/summary | 13.7ms | HTTP 200 (keys=['totalInvoiced', 'totalCollected', 'totalOutstanding', 'totalOverdue', 'counts'])
+[PASS] INT-MOD-15 | GET /api/v1/expenses | 13.2ms | HTTP 200 (items=5, total=5)
+[PASS] INT-MOD-16 | GET /api/v1/expenses/statistics | 6.5ms | HTTP 200 (keys=['year', 'totalSpent', 'totalTransactions', 'categories'])
+[PASS] INT-MOD-17 | GET /api/v1/bank-accounts | 10.4ms | HTTP 200 (items=1, total=1)
+[PASS] INT-MOD-18 | GET /api/v1/bank-statements | 12.0ms | HTTP 200 (items=1, total=1)
+[PASS] INT-MOD-19 | GET /api/v1/bank-transactions | 13.3ms | HTTP 200 (items=1, total=1)
+[PASS] INT-MOD-20 | GET /api/v1/bank-reconciliations | 14.5ms | HTTP 200 (items=0, total=0)
+[PASS] INT-MOD-21 | GET /api/v1/legal-obligations | 16.0ms | HTTP 200 (list_len=7)
+[PASS] INT-MOD-22 | GET /api/v1/legal-obligations/types | 11.2ms | HTTP 200 (list_len=3)
+[PASS] INT-MOD-23 | GET /api/v1/legal-obligations/periods | 26.0ms | HTTP 200 (list_len=10)
+[PASS] INT-MOD-24 | GET /api/v1/approvals | 9.5ms | HTTP 200 (items=6, total=6)
+[PASS] INT-MOD-25 | GET /api/v1/approvals/email-logs | 10.7ms | HTTP 200 (items=7, total=7)
+[PASS] INT-MOD-26 | GET /api/v1/tax-declarations | 8.0ms | HTTP 200 (list_len=2)
+[PASS] INT-MOD-27 | GET /api/v1/dashboard-reports/overview | 22.6ms | HTTP 200 (keys=['periodLabel', 'financial', 'invoices', 'receivables', 'contracts', 'legalObligations'])
+[PASS] INT-MOD-28 | GET /api/v1/dashboard-reports/invoices | 15.3ms | HTTP 200 (keys=['periodLabel', 'invoiceType', 'hasData', 'summary', 'salesInvoices', 'purchaseInvoices'])
+[PASS] INT-MOD-29 | GET /api/v1/dashboard-reports/receivables | 17.4ms | HTTP 200 (items=6, total=None)
+[PASS] INT-MOD-30 | GET /api/v1/dashboard-reports/contracts | 15.8ms | HTTP 200 (items=8, total=None)
+[PASS] INT-MOD-31 | GET /api/v1/dashboard-reports/legal-obligations | 25.5ms | HTTP 200 (items=10, total=None)
+[PASS] INT-MOD-32 | GET /api/v1/documents | 15.8ms | HTTP 200 (items=15, total=15)
+[PASS] INT-MOD-33 | GET /api/v1/emails/accounts | 9.7ms | HTTP 200 (list_len=0)
+[PASS] INT-MOD-34 | GET /api/v1/emails/messages | 10.7ms | HTTP 200 (items=0, total=0)
+[PASS] INT-MOD-35 | GET /api/v1/ai-assistant/interactions | 13.1ms | HTTP 200 (items=20, total=31)
+[PASS] INT-MOD-36 | GET /api/v1/notifications | 12.0ms | HTTP 200 (items=6, total=6)
+[PASS] INT-MOD-37 | GET /api/v1/activity-logs | 10.9ms | HTTP 200 (items=20, total=195)
+[PASS] INT-MOD-38 | GET /api/v1/admin/companies (Super Admin) | 32.0ms | HTTP 200
+[PASS] INT-MOD-39 | GET /api/v1/admin/overview (Super Admin) | 11.9ms | HTTP 200
+[PASS] INT-CRUD-01 | Customers lifecycle (Create -> Dup 409 -> Patch -> Delete -> 404) | 65.4ms | create=201(id=30), dup=409, patch=200, del=200, afterDel=404
+[PASS] INT-CRUD-02 | Services lifecycle (Create -> Dup 409 -> Price -> Status -> Delete) | 57.2ms | create=201(id=22), dup=409, price=200, status=200, del=200
+[PASS] INT-CRUD-03 | Documents Upload -> JWT Download (%PDF) -> No-JWT (401) -> Delete | 55.0ms | up=201(id=25), dl_jwt=200(pdf=True), dl_nojwt=401, del=200
+[PASS] INT-CRUD-04 | Tax 01/GTGT Preview Q4/2026 kèm chỉ tiêu [22]=1.000.000 (FR-137/BR-48) | 17.8ms | HTTP 200, [22]=1000000, [23]=82563636, [25]=8256364, [40]=0, [43]=4256364
+[PASS] INT-CRUD-05 | Dashboard Excel Export OVERVIEW (.xlsx binary hợp lệ) | 98.5ms | HTTP 200, bytes=81166, magic_PK=True, ct=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+[FAIL] INT-CRUD-06 | Kiểm tra Contract FE<->BE (Tái kiểm BUG-INT-03 /approvals & BUG-INT-04 /expenses/statistics) | 22.8ms | approvals.createdAt=False, expenses_keys=['year', 'totalSpent', 'totalTransactions', 'categories'] | BUG-INT-03=OPEN; BUG-INT-04(FE doc totalAmount vs BE totalSpent)=CHECK_FE
+[PASS] INT-NEG-01 | Customer sai tên/MST/SĐT/email bị chặn 400 (#46, #47) | 11.8ms | HTTP 400
+[PASS] INT-NEG-02 | Service đơn giá âm (-100.000) bị chặn 400 | 8.4ms | HTTP 400
+[PASS] INT-NEG-03 | Quote chiết khấu > thành tiền bị chặn 400 (#57) | 8.3ms | HTTP 400
+[PASS] INT-NEG-04 | Quote validUntil < createdDate bị chặn 400 (#63) | 7.8ms | HTTP 400
+[PASS] INT-NEG-05 | Sales Invoice subtotal + tax != total bị chặn 400 (#62) | 13.4ms | HTTP 400
+[PASS] INT-NEG-06 | Sales Invoice dueDate < invoiceDate bị chặn 400 (#66) | 27.0ms | HTTP 400
+[PASS] INT-NEG-07 | Purchase Invoice upload chặn .txt & giả mạo MIME .pdf (#55/BR-51) | 19.0ms | txt=400, spoof_pdf=400
+[PASS] INT-NEG-08 | Bank Statement upload chặn file .txt sai định dạng (BR-31) | 10.7ms | HTTP 400
+[PASS] INT-NEG-09 | Truy vấn ID không tồn tại (999999) trả về 404 | 43.5ms | cust=404, salesInv=404, appr=404
+[PASS] INT-NEG-10 | Bất biến Nhật ký hoạt động (DELETE & PATCH /activity-logs/1 bị chặn 404/405) | 4.6ms | DELETE=404, PATCH=404
+[PASS] INT-XSVC-01 | Approval Gate: kiểm tra chặn gửi email khi chưa APPROVED (BR-21/AC-37) | 22.6ms | Tested unapproved id=5 (status=REJECTED) -> HTTP 400
+[PASS] INT-XSVC-02 | Backend <-> AI Service: Tóm tắt tài chính tuần (GET /dashboard-reports/weekly-summary, AC-64) | 39.5ms | HTTP 200, source=AI_SERVICE, keys=['source', 'period', 'executiveSummary', 'keyMetrics', 'risksAndAlerts', 'actionRecommendations']
+[PASS] INT-XSVC-03 | Backend <-> AI Service: Chat pháp lý kèm cảnh báo FR-107 (POST /ai-assistant/chat) | 29.7ms | HTTP 200, source=AI_SERVICE, has_FR107=True
+[PASS] INT-XSVC-04 | Audit Trail (Tái kiểm BUG-INT-02 & NFR-SEC-09): có LOGIN_SUCCESS/LOGIN_FAILED và không lộ MK | 11.7ms | actions_found=['APPROVE_AND_SEND_DEBT_REMINDER', 'CREATE_BANK_ACCOUNT', 'CREATE_LEGAL_OBLIGATION', 'CREATE_QUOTATION', 'CREATE_SALES_INVOICE', 'DELETE_BANK_ACCOUNT', 'DELETE_BANK_STATEMENT', 'DELETE_DOCUMENT', 'EXPORT_REPORT', 'LOGIN_FAILED', 'LOGIN_SUCCESS', 'LOGOUT', 'UPLOAD_BANK_STATEMENT', 'UPLOAD_DOCUMENT'], leaked_secret=False | BUG-INT-02 CLOSED
+
+NFR-PER-01 Read Latency (39 GET APIs): min=4.4ms, avg=13.2ms, max=32.0ms
+=== FINAL LAYER 2 v2 SUMMARY: 75/76 PASS (98.7%), 1 FAIL ['INT-CRUD-06'] ===

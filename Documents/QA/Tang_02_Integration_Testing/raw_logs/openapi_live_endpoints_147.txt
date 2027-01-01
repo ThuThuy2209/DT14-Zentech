@@ -1,0 +1,150 @@
+# Live OpenAPI Spec: https://dt14-opc-backend.onrender.com/api/docs-json
+# Total Paths: 114 | Total Endpoints: 147
+
+GET    /api/v1/acceptances                                        [Acceptance] Xem danh sách hồ sơ nghiệm thu
+POST   /api/v1/acceptances                                        [Acceptance] Tạo mới hồ sơ nghiệm thu
+GET    /api/v1/acceptances/{id}                                   [Acceptance] Xem chi tiết 1 hồ sơ nghiệm thu
+PATCH  /api/v1/acceptances/{id}                                   [Acceptance] Cập nhật hồ sơ nghiệm thu
+POST   /api/v1/acceptances/{id}/evidence                          [Acceptance] Đính kèm tài liệu minh chứng vào hồ sơ nghiệm thu
+GET    /api/v1/activity-logs                                      [Activity Logs] Tra cứu lịch sử nhật ký hoạt động (lọc theo hành động, đối tượng, thời gian)
+GET    /api/v1/activity-logs/{id}                                 [Activity Logs] Xem chi tiết một bản ghi nhật ký hoạt động
+POST   /api/v1/ai-assistant/chat                                  [AI Assistant] Hỏi đáp trợ lý AI & tra cứu pháp lý doanh nghiệp kèm dữ liệu sổ sách thực tế (FR-102 -> FR-107)
+GET    /api/v1/ai-assistant/interactions                          [AI Assistant] Lấy lịch sử tương tác AI (bảng ai_interactions) có phân trang
+DELETE /api/v1/ai-assistant/interactions                          [AI Assistant] Xóa toàn bộ lịch sử hội thoại chat AI của người dùng hiện tại
+DELETE /api/v1/ai-assistant/interactions/{id}                     [AI Assistant] Xóa một bản ghi lịch sử tương tác AI theo ID
+GET    /api/v1/approvals                                          [Approvals] Lấy danh sách yêu cầu phê duyệt kèm số lượng đang chờ duyệt
+GET    /api/v1/approvals/email-logs                               [Approvals] Tra cứu nhật ký gửi email 
+GET    /api/v1/approvals/{id}                                     [Approvals] Xem chi tiết một yêu cầu phê duyệt
+PATCH  /api/v1/approvals/{id}                                     [Approvals] Chỉnh sửa bản nháp phê duyệt (tự động chuyển về PENDING nếu sửa sau khi đã duyệt)
+POST   /api/v1/approvals/{id}/approve                             [Approvals] Phê duyệt một yêu cầu đang chờ duyệt
+POST   /api/v1/approvals/{id}/reject                              [Approvals] Từ chối một yêu cầu đang chờ duyệt (bắt buộc nhập lý do)
+POST   /api/v1/approvals/{id}/send-email                          [Approvals] Gửi email qua SMTP cho yêu cầu đã được phê duyệt (APPROVED)
+POST   /api/v1/auth/change-password                               [Auth] Đổi mật khẩu
+GET    /api/v1/auth/company                                       [Auth] Xem thông tin doanh nghiệp
+PATCH  /api/v1/auth/company                                       [Auth] Cập nhật thông tin doanh nghiệp
+POST   /api/v1/auth/login                                         [Auth] Đăng nhập
+POST   /api/v1/auth/logout                                        [Auth] Đăng xuất
+GET    /api/v1/auth/me                                            [Auth] Lấy thông tin tài khoản hiện tại
+GET    /api/v1/auth/system-config                                 [Auth] Xem cấu hình hệ thống
+POST   /api/v1/bank-accounts                                      [Bank Accounts] Thêm tài khoản ngân hàng mới
+GET    /api/v1/bank-accounts                                      [Bank Accounts] Lấy danh sách tài khoản ngân hàng
+GET    /api/v1/bank-accounts/{id}                                 [Bank Accounts] Lấy chi tiết tài khoản ngân hàng
+PATCH  /api/v1/bank-accounts/{id}                                 [Bank Accounts] Cập nhật thông tin tài khoản ngân hàng
+DELETE /api/v1/bank-accounts/{id}                                 [Bank Accounts] Xóa tài khoản ngân hàng
+PATCH  /api/v1/bank-accounts/{id}/status                          [Bank Accounts] Cập nhật trạng thái tài khoản ngân hàng
+GET    /api/v1/bank-reconciliations                               [Bank Reconciliations] Lấy danh sách lịch sử đối chiếu
+GET    /api/v1/bank-reconciliations/auto-match                    [Bank Reconciliations] Quét tự động và đề xuất đối chiếu giao dịch
+POST   /api/v1/bank-reconciliations/confirm                       [Bank Reconciliations] Xác nhận đối chiếu (gạch nợ, tạo payment)
+POST   /api/v1/bank-reconciliations/reject                        [Bank Reconciliations] Từ chối đề xuất đối chiếu và lưu lịch sử
+GET    /api/v1/bank-reconciliations/suggest/{transactionId}       [Bank Reconciliations] Lấy danh sách gợi ý đối chiếu cho 1 giao dịch
+DELETE /api/v1/bank-reconciliations/{id}                          [Bank Reconciliations] Hủy kết quả đối chiếu (rollback)
+GET    /api/v1/bank-statements                                    [Bank Statements] Lấy danh sách các đợt sao kê đã upload
+POST   /api/v1/bank-statements/upload                             [Bank Statements] Upload file sao kê ngân hàng (Excel/CSV)
+GET    /api/v1/bank-statements/{id}                               [Bank Statements] Lấy chi tiết 1 đợt sao kê
+DELETE /api/v1/bank-statements/{id}                               [Bank Statements] Xóa 1 đợt sao kê
+GET    /api/v1/bank-transactions                                  [Bank Transactions] Lấy danh sách giao dịch ngân hàng
+GET    /api/v1/bank-transactions/{id}                             [Bank Transactions] Lấy chi tiết 1 giao dịch ngân hàng
+POST   /api/v1/contracts                                          [Contracts] Tạo hợp đồng mới
+GET    /api/v1/contracts                                          [Contracts] Xem danh sách hợp đồng
+GET    /api/v1/contracts/templates                                [Contracts] Lấy danh sách mẫu hợp đồng
+POST   /api/v1/contracts/templates                                [Contracts] Tạo mới mẫu hợp đồng
+GET    /api/v1/contracts/{id}                                     [Contracts] Xem chi tiết 1 hợp đồng
+PATCH  /api/v1/contracts/{id}                                     [Contracts] Cập nhật thông tin hợp đồng
+DELETE /api/v1/contracts/{id}                                     [Contracts] Xóa hợp đồng
+POST   /api/v1/contracts/{id}/sign-sandbox                        [Contracts] Gửi hợp đồng ký số Sandbox
+POST   /api/v1/contracts/{id}/signers                             [Contracts] Thêm người ký vào hợp đồng
+GET    /api/v1/contracts/{id}/signers                             [Contracts] Lấy danh sách người ký của hợp đồng
+GET    /api/v1/contracts/{id}/signing-status                      [Contracts] Xem tiến trình ký số Sandbox
+POST   /api/v1/customers                                          [Customers] Tạo khách hàng mới
+GET    /api/v1/customers                                          [Customers] Lấy danh sách khách hàng (có lọc & phân trang)
+GET    /api/v1/customers/{id}                                     [Customers] Chi tiết khách hàng theo ID
+PATCH  /api/v1/customers/{id}                                     [Customers] Cập nhật thông tin khách hàng
+DELETE /api/v1/customers/{id}                                     [Customers] Xóa hoặc ngừng hoạt động khách hàng
+GET    /api/v1/dashboard-reports/contracts                        [Dashboard & Reports] Báo cáo hợp đồng theo trạng thái và giá trị
+GET    /api/v1/dashboard-reports/export                           [Dashboard & Reports] Xuất báo cáo tổng hợp / hóa đơn / công nợ / hợp đồng / nghĩa vụ pháp lý ra file Excel (.xlsx)
+GET    /api/v1/dashboard-reports/invoices                         [Dashboard & Reports] Báo cáo thống kê hóa đơn bán ra và mua vào (hỗ trợ lọc thời gian, khách hàng, trạng thái)
+GET    /api/v1/dashboard-reports/legal-obligations                [Dashboard & Reports] Báo cáo nghĩa vụ pháp lý (quá hạn, sắp đến hạn, cần xác minh, hoàn thành)
+GET    /api/v1/dashboard-reports/overview                         [Dashboard & Reports] Dashboard tổng quan chỉ số tài chính, hóa đơn, công nợ, hợp đồng và nghĩa vụ pháp lý
+GET    /api/v1/dashboard-reports/receivables                      [Dashboard & Reports] Báo cáo công nợ phải thu (tổng phải thu, đã thu, còn nợ, quá hạn)
+GET    /api/v1/dashboard-reports/weekly-summary                   [Dashboard & Reports] Tóm tắt tình hình tài chính tuần bằng AI (Virtual CFO) kèm cảnh báo rủi ro và đề xuất hành động
+GET    /api/v1/documents                                          [Documents] Lấy danh sách tài liệu (lọc theo loại, từ khóa)
+POST   /api/v1/documents/upload                                   [Documents] Tải lên tài liệu / bằng chứng mới (PDF, ảnh, Word, Excel)
+GET    /api/v1/documents/{id}                                     [Documents] Xem thông tin chi tiết một tài liệu
+DELETE /api/v1/documents/{id}                                     [Documents] Xóa tài liệu (khi chưa liên kết nghiệp vụ)
+GET    /api/v1/documents/{id}/download                            [Documents] Tải xuống tệp tài liệu theo ID
+POST   /api/v1/emails/accounts                                    [Emails] Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (IMAP)
+GET    /api/v1/emails/accounts                                    [Emails] Lấy danh sách tài khoản email đã kết nối
+DELETE /api/v1/emails/accounts/{id}                               [Emails] Xóa tài khoản email (khi chưa có email đồng bộ)
+POST   /api/v1/emails/accounts/{id}/disconnect                    [Emails] Ngắt kết nối tài khoản email và xóa mật khẩu đã lưu
+POST   /api/v1/emails/accounts/{id}/sync                          [Emails] Đồng bộ email mới và tệp đính kèm từ hộp thư IMAP
+POST   /api/v1/emails/accounts/{id}/test-connection               [Emails] Kiểm tra kết nối IMAP của tài khoản email
+GET    /api/v1/emails/attachments/{attachmentId}/download         [Emails] Tải xuống tệp đính kèm từ email
+POST   /api/v1/emails/attachments/{attachmentId}/import-invoice   [Emails] Đẩy tệp đính kèm hóa đơn từ email sang OCR tạo Hóa đơn đầu vào (FR-20)
+POST   /api/v1/emails/attachments/{attachmentId}/save-document    [Emails] Lưu tệp đính kèm email vào kho Tài liệu (documents) gắn liên kết email nguồn
+GET    /api/v1/emails/messages                                    [Emails] Tra cứu danh sách email đã đồng bộ (lọc phân loại, đính kèm, từ khóa, ngày nhận)
+GET    /api/v1/emails/messages/{id}                               [Emails] Xem chi tiết nội dung email và danh sách tệp đính kèm
+PATCH  /api/v1/emails/messages/{id}/category                      [Emails] Cập nhật phân loại của email (INVOICE, CUSTOMER, CONTRACT, OTHER)
+POST   /api/v1/expenses                                           [Expenses] Ghi nhận khoản chi phí mới
+GET    /api/v1/expenses                                           [Expenses] Lấy danh sách chi phí (có lọc & phân trang)
+GET    /api/v1/expenses/statistics                                [Expenses] Lấy thống kê chi phí
+GET    /api/v1/expenses/{id}                                      [Expenses] Lấy chi tiết khoản chi phí
+PATCH  /api/v1/expenses/{id}                                      [Expenses] Cập nhật khoản chi phí
+DELETE /api/v1/expenses/{id}                                      [Expenses] Xóa khoản chi phí
+GET    /api/v1/legal-obligations                                  [Legal Obligations] Lấy danh sách nghĩa vụ pháp lý kèm các kỳ
+POST   /api/v1/legal-obligations                                  [Legal Obligations] Tạo mới nghĩa vụ pháp lý (tùy chọn kèm kỳ đầu tiên)
+GET    /api/v1/legal-obligations/periods                          [Legal Obligations] Lấy lịch các kỳ thực hiện nghĩa vụ pháp lý (có tính quá hạn / sắp đến hạn)
+PATCH  /api/v1/legal-obligations/periods/{periodId}               [Legal Obligations] Cập nhật kỳ thực hiện (thay đổi hạn, lưu trạng thái đang thực hiện/không áp dụng)
+PATCH  /api/v1/legal-obligations/periods/{periodId}/complete      [Legal Obligations] Đánh dấu hoàn thành kỳ nghĩa vụ pháp lý và gắn tài liệu bằng chứng
+GET    /api/v1/legal-obligations/types                            [Legal Obligations] Lấy danh mục loại nghĩa vụ pháp lý
+PATCH  /api/v1/legal-obligations/{id}                             [Legal Obligations] Cập nhật nghĩa vụ pháp lý (căn cứ pháp lý, tính áp dụng, trạng thái)
+POST   /api/v1/legal-obligations/{id}/periods                     [Legal Obligations] Thêm kỳ thực hiện mới cho một nghĩa vụ pháp lý
+GET    /api/v1/notifications                                      [Notifications] Lấy danh sách thông báo và số thông báo chưa đọc
+POST   /api/v1/notifications                                      [Notifications] Tạo thông báo mới
+PATCH  /api/v1/notifications/read-all                             [Notifications] Đánh dấu tất cả thông báo là đã đọc
+POST   /api/v1/notifications/sync-alerts                          [Notifications] Quét và tạo thông báo tự động từ nghĩa vụ sắp hạn, công nợ quá hạn và hóa đơn lỗi
+DELETE /api/v1/notifications/{id}                                 [Notifications] Xóa một thông báo
+PATCH  /api/v1/notifications/{id}/read                            [Notifications] Đánh dấu một thông báo là đã đọc
+GET    /api/v1/purchase-invoices                                  [Purchase Invoices] Lấy danh sách hóa đơn đầu vào
+POST   /api/v1/purchase-invoices/sync-demo                        [Purchase Invoices] Đồng bộ hóa đơn mẫu từ email
+POST   /api/v1/purchase-invoices/upload                           [Purchase Invoices] Tải lên file hóa đơn (PDF/Ảnh) để AI bóc tách OCR
+GET    /api/v1/purchase-invoices/{id}                             [Purchase Invoices] Xem chi tiết 1 hóa đơn đầu vào
+PATCH  /api/v1/purchase-invoices/{id}                             [Purchase Invoices] Chỉnh sửa thông tin bóc tách của hóa đơn đầu vào
+POST   /api/v1/purchase-invoices/{id}/confirm                     [Purchase Invoices] Phê duyệt / xác nhận hóa đơn đầu vào
+POST   /api/v1/purchase-invoices/{id}/reject                      [Purchase Invoices] Từ chối hóa đơn đầu vào
+POST   /api/v1/quotes                                             [Quotes] Tạo báo giá mới kèm hạng mục dịch vụ
+GET    /api/v1/quotes                                             [Quotes] Lấy danh sách báo giá
+GET    /api/v1/quotes/services                                    [Quotes] Lấy danh mục dịch vụ mẫu cho báo giá
+GET    /api/v1/quotes/{id}                                        [Quotes] Xem chi tiết 1 báo giá
+PATCH  /api/v1/quotes/{id}                                        [Quotes] Cập nhật thông tin báo giá
+DELETE /api/v1/quotes/{id}                                        [Quotes] Xóa báo giá
+POST   /api/v1/quotes/{id}/convert-to-contract                    [Quotes] Chuyển báo giá thành hợp đồng
+GET    /api/v1/quotes/{id}/history                                [Quotes] Xem lịch sử báo giá
+POST   /api/v1/quotes/{id}/send                                   [Quotes] Gửi email báo giá cho khách hàng
+PATCH  /api/v1/quotes/{id}/status                                 [Quotes] Cập nhật trạng thái báo giá
+GET    /api/v1/receivables                                        [Receivables] Danh sách & theo dõi công nợ chi tiết
+POST   /api/v1/receivables/payments                               [Receivables] Ghi nhận thanh toán cho hóa đơn bán ra
+POST   /api/v1/receivables/remind-approve/{approvalId}            [Receivables] Chủ doanh nghiệp duyệt & gửi email nhắc nợ
+GET    /api/v1/receivables/summary                                [Receivables] Tổng hợp công nợ toàn doanh nghiệp
+GET    /api/v1/receivables/{invoiceId}                            [Receivables] Xem chi tiết công nợ 1 hóa đơn
+POST   /api/v1/receivables/{invoiceId}/remind-draft               [Receivables] AI soạn nháp email nhắc nợ
+GET    /api/v1/receivables/{invoiceId}/reminder-history           [Receivables] Xem lịch sử nhắc nợ của hóa đơn
+POST   /api/v1/sales-invoices                                     [Sales Invoices] Lập hóa đơn bán ra mới
+GET    /api/v1/sales-invoices                                     [Sales Invoices] Tra cứu & danh sách hóa đơn bán ra
+POST   /api/v1/sales-invoices/from-acceptance/{acceptanceId}      [Sales Invoices] Xuất hóa đơn bán ra từ biên bản nghiệm thu đạt
+GET    /api/v1/sales-invoices/{id}                                [Sales Invoices] Xem chi tiết 1 hóa đơn bán ra
+PATCH  /api/v1/sales-invoices/{id}                                [Sales Invoices] Cập nhật hóa đơn bán ra (khi còn là DRAFT)
+POST   /api/v1/sales-invoices/{id}/cancel                         [Sales Invoices] Hủy hóa đơn bán ra
+POST   /api/v1/sales-invoices/{id}/issue                          [Sales Invoices] Phát hành chính thức hóa đơn bán ra
+POST   /api/v1/services                                           [Services] Thêm dịch vụ mới vào danh mục
+GET    /api/v1/services                                           [Services] Xem danh sách & tìm kiếm dịch vụ
+GET    /api/v1/services/{id}                                      [Services] Xem chi tiết 1 dịch vụ
+PATCH  /api/v1/services/{id}                                      [Services] Cập nhật thông tin dịch vụ
+DELETE /api/v1/services/{id}                                      [Services] Xóa dịch vụ (xóa mềm nếu đã dùng)
+PATCH  /api/v1/services/{id}/price                                [Services] Cập nhật đơn giá dịch vụ
+PATCH  /api/v1/services/{id}/status                               [Services] Ngừng kinh doanh hoặc kích hoạt lại dịch vụ
+GET    /api/v1/tax-declarations                                   [Tax Declarations] Lấy danh sách các bản nháp Tờ khai thuế đã lập
+POST   /api/v1/tax-declarations/generate                          [Tax Declarations] Tạo bản nháp Tờ khai thuế GTGT và lưu vào danh sách chờ duyệt
+POST   /api/v1/tax-declarations/preview                           [Tax Declarations] Xem trước số liệu tính toán Tờ khai thuế GTGT Mẫu 01/GTGT (Không lưu)
+GET    /api/v1/tax-declarations/{id}                              [Tax Declarations] Lấy chi tiết một bản nháp Tờ khai thuế kèm Bảng kê đối chiếu
+POST   /api/v1/tax-declarations/{id}/approve                      [Tax Declarations] Phê duyệt hoặc Từ chối bản nháp Tờ khai thuế (RULE10, RULE15 & AC03)
+GET    /api/v1/tax-declarations/{id}/export                       [Tax Declarations] Xuất Tờ khai thuế Mẫu 01/GTGT và Bảng kê đối chiếu ra file Excel (.xlsx)
