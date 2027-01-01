@@ -200,7 +200,11 @@ def parse_invoice_heuristically(raw_text: str) -> Optional[InvoiceExtractSchema]
     invoice_number = inv_num_match.group(1).strip() if inv_num_match else ""
 
     # 2. Ngày lập hóa đơn
-    date_match = re.search(r"(?:Ngay|Ngày)[\s\:]*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}[/-][0-9]{2}[/-][0-9]{4})", raw_text, re.IGNORECASE)
+    date_match = re.search(
+        r"(?:Ngày lập|Ngay lap|Ngày|Ngay)[\s\:]*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}[/-][0-9]{2}[/-][0-9]{4})",
+        raw_text,
+        re.IGNORECASE,
+    )
     if date_match:
         raw_date = date_match.group(1).strip().replace("/", "-")
         if len(raw_date.split("-")[0]) == 2:  # DD-MM-YYYY -> YYYY-MM-DD
@@ -212,32 +216,74 @@ def parse_invoice_heuristically(raw_text: str) -> Optional[InvoiceExtractSchema]
         invoice_date = ""
 
     # 3. Đơn vị bán hàng (Người bán)
-    seller_name_match = re.search(r"(?:DON VI BAN HANG|ĐƠN VỊ BÁN HÀNG|NGUOI BAN|NGƯỜI BÁN)[\s\:\(NGUOI BAN\)]*:\s*([^\n\r]+)", raw_text, re.IGNORECASE)
+    seller_name_match = re.search(
+        r"(?:DON VI BAN HANG|ĐƠN VỊ BÁN HÀNG|NGUOI BAN|NGƯỜI BÁN)(?:\s*\([^)]*\))?[\s\:]+([^\n\r]+)",
+        raw_text,
+        re.IGNORECASE,
+    )
     supplier_name = seller_name_match.group(1).strip() if seller_name_match else ""
+    if supplier_name.upper().startswith("(KÝ") or supplier_name.upper().startswith("(KY"):
+        supplier_name = ""
 
     # 4. Mã số thuế bên bán
-    seller_tax_match = re.search(r"(?:Ma so thue ben ban|MST ben ban|Ma so thue nguoi ban|MST người bán)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE)
+    seller_tax_match = re.search(
+        r"(?:Ma so thue ben ban|MST ben ban|Ma so thue nguoi ban|Mã số thuế người bán|MST người bán)[\s\:]*([0-9]{10,14})",
+        raw_text,
+        re.IGNORECASE,
+    )
     if not seller_tax_match:
         # Tìm MST xuất hiện trước phần Người mua
-        seller_tax_match = re.search(r"(?:Ma so thue|Mã số thuế|MST)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE)
+        seller_tax_match = re.search(
+            r"(?:Ma so thue|Mã số thuế|MST)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE
+        )
     supplier_tax_id = seller_tax_match.group(1).strip() if seller_tax_match else ""
 
     # 5. Đơn vị mua hàng (Người mua)
-    buyer_name_match = re.search(r"(?:DON VI MUA HANG|ĐƠN VỊ MUA HÀNG|NGUOI MUA|NGƯỜI MUA)[\s\:\(NGUOI MUA\)]*:\s*([^\n\r]+)", raw_text, re.IGNORECASE)
+    buyer_name_match = re.search(
+        r"(?:DON VI MUA HANG|ĐƠN VỊ MUA HÀNG|NGUOI MUA|NGƯỜI MUA)(?:\s*\([^)]*\))?[\s\:]+([^\n\r]+)",
+        raw_text,
+        re.IGNORECASE,
+    )
     buyer_name = buyer_name_match.group(1).strip() if buyer_name_match else ""
+    if buyer_name.upper().startswith("NGƯỜI BÁN") or buyer_name.upper().startswith("NGUOI BAN"):
+        buyer_name = ""
 
     # 6. Mã số thuế bên mua
-    buyer_tax_match = re.search(r"(?:DON VI MUA HANG|ĐƠN VỊ MUA HÀNG)[\s\S]*?(?:Ma so thue|Mã số thuế|MST)[\s\w]*:\s*([0-9]{10,14})", raw_text, re.IGNORECASE)
+    buyer_tax_match = re.search(
+        r"(?:Ma so thue ben mua|MST ben mua|Ma so thue nguoi mua|Mã số thuế người mua|MST người mua)[\s\:]*([0-9]{10,14})",
+        raw_text,
+        re.IGNORECASE,
+    )
+    if not buyer_tax_match:
+        buyer_tax_match = re.search(
+            r"(?:DON VI MUA HANG|ĐƠN VỊ MUA HÀNG)[\s\S]*?(?:Ma so thue|Mã số thuế|MST)[\s\w]*:\s*([0-9]{10,14})",
+            raw_text,
+            re.IGNORECASE,
+        )
     if buyer_tax_match:
         buyer_tax_id = buyer_tax_match.group(1).strip()
     else:
-        all_taxes = re.findall(r"(?:Ma so thue|Mã số thuế|MST)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE)
+        all_taxes = re.findall(
+            r"(?:Ma so thue|Mã số thuế|MST)[\s\:]*([0-9]{10,14})", raw_text, re.IGNORECASE
+        )
         buyer_tax_id = all_taxes[1] if len(all_taxes) > 1 else ""
 
     # 7. Số tiền tổng thanh toán & tiền hàng
-    total_match = re.search(r"(?:TONG CONG TIEN THANH TOAN|Tổng thanh toán|Tổng cộng tiền thanh toán|Tong cong)[\s\:]*([0-9\.\,]+)", raw_text, re.IGNORECASE)
-    subtotal_match = re.search(r"(?:Cong tien hang|Cộng tiền hàng|Tien hang|Tiền hàng)[\s\:]*([0-9\.\,]+)", raw_text, re.IGNORECASE)
-    vat_match = re.search(r"(?:Tien thue GTGT|Tiền thuế GTGT|Thue GTGT)[\s\:]*([0-9\.\,]+)", raw_text, re.IGNORECASE)
+    total_match = re.search(
+        r"(?:TONG CONG TIEN THANH TOAN|Tổng thanh toán|Tổng cộng tiền thanh toán|Tong cong)[\s\:]*([0-9\.\,]+)",
+        raw_text,
+        re.IGNORECASE,
+    )
+    subtotal_match = re.search(
+        r"(?:Cong tien hang|Cộng tiền hàng|Tien hang|Tiền hàng)(?:\s*\([^)]*\))?[\s\:]*([0-9\.\,]+)",
+        raw_text,
+        re.IGNORECASE,
+    )
+    vat_match = re.search(
+        r"(?:Tien thue GTGT|Tiền thuế GTGT|Thue GTGT|Thuế GTGT)(?:\s*\([^)]*\))?[\s\:]*([0-9\.\,]+)",
+        raw_text,
+        re.IGNORECASE,
+    )
 
     def parse_money(val_str: Optional[str]) -> float:
         if not val_str:
