@@ -1,0 +1,36 @@
+{
+	auto_https off
+	admin off
+}
+
+:3000 {
+	root * /srv
+	encode zstd gzip
+
+	# Các header bảo mật cơ bản cho file tĩnh (ẩn thông tin phiên bản Caddy)
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	# Dùng route để giữ đúng thứ tự: chặn file ẩn -> rewrite SPA -> gắn Cache-Control -> trả file
+	route {
+		# Chặn truy cập file ẩn (vd: .env, .git) trước khi SPA fallback chạy
+		@dotfiles path_regexp dotfile ^(.*/)?\.
+		respond @dotfiles 403
+
+		# SPA fallback cho React: không tìm thấy file thật thì trả về index.html
+		try_files {path} /index.html
+
+		# Bundle Vite trong /assets/ có hash nội dung -> cache dài hạn an toàn
+		@hashed_assets path /assets/*
+		header @hashed_assets Cache-Control "public, max-age=31536000, immutable"
+
+		# Luôn kiểm tra bản index.html mới nhất (cả trang chủ lẫn route SPA sau rewrite)
+		@html path / /index.html
+		header @html Cache-Control "no-cache"
+
+		file_server
+	}
+}

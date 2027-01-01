@@ -1,0 +1,37 @@
+{
+	admin off
+}
+
+{$DOMAIN} {
+	# Cho phép upload chứng từ/sao kê (khớp giới hạn 15MB của Backend)
+	request_body {
+		max_size 20MB
+	}
+
+	encode zstd gzip
+
+	# Chỉ bổ sung security headers khi upstream chưa set (giữ nguyên DENY của Backend API)
+	header {
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "SAMEORIGIN"
+		?Referrer-Policy "strict-origin-when-cross-origin"
+		?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Chuyển tiếp /api/* thẳng sang Backend (giữ nguyên prefix /api/v1 & /api/docs)
+	# Web & Mobile gọi API độc lập, không bị gián đoạn khi container frontend cập nhật
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Toàn bộ route còn lại chuyển sang container Frontend (Caddy phục vụ file tĩnh)
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}
