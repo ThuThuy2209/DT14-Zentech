@@ -597,7 +597,10 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
     q = query.lower()
     ctx = business_context or {}
     company_ctx = ctx.get("company") if isinstance(ctx.get("company"), dict) else {}
-    company_label = (company_ctx.get("name") or "").strip() or "doanh nghiệp"
+    company_label = (
+        str(company_ctx.get("company_name") or company_ctx.get("name") or "").strip()
+        or "doanh nghiệp"
+    )
     rep_label = (company_ctx.get("representative") or "").strip() or "Anh/Chị"
 
     # 0. Xử lý hỏi trạng thái hoặc yêu cầu tạo email nhắc nợ (hoạt động cả khi Gemini 503)
