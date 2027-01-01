@@ -460,7 +460,7 @@ export const BankTab: React.FC<BankTabProps> = ({
                   onChange={(e) =>
                     onChangeAccountForm({ ...accountForm, accountHolder: e.target.value })
                   }
-                  placeholder="VD: CONG TY TNHH MTV MINH SOFTWARE"
+                  placeholder="VD: CONG TY TNHH MTV ABC"
                   className="w-full px-3 py-2 border border-slate-200 rounded-md text-xs text-slate-900 focus:outline-none focus:border-[#197a42]"
                 />
               </div>
