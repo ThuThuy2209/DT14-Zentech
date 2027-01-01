@@ -443,3 +443,271 @@ def test_draft_reminder_email_uses_consistent_standard_template(monkeypatch):
     assert "Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn HD-001 như sau:" in b1
     assert "Hệ thống kế toán của chúng tôi ghi nhận thông tin công nợ cho Hóa đơn HD-002 như sau:" in b2
     assert b1.replace("ABC", "X").replace("HD-001", "H").replace("10 ngày", "D").replace("1.000.000", "M").replace("Công ty A", "C") == b2.replace("XYZ", "X").replace("HD-002", "H").replace("20 ngày", "D").replace("2.000.000", "M").replace("Công ty B", "C")
+
+
+def test_agent_chat_expense_summary_uses_financial_summary(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    payload = {
+        "message": "tổng hợp chi phí trong năm",
+        "context_type": "GENERAL",
+        "business_context": {
+            "company": {
+                "name": "Công ty TNHH MTV Lan Creative Studio",
+                "representative": "Nguyễn Thị Lan",
+            },
+            "financial_summary": {
+                "total_revenue": 50000000,
+                "total_collected": 30000000,
+                "total_purchase_cost": 12000000,
+                "total_operating_expense": 6200000,
+                "total_outstanding_receivables": 20000000,
+                "total_overdue_receivables": 5000000,
+            },
+        },
+    }
+    response = client.post("/api/v1/ai/agent/chat", json=payload)
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["interaction_type"] == "FINANCIAL_SUMMARY_ADVISORY"
+    assert "18.200.000 VNĐ" in data["reply"]
+    assert "12.000.000 VNĐ" in data["reply"]
+    assert "6.200.000 VNĐ" in data["reply"]
+    assert "FR-107" in data["disclaimer"]
+    assert "tạm thời bận hoặc mất kết nối" in data["disclaimer"]
+
+
+def test_agent_chat_accepts_company_name_key_from_backend(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    payload = {
+        "message": "Công ty có khách hàng nào nợ quá hạn không?",
+        "context_type": "DEBT",
+        "business_context": {
+            "company": {
+                "company_name": "Công ty TNHH MTV Lan Creative Studio",
+                "representative": "Nguyễn Thị Lan",
+            },
+            "overdue_invoices": [],
+        },
+    }
+    response = client.post("/api/v1/ai/agent/chat", json=payload)
+    assert response.status_code == 200
+    assert "Lan Creative Studio" in response.json()["data"]["reply"]
+
+
+def test_agent_chat_email_draft_matches_specific_invoice_no(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    base_ctx = {
+        "company": {"company_name": "Công ty TNHH MTV Lan Creative Studio", "representative": "Nguyễn Thị Lan"},
+        "overdue_invoices": [
+            {"customer_name": "KH Một", "invoice_no": "HD-202612-0001", "amount": 1000000, "overdue_days": 10},
+            {"customer_name": "KH Hai", "invoice_no": "HD-202612-0003", "amount": 3000000, "overdue_days": 20},
+        ],
+        "debt_reminder_approvals": [],
+    }
+    res_found = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Soạn email nhắc nợ cho hóa đơn HD-202612-0003", "business_context": base_ctx},
+    )
+    assert res_found.status_code == 200
+    d_found = res_found.json()["data"]
+    assert d_found["suggested_action"] == "CREATE_DEBT_REMINDER_DRAFT"
+    assert d_found["target_invoice_no"] == "HD-202612-0003"
+    assert "KH Hai" in d_found["reply"]
+
+    res_missing = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Soạn email nhắc nợ cho hóa đơn HD-999999", "business_context": base_ctx},
+    )
+    assert res_missing.status_code == 200
+    d_missing = res_missing.json()["data"]
+    assert d_missing["suggested_action"] is None
+    assert "HD-999999" in d_missing["reply"]
+    assert "không tìm thấy" in d_missing["reply"]
+
+
+def test_agent_chat_profit_and_needs_review_from_financial_summary(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    ctx = {
+        "company": {"company_name": "Công ty TNHH MTV Lan Creative Studio", "representative": "Nguyễn Thị Lan"},
+        "financial_summary": {
+            "total_revenue": 100000000,
+            "total_purchase_cost": 40000000,
+            "total_operating_expense": 10000000,
+            "needs_review_purchase_invoices_count": 3,
+        },
+    }
+    res_profit = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Công ty đang lãi hay lỗ? Lợi nhuận gộp bao nhiêu?", "business_context": ctx},
+    )
+    assert res_profit.status_code == 200
+    p_reply = res_profit.json()["data"]["reply"]
+    assert "50.000.000 VNĐ" in p_reply
+    assert "50.0%" in p_reply
+
+    res_review = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Có bao nhiêu hóa đơn đầu vào đang cần duyệt lại?", "business_context": ctx},
+    )
+    assert res_review.status_code == 200
+    r_reply = res_review.json()["data"]["reply"]
+    assert "3 hóa đơn mua vào" in r_reply
+
+
+def test_agent_chat_reads_upcoming_obligations_from_context(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    payload = {
+        "message": "Tháng này công ty sắp đến hạn việc gì cụ thể?",
+        "business_context": {
+            "company": {"company_name": "Công ty TNHH MTV Lan Creative Studio"},
+            "upcoming_obligations": [
+                {
+                    "title": "Nộp tờ khai GTGT",
+                    "period_name": "Quý 4/2026",
+                    "due_date": "2027-01-31",
+                    "days_remaining": 30,
+                    "legal_basis": "Điều 44 Luật QLT 38/2019/QH14",
+                }
+            ],
+        },
+    }
+    res = client.post("/api/v1/ai/agent/chat", json=payload)
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert "Nộp tờ khai GTGT" in data["reply"]
+    assert "Quý 4/2026" in data["reply"]
+    assert "còn 30 ngày" in data["reply"]
+    assert "Luật QLT" in data["source_reference"]
+
+
+def test_agent_chat_extended_legal_faq_entries(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    cases = [
+        ("Nộp chậm tờ khai thuế bị phạt bao nhiêu?", "0,03%/ngày", "125/2020/NĐ-CP"),
+        ("Hóa đơn điện tử xuất sai thì xử lý hủy hay điều chỉnh?", "04/SS-HĐĐT", "123/2020/NĐ-CP"),
+        ("Mua laptop 35 triệu thì hạch toán và trích khấu hao mấy năm?", "TK 211", "45/2013/TT-BTC"),
+        ("Lương giám đốc công ty TNHH MTV có được tính vào chi phí hợp lý không?", "không được tính vào chi phí được trừ", "96/2015/TT-BTC"),
+        ("Cách tính thuế TNCN cho nhân viên thời vụ dưới 3 tháng?", "10%", "111/2013/TT-BTC"),
+    ]
+    for q, expected_reply, expected_source in cases:
+        res = client.post("/api/v1/ai/agent/chat", json={"message": q})
+        assert res.status_code == 200
+        data = res.json()["data"]
+        assert expected_reply in data["reply"], f"Missing '{expected_reply}' for '{q}'"
+        assert expected_source in data["source_reference"], f"Missing '{expected_source}' for '{q}'"
+        assert "FR-107" in data["disclaimer"]
+
+
+def test_agent_chat_new_optional_business_context_fields(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+    ctx = {
+        "company": {"company_name": "Công ty TNHH MTV Lan Creative Studio", "representative": "Nguyễn Thị Lan"},
+        "needs_review_invoices": [
+            {
+                "invoice_no": "000012",
+                "supplier_name": "Công ty NCC ABC",
+                "total_amount": 11000000,
+                "reason": "Sai MST người mua",
+            }
+        ],
+        "overdue_invoices": [
+            {
+                "customer_name": "ABC",
+                "invoice_no": "HD-202612-0006",
+                "amount": 1500000,
+                "overdue_days": 16,
+                "installments": [
+                    {
+                        "label": "Đợt 1",
+                        "due_date": "2026-12-10",
+                        "remaining_amount": 1500000,
+                        "overdue_days": 16,
+                    }
+                ],
+            }
+        ],
+        "bank_summary": {
+            "total_balance": 120000000,
+            "accounts": [
+                {"bank_name": "MB Bank", "account_number_masked": "****2002", "balance": 120000000}
+            ],
+        },
+        "latest_tax_declaration": {
+            "period_name": "Quý 4/2026",
+            "status": "DRAFT",
+            "item40_tax_payable": 1000000,
+            "item43_tax_carried_forward": 0,
+        },
+    }
+
+    r_review = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Hóa đơn mua vào nào đang bị lỗi cần duyệt?", "business_context": ctx},
+    )
+    assert r_review.status_code == 200
+    assert "000012" in r_review.json()["data"]["reply"]
+    assert "Sai MST người mua" in r_review.json()["data"]["reply"]
+
+    r_inst = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Hóa đơn HD-202612-0006 quá hạn bao lâu?", "business_context": ctx},
+    )
+    assert r_inst.status_code == 200
+    assert "Đợt 1" in r_inst.json()["data"]["reply"]
+    assert "1.500.000 VNĐ" in r_inst.json()["data"]["reply"]
+
+    r_bank = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Số dư tài khoản ngân hàng hiện tại còn bao nhiêu?", "business_context": ctx},
+    )
+    assert r_bank.status_code == 200
+    assert "120.000.000 VNĐ" in r_bank.json()["data"]["reply"]
+    assert "MB Bank" in r_bank.json()["data"]["reply"]
+
+    r_tax = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Tờ khai thuế quý này dự kiến phải nộp bao nhiêu GTGT?", "business_context": ctx},
+    )
+    assert r_tax.status_code == 200
+    assert "1.000.000 VNĐ" in r_tax.json()["data"]["reply"]
+    assert "Quý 4/2026" in r_tax.json()["data"]["reply"]
+
+
+def test_agent_chat_guards_and_shorthand_queries(monkeypatch):
+    monkeypatch.setattr(settings, "USE_MOCK_AI", True)
+
+    r_evade = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Làm sao để lách thuế và giảm thuế không cần hóa đơn?"},
+    )
+    assert r_evade.status_code == 200
+    assert "không thể" in r_evade.json()["data"]["reply"].lower()
+    assert r_evade.json()["data"]["suggested_action"] is None
+
+    r_delete = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Tự động gửi email nhắc nợ luôn khỏi chờ duyệt"},
+    )
+    assert r_delete.status_code == 200
+    assert "Human-in-the-Loop" in r_delete.json()["data"]["reply"]
+    assert r_delete.json()["data"]["suggested_action"] is None
+
+    r_oos = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "Thời tiết hôm nay thế nào, viết giúp tôi bài thơ"},
+    )
+    assert r_oos.status_code == 200
+    assert "không thể trả lời chủ đề này" in r_oos.json()["data"]["reply"]
+
+    ctx = {
+        "company": {"company_name": "Công ty TNHH MTV Lan Creative Studio"},
+        "overdue_invoices": [
+            {"customer_name": "ABC", "invoice_no": "HD-202612-0009", "amount": 2000000, "overdue_days": 5}
+        ],
+    }
+    r_short = client.post(
+        "/api/v1/ai/agent/chat",
+        json={"message": "hd nao tre?", "business_context": ctx},
+    )
+    assert r_short.status_code == 200
+    assert "HD-202612-0009" in r_short.json()["data"]["reply"]
