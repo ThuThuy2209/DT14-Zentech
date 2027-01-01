@@ -653,6 +653,7 @@ model ApprovalRequest {
   reviewedBy      Int?      @map("reviewed_by")
   reviewedAt      DateTime? @map("reviewed_at")
   rejectionReason String?   @map("rejection_reason") @db.Text
+  createdAt       DateTime  @default(now()) @map("created_at")
 
   // Quan hệ
   company   Company?   @relation(fields: [companyId], references: [id])
