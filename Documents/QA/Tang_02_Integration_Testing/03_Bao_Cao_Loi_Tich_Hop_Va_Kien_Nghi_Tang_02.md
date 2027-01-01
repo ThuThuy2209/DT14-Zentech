@@ -91,7 +91,7 @@
 ## 3. ĐIỀU KIỆN CHUYỂN GIAI ĐOẠN & LỘ TRÌNH TIẾP THEO (TẦNG 3 – E2E & DEMO)
 
 1. **Điều kiện đóng Tầng 2 đạt 100%:**
-   - Merge nhánh `origin/fix/remove-minh-software-hardcode` vào `develop` (đóng `BUG-INT-10`).
-   - Khắc phục 4 lỗi Major (`BUG-INT-03`, `BUG-INT-04`, `BUG-INT-08`, `BUG-INT-09`) và 1 lỗi Minor (`BUG-INT-11`).
+   - Merge nhánh `origin/fix/remove-minh-software-hardcode` vào `develop` (sửa `<title>` cứng trong `frontend/index.html`).
+   - Khắc phục 4 lỗi Major (**`BUG-09`**, **`BUG-10`**, **`BUG-11`**, **`BUG-12`**) và 1 lỗi Minor (**`BUG-13`**) theo các GitHub Issues đã mở.
    - Reset sạch DB demo (`npx prisma migrate reset --force`) và chạy lại `scripts/qa_layer2_integration_test.py` để đạt **76/76 PASS (100%)**.
 2. **Bước tiếp theo (Bước 2 trong lộ trình QA):** Chuyển sang **Tầng 3 (E2E 2 Kịch bản Demo 25 hóa đơn + Công ty ABC quá hạn 30 ngày, đo thời gian duyệt ≤ 15 phút)** và **Tầng 4 (chạy lại đánh giá F1-Score độc lập trên bộ 1.500 PDF bảng biểu tiếng Việt mới sau PR `#155`)**.

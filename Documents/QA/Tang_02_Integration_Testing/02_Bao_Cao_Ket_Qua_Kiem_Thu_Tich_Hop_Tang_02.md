@@ -18,11 +18,11 @@
 | **Nhóm 1: Bảo mật, Xác thực & Brute-force (`INT-SEC`)** | 9 | **9** | **0** | **100%** | **Đóng dứt điểm `BUG-INT-01`** (đủ OWASP headers, ẩn `X-Powered-By`); Brute-force chặn chuẩn **`429`** ở lần thử thứ 11. |
 | **Nhóm 2: Cô lập Multi-tenant & RBAC (`INT-MT`)** | 8 | **8** | **0** | **100%** | **100% chống IDOR** (`404` trên mọi tài nguyên chéo tenant), **100% RBAC (`403`)**, đủ **20 DN**, chống giả mạo `companyId` body. |
 | **Nhóm 3: Hợp đồng Đọc 25 Phân hệ & Hiệu năng (`INT-MOD`)** | 39 | **39** | **0** | **100%** | **39/39 HTTP 200**, tốc độ `4,4 – 32,0ms` (trung bình **`13,2ms`**, vượt xa ngưỡng `≤ 3.000ms` của `NFR-PER-01`). |
-| **Nhóm 4: Vòng đời CRUD, File, Thuế & Contract (`INT-CRUD`)** | 6 | **5** | **1** | 83,3% | CRUD, File JWT, Tax `01/GTGT` kèm `[22]=1.000.000` & Excel `.xlsx` (81,1 KB) đều **PASS**. Fail duy nhất `INT-CRUD-06`: xác nhận **`BUG-INT-03` & `BUG-INT-04`** vẫn đang mở. |
+| **Nhóm 4: Vòng đời CRUD, File, Thuế & Contract (`INT-CRUD`)** | 6 | **5** | **1** | 83,3% | CRUD, File JWT, Tax `01/GTGT` kèm `[22]=1.000.000` & Excel `.xlsx` (81,1 KB) đều **PASS**. Fail duy nhất `INT-CRUD-06`: xác nhận **`BUG-09` & `BUG-10`** vẫn đang mở. |
 | **Nhóm 5: Negative / Boundary & Regression (`INT-NEG`)** | 10 | **10** | **0** | **100%** | Toàn bộ `#46`, `#47`, `#55`, `#57`, `#62`, `#63`, `#66`, `BR-31`, `BR-51` và bất biến `ACTIVITY_LOGS` đều **PASS**. |
 | **Nhóm 6: Liên thông Đa dịch vụ & Audit (`INT-XSVC`)** | 4 | **4** | **0** | **100%** | Approval Gate chặn cứng `400` trên bản ghi `REJECTED`; AI Weekly Summary & AI Chat + `FR-107` chạy thật (`source=AI_SERVICE`); **Đóng dứt điểm `BUG-INT-02`** (0 lộ mật khẩu). |
 | **Tổng hợp API Integration Suite v2** | **76** | **75** | **1** | **98,7%** | Tăng từ 62/64 (96,9%) đợt 1 lên **75/76 (98,7%)** dù đã mở rộng thêm toàn bộ lớp Multi-tenant & Brute-force. |
-| **Nhóm 7: Giao diện Web Local (3 vai trò)** | **28 màn hình** *(22 T1 + 4 T2 + 2 Admin)* | **0 Console / 0 HTTP `4xx-5xx`** | **6 lỗi UI/Contract đang mở** | — | Đóng `BUG-INT-05`, `BUG-INT-06`, `BUG-INT-07`; ghi nhận chi tiết **4 lỗi Major** (`03`, `04`, `08`, `09`) và **2 lỗi Minor** (`10`, `11`). |
+| **Nhóm 7: Giao diện Web Local (3 vai trò)** | **28 màn hình** *(22 T1 + 4 T2 + 2 Admin)* | **0 Console / 0 HTTP `4xx-5xx`** | **5 lỗi mở báo Issue (`BUG-09..13`) + 1 lỗi đã có nhánh fix** | — | Đóng `BUG-INT-05`, `BUG-INT-06`, `BUG-INT-07`; ghi nhận **4 lỗi Major** (`BUG-09`, `BUG-10`, `BUG-11`, `BUG-12`) và **1 lỗi Minor** (`BUG-13`) mở trên GitHub Issues. |
 
 ---
 
@@ -84,7 +84,7 @@ Toàn bộ **39/39 endpoints** đọc (37 API của Tenant 1 + 2 API của Super
 | `INT-CRUD-03` | Documents Security Lifecycle (Upload → JWT `%PDF` → No-JWT `401` → Delete) | `up=201`, `dl_jwt=200 (pdf=True)`, `dl_nojwt=401`, `del=200` | 55,0 ms | **PASS** |
 | `INT-CRUD-04` | **Tax `01/GTGT` Preview Q4/2026 kèm `[22] = 1.000.000` (`FR-137`, `BR-48`)** | `HTTP 200`, `[22]=1.000.000`, `[23]=82.563.636`, `[25]=8.256.364`, `[40]=0`, `[43]=4.256.364` | 17,8 ms | **PASS** |
 | `INT-CRUD-05` | Dashboard Excel Export `OVERVIEW` | `HTTP 200`, **81.166 bytes**, `magic_PK=True` (`.xlsx` hợp lệ) | 98,5 ms | **PASS** |
-| `INT-CRUD-06` | **Tái kiểm Contract FE↔BE (`BUG-INT-03` & `BUG-INT-04`)** | `approvals.createdAt=False`; `expenses_keys=['year', 'totalSpent', 'totalTransactions', 'categories']` | 22,8 ms | **FAIL (`BUG-INT-03`, `04` OPEN)** |
+| `INT-CRUD-06` | **Tái kiểm Contract FE↔BE (`BUG-09` & `BUG-10`)** | `approvals.createdAt=False`; `expenses_keys=['year', 'totalSpent', 'totalTransactions', 'categories']` | 22,8 ms | **FAIL (`BUG-09`, `BUG-10` OPEN)** |
 
 ### 2.5. Nhóm 5 & 6 – Negative / Boundary (`INT-NEG-01..10`) & Đa dịch vụ (`INT-XSVC-01..04`)
 
