@@ -837,6 +837,21 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
     )
 
 
+_CHAT_OFFLINE_FALLBACK_NOTICE = (
+    "Trợ lý AI trực tuyến hiện tạm thời bận hoặc mất kết nối; "
+    "phản hồi trên được tổng hợp từ dữ liệu nội bộ và mẫu tra cứu sẵn của hệ thống."
+)
+
+
+def _with_chat_fallback_notice(data: ChatResponseData) -> ChatResponseData:
+    """Gắn thêm 1 dòng thông báo thân thiện khi chat rơi vào nhánh fallback."""
+    existing = (data.disclaimer or "").strip()
+    if _CHAT_OFFLINE_FALLBACK_NOTICE not in existing:
+        notice = f"Lưu ý: {_CHAT_OFFLINE_FALLBACK_NOTICE}"
+        data.disclaimer = f"{existing}\n{notice}" if existing else notice
+    return data
+
+
 def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
     """
     Trợ lý AI hỏi đáp và tra cứu pháp lý doanh nghiệp (FR-102 -> FR-107).
@@ -848,7 +863,9 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
         raise ValueError("Nội dung tin nhắn câu hỏi không được để trống.")
 
     if _is_offline_mode():
-        return get_mock_chat_response(user_query, request.business_context)
+        return _with_chat_fallback_notice(
+            get_mock_chat_response(user_query, request.business_context)
+        )
 
     history_context = ""
     if request.history:
@@ -919,7 +936,9 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
         except Exception as val_err:
             logger.warning("Lỗi parse JSON chat từ Gemini: %s", val_err)
 
-    return get_mock_chat_response(user_query, request.business_context)
+    return _with_chat_fallback_notice(
+        get_mock_chat_response(user_query, request.business_context)
+    )
 
 
 def get_mock_weekly_summary(request: WeeklySummaryRequest) -> WeeklySummaryResponseData:
