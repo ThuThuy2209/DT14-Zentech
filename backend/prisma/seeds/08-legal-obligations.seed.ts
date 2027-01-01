@@ -1,9 +1,7 @@
-﻿export async function seedLegalObligations(prisma: any, companyId?: number) {
-  console.log('[8/8] Đang nạp Nghĩa vụ pháp lý & Lịch hạn nộp...');
-
-  const companyField = companyId ? { companyId } : {};
-
-  // 1. Đảm bảo danh mục loại nghĩa vụ toàn hệ thống tồn tại
+﻿/**
+ * Nạp 3 danh mục loại nghĩa vụ pháp lý dùng chung toàn hệ thống (idempotent).
+ */
+export async function seedLegalObligationTypes(prisma: any) {
   const ensureType = async (
     typeName: string,
     description: string,
@@ -30,6 +28,18 @@
     'Báo cáo tài chính & Kiểm toán',
     'Nộp báo cáo tài chính năm và quyết toán thuế năm',
   );
+
+  console.log('   Đã đảm bảo 3 danh mục loại nghĩa vụ pháp lý dùng chung.');
+  return { taxType, insType, reportType };
+}
+
+export async function seedLegalObligations(prisma: any, companyId?: number) {
+  console.log('[8/8] Đang nạp Nghĩa vụ pháp lý & Lịch hạn nộp...');
+
+  const companyField = companyId ? { companyId } : {};
+
+  // 1. Đảm bảo danh mục loại nghĩa vụ toàn hệ thống tồn tại
+  const { taxType, insType, reportType } = await seedLegalObligationTypes(prisma);
 
   // 2. Tạo nghĩa vụ cụ thể theo từng doanh nghiệp
   const obligationCount = await prisma.legalObligation.count({

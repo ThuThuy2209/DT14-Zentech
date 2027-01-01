@@ -2,7 +2,10 @@
 npx prisma migrate dev
 
 2/ chạy lệnh để sinh data test:
-npm run db:seed
+- Đầy đủ dữ liệu mẫu (khách hàng, hóa đơn, hợp đồng, sao kê...):
+  npm run db:seed
+- Chỉ dữ liệu cốt lõi (20 công ty, tài khoản, 1 Super Admin + 3 loại nghĩa vụ dùng chung):
+  npm run db:seed:core
 
 3/ Tạo hoặc cập nhật model mới trong file schema.prisma
 lưu và cập nhật lại vào Database:
