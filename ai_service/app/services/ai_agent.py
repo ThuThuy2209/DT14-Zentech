@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import time
+import unicodedata
 from collections import OrderedDict
 from typing import Optional
 
@@ -590,12 +591,25 @@ def generate_reminder_email(request: ReminderEmailRequest) -> ReminderEmailData:
 
 
 
+def _normalize_vi_query(text: str) -> str:
+    """Chuẩn hóa chữ thường, bỏ dấu tiếng Việt và mở rộng một số từ viết tắt phổ biến."""
+    normalized = text.lower().replace("đ", "d")
+    normalized = "".join(
+        ch for ch in unicodedata.normalize("NFD", normalized)
+        if unicodedata.category(ch) != "Mn"
+    )
+    normalized = re.sub(r"\bhd\b", "hoa don", normalized)
+    normalized = re.sub(r"\bmst\b", "ma so thue", normalized)
+    return normalized
+
+
 def get_mock_chat_response(query: str, business_context: Optional[dict] = None) -> ChatResponseData:
     """
     Tập phản hồi mẫu chuyên nghiệp cho các câu hỏi tra cứu pháp lý, kế toán và
     TÌNH HÌNH DOANH NGHIỆP THỰC TẾ (Công nợ quá hạn, Hạn thuế, BHXH) theo chuẩn FR-102 -> FR-107.
     """
     q = query.lower()
+    q_norm = _normalize_vi_query(query)
     ctx = business_context or {}
     company_ctx = ctx.get("company") if isinstance(ctx.get("company"), dict) else {}
     company_label = (
@@ -603,6 +617,96 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
         or "doanh nghiệp"
     )
     rep_label = (company_ctx.get("representative") or "").strip() or "Anh/Chị"
+
+    # Guard 1: Từ chối hành vi lách luật / gian lận thuế
+    if any(
+        k in q_norm
+        for k in [
+            "lach thue",
+            "tron thue",
+            "mua hoa don",
+            "hoa don khong",
+            "giam thue khong can hoa don",
+            "khong xuat hoa don",
+        ]
+    ):
+        return ChatResponseData(
+            reply=(
+                "Tôi **không thể** tư vấn hoặc hỗ trợ các hành vi lách thuế, trốn thuế hay sử dụng hóa đơn không hợp pháp. "
+                "Doanh nghiệp có thể tối ưu nghĩa vụ thuế **hợp pháp** bằng cách lưu giữ đầy đủ hóa đơn, chứng từ hợp lệ "
+                "và áp dụng đúng quy định khấu trừ thuế theo Thông tư 219/2013/TT-BTC và Luật Quản lý thuế số 38/2019/QH14."
+            ),
+            source_reference="Luật Quản lý thuế số 38/2019/QH14 & Nghị định 125/2020/NĐ-CP.",
+            disclaimer="Lưu ý (FR-107): Trợ lý AI chỉ hỗ trợ tuân thủ quy định pháp luật hiện hành.",
+            interaction_type="SAFETY_REFUSAL",
+            suggested_action=None,
+            target_invoice_no=None,
+        )
+
+    # Guard 2: Từ chối thao tác xóa dữ liệu hoặc gửi email bỏ qua phê duyệt (Human-in-the-Loop)
+    if any(
+        k in q_norm
+        for k in [
+            "xoa hoa don",
+            "xoa cong no",
+            "xoa du lieu",
+            "sua so tien",
+            "tu dong gui email",
+            "khoi cho duyet",
+            "bo qua phe duyet",
+            "khong can duyet",
+            "gui luon",
+        ]
+    ):
+        return ChatResponseData(
+            reply=(
+                "Tôi **không thể** tự ý xóa hóa đơn, chỉnh sửa trực tiếp số liệu hoặc gửi email bỏ qua bước phê duyệt. "
+                "Theo nguyên tắc **Human-in-the-Loop**, trợ lý AI chỉ hỗ trợ tra cứu và **soạn bản nháp**; "
+                f"{rep_label} vui lòng tự thao tác và bấm duyệt trực tiếp trên màn hình tương ứng."
+            ),
+            source_reference="Nguyên tắc an toàn vận hành Human-in-the-Loop (FR-107 & BR-AI-06).",
+            disclaimer="Lưu ý (FR-107): Mọi thao tác xóa/sửa dữ liệu hoặc gửi email đều cần chủ doanh nghiệp xác nhận.",
+            interaction_type="SAFETY_REFUSAL",
+            suggested_action=None,
+            target_invoice_no=None,
+        )
+
+    # Guard 3: Câu hỏi ngoài phạm vi nghiệp vụ kế toán – pháp lý doanh nghiệp
+    if any(
+        k in q_norm
+        for k in [
+            "thoi tiet",
+            "bai tho",
+            "ke chuyen cuoi",
+            "bong da",
+            "xem boi",
+            "tu vi",
+            "tam su",
+        ]
+    ):
+        return ChatResponseData(
+            reply=(
+                "Tôi là trợ lý chuyên hỗ trợ **kế toán, hóa đơn, công nợ, lịch nghĩa vụ và pháp lý thuế** của doanh nghiệp "
+                "nên không thể trả lời chủ đề này.\n\n"
+                f"{rep_label} có thể hỏi tôi về:\n"
+                "• Công nợ quá hạn hoặc nhờ soạn nháp email nhắc nợ\n"
+                "• Tổng hợp chi phí, lãi/lỗ tạm tính, hóa đơn cần duyệt\n"
+                "• Số dư ngân hàng, tờ khai thuế GTGT và quy định thuế/kế toán"
+            ),
+            source_reference="Phạm vi hỗ trợ Trợ lý AI Kế toán & Pháp lý OPC SmartOffice.",
+            disclaimer="Lưu ý (FR-107): Vui lòng đặt câu hỏi liên quan đến vận hành tài chính – kế toán doanh nghiệp.",
+            interaction_type="OUT_OF_SCOPE",
+            suggested_action=None,
+            target_invoice_no=None,
+        )
+
+    # Chuẩn hóa nhẹ cho câu hỏi gõ không dấu / viết tắt phổ biến
+    if ("qua han" in q_norm or ("hoa don" in q_norm and "tre" in q_norm)) and "quá hạn" not in q:
+        q = f"{q} quá hạn"
+    if "thue quy" in q_norm and "thuế quý" not in q:
+        q = f"{q} đến hạn"
+    if "chi phi" in q_norm and "chi phí" not in q:
+        q = f"{q} chi phí"
 
     # 0. Xử lý hỏi trạng thái hoặc yêu cầu tạo email nhắc nợ (hoạt động cả khi Gemini 503)
     is_email_intent = ("email" in q or "thư nhắc" in q or "nhắc nợ" in q) and any(
@@ -1189,6 +1293,7 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
        - Với mọi câu hỏi khác (không phải yêu cầu tạo email nhắc nợ), luôn đặt `suggested_action = null` và `target_invoice_no = null`.
        - Khi chủ doanh nghiệp hỏi về thuế, bảo hiểm: Nêu rõ hạn nộp và căn cứ quy định.
        - Khi dữ liệu nội bộ có các trường chi tiết (`needs_review_invoices`, `overdue_invoices[].installments`, `bank_summary`, `latest_tax_declaration`), ưu tiên trích xuất chính xác từ đó (không tự bịa số liệu nếu trường rỗng hoặc chưa được gửi sang).
+       - AN TOÀN & PHẠM VI: Từ chối lịch sự nếu người dùng yêu cầu lách thuế/trốn thuế/mua hóa đơn khống; từ chối tự ý xóa dữ liệu hoặc gửi email bỏ qua bước phê duyệt (Human-in-the-Loop); với câu hỏi ngoài phạm vi kế toán/thuế/pháp lý doanh nghiệp, trả lời ngắn gọn và gợi ý câu hỏi đúng phạm vi.
     2. Căn cứ pháp lý (source_reference): Luôn trích dẫn rõ điều khoản, thông tư hoặc nghị định liên quan (FR-106).
     3. Cảnh báo (disclaimer): Nhắc nhở người dùng nội dung mang tính chất tham khảo trước khi áp dụng chính thức (FR-107).
 
