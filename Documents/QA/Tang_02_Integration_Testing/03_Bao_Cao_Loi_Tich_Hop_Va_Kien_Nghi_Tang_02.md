@@ -27,14 +27,14 @@
 
 ### 2.1. Nhóm 4 Lỗi Major
 
-#### BUG-INT-03 | [Major – FE↔BE Contract] Cột `"NGÀY TẠO"` trên màn hình `/approvals` hiển thị toàn bộ `—`
+#### [BUG-09] (`BUG-INT-03`) | [Major – FE↔BE Contract] Cột `"NGÀY TẠO"` trên màn hình `/approvals` hiển thị toàn bộ `—`
 - **Phát hiện tại:** `INT-CRUD-06` & màn hình Web `http://localhost:3000/approvals` (cả 6/6 dòng hiển thị `NGÀY TẠO: —`).
 - **Nguyên nhân gốc rễ (đã kiểm chứng trên API `0c2d14a`):** `GET /api/v1/approvals` tại `backend/src/modules/approvals/approvals.service.ts` (dòng 99) không trả trường `createdAt` (`approvals.createdAt = False`).
 - **Hướng khắc phục & Phụ trách:** Bổ sung trường `createdAt` vào payload trả về của `ApprovalsService.findAll()` và `findOne()` (**SV03 – Tiến**).
 
 ---
 
-#### BUG-INT-04 | [Major – FE↔BE Contract] Lệch tên trường `totalSpent` (BE) vs `totalAmount` (FE) vẫn gây hiển thị `0 đ` trên `/gemini` và biểu đồ chi phí
+#### [BUG-10] (`BUG-INT-04`) | [Major – FE↔BE Contract] Lệch tên trường `totalSpent` (BE) vs `totalAmount` (FE) vẫn gây hiển thị `0 đ` trên `/gemini` và biểu đồ chi phí
 - **Phát hiện tại:** `INT-CRUD-06` & màn hình `http://localhost:3000/gemini` (*"Tổng chi phí đã ghi nhận trong năm: 0 đ"*). *(Lưu ý: `/expenses` và `/cashflow-ledger` đã hiển thị đúng `-18.200.000 đ` do tự cộng từ sổ thu chi.)*
 - **Nguyên nhân gốc rễ:**
   - Backend `GET /api/v1/expenses/statistics` (`backend/src/modules/expenses/expenses.service.ts`, dòng 427) trả về `{ year, totalSpent, totalTransactions, categories }`.
@@ -46,7 +46,7 @@
 
 ---
 
-#### BUG-INT-08 | [Major – FE Logic] Bộ lọc lịch chọn ngày ở `/dashboard` không cập nhật kỳ query API (không xem lại được dữ liệu năm 2026 khi sang năm 2027)
+#### [BUG-11] (`BUG-INT-08`) | [Major – FE Logic] Bộ lọc lịch chọn ngày ở `/dashboard` không cập nhật kỳ query API (không xem lại được dữ liệu năm 2026 khi sang năm 2027)
 - **Phát hiện tại:** Màn hình `http://localhost:3000/dashboard` vào ngày 01/01/2027.
 - **Biểu hiện thực tế:**
   1. Mặc định Dashboard hiển thị `Quý 1/2027` (`01/01/2027 - 31/03/2027`) với toàn bộ KPI `0 đ`.
@@ -57,7 +57,7 @@
 
 ---
 
-#### BUG-INT-09 | [Major – FE↔BE Contract] Trang `/bank-accounts` hiển thị ngược dòng thu sao kê `+11.000.000 đ` thành `-0 đ (Tiền ra)` và trống thông tin lịch sử tải sao kê
+#### [BUG-12] (`BUG-INT-09`) | [Major – FE↔BE Contract] Trang `/bank-accounts` hiển thị ngược dòng thu sao kê `+11.000.000 đ` thành `-0 đ (Tiền ra)` và trống thông tin lịch sử tải sao kê
 - **Phát hiện tại:** Màn hình `http://localhost:3000/bank-accounts` (đối chiếu trực tiếp với `http://localhost:3000/bank-reconcile` trên cùng tệp sao kê giả lập `sao_ke_seed_t10_2026.xlsx`). *(Không tính phần số dư tài khoản gốc `0 đ` do ngân hàng là mô phỏng theo `OOS-02`.)*
 - **Biểu hiện thực tế:**
   - Bên `/bank-reconcile` hiển thị chính xác giao dịch **`+11.000.000 đ` (Tiền vào)** và lịch sử tệp **`1 giao dịch · 17:22 31/12/2026`**.
@@ -71,20 +71,20 @@
 
 ### 2.2. Nhóm 2 Lỗi Minor
 
-#### BUG-INT-10 | [Minor – Multi-tenant UI] Tiêu đề tab trình duyệt (`<title>`) bị ghi cứng `"OPC SmartOffice — Minh Software"` trên mọi tenant & `/admin`
-- **Phát hiện tại:** Tab Chrome (`document.title`) tại `/login`, `/admin/login`, `/admin/companies` và khi đăng nhập bằng **Lan Creative Studio (`0319002002`)** hoặc **Hùng Digital Marketing (`0319002003`)**.
-- **Nguyên nhân gốc rễ:** `frontend/index.html` (dòng 7) ghi cứng `<title>OPC SmartOffice — Minh Software</title>`.
-- **Trạng thái xử lý:** Nhánh `origin/fix/remove-minh-software-hardcode` (`2734956` – Tiến) đã có bản sửa cho `frontend/index.html`, chỉ cần review & merge vào `develop` (**SV03 – Tiến & SV01 – Thủy**).
-
----
-
-#### BUG-INT-11 | [Minor – UI Localization & AI Disclaimer] Lộ mã enum tiếng Anh trên `/tax-calendar` và thiếu cảnh báo `FR-107` trên popup Trợ lý Gemini
+#### [BUG-13] (`BUG-INT-11`) | [Minor – UI Localization & AI Disclaimer] Lộ mã enum tiếng Anh trên `/tax-calendar` và thiếu cảnh báo `FR-107` trên popup Trợ lý Gemini
 - **Phát hiện tại:**
   1. Màn hình `http://localhost:3000/tax-calendar`: thẻ tần suất nghĩa vụ hiển thị nguyên mã tiếng Anh chưa Việt hóa (`EVERY_SECOND`, `PERIODIC`, `ANNUALLY`).
   2. Popup mini **Trợ lý Gemini** (nút robot góc dưới phải): sau khi gửi câu hỏi `"tổng hợp chi phí trong năm"`, khung chat hiển thị câu trả lời mẫu pháp lý chung và **không hiển thị dòng cảnh báo miễn trừ `FR-107`** *(dù API `/api/v1/ai-assistant/chat` đã trả về trường `disclaimer`)*.
 - **Hướng khắc phục & Phụ trách:**
   - Bổ sung bảng ánh xạ tiếng Việt cho enum tần suất trên `/tax-calendar` (**SV04 – Đạt**).
   - Hiển thị dòng `disclaimer` (`FR-107`) dưới câu trả lời trong popup Trợ lý Gemini và kiểm tra định tuyến intent chi phí trên AI Service (**SV04 – Đạt & SV05 – Vy**).
+
+---
+
+#### (`BUG-INT-10` – Đã có nhánh fix) | [Minor – Multi-tenant UI] Tiêu đề tab trình duyệt (`<title>`) bị ghi cứng `"OPC SmartOffice — Minh Software"` trên mọi tenant & `/admin`
+- **Phát hiện tại:** Tab Chrome (`document.title`) tại `/login`, `/admin/login`, `/admin/companies` và khi đăng nhập bằng **Lan Creative Studio (`0319002002`)** hoặc **Hùng Digital Marketing (`0319002003`)**.
+- **Nguyên nhân gốc rễ:** `frontend/index.html` (dòng 7) ghi cứng `<title>OPC SmartOffice — Minh Software</title>`.
+- **Trạng thái xử lý:** Nhánh `origin/fix/remove-minh-software-hardcode` (`2734956` – Tiến) đã có bản sửa cho `frontend/index.html`, chỉ cần review & merge vào `develop` (**SV03 – Tiến & SV01 – Thủy**).
 
 ---
 
