@@ -4,11 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../config/configuration.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
+  BuyerTaxStatus,
   LegalApplicability,
   LegalPeriodStatus,
+  PurchaseDuplicateStatus,
+  RecordStatus,
 } from '../../common/constants/status.constant.js';
 import {
   addDaysToVnDate,
+  formatVnDate,
   getTodayVnDate,
 } from '../../common/utils/date-vn.util.js';
 import type { ReceivablesService } from '../receivables/receivables.service.js';
@@ -42,12 +46,20 @@ function createPrismaMock() {
     },
     approvalRequest: {
       findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi.fn().mockResolvedValue(null),
     },
     purchaseInvoice: {
       aggregate: vi
         .fn()
         .mockResolvedValue({ _sum: { totalAmount: 8_500_000 } }),
       count: vi.fn().mockResolvedValue(2),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    bankAccount: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    bankTransaction: {
+      findMany: vi.fn().mockResolvedValue([]),
     },
     expense: {
       aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 3_200_000 } }),
@@ -276,5 +288,239 @@ describe('AiAssistantService (FR-102 -> FR-107, AC-42)', () => {
 
     expect(receivablesMock.createReminderDraft).not.toHaveBeenCalled();
     expect(result.createdDraftApprovalId).toBeUndefined();
+  });
+
+  it('bổ sung 4 trường tùy chọn needs_review_invoices, installments, bank_summary (đã che STK) và latest_tax_declaration đúng tenant', async () => {
+    const today = getTodayVnDate();
+    const due1 = formatVnDate(addDaysToVnDate(today, -20), 'iso');
+    const due2 = formatVnDate(addDaysToVnDate(today, -10), 'iso');
+    const due3 = formatVnDate(addDaysToVnDate(today, 15), 'iso');
+
+    prismaMock.salesInvoice.findMany.mockResolvedValueOnce([
+      {
+        id: 201,
+        invoiceNumber: 'HD-202612-0006',
+        invoiceDate: addDaysToVnDate(today, -35),
+        dueDate: addDaysToVnDate(today, 15),
+        totalAmount: 10_000_000,
+        paidAmount: 2_000_000,
+        outstandingAmount: 8_000_000,
+        customer: { customerName: 'Công ty ABC' },
+        contract: {
+          contractValue: 10_000_000,
+          paymentTerms: [
+            {
+              installment: 1,
+              percentage: 50,
+              description: 'Đợt 1 - Tạm ứng',
+              dueDate: due1,
+            },
+            {
+              installment: 2,
+              percentage: 30,
+              description: 'Nghiệm thu',
+              dueDate: due2,
+            },
+            {
+              installment: 3,
+              percentage: 20,
+              description: 'Đợt 3 - Quyết toán',
+              dueDate: due3,
+            },
+          ],
+        },
+        payments: [
+          {
+            amount: 2_000_000,
+            paymentStatus: 'CONFIRMED',
+            note: '[Đợt 1] Khách tạm ứng một phần',
+          },
+        ],
+      },
+    ]);
+
+    prismaMock.purchaseInvoice.findMany.mockResolvedValueOnce([
+      {
+        invoiceNumber: '000012',
+        supplierName: 'Công ty NCC ABC',
+        totalAmount: 11_000_000,
+        duplicateStatus: PurchaseDuplicateStatus.VALID,
+        buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+      },
+      {
+        invoiceNumber: null,
+        supplierName: 'Công ty NCC XYZ',
+        totalAmount: 5_500_000,
+        duplicateStatus: PurchaseDuplicateStatus.DUPLICATE,
+        buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+      },
+    ]);
+
+    prismaMock.bankAccount.findMany.mockResolvedValueOnce([
+      { id: 11, bankName: 'MB Bank', accountNumber: '0123456782002' },
+      { id: 12, bankName: 'Vietcombank', accountNumber: '9876543210999' },
+      { id: 13, bankName: 'ACB', accountNumber: '1234' },
+    ]);
+    prismaMock.bankTransaction.findMany.mockResolvedValueOnce([
+      {
+        debitAmount: 20_000_000,
+        creditAmount: 0,
+        balanceAfter: null,
+        statement: { accountId: 11 },
+      },
+      {
+        debitAmount: 0,
+        creditAmount: 5_000_000,
+        balanceAfter: 120_000_000,
+        statement: { accountId: 11 },
+      },
+      {
+        debitAmount: 2_000_000,
+        creditAmount: 10_000_000,
+        balanceAfter: null,
+        statement: { accountId: 12 },
+      },
+    ]);
+
+    prismaMock.approvalRequest.findFirst.mockResolvedValueOnce({
+      title: 'Bản nháp Tờ khai thuế GTGT Quý 4/2026 (Mẫu 01/GTGT)',
+      status: 'PENDING',
+      content: JSON.stringify({
+        periodName: 'Quý 4/2026',
+        indicators: {
+          item40_taxPayable: 1_000_000,
+          item43_taxCarriedForward: 0,
+        },
+      }),
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          reply: 'Đã tổng hợp đầy đủ dữ liệu.',
+        },
+      }),
+    } as Response);
+
+    await service.chat({ message: 'Tóm tắt tình hình hiện tại' }, 9, 2);
+
+    const parsedBody = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
+    const ctx = parsedBody.business_context;
+
+    expect(ctx.needs_review_invoices).toEqual([
+      {
+        invoice_no: '000012',
+        supplier_name: 'Công ty NCC ABC',
+        total_amount: 11_000_000,
+        reason: 'Sai MST người mua',
+      },
+      {
+        invoice_no: 'Chưa có số HĐ',
+        supplier_name: 'Công ty NCC XYZ',
+        total_amount: 5_500_000,
+        reason: 'Hóa đơn trùng lặp, Sai MST người mua',
+      },
+    ]);
+
+    expect(ctx.overdue_invoices).toEqual([
+      {
+        customer_name: 'Công ty ABC',
+        invoice_no: 'HD-202612-0006',
+        amount: 8_000_000,
+        overdue_days: 20,
+        due_date: due1,
+        installments: [
+          {
+            label: 'Đợt 1 - Tạm ứng',
+            due_date: due1,
+            remaining_amount: 3_000_000,
+            overdue_days: 20,
+          },
+          {
+            label: 'Đợt 2 - Nghiệm thu',
+            due_date: due2,
+            remaining_amount: 3_000_000,
+            overdue_days: 10,
+          },
+        ],
+      },
+    ]);
+
+    expect(ctx.bank_summary).toEqual({
+      total_balance: 108_000_000,
+      accounts: [
+        {
+          bank_name: 'MB Bank',
+          account_number_masked: '****2002',
+          balance: 100_000_000,
+        },
+        {
+          bank_name: 'Vietcombank',
+          account_number_masked: '****0999',
+          balance: 8_000_000,
+        },
+        {
+          bank_name: 'ACB',
+          account_number_masked: '****',
+          balance: 0,
+        },
+      ],
+    });
+    expect(JSON.stringify(ctx.bank_summary)).not.toContain('0123456782002');
+    expect(JSON.stringify(ctx.bank_summary)).not.toContain('9876543210999');
+    expect(JSON.stringify(ctx.bank_summary)).not.toContain('1234');
+
+    expect(ctx.latest_tax_declaration).toEqual({
+      period_name: 'Quý 4/2026',
+      status: 'PENDING',
+      item40_tax_payable: 1_000_000,
+      item43_tax_carried_forward: 0,
+    });
+
+    expect(prismaMock.bankAccount.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: RecordStatus.ACTIVE, companyId: 2 },
+      }),
+    );
+    expect(prismaMock.purchaseInvoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ companyId: 2 }),
+        take: 10,
+      }),
+    );
+    expect(prismaMock.approvalRequest.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          approvalType: 'TAX_DECLARATION',
+          companyId: 2,
+        }),
+      }),
+    );
+  });
+
+  it('bỏ qua bank_summary và latest_tax_declaration khi doanh nghiệp chưa có dữ liệu, JSON lỗi hoặc thiếu indicators', async () => {
+    prismaMock.bankAccount.findMany.mockResolvedValueOnce([]);
+    prismaMock.approvalRequest.findFirst.mockResolvedValueOnce({
+      title: 'Bản nháp thiếu indicators',
+      status: 'PENDING',
+      content: JSON.stringify({ periodName: 'Quý 4/2026' }),
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { reply: 'OK' },
+      }),
+    } as Response);
+
+    await service.chat({ message: 'Kiểm tra số dư và tờ khai' }, 1, 2);
+
+    const parsedBody = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
+    expect(parsedBody.business_context.bank_summary).toBeUndefined();
+    expect(parsedBody.business_context.latest_tax_declaration).toBeUndefined();
+    expect(parsedBody.business_context.needs_review_invoices).toEqual([]);
   });
 });

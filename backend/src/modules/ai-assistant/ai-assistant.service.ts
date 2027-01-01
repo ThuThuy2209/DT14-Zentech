@@ -11,12 +11,14 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   ApprovalStatus,
   ApprovalType,
+  BankDuplicateStatus,
   BuyerTaxStatus,
   ExpenseStatus,
   LegalApplicability,
   LegalPeriodStatus,
   PurchaseDuplicateStatus,
   PurchasePaymentStatus,
+  RecordStatus,
   SalesInvoiceStatus,
 } from '../../common/constants/status.constant.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
@@ -31,6 +33,10 @@ import {
   buildActiveObligationWhere,
   evaluateLegalPeriodStatus,
 } from '../legals/utils/legal-period-status.util.js';
+import {
+  computeInstallmentSnapshots,
+  computeReceivableAging,
+} from '../receivables/receivable-aging.js';
 import { ReceivablesService } from '../receivables/receivables.service.js';
 import {
   AiChatContextType,
@@ -41,6 +47,21 @@ import {
   type AiBusinessContext,
   fetchAiAssistantChat,
 } from './utils/ai-chat-client.util.js';
+
+function maskAccountNumber(accountNumber: string): string {
+  const clean = (accountNumber || '').trim();
+  if (clean.length <= 4) return '****';
+  return `****${clean.slice(-4)}`;
+}
+
+function roundMoney(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+function toFiniteNumber(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
 
 @Injectable()
 export class AiAssistantService {
@@ -64,14 +85,26 @@ export class AiAssistantService {
     >;
     pendingDebtInvoiceIds: Set<number>;
   }> {
+    const needsReviewWhere: Prisma.PurchaseInvoiceWhereInput = {
+      OR: [
+        { duplicateStatus: PurchaseDuplicateStatus.DUPLICATE },
+        { buyerTaxStatus: BuyerTaxStatus.MISMATCHED },
+      ],
+      paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+      ...(companyId ? { companyId } : {}),
+    };
+
     const [
       company,
       salesInvoices,
       validPurchaseAgg,
       needsReviewCount,
+      needsReviewInvoicesRaw,
       expenseAgg,
       legalPeriods,
       debtReminderApprovalsRaw,
+      bankAccountsRaw,
+      latestTaxDeclRaw,
     ] = await Promise.all([
       getPrimaryCompanyInfo(this.prisma, companyId),
       this.prisma.salesInvoice.findMany({
@@ -93,6 +126,19 @@ export class AiAssistantService {
           customer: {
             select: { customerName: true },
           },
+          contract: {
+            select: {
+              contractValue: true,
+              paymentTerms: true,
+            },
+          },
+          payments: {
+            select: {
+              amount: true,
+              paymentStatus: true,
+              note: true,
+            },
+          },
         },
       }),
       this.prisma.purchaseInvoice.aggregate({
@@ -105,15 +151,22 @@ export class AiAssistantService {
         _sum: { totalAmount: true },
       }),
       this.prisma.purchaseInvoice.count({
-        where: {
-          OR: [
-            { duplicateStatus: PurchaseDuplicateStatus.DUPLICATE },
-            { buyerTaxStatus: BuyerTaxStatus.MISMATCHED },
-          ],
-          paymentStatus: { not: PurchasePaymentStatus.REJECTED },
-          ...(companyId ? { companyId } : {}),
-        },
+        where: needsReviewWhere,
       }),
+      this.prisma.purchaseInvoice?.findMany
+        ? this.prisma.purchaseInvoice.findMany({
+            where: needsReviewWhere,
+            orderBy: [{ invoiceDate: 'desc' }, { id: 'desc' }],
+            take: 10,
+            select: {
+              invoiceNumber: true,
+              supplierName: true,
+              totalAmount: true,
+              duplicateStatus: true,
+              buyerTaxStatus: true,
+            },
+          })
+        : Promise.resolve([]),
       this.prisma.expense.aggregate({
         where: {
           status: { not: ExpenseStatus.CANCELLED },
@@ -162,6 +215,34 @@ export class AiAssistantService {
             },
           })
         : Promise.resolve([]),
+      this.prisma.bankAccount?.findMany
+        ? this.prisma.bankAccount.findMany({
+            where: {
+              status: RecordStatus.ACTIVE,
+              ...(companyId ? { companyId } : {}),
+            },
+            orderBy: { id: 'asc' },
+            select: {
+              id: true,
+              bankName: true,
+              accountNumber: true,
+            },
+          })
+        : Promise.resolve([]),
+      this.prisma.approvalRequest?.findFirst
+        ? this.prisma.approvalRequest.findFirst({
+            where: {
+              approvalType: ApprovalType.TAX_DECLARATION,
+              ...(companyId ? { companyId } : {}),
+            },
+            orderBy: { id: 'desc' },
+            select: {
+              title: true,
+              status: true,
+              content: true,
+            },
+          })
+        : Promise.resolve(null),
     ]);
 
     const todayVn = getTodayVnDate();
@@ -197,19 +278,44 @@ export class AiAssistantService {
 
       // nếu khách còn nợ
       if (outstanding > 0) {
-        // xđ ngày hạn thanh toán thực tế
-        const effectiveDue = toVnDate(inv.dueDate ?? inv.invoiceDate);
-        // ngày quá hạn
-        const overdueDays = diffVnDays(effectiveDue, todayVn);
-        // nếu quá hạn, cộng tổng tiền ngày quá hạn và thêm hóa đơn đó vào ds hóa đơn quá hạn
-        if (overdueDays > 0) {
+        // ưu tiên hạn sớm nhất của đợt thanh toán hợp đồng chưa thu đủ
+        const aging = computeReceivableAging(inv, todayVn);
+        if (aging.overdueDays > 0) {
+          const overdueInstallments = computeInstallmentSnapshots(
+            inv.contract,
+            inv.payments,
+            paid,
+          )
+            .filter((inst) => inst.remainingAmount > 0.01 && inst.dueDate)
+            .map((inst) => {
+              const instDue = toVnDate(inst.dueDate!);
+              const desc = inst.description?.trim();
+              const label = !desc
+                ? `Đợt ${inst.installment}`
+                : /^đợt\s+\d+/i.test(desc)
+                  ? desc
+                  : `Đợt ${inst.installment} - ${desc}`;
+              return {
+                label,
+                due_date: formatVnDate(instDue, 'iso'),
+                remaining_amount: inst.remainingAmount,
+                overdue_days: diffVnDays(instDue, todayVn),
+              };
+            })
+            .filter((inst) => inst.overdue_days > 0)
+            .sort((a, b) => b.overdue_days - a.overdue_days)
+            .slice(0, 5);
+
           totalOverdue += outstanding;
           overdueInvoices.push({
             customer_name: inv.customer.customerName,
             invoice_no: inv.invoiceNumber,
             amount: outstanding,
-            overdue_days: overdueDays,
-            due_date: inv.dueDate ? formatVnDate(inv.dueDate, 'iso') : null,
+            overdue_days: aging.overdueDays,
+            due_date: formatVnDate(aging.dueDate, 'iso'),
+            ...(overdueInstallments.length > 0
+              ? { installments: overdueInstallments }
+              : {}),
           });
         }
       }
@@ -217,6 +323,125 @@ export class AiAssistantService {
 
     // sắp xếp giảm dần
     overdueInvoices.sort((a, b) => b.overdue_days - a.overdue_days);
+
+    // 1. Danh sách hóa đơn mua vào cần duyệt / lỗi (tối đa 10)
+    const needsReviewInvoices: NonNullable<
+      AiBusinessContext['needs_review_invoices']
+    > = needsReviewInvoicesRaw.map((inv) => {
+      const reasons: string[] = [];
+      if (inv.duplicateStatus === PurchaseDuplicateStatus.DUPLICATE) {
+        reasons.push('Hóa đơn trùng lặp');
+      }
+      if (inv.buyerTaxStatus === BuyerTaxStatus.MISMATCHED) {
+        reasons.push('Sai MST người mua');
+      }
+      return {
+        invoice_no: inv.invoiceNumber?.trim() || 'Chưa có số HĐ',
+        supplier_name: inv.supplierName?.trim() || 'NCC chưa rõ',
+        total_amount: Number(inv.totalAmount || 0),
+        reason: reasons.join(', ') || 'Cần kiểm tra đối chiếu',
+      };
+    });
+
+    // 2. Tổng hợp số dư tài khoản ngân hàng (chỉ trả số tài khoản đã che)
+    let bankSummary: AiBusinessContext['bank_summary'];
+    if (bankAccountsRaw.length > 0) {
+      const accountIds = bankAccountsRaw.map((acc) => acc.id);
+      const bankTxs = this.prisma.bankTransaction?.findMany
+        ? await this.prisma.bankTransaction.findMany({
+            where: {
+              statement: {
+                accountId: { in: accountIds },
+                ...(companyId ? { bankAccount: { companyId } } : {}),
+              },
+              OR: [
+                { duplicateStatus: null },
+                { duplicateStatus: { not: BankDuplicateStatus.DUPLICATE } },
+              ],
+            },
+            orderBy: [{ transactionDate: 'desc' }, { id: 'desc' }],
+            select: {
+              debitAmount: true,
+              creditAmount: true,
+              balanceAfter: true,
+              statement: {
+                select: { accountId: true },
+              },
+            },
+          })
+        : [];
+
+      const resolvedBalanceByAccount = new Map<number, number>();
+      const pendingDeltaByAccount = new Map<number, number>();
+      for (const tx of bankTxs) {
+        const accId = tx.statement.accountId;
+        if (resolvedBalanceByAccount.has(accId)) continue;
+        const pendingDelta = pendingDeltaByAccount.get(accId) ?? 0;
+        if (tx.balanceAfter !== null && tx.balanceAfter !== undefined) {
+          resolvedBalanceByAccount.set(
+            accId,
+            Number(tx.balanceAfter) + pendingDelta,
+          );
+        } else {
+          const netDelta =
+            Number(tx.creditAmount || 0) - Number(tx.debitAmount || 0);
+          pendingDeltaByAccount.set(accId, pendingDelta + netDelta);
+        }
+      }
+
+      const accounts = bankAccountsRaw.map((acc) => {
+        const balance = roundMoney(
+          resolvedBalanceByAccount.has(acc.id)
+            ? resolvedBalanceByAccount.get(acc.id)!
+            : (pendingDeltaByAccount.get(acc.id) ?? 0),
+        );
+        return {
+          bank_name: acc.bankName,
+          account_number_masked: maskAccountNumber(acc.accountNumber),
+          balance,
+        };
+      });
+      const totalBalance = roundMoney(
+        accounts.reduce((sum, acc) => sum + acc.balance, 0),
+      );
+      bankSummary = {
+        total_balance: totalBalance,
+        accounts,
+      };
+    }
+
+    // 3. Bản nháp / tờ khai thuế GTGT gần nhất
+    let latestTaxDeclaration: AiBusinessContext['latest_tax_declaration'];
+    if (latestTaxDeclRaw?.content) {
+      try {
+        const parsed = JSON.parse(latestTaxDeclRaw.content) as {
+          periodName?: string;
+          indicators?: {
+            item40_taxPayable?: number;
+            item43_taxCarriedForward?: number;
+          };
+        };
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          parsed.indicators &&
+          typeof parsed.indicators === 'object'
+        ) {
+          latestTaxDeclaration = {
+            period_name: parsed.periodName?.trim() || latestTaxDeclRaw.title,
+            status: latestTaxDeclRaw.status,
+            item40_tax_payable: toFiniteNumber(
+              parsed.indicators.item40_taxPayable,
+            ),
+            item43_tax_carried_forward: toFiniteNumber(
+              parsed.indicators.item43_taxCarriedForward,
+            ),
+          };
+        }
+      } catch {
+        latestTaxDeclaration = undefined;
+      }
+    }
 
     const pendingDebtInvoiceIds = new Set<number>();
     const debtReminderApprovals: AiBusinessContext['debt_reminder_approvals'] =
@@ -279,6 +504,11 @@ export class AiAssistantService {
           needs_review_purchase_invoices_count: needsReviewCount,
         },
         overdue_invoices: overdueInvoices.slice(0, 10),
+        needs_review_invoices: needsReviewInvoices,
+        ...(bankSummary ? { bank_summary: bankSummary } : {}),
+        ...(latestTaxDeclaration
+          ? { latest_tax_declaration: latestTaxDeclaration }
+          : {}),
         upcoming_obligations: upcomingObligations,
         debt_reminder_approvals: debtReminderApprovals,
       },

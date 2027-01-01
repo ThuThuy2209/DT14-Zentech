@@ -27,7 +27,33 @@ export interface AiBusinessContext {
     amount: number;
     overdue_days: number;
     due_date: string | null;
+    installments?: {
+      label: string;
+      due_date: string | null;
+      remaining_amount: number;
+      overdue_days: number;
+    }[];
   }[];
+  needs_review_invoices?: {
+    invoice_no: string;
+    supplier_name: string;
+    total_amount: number;
+    reason: string;
+  }[];
+  bank_summary?: {
+    total_balance: number;
+    accounts: {
+      bank_name: string;
+      account_number_masked: string;
+      balance: number;
+    }[];
+  };
+  latest_tax_declaration?: {
+    period_name: string;
+    status: string;
+    item40_tax_payable: number;
+    item43_tax_carried_forward: number;
+  };
   upcoming_obligations: {
     title: string;
     period_name: string;
