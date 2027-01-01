@@ -23,6 +23,13 @@ import {
   getPrimaryCompanyInfo,
 } from '../../common/utils/company-info.util.js';
 import {
+  fillContractPaymentTermDates,
+  formatPaymentTermsSummary,
+  normalizeAndValidatePaymentTerms,
+  resolveSelectedPaymentTermsFromQuote,
+  type NormalizedPaymentTerm,
+} from '../../common/utils/payment-terms.util.js';
+import {
   ContractStatus,
   RecordStatus,
   SigningStatus,
@@ -104,7 +111,7 @@ export class ContractsService {
             versions: {
               create: {
                 versionNumber: 1,
-                content: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n-----------------------------\n\nHỢP ĐỒNG DỊCH VỤ PHẦN MỀM\nSố: {{contract_code}}\n\nHôm nay, ngày {{date}}, tại TP. Hồ Chí Minh, chúng tôi gồm có:\n\nBÊN A (BÊN CUNG CẤP DỊCH VỤ):\n- Tên công ty: ${company.companyName}\n- Mã số thuế: ${company.taxCode}\n- Đại diện: Ông/Bà ${company.representative} - Chức vụ: Giám đốc\n\nBÊN B (BÊN SỬ DỤNG DỊCH VỤ):\n- Tên khách hàng: {{customer_name}}\n- Mã số thuế: {{tax_code}}\n- Địa chỉ: {{customer_address}}\n- Đại diện: {{representative}}\n\nHai bên cùng thống nhất ký kết hợp đồng dịch vụ với tổng giá trị: {{contract_value}} VNĐ.\nThời hạn và tiến độ thanh toán theo các mốc nghiệm thu thỏa thuận.`,
+                content: `CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM\nĐộc lập - Tự do - Hạnh phúc\n-----------------------------\n\nHỢP ĐỒNG DỊCH VỤ PHẦN MỀM\nSố: {{contract_code}}\n\nHôm nay, ngày {{date}}, tại TP. Hồ Chí Minh, chúng tôi gồm có:\n\nBÊN A (BÊN SỬ DỤNG DỊCH VỤ):\n- Tên khách hàng: {{customer_name}}\n- Mã số thuế: {{tax_code}}\n- Địa chỉ: {{customer_address}}\n- Đại diện: {{representative}}\n\nBÊN B (BÊN CUNG CẤP DỊCH VỤ):\n- Tên công ty: ${company.companyName}\n- Mã số thuế: ${company.taxCode}\n- Đại diện: Ông/Bà ${company.representative} - Chức vụ: Giám đốc\n\nHai bên cùng thống nhất ký kết hợp đồng dịch vụ với tổng giá trị: {{contract_value}} VNĐ.\nThời hạn và tiến độ thanh toán theo các mốc nghiệm thu thỏa thuận.`,
                 placeholderConfig: {
                   placeholders: [
                     '{{customer_name}}',
@@ -172,6 +179,7 @@ export class ContractsService {
       );
     }
 
+    let inheritedPaymentTerms: NormalizedPaymentTerm[] | null | undefined;
     if (createContractDto.quotationId) {
       const quotation = companyId
         ? await this.prisma.quotation.findFirst({
@@ -185,7 +193,21 @@ export class ContractsService {
           `Không tìm thấy báo giá với ID #${createContractDto.quotationId}`,
         );
       }
+      inheritedPaymentTerms = resolveSelectedPaymentTermsFromQuote(
+        quotation,
+        createContractDto.contractValue,
+        createContractDto.selectedPaymentOption,
+      );
     }
+
+    const paymentTerms =
+      createContractDto.paymentTerms !== undefined
+        ? normalizeAndValidatePaymentTerms(
+            createContractDto.paymentTerms,
+            createContractDto.contractValue,
+          )
+        : inheritedPaymentTerms;
+    const termsSummary = formatPaymentTermsSummary(paymentTerms);
 
     // 2. Tự sinh mã hợp đồng chuẩn: HD-YYYYMM-XXXX theo từng doanh nghiệp
     let contractCode = createContractDto.contractCode?.trim();
@@ -251,13 +273,20 @@ export class ContractsService {
 
     const company = await getPrimaryCompanyInfo(this.prisma, companyId);
 
-    if (!contractContent) {
-      contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa ${company.companyName} và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.`;
-    }
     const { startDate, endDate } = this.resolveAndValidateContractDates(
       createContractDto.startDate,
       createContractDto.endDate,
     );
+    const resolvedPaymentTerms = fillContractPaymentTermDates(
+      paymentTerms,
+      startDate,
+      endDate,
+    );
+    const resolvedTermsSummary = formatPaymentTermsSummary(resolvedPaymentTerms);
+
+    if (!contractContent) {
+      contractContent = `Hợp đồng dịch vụ kinh tế số ${contractCode} giữa ${company.companyName} và khách hàng ${customer.customerName}. Tổng giá trị hợp đồng: ${Number(createContractDto.contractValue).toLocaleString('vi-VN')} VNĐ.${resolvedTermsSummary ? `\n\nTiến độ thanh toán theo đợt:\n${resolvedTermsSummary}` : ''}`;
+    }
 
     // 4. Lưu hợp đồng trong Transaction & tự động tạo người ký mặc định
     return this.prisma.$transaction(async (tx) => {
@@ -273,6 +302,9 @@ export class ContractsService {
           startDate,
           endDate,
           contractContent,
+          ...(resolvedPaymentTerms !== undefined
+            ? { paymentTerms: resolvedPaymentTerms as unknown as any }
+            : {}),
           status: createContractDto.status ?? ContractStatus.DRAFT,
         },
         include: {
@@ -446,6 +478,22 @@ export class ContractsService {
         )
       : null;
 
+    const nextContractValue =
+      updateContractDto.contractValue ?? Number(contract.contractValue);
+    const nextPaymentTerms =
+      updateContractDto.paymentTerms !== undefined
+        ? normalizeAndValidatePaymentTerms(
+            updateContractDto.paymentTerms,
+            nextContractValue,
+          )
+        : updateContractDto.contractValue !== undefined &&
+            Array.isArray(contract.paymentTerms)
+          ? normalizeAndValidatePaymentTerms(
+              contract.paymentTerms as unknown as NormalizedPaymentTerm[],
+              nextContractValue,
+            )
+          : undefined;
+
     const updated = await this.prisma.contract.update({
       where: { id },
       data: {
@@ -463,6 +511,9 @@ export class ContractsService {
         }),
         ...(updateContractDto.contractContent && {
           contractContent: updateContractDto.contractContent,
+        }),
+        ...(nextPaymentTerms !== undefined && {
+          paymentTerms: nextPaymentTerms as unknown as any,
         }),
         ...(updateContractDto.status && { status: updateContractDto.status }),
       },

@@ -20,31 +20,52 @@ import {
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import {
+  ApprovalStatus,
+  ApprovalType,
   LegalApplicability,
   LegalPeriodStatus,
   RecordStatus,
 } from '../../common/constants/status.constant.js';
-import { evaluateLegalPeriodStatus } from './utils/legal-period-status.util.js';
+import {
+  buildActiveObligationWhere,
+  evaluateLegalPeriodStatus,
+} from './utils/legal-period-status.util.js';
 
-// 1. Định nghĩa kiểu dữ liệu trả về của một kỳ kèm các quan hệ (để dễ đọc & tái sử dụng)
+const EVIDENCE_DOCUMENT_SELECT = {
+  id: true,
+  documentName: true,
+  filePath: true,
+} as const;
+
+const PERIOD_DETAIL_INCLUDE = {
+  obligation: {
+    include: {
+      obligationType: true,
+    },
+  },
+  evidenceDocument: {
+    select: EVIDENCE_DOCUMENT_SELECT,
+  },
+} as const;
+
+const OBLIGATION_DETAIL_INCLUDE = {
+  obligationType: true,
+  periods: {
+    orderBy: { dueDate: 'asc' as const },
+    include: {
+      evidenceDocument: {
+        select: EVIDENCE_DOCUMENT_SELECT,
+      },
+    },
+  },
+} as const;
+
+type DbClient = Prisma.TransactionClient | PrismaService;
+
 export type LegalObligationPeriodItem = Prisma.LegalObligationPeriodGetPayload<{
-  include: {
-    obligation: {
-      include: {
-        obligationType: true;
-      };
-    };
-    evidenceDocument: {
-      select: {
-        id: true;
-        documentName: true;
-        filePath: true;
-      };
-    };
-  };
+  include: typeof PERIOD_DETAIL_INCLUDE;
 }>;
 
-// Kiểu dữ liệu sau khi đã tính toán thêm daysRemaining và computedStatus
 export type EnrichedLegalObligationPeriod = LegalObligationPeriodItem & {
   daysRemaining: number;
   computedStatus: string;
@@ -54,9 +75,6 @@ export type EnrichedLegalObligationPeriod = LegalObligationPeriodItem & {
 export class LegalsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Tính số ngày còn lại đến hạn và trạng thái thực tế của kỳ nghĩa vụ
-   */
   private enrichPeriod<T extends { dueDate: Date | string; status: string }>(
     period: T,
     applicability?: string | null,
@@ -72,19 +90,42 @@ export class LegalsService {
     };
   }
 
+  private requireNonEmptyTrimmed(value: string, label: string): string {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      throw new BadRequestException(`${label} không được để trống`);
+    }
+    return trimmed;
+  }
+
+  private assertSafeSourceUrl(sourceUrl?: string | null): string | undefined {
+    if (sourceUrl === undefined) return undefined;
+    if (sourceUrl === null) return '';
+    const trimmed = sourceUrl.trim();
+    if (!trimmed) return '';
+    if (!/^https?:\/\//i.test(trimmed)) {
+      throw new BadRequestException(
+        'Đường dẫn văn bản nguồn phải bắt đầu bằng http:// hoặc https://',
+      );
+    }
+    return trimmed;
+  }
+
   private async assertObligationTypeExists(typeId: number) {
     const type = await this.prisma.legalObligationType.findUnique({
       where: { id: BigInt(typeId) },
     });
-    if (!type) {
-      throw new NotFoundException(`Không tìm thấy loại nghĩa vụ ID #${typeId}`);
+    if (!type || !type.isActive) {
+      throw new NotFoundException(
+        `Không tìm thấy loại nghĩa vụ đang hoạt động ID #${typeId}`,
+      );
     }
   }
 
-  // tìm kiếm minh chứng trong tài liệu
   private async assertDocumentExists(documentId: number, companyId?: number) {
     const doc = await this.prisma.document.findFirst({
       where: { id: documentId, ...(companyId ? { companyId } : {}) },
+      select: { id: true },
     });
     if (!doc) {
       throw new NotFoundException(
@@ -93,18 +134,110 @@ export class LegalsService {
     }
   }
 
+  private async findObligationOrThrow(
+    client: DbClient,
+    id: number,
+    companyId?: number,
+  ) {
+    const existing = await client.legalObligation.findFirst({
+      where: { id, ...(companyId ? { companyId } : {}) },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy nghĩa vụ pháp lý ID #${id}`);
+    }
+    return existing;
+  }
+
+  private async findPeriodOrThrow(
+    client: DbClient,
+    periodId: number,
+    companyId?: number,
+  ) {
+    const existing = await client.legalObligationPeriod.findFirst({
+      where: {
+        id: periodId,
+        ...(companyId ? { obligation: { companyId } } : {}),
+      },
+      include: { obligation: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(
+        `Không tìm thấy kỳ nghĩa vụ pháp lý ID #${periodId}`,
+      );
+    }
+    return existing;
+  }
+
+  private async assertNoApprovedTaxDeclaration(
+    client: DbClient,
+    periodIds: number[],
+    companyId: number | undefined,
+    errorPrefix: string,
+  ) {
+    if (periodIds.length === 0) return;
+    const approvedTaxRef = await client.approvalRequest.findFirst({
+      where: {
+        approvalType: ApprovalType.TAX_DECLARATION,
+        status: ApprovalStatus.APPROVED,
+        referenceId: { in: periodIds },
+        ...(companyId ? { companyId } : {}),
+      },
+      select: { id: true, title: true },
+    });
+    if (approvedTaxRef) {
+      throw new BadRequestException(`${errorPrefix} ("${approvedTaxRef.title}").`);
+    }
+  }
+
+  private async detachTaxDeclarationRefs(
+    tx: Prisma.TransactionClient,
+    periodIds: number[],
+    companyId?: number,
+  ) {
+    if (periodIds.length === 0) return;
+    await tx.approvalRequest.updateMany({
+      where: {
+        approvalType: ApprovalType.TAX_DECLARATION,
+        referenceId: { in: periodIds },
+        ...(companyId ? { companyId } : {}),
+      },
+      data: { referenceId: null },
+    });
+  }
+
+  private async recordActivity(
+    tx: Prisma.TransactionClient,
+    companyId: number | undefined,
+    userId: number | undefined,
+    action: string,
+    entityType: 'LEGAL_OBLIGATION' | 'LEGAL_OBLIGATION_PERIOD',
+    entityId: number,
+    description: string,
+  ) {
+    await tx.activityLog.create({
+      data: {
+        companyId: companyId ?? null,
+        userId: userId || null,
+        action,
+        entityType,
+        entityId,
+        description,
+      },
+    });
+  }
+
   /**
-   * Lấy danh mục loại nghĩa vụ pháp lý (Thuế, BHXH, Báo cáo tài chính...)
+   * Lấy danh mục loại nghĩa vụ pháp lý dùng chung đang kích hoạt
    */
   async getTypes() {
     return this.prisma.legalObligationType.findMany({
-      where: { isActive: true }, // chỉ lấy loại nghĩa vụ đang kích hoạt
+      where: { isActive: true },
       orderBy: { id: 'asc' },
     });
   }
 
   /**
-   * Lấy danh sách nghĩa vụ pháp lý kèm các kỳ thực hiện
+   * Lấy danh sách nghĩa vụ pháp lý (cả đang theo dõi và ngừng theo dõi) kèm các kỳ thực hiện
    */
   async findAll(query: FilterLegalObligationDto, companyId?: number) {
     const where: Prisma.LegalObligationWhereInput = {};
@@ -115,33 +248,18 @@ export class LegalsService {
       where.obligationTypeId = BigInt(query.obligationTypeId);
     }
     if (query.applicability) {
-      where.applicability = query.applicability.toUpperCase();
+      where.applicability = query.applicability.trim().toUpperCase();
     }
     if (query.frequencyType) {
-      where.frequencyType = query.frequencyType.toUpperCase();
+      where.frequencyType = query.frequencyType.trim().toUpperCase();
     }
     if (query.status) {
-      where.status = query.status.toUpperCase();
+      where.status = query.status.trim().toUpperCase();
     }
 
     const obligations = await this.prisma.legalObligation.findMany({
       where,
-      include: {
-        obligationType: true, // lấy thông tin loại nghĩa vụ
-        periods: {
-          // lấy các kỳ thực hiện kèm chứng từ bằng chứng
-          orderBy: { dueDate: 'asc' },
-          include: {
-            evidenceDocument: {
-              select: {
-                id: true,
-                documentName: true,
-                filePath: true,
-              },
-            },
-          },
-        },
-      },
+      include: OBLIGATION_DETAIL_INCLUDE,
       orderBy: { id: 'desc' },
     });
 
@@ -152,41 +270,34 @@ export class LegalsService {
   }
 
   /**
-   * Lấy danh sách các kỳ thực hiện nghĩa vụ (phục vụ Lịch nghĩa vụ & nhắc hạn)
+   * Lấy lịch các kỳ thực hiện của những nghĩa vụ đang theo dõi (ACTIVE)
    */
-
   async getPeriods(
     query: FilterLegalObligationDto,
     companyId?: number,
   ): Promise<EnrichedLegalObligationPeriod[]> {
-    // const where: any = {};
-    const where: Prisma.LegalObligationPeriodWhereInput = {};
-
-    // Lọc theo thông tin nghĩa vụ cha (loại nghĩa vụ, tính áp dụng, tần suất)
-    const obligationWhere: Prisma.LegalObligationWhereInput = {};
-    if (companyId) {
-      obligationWhere.companyId = companyId;
-    }
+    const obligationWhere: Prisma.LegalObligationWhereInput = {
+      ...buildActiveObligationWhere(companyId),
+    };
     if (query.obligationTypeId) {
       obligationWhere.obligationTypeId = BigInt(query.obligationTypeId);
     }
     if (query.applicability) {
-      obligationWhere.applicability = query.applicability.toUpperCase();
+      obligationWhere.applicability = query.applicability.trim().toUpperCase();
     }
     if (query.frequencyType) {
-      obligationWhere.frequencyType = query.frequencyType.toUpperCase();
-    }
-    if (Object.keys(obligationWhere).length > 0) {
-      where.obligation = obligationWhere;
+      obligationWhere.frequencyType = query.frequencyType.trim().toUpperCase();
     }
 
-    // lọc theo năm/tháng (dựa vào hạn hoàn thành)
+    const where: Prisma.LegalObligationPeriodWhereInput = {
+      obligation: obligationWhere,
+    };
+
     if (query.year || query.month) {
       const targetYear = query.year || getVnYear();
       const startMonth = query.month ? query.month - 1 : 0;
       const endMonth = query.month ? query.month : 12;
 
-      // lọc các kỳ (@db.Date) có hạn hoàn thành trong khoảng từ đầu tháng đến cuối tháng
       where.dueDate = {
         gte: new Date(Date.UTC(targetYear, startMonth, 1)),
         lte: new Date(Date.UTC(targetYear, endMonth, 0)),
@@ -195,34 +306,17 @@ export class LegalsService {
 
     const periods = await this.prisma.legalObligationPeriod.findMany({
       where,
-      include: {
-        obligation: {
-          include: {
-            obligationType: true,
-          },
-        },
-        evidenceDocument: {
-          select: {
-            id: true,
-            documentName: true,
-            filePath: true,
-          },
-        },
-      },
+      include: PERIOD_DETAIL_INCLUDE,
       orderBy: { dueDate: 'asc' },
     });
 
-    // tính số ngày còn lại và trạng thái thực tế của từng kỳ
     const enriched = periods.map((p) =>
       this.enrichPeriod(p, p.obligation?.applicability),
     );
 
-    // lọc theo trạng thái nếu có
     if (query.status) {
-      const targetStatus = query.status.toUpperCase();
-      return enriched.filter(
-        (p) => p.status === targetStatus || p.computedStatus === targetStatus,
-      );
+      const targetStatus = query.status.trim().toUpperCase();
+      return enriched.filter((p) => p.computedStatus === targetStatus);
     }
 
     return enriched;
@@ -236,11 +330,18 @@ export class LegalsService {
     userId?: number,
     companyId?: number,
   ) {
+    const obligationName = this.requireNonEmptyTrimmed(
+      dto.obligationName,
+      'Tên nghĩa vụ pháp lý',
+    );
+    const sourceUrl = this.assertSafeSourceUrl(dto.sourceUrl);
+    const periodName = dto.periodName?.trim() || undefined;
+
     if (dto.obligationTypeId) {
       await this.assertObligationTypeExists(dto.obligationTypeId);
     }
 
-    if (dto.periodName && !dto.dueDate) {
+    if (periodName && !dto.dueDate) {
       throw new BadRequestException(
         'Vui lòng nhập hạn hoàn thành (dueDate) khi tạo kèm kỳ thực hiện!',
       );
@@ -257,25 +358,25 @@ export class LegalsService {
       const obligation = await tx.legalObligation.create({
         data: {
           companyId: companyId ?? null,
-          obligationName: dto.obligationName.trim(),
+          obligationName,
           obligationTypeId: dto.obligationTypeId
             ? BigInt(dto.obligationTypeId)
             : null,
-          frequencyType: dto.frequencyType || 'QUARTERLY',
-          description: dto.description,
-          legalBasis: dto.legalBasis,
-          sourceUrl: dto.sourceUrl,
+          frequencyType: dto.frequencyType?.trim().toUpperCase() || 'QUARTERLY',
+          description: dto.description?.trim(),
+          legalBasis: dto.legalBasis?.trim(),
+          sourceUrl: sourceUrl || undefined,
           applicability: dto.applicability || LegalApplicability.APPLICABLE,
           status: RecordStatus.ACTIVE,
-          ...(dto.periodName && dto.dueDate
+          ...(periodName && dto.dueDate
             ? {
                 periods: {
                   create: {
-                    periodName: dto.periodName.trim(),
+                    periodName,
                     startDate: dto.startDate ? toVnDate(dto.startDate) : null,
                     dueDate: toVnDate(dto.dueDate),
                     status: LegalPeriodStatus.PENDING,
-                    note: dto.note,
+                    note: dto.note?.trim(),
                   },
                 },
               }
@@ -287,16 +388,15 @@ export class LegalsService {
         },
       });
 
-      await tx.activityLog.create({
-        data: {
-          companyId: companyId ?? null,
-          userId: userId || null,
-          action: 'CREATE_LEGAL_OBLIGATION',
-          entityType: 'LEGAL_OBLIGATION',
-          entityId: obligation.id,
-          description: `Đã thêm nghĩa vụ pháp lý: ${obligation.obligationName}`,
-        },
-      });
+      await this.recordActivity(
+        tx,
+        companyId,
+        userId,
+        'CREATE_LEGAL_OBLIGATION',
+        'LEGAL_OBLIGATION',
+        obligation.id,
+        `Đã thêm nghĩa vụ pháp lý: ${obligation.obligationName}`,
+      );
 
       return {
         ...obligation,
@@ -308,7 +408,7 @@ export class LegalsService {
   }
 
   /**
-   * Cập nhật thông tin nghĩa vụ pháp lý và trạng thái xác minh/áp dụng
+   * Cập nhật thông tin nghĩa vụ pháp lý và trạng thái xác minh/áp dụng/theo dõi
    */
   async update(
     id: number,
@@ -316,12 +416,16 @@ export class LegalsService {
     userId?: number,
     companyId?: number,
   ) {
-    const existing = await this.prisma.legalObligation.findFirst({
-      where: { id, ...(companyId ? { companyId } : {}) },
-    });
-    if (!existing) {
-      throw new NotFoundException(`Không tìm thấy nghĩa vụ pháp lý ID #${id}`);
-    }
+    await this.findObligationOrThrow(this.prisma, id, companyId);
+
+    const obligationName =
+      dto.obligationName !== undefined
+        ? this.requireNonEmptyTrimmed(
+            dto.obligationName,
+            'Tên nghĩa vụ pháp lý',
+          )
+        : undefined;
+    const sourceUrl = this.assertSafeSourceUrl(dto.sourceUrl);
 
     if (dto.obligationTypeId) {
       await this.assertObligationTypeExists(dto.obligationTypeId);
@@ -331,50 +435,39 @@ export class LegalsService {
       const updated = await tx.legalObligation.update({
         where: { id },
         data: {
-          ...(dto.obligationName !== undefined && {
-            obligationName: dto.obligationName.trim(),
-          }),
+          ...(obligationName !== undefined && { obligationName }),
           ...(dto.obligationTypeId !== undefined && {
             obligationTypeId: dto.obligationTypeId
               ? BigInt(dto.obligationTypeId)
               : null,
           }),
           ...(dto.frequencyType !== undefined && {
-            frequencyType: dto.frequencyType,
+            frequencyType: dto.frequencyType.trim().toUpperCase(),
           }),
           ...(dto.description !== undefined && {
-            description: dto.description,
+            description: dto.description.trim(),
           }),
-          ...(dto.legalBasis !== undefined && { legalBasis: dto.legalBasis }),
-          ...(dto.sourceUrl !== undefined && { sourceUrl: dto.sourceUrl }),
+          ...(dto.legalBasis !== undefined && {
+            legalBasis: dto.legalBasis.trim(),
+          }),
+          ...(sourceUrl !== undefined && { sourceUrl }),
           ...(dto.applicability !== undefined && {
             applicability: dto.applicability,
           }),
           ...(dto.status !== undefined && { status: dto.status }),
         },
-        include: {
-          obligationType: true,
-          periods: {
-            orderBy: { dueDate: 'asc' },
-            include: {
-              evidenceDocument: {
-                select: { id: true, documentName: true, filePath: true },
-              },
-            },
-          },
-        },
+        include: OBLIGATION_DETAIL_INCLUDE,
       });
 
-      await tx.activityLog.create({
-        data: {
-          companyId: companyId ?? null,
-          userId: userId || null,
-          action: 'UPDATE_LEGAL_OBLIGATION',
-          entityType: 'LEGAL_OBLIGATION',
-          entityId: id,
-          description: `Cập nhật nghĩa vụ pháp lý "${updated.obligationName}" (Áp dụng: ${updated.applicability})`,
-        },
-      });
+      await this.recordActivity(
+        tx,
+        companyId,
+        userId,
+        'UPDATE_LEGAL_OBLIGATION',
+        'LEGAL_OBLIGATION',
+        id,
+        `Cập nhật nghĩa vụ pháp lý "${updated.obligationName}"`,
+      );
 
       return {
         ...updated,
@@ -394,14 +487,15 @@ export class LegalsService {
     userId?: number,
     companyId?: number,
   ) {
-    const obligation = await this.prisma.legalObligation.findFirst({
-      where: { id: obligationId, ...(companyId ? { companyId } : {}) },
-    });
-    if (!obligation) {
-      throw new NotFoundException(
-        `Không tìm thấy nghĩa vụ pháp lý ID #${obligationId}`,
-      );
-    }
+    const obligation = await this.findObligationOrThrow(
+      this.prisma,
+      obligationId,
+      companyId,
+    );
+    const periodName = this.requireNonEmptyTrimmed(
+      dto.periodName,
+      'Tên kỳ thực hiện',
+    );
 
     assertValidDateRange(
       dto.startDate,
@@ -414,31 +508,30 @@ export class LegalsService {
       const period = await tx.legalObligationPeriod.create({
         data: {
           obligationId,
-          periodName: dto.periodName.trim(),
+          periodName,
           startDate: dto.startDate ? toVnDate(dto.startDate) : null,
           dueDate: toVnDate(dto.dueDate),
           status: LegalPeriodStatus.PENDING,
-          note: dto.note,
+          note: dto.note?.trim(),
         },
       });
 
-      await tx.activityLog.create({
-        data: {
-          companyId: companyId ?? null,
-          userId: userId || null,
-          action: 'CREATE_LEGAL_OBLIGATION_PERIOD',
-          entityType: 'LEGAL_OBLIGATION_PERIOD',
-          entityId: period.id,
-          description: `Đã thêm kỳ "${period.periodName}" cho nghĩa vụ "${obligation.obligationName}"`,
-        },
-      });
+      await this.recordActivity(
+        tx,
+        companyId,
+        userId,
+        'CREATE_LEGAL_OBLIGATION_PERIOD',
+        'LEGAL_OBLIGATION_PERIOD',
+        period.id,
+        `Đã thêm kỳ "${period.periodName}" cho nghĩa vụ "${obligation.obligationName}"`,
+      );
 
       return this.enrichPeriod(period, obligation.applicability);
     });
   }
 
   /**
-   * Cập nhật kỳ thực hiện (thay đổi hạn, lưu trạng thái đang thực hiện/không áp dụng...)
+   * Cập nhật kỳ thực hiện (thay đổi hạn, trạng thái đang thực hiện/không áp dụng...)
    */
   async updatePeriod(
     periodId: number,
@@ -446,18 +539,15 @@ export class LegalsService {
     userId?: number,
     companyId?: number,
   ) {
-    const existing = await this.prisma.legalObligationPeriod.findFirst({
-      where: {
-        id: periodId,
-        ...(companyId ? { obligation: { companyId } } : {}),
-      },
-      include: { obligation: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(
-        `Không tìm thấy kỳ nghĩa vụ pháp lý ID #${periodId}`,
-      );
-    }
+    const existing = await this.findPeriodOrThrow(
+      this.prisma,
+      periodId,
+      companyId,
+    );
+    const periodName =
+      dto.periodName !== undefined
+        ? this.requireNonEmptyTrimmed(dto.periodName, 'Tên kỳ thực hiện')
+        : undefined;
 
     if (dto.evidenceDocumentId) {
       await this.assertDocumentExists(dto.evidenceDocumentId, companyId);
@@ -480,9 +570,7 @@ export class LegalsService {
       const updated = await tx.legalObligationPeriod.update({
         where: { id: periodId },
         data: {
-          ...(dto.periodName !== undefined && {
-            periodName: dto.periodName.trim(),
-          }),
+          ...(periodName !== undefined && { periodName }),
           ...(dto.startDate !== undefined && {
             startDate: toVnDate(dto.startDate),
           }),
@@ -499,28 +587,20 @@ export class LegalsService {
           ...(dto.evidenceDocumentId !== undefined && {
             evidenceDocumentId: dto.evidenceDocumentId,
           }),
-          ...(dto.note !== undefined && { note: dto.note }),
+          ...(dto.note !== undefined && { note: dto.note.trim() }),
         },
-        include: {
-          obligation: {
-            include: { obligationType: true },
-          },
-          evidenceDocument: {
-            select: { id: true, documentName: true, filePath: true },
-          },
-        },
+        include: PERIOD_DETAIL_INCLUDE,
       });
 
-      await tx.activityLog.create({
-        data: {
-          companyId: companyId ?? null,
-          userId: userId || null,
-          action: 'UPDATE_LEGAL_OBLIGATION_PERIOD',
-          entityType: 'LEGAL_OBLIGATION_PERIOD',
-          entityId: periodId,
-          description: `Cập nhật kỳ "${updated.periodName}" của nghĩa vụ "${existing.obligation.obligationName}" (Trạng thái: ${updated.status})`,
-        },
-      });
+      await this.recordActivity(
+        tx,
+        companyId,
+        userId,
+        'UPDATE_LEGAL_OBLIGATION_PERIOD',
+        'LEGAL_OBLIGATION_PERIOD',
+        periodId,
+        `Cập nhật kỳ "${updated.periodName}" của nghĩa vụ "${existing.obligation.obligationName}"`,
+      );
 
       return this.enrichPeriod(updated, updated.obligation?.applicability);
     });
@@ -535,18 +615,11 @@ export class LegalsService {
     userId?: number,
     companyId?: number,
   ) {
-    const existing = await this.prisma.legalObligationPeriod.findFirst({
-      where: {
-        id: periodId,
-        ...(companyId ? { obligation: { companyId } } : {}),
-      },
-      include: { obligation: true },
-    });
-    if (!existing) {
-      throw new NotFoundException(
-        `Không tìm thấy kỳ nghĩa vụ pháp lý ID #${periodId}`,
-      );
-    }
+    const existing = await this.findPeriodOrThrow(
+      this.prisma,
+      periodId,
+      companyId,
+    );
 
     if (dto.evidenceDocumentId) {
       await this.assertDocumentExists(dto.evidenceDocumentId, companyId);
@@ -562,34 +635,91 @@ export class LegalsService {
             : getTodayVnDate(),
           evidenceDocumentId:
             dto.evidenceDocumentId ?? existing.evidenceDocumentId,
-          note: dto.note ?? existing.note,
+          note: dto.note !== undefined ? dto.note.trim() : existing.note,
         },
-        include: {
-          obligation: {
-            include: { obligationType: true },
-          },
-          evidenceDocument: {
-            select: {
-              id: true,
-              documentName: true,
-              filePath: true,
-            },
-          },
-        },
+        include: PERIOD_DETAIL_INCLUDE,
       });
 
-      await tx.activityLog.create({
-        data: {
-          companyId: companyId ?? null,
-          userId: userId || null,
-          action: 'COMPLETE_LEGAL_OBLIGATION_PERIOD',
-          entityType: 'LEGAL_OBLIGATION_PERIOD',
-          entityId: periodId,
-          description: `Đã hoàn thành nghĩa vụ "${existing.obligation.obligationName}" (${existing.periodName})`,
-        },
-      });
+      await this.recordActivity(
+        tx,
+        companyId,
+        userId,
+        'COMPLETE_LEGAL_OBLIGATION_PERIOD',
+        'LEGAL_OBLIGATION_PERIOD',
+        periodId,
+        `Đã hoàn thành nghĩa vụ "${existing.obligation.obligationName}" (${existing.periodName})`,
+      );
 
       return this.enrichPeriod(updated, updated.obligation?.applicability);
+    });
+  }
+
+  /**
+   * Xóa nghĩa vụ pháp lý (tự động xóa các kỳ con; kiểm tra trong transaction để tránh race condition)
+   */
+  async remove(id: number, userId?: number, companyId?: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.legalObligation.findFirst({
+        where: { id, ...(companyId ? { companyId } : {}) },
+        include: { periods: { select: { id: true } } },
+      });
+      if (!existing) {
+        throw new NotFoundException(`Không tìm thấy nghĩa vụ pháp lý ID #${id}`);
+      }
+
+      const periodIds = existing.periods.map((p) => p.id);
+      await this.assertNoApprovedTaxDeclaration(
+        tx,
+        periodIds,
+        companyId,
+        'Không thể xóa nghĩa vụ đang gắn với tờ khai thuế đã phê duyệt. Vui lòng chuyển sang Ngừng theo dõi',
+      );
+      await this.detachTaxDeclarationRefs(tx, periodIds, companyId);
+
+      await tx.legalObligation.delete({ where: { id } });
+
+      await this.recordActivity(
+        tx,
+        companyId,
+        userId,
+        'DELETE_LEGAL_OBLIGATION',
+        'LEGAL_OBLIGATION',
+        id,
+        `Đã xóa nghĩa vụ pháp lý "${existing.obligationName}" (${periodIds.length} kỳ con)`,
+      );
+
+      return { id };
+    });
+  }
+
+  /**
+   * Xóa một kỳ thực hiện nghĩa vụ pháp lý (kiểm tra trong transaction để tránh race condition)
+   */
+  async removePeriod(periodId: number, userId?: number, companyId?: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await this.findPeriodOrThrow(tx, periodId, companyId);
+
+      await this.assertNoApprovedTaxDeclaration(
+        tx,
+        [periodId],
+        companyId,
+        'Không thể xóa kỳ nghĩa vụ đang gắn với tờ khai thuế đã phê duyệt',
+      );
+      await this.detachTaxDeclarationRefs(tx, [periodId], companyId);
+
+      await tx.legalObligationPeriod.delete({ where: { id: periodId } });
+
+      await this.recordActivity(
+        tx,
+        companyId,
+        userId,
+        'DELETE_LEGAL_OBLIGATION_PERIOD',
+        'LEGAL_OBLIGATION_PERIOD',
+        periodId,
+        `Đã xóa kỳ "${existing.periodName}" của nghĩa vụ "${existing.obligation.obligationName}"`,
+      );
+
+      return { id: periodId };
     });
   }
 }

@@ -36,6 +36,7 @@ export interface OverviewReportData {
     purchaseTotalAmount: number;
     duplicatePurchaseCount: number;
     mismatchedBuyerTaxCount: number;
+    ocrFailedPurchaseCount?: number;
   };
   receivables: {
     totalInvoiced: number;
@@ -82,11 +83,13 @@ export interface InvoicesReportData {
     };
     purchase: {
       count: number;
+      validCount?: number;
       subtotal: number;
       taxAmount: number;
       totalAmount: number;
       duplicateCount: number;
       mismatchedTaxCount: number;
+      ocrFailedCount?: number;
     };
   };
   salesInvoices: {
@@ -110,6 +113,7 @@ export interface InvoicesReportData {
     totalAmount: number;
     duplicateStatus: string;
     buyerTaxStatus: string;
+    ocrStatus?: string | null;
     paymentStatus: string;
   }[];
 }

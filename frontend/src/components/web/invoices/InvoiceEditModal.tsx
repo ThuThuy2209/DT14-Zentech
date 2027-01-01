@@ -34,7 +34,9 @@ export const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({
             <div>
               <h3 className="inv-modal-title">Chỉnh sửa thông tin bóc tách</h3>
               <p className="inv-modal-sub">
-                Hóa đơn #{editingInvoice.id}
+                {editingInvoice.invoiceNumber
+                  ? `Số HĐ: ${editingInvoice.invoiceNumber}${editingInvoice.supplierName ? ` • ${editingInvoice.supplierName}` : ''}`
+                  : editingInvoice.supplierName || 'Hóa đơn mua vào'}
               </p>
             </div>
           </div>
@@ -73,8 +75,75 @@ export const InvoiceEditModal: React.FC<InvoiceEditModalProps> = ({
               <input
                 type="number"
                 required
+                min={0}
                 value={editForm.totalAmount}
                 onChange={(e) => onChangeForm({ ...editForm, totalAmount: Number(e.target.value) })}
+                className="inv-modal-input"
+              />
+            </div>
+          </div>
+
+          <div className="inv-modal-grid-2">
+            <div>
+              <label className="inv-modal-label">Tiền trước thuế (VNĐ)</label>
+              <input
+                type="number"
+                min={0}
+                value={editForm.subtotal ?? ''}
+                onChange={(e) => {
+                  const nextSubtotal = e.target.value === '' ? undefined : Number(e.target.value);
+                  const currentTax = editForm.taxAmount ?? 0;
+                  onChangeForm({
+                    ...editForm,
+                    subtotal: nextSubtotal,
+                    totalAmount:
+                      nextSubtotal !== undefined
+                        ? Math.round((nextSubtotal + currentTax) * 100) / 100
+                        : editForm.totalAmount,
+                  });
+                }}
+                className="inv-modal-input"
+              />
+            </div>
+            <div>
+              <label className="inv-modal-label">Tiền thuế GTGT (VNĐ)</label>
+              <input
+                type="number"
+                min={0}
+                value={editForm.taxAmount ?? ''}
+                onChange={(e) => {
+                  const nextTax = e.target.value === '' ? undefined : Number(e.target.value);
+                  const currentSubtotal = editForm.subtotal ?? 0;
+                  onChangeForm({
+                    ...editForm,
+                    taxAmount: nextTax,
+                    totalAmount:
+                      nextTax !== undefined && editForm.subtotal !== undefined
+                        ? Math.round((currentSubtotal + nextTax) * 100) / 100
+                        : editForm.totalAmount,
+                  });
+                }}
+                className="inv-modal-input"
+              />
+            </div>
+          </div>
+
+          <div className="inv-modal-grid-2">
+            <div>
+              <label className="inv-modal-label">Ngày lập hóa đơn</label>
+              <input
+                type="date"
+                value={editForm.invoiceDate || ''}
+                onChange={(e) => onChangeForm({ ...editForm, invoiceDate: e.target.value })}
+                className="inv-modal-input"
+              />
+            </div>
+            <div>
+              <label className="inv-modal-label">Hạn thanh toán</label>
+              <input
+                type="date"
+                value={editForm.dueDate || ''}
+                onChange={(e) => onChangeForm({ ...editForm, dueDate: e.target.value })}
                 className="inv-modal-input"
               />
             </div>

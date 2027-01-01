@@ -23,6 +23,8 @@ interface CustomersContentProps {
   customerPage: number;
   totalCustomers: number;
   totalPages: number;
+  activeCustomersCount: number;
+  inactiveCustomersCount: number;
   onChangeCustomerPage: (p: number) => void;
   onRefreshCustomers: () => void;
   onOpenCreateCustomer: () => void;
@@ -59,6 +61,8 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
   customerPage,
   totalCustomers,
   totalPages,
+  activeCustomersCount,
+  inactiveCustomersCount,
   onChangeCustomerPage,
   onOpenCreateCustomer,
   onOpenEditCustomer,
@@ -78,17 +82,17 @@ export const CustomersContent: React.FC<CustomersContentProps> = ({
       kpis={[
         {
           label: 'Tổng khách hàng',
-          value: `${totalCustomers || customers.length} doanh nghiệp`,
+          value: `${totalCustomers} doanh nghiệp`,
           accent: 'blue',
         },
         {
           label: 'Đang hợp tác',
-          value: `${customers.filter((c) => c.status === 'ACTIVE').length} hoạt động`,
+          value: `${activeCustomersCount} hoạt động`,
           accent: 'green',
         },
         {
           label: 'Ngừng hoạt động',
-          value: `${customers.filter((c) => c.status !== 'ACTIVE').length} đối tác`,
+          value: `${inactiveCustomersCount} đối tác`,
           accent: 'amber',
         },
       ]}

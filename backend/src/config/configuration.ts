@@ -18,15 +18,6 @@ export interface AppConfig {
     aiServiceUrl: string;
   };
   mail: {
-    user?: string;
-    password?: string;
-    from?: string;
-    imapHost?: string;
-    imapPort: number;
-    imapSecure: boolean;
-    smtpHost?: string;
-    smtpPort: number;
-    smtpSecure: boolean;
     emailEncryptionKey?: string;
   };
   observe: {
@@ -62,15 +53,6 @@ const parsePort = (key: string, defaultPort: number): number => {
 
 export const configuration = (): AppConfig => {
   const nodeEnv = process.env.NODE_ENV?.trim() || 'development';
-  const imapPort = parsePort('IMAP_PORT', 993);
-  const rawImapSecure = process.env.IMAP_SECURE?.trim();
-  const smtpPort = parsePort('SMTP_PORT', 587);
-  const rawSmtpSecure = process.env.SMTP_SECURE?.trim();
-
-  const mailUser = process.env.MAIL_USER?.trim() || undefined;
-  const mailPassword = process.env.MAIL_PASSWORD?.trim() || undefined;
-  const mailFrom = process.env.MAIL_FROM?.trim() || mailUser;
-
   const isProduction = nodeEnv === 'production';
 
   const rawCorsOrigins = isProduction
@@ -107,21 +89,6 @@ export const configuration = (): AppConfig => {
         process.env.AI_SERVICE_URL?.trim() || DEFAULT_AI_SERVICE_URL,
     },
     mail: {
-      user: mailUser,
-      password: mailPassword,
-      from: mailFrom,
-      imapHost: process.env.IMAP_HOST?.trim() || undefined,
-      imapPort,
-      imapSecure:
-        rawImapSecure !== undefined && rawImapSecure !== ''
-          ? rawImapSecure.toLowerCase() === 'true'
-          : imapPort === 993,
-      smtpHost: process.env.SMTP_HOST?.trim() || undefined,
-      smtpPort,
-      smtpSecure:
-        rawSmtpSecure !== undefined && rawSmtpSecure !== ''
-          ? rawSmtpSecure.toLowerCase() === 'true'
-          : smtpPort === 465,
       emailEncryptionKey: process.env.EMAIL_ENCRYPTION_KEY?.trim() || undefined,
     },
     observe: {

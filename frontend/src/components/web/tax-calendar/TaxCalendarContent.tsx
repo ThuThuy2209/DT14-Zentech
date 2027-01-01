@@ -1,12 +1,17 @@
 // src/components/web/tax-calendar/TaxCalendarContent.tsx
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { LegalObligationsSection } from './LegalObligationsSection';
 import type {
   CreateLegalObligationPayload,
+  CreateObligationPeriodPayload,
+  LegalObligationData,
   LegalObligationPeriodData,
   LegalObligationTypeItem,
+  UpdateLegalObligationPayload,
   UpdateObligationPeriodPayload,
 } from '../../../services/legalService';
+import type { DocumentItem } from '../../../services/documentService';
+import type { CompleteLegalPeriodFormState } from '../../../pages/tax-calendar/TaxCalendarPage';
 import {
   Calendar as CalendarIcon,
   Download,
@@ -22,30 +27,33 @@ import {
   ChevronLeft,
   ChevronRight,
   Printer,
-  Bell,
-  HeartPulse,
-  Settings,
-  CreditCard,
   Check,
   Eye,
+  Pencil,
+  ExternalLink,
+  FileCheck2,
+  Scale,
+  StickyNote,
+  Trash2,
 } from 'lucide-react';
 import type {
   CalendarDayCell,
   FilingHistoryItem,
-  InsuranceConfig,
-  InsuranceHistoryItem,
 } from '../../../pages/tax-calendar/tax.types';
-import { getDaysRemainingText } from '../../../utils/dateVn';
+import { formatVnDate, getTodayVnIso } from '../../../utils/dateVn';
 import { formatVND } from '../../../utils/format';
-import { getActiveTenantInfo } from '../../../utils/tenantContext';
 import { TaxCalendarModals } from './TaxCalendarModals';
 import {
   TaxDeclarationPreviewModal,
   type TaxPreviewTab,
 } from './TaxDeclarationPreviewModal';
 import { OfficialVat01Form, printOfficialVat01Element } from './OfficialVat01Form';
-import { Button, SkeletonCardList, SkeletonTableRows } from '../../common';
-import { ApprovalStatus } from '../../../constants/status.constant';
+import { Button, Modal, SkeletonCardList, SkeletonTableRows } from '../../common';
+import {
+  ApprovalStatus,
+  LegalPeriodComputedStatus,
+  LegalPeriodStatus,
+} from '../../../constants/status.constant';
 import type {
   TaxDeclarationCalculationResult,
   TaxDeclarationStatus,
@@ -60,58 +68,130 @@ const DRAFT_STATUS_UI: Record<TaxDeclarationStatus, { label: string; className: 
   [ApprovalStatus.PENDING]: { label: 'Chờ duyệt', className: 'tax-badge tax-badge--amber' },
 };
 
+const PERIOD_CAL_STATUS_UI: Record<
+  string,
+  { label: string; chipClass: string; badgeClass: string }
+> = {
+  [LegalPeriodComputedStatus.OVERDUE]: {
+    label: 'Quá hạn',
+    chipClass: 'tax-cal-event-btn tax-cal-event-btn--overdue',
+    badgeClass: 'tax-badge tax-badge--rose',
+  },
+  [LegalPeriodComputedStatus.UPCOMING]: {
+    label: 'Sắp đến hạn',
+    chipClass: 'tax-cal-event-btn tax-cal-event-btn--upcoming',
+    badgeClass: 'tax-badge tax-badge--amber',
+  },
+  [LegalPeriodComputedStatus.IN_PROGRESS]: {
+    label: 'Đang thực hiện',
+    chipClass: 'tax-cal-event-btn tax-cal-event-btn--upcoming',
+    badgeClass: 'tax-badge tax-badge--amber',
+  },
+  [LegalPeriodComputedStatus.NEEDS_VERIFICATION]: {
+    label: 'Cần xác minh',
+    chipClass: 'tax-cal-event-btn tax-cal-event-btn--upcoming',
+    badgeClass: 'tax-badge tax-badge--amber',
+  },
+  [LegalPeriodComputedStatus.PENDING]: {
+    label: 'Chưa đến hạn',
+    chipClass: 'tax-cal-event-btn tax-cal-event-btn--pending',
+    badgeClass: 'tax-badge tax-badge--purple',
+  },
+  [LegalPeriodComputedStatus.COMPLETED]: {
+    label: 'Đã hoàn thành',
+    chipClass: 'tax-cal-event-btn tax-cal-event-btn--completed',
+    badgeClass: 'tax-badge tax-badge--emerald',
+  },
+  [LegalPeriodComputedStatus.NOT_APPLICABLE]: {
+    label: 'Không áp dụng',
+    chipClass: 'tax-cal-event-btn tax-cal-event-btn--neutral',
+    badgeClass: 'tax-badge tax-badge--slate',
+  },
+};
+
+const FREQUENCY_LABEL: Record<string, string> = {
+  MONTHLY: 'Hàng tháng',
+  QUARTERLY: 'Hàng quý',
+  YEARLY: 'Hàng năm',
+  EVENT_BASED: 'Theo sự kiện',
+};
+
+const APPLICABILITY_LABEL: Record<string, string> = {
+  APPLICABLE: 'Đang áp dụng',
+  NEEDS_VERIFICATION: 'Cần xác minh',
+  NOT_APPLICABLE: 'Không áp dụng',
+};
+
+const isSafeHttpUrl = (url?: string | null): boolean => {
+  if (!url) return false;
+  return /^https?:\/\//i.test(url.trim());
+};
+
+const MAX_EVENTS_PER_DAY = 2;
+
 interface TaxCalendarContentProps {
   mode?: 'calendar' | 'declarations';
   onNavigate?: (tab: string) => void;
   currentMonth: string;
   viewYear: number;
   viewMonth: number;
-  currentQuarter: number;
   todayDay: number;
   todayMonth: number;
   todayYear: number;
   onPrevMonth: () => void;
   onNextMonth: () => void;
-  selectedDay: number;
-  onSelectDay: (day: number) => void;
   calendarDays: CalendarDayCell[];
-  insuranceConfig: InsuranceConfig;
-  onChangeInsuranceConfig: React.Dispatch<React.SetStateAction<InsuranceConfig>>;
-  totalInsuranceAmount: number;
-  employerAmount: number;
-  employeeAmount: number;
-  daysUntilInsurance: number;
-  isInsuranceReminderActive: boolean;
-  onMarkAsPaid: () => void;
-  showInsuranceModal: boolean;
-  onOpenInsuranceModal: () => void;
-  onCloseInsuranceModal: () => void;
-  showPaymentModal: boolean;
-  onOpenPaymentModal: () => void;
-  onClosePaymentModal: () => void;
   showHistoryModal: boolean;
   onOpenHistoryModal: () => void;
   onCloseHistoryModal: () => void;
-  legalPeriods: LegalObligationPeriodData[];
+  calendarLegalPeriods: LegalObligationPeriodData[];
+  allMonthLegalPeriods: LegalObligationPeriodData[];
+  obligationsList: LegalObligationData[];
   legalTypes: LegalObligationTypeItem[];
   legalFilterStatus: string;
   onChangeLegalFilterStatus: (status: string) => void;
+  legalApplicabilityFilter: string;
+  onChangeLegalApplicabilityFilter: (applicability: string) => void;
+  legalTrackingFilter: string;
+  onChangeLegalTrackingFilter: (tracking: string) => void;
   legalLoading: boolean;
   legalSubmitting: boolean;
+  documentsList: DocumentItem[];
+  documentsLoading: boolean;
   showCreateLegalModal: boolean;
   onOpenCreateLegalModal: () => void;
   onCloseCreateLegalModal: () => void;
   createLegalForm: CreateLegalObligationPayload;
   onChangeCreateLegalForm: (next: CreateLegalObligationPayload) => void;
+  autoGenerateYearPeriods: boolean;
+  onChangeAutoGenerateYearPeriods: (next: boolean) => void;
   onSubmitCreateLegal: (e: React.FormEvent) => void;
-  onCompleteLegalPeriod: (periodId: number) => void;
+  editingObligation: LegalObligationData | null;
+  editObligationForm: UpdateLegalObligationPayload;
+  onOpenEditObligation: (obligation: LegalObligationData) => void;
+  onCloseEditObligation: () => void;
+  onChangeEditObligationForm: (next: UpdateLegalObligationPayload) => void;
+  onSubmitEditObligation: (e: React.FormEvent) => void;
+  addingPeriodForObligation: LegalObligationData | null;
+  addPeriodForm: CreateObligationPeriodPayload;
+  onOpenAddPeriod: (obligation: LegalObligationData) => void;
+  onCloseAddPeriod: () => void;
+  onChangeAddPeriodForm: (next: CreateObligationPeriodPayload) => void;
+  onSubmitAddPeriod: (e: React.FormEvent) => void;
   editingLegalPeriod: LegalObligationPeriodData | null;
   editLegalPeriodForm: UpdateObligationPeriodPayload;
   onOpenEditLegalPeriod: (period: LegalObligationPeriodData) => void;
   onCloseEditLegalPeriod: () => void;
   onChangeEditLegalPeriodForm: (next: UpdateObligationPeriodPayload) => void;
   onSubmitEditLegalPeriod: (e: React.FormEvent) => void;
-  insuranceHistory: InsuranceHistoryItem[];
+  completingPeriod: LegalObligationPeriodData | null;
+  completePeriodForm: CompleteLegalPeriodFormState;
+  onOpenCompleteLegalPeriod: (period: LegalObligationPeriodData) => void;
+  onCloseCompleteLegalPeriod: () => void;
+  onChangeCompletePeriodForm: (next: CompleteLegalPeriodFormState) => void;
+  onSubmitCompleteLegalPeriod: (e: React.FormEvent) => void;
+  onDeleteLegalObligation: (obligation: LegalObligationData) => void;
+  onDeleteLegalPeriod: (period: LegalObligationPeriodData) => void;
   filingHistory: FilingHistoryItem[];
   taxPeriodType: TaxPeriodType;
   taxPeriodValue: number;
@@ -155,52 +235,63 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   currentMonth,
   viewYear,
   viewMonth,
-  currentQuarter,
   todayDay,
   todayMonth,
   todayYear,
   onPrevMonth,
   onNextMonth,
-  selectedDay,
-  onSelectDay,
   calendarDays,
-  insuranceConfig,
-  onChangeInsuranceConfig,
-  totalInsuranceAmount,
-  employerAmount,
-  employeeAmount,
-  daysUntilInsurance,
-  isInsuranceReminderActive,
-  onMarkAsPaid,
-  showInsuranceModal,
-  onOpenInsuranceModal,
-  onCloseInsuranceModal,
-  showPaymentModal,
-  onOpenPaymentModal,
-  onClosePaymentModal,
   showHistoryModal,
   onOpenHistoryModal,
   onCloseHistoryModal,
-  legalPeriods,
+  calendarLegalPeriods,
+  allMonthLegalPeriods,
+  obligationsList,
   legalTypes,
   legalFilterStatus,
   onChangeLegalFilterStatus,
+  legalApplicabilityFilter,
+  onChangeLegalApplicabilityFilter,
+  legalTrackingFilter,
+  onChangeLegalTrackingFilter,
   legalLoading,
   legalSubmitting,
+  documentsList,
+  documentsLoading,
   showCreateLegalModal,
   onOpenCreateLegalModal,
   onCloseCreateLegalModal,
   createLegalForm,
   onChangeCreateLegalForm,
+  autoGenerateYearPeriods,
+  onChangeAutoGenerateYearPeriods,
   onSubmitCreateLegal,
-  onCompleteLegalPeriod,
+  editingObligation,
+  editObligationForm,
+  onOpenEditObligation,
+  onCloseEditObligation,
+  onChangeEditObligationForm,
+  onSubmitEditObligation,
+  addingPeriodForObligation,
+  addPeriodForm,
+  onOpenAddPeriod,
+  onCloseAddPeriod,
+  onChangeAddPeriodForm,
+  onSubmitAddPeriod,
   editingLegalPeriod,
   editLegalPeriodForm,
   onOpenEditLegalPeriod,
   onCloseEditLegalPeriod,
   onChangeEditLegalPeriodForm,
   onSubmitEditLegalPeriod,
-  insuranceHistory,
+  completingPeriod,
+  completePeriodForm,
+  onOpenCompleteLegalPeriod,
+  onCloseCompleteLegalPeriod,
+  onChangeCompletePeriodForm,
+  onSubmitCompleteLegalPeriod,
+  onDeleteLegalObligation,
+  onDeleteLegalPeriod,
   filingHistory,
   taxPeriodType,
   taxPeriodValue,
@@ -244,137 +335,121 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
   const totalInputCount = inSummary?.totalInvoicesCount ?? 0;
   const validInputCount = inSummary?.validInvoicesCount ?? 0;
   const invalidInputCount = inSummary?.invalidInvoicesCount ?? 0;
-  const auditProgress =
-    totalInputCount > 0 ? Math.round((validInputCount / totalInputCount) * 100) : 100;
   const selectedStatusMeta = selectedDraftStatus ? DRAFT_STATUS_UI[selectedDraftStatus] : null;
+  const [viewingPeriod, setViewingPeriod] = useState<LegalObligationPeriodData | null>(null);
+  const [viewingDayOverflow, setViewingDayOverflow] = useState<{
+    day: number;
+    periods: LegalObligationPeriodData[];
+  } | null>(null);
+
+  const monthOverdueCount = allMonthLegalPeriods.filter(
+    (p) => p.computedStatus === LegalPeriodComputedStatus.OVERDUE
+  ).length;
+  const monthUpcomingCount = allMonthLegalPeriods.filter(
+    (p) =>
+      p.computedStatus === LegalPeriodComputedStatus.UPCOMING ||
+      p.computedStatus === LegalPeriodComputedStatus.IN_PROGRESS ||
+      p.computedStatus === LegalPeriodComputedStatus.NEEDS_VERIFICATION
+  ).length;
+  const monthPendingCount = allMonthLegalPeriods.filter(
+    (p) => p.computedStatus === LegalPeriodComputedStatus.PENDING
+  ).length;
+  const monthCompletedCount = allMonthLegalPeriods.filter(
+    (p) => p.computedStatus === LegalPeriodComputedStatus.COMPLETED
+  ).length;
+  const monthNotApplicableCount = allMonthLegalPeriods.filter(
+    (p) => p.computedStatus === LegalPeriodComputedStatus.NOT_APPLICABLE
+  ).length;
+  const nearestDuePeriods = allMonthLegalPeriods
+    .filter(
+      (p) =>
+        p.computedStatus !== LegalPeriodComputedStatus.COMPLETED &&
+        p.computedStatus !== LegalPeriodComputedStatus.NOT_APPLICABLE
+    )
+    .sort((a, b) => a.daysRemaining - b.daysRemaining)
+    .slice(0, 4);
+
+  const periodsByDay = new Map<number, LegalObligationPeriodData[]>();
+  for (const period of calendarLegalPeriods) {
+    if (!period.dueDate) continue;
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(period.dueDate)
+      ? period.dueDate
+      : getTodayVnIso(new Date(period.dueDate));
+    const [yrStr, moStr, dayStr] = iso.split('-');
+    if (Number(yrStr) === viewYear && Number(moStr) === viewMonth) {
+      const dayNum = Number(dayStr);
+      const list = periodsByDay.get(dayNum) ?? [];
+      list.push(period);
+      periodsByDay.set(dayNum, list);
+    }
+  }
+
+  const getPeriodRemainingLabel = (p: LegalObligationPeriodData): string => {
+    if (p.computedStatus === LegalPeriodStatus.COMPLETED) {
+      return p.completedDate ? `Xong ngày ${formatVnDate(p.completedDate)}` : 'Đã hoàn thành';
+    }
+    if (p.daysRemaining < 0) return `Quá hạn ${Math.abs(p.daysRemaining)} ngày`;
+    if (p.daysRemaining === 0) return 'Đến hạn hôm nay';
+    return `Còn ${p.daysRemaining} ngày`;
+  };
 
   return (
     <div className="tax-page">
       <div className="tax-header">
         <div>
-          <div className="text-xs font-semibold text-slate-400 mb-1">
-            {mode === 'declarations' ? 'KẾ TOÁN / ' : 'PHÁP LÝ / '}
-            <span className="text-slate-700">
-              {mode === 'declarations' ? 'Tờ khai thuế' : 'Lịch nghĩa vụ pháp lý'}
-            </span>
-          </div>
           <h1 className="tax-title">
             {mode === 'declarations' ? 'Tờ khai thuế' : 'Lịch nghĩa vụ pháp lý'}
           </h1>
         </div>
 
-        <div className="tax-header-actions">
-          {mode === 'calendar' ? (
-            <button type="button" onClick={onOpenInsuranceModal} className="tax-btn-amber-outline">
-              <HeartPulse className="w-3.5 h-3.5 text-amber-600" />
-              <span>Nghĩa vụ Bảo hiểm (BHXH)</span>
-            </button>
-          ) : (
-            <>
-              <Button variant="secondary" onClick={onOpenHistoryModal}>
-                <History className="w-3.5 h-3.5 text-slate-500" />
-                <span>Lịch sử nộp tờ khai</span>
-              </Button>
-              <Button variant="primary" onClick={() => onExportTaxExcel()}>
-                <Download className="w-4 h-4" />
-                <span>Xuất Excel (.xlsx)</span>
-              </Button>
-            </>
-          )}
-        </div>
+        {mode === 'declarations' && (
+          <div className="tax-header-actions">
+            <Button variant="secondary" onClick={onOpenHistoryModal}>
+              <History className="w-3.5 h-3.5 text-slate-500" />
+              <span>Lịch sử nộp tờ khai</span>
+            </Button>
+            <Button variant="primary" onClick={() => onExportTaxExcel()}>
+              <Download className="w-4 h-4" />
+              <span>Xuất Excel (.xlsx)</span>
+            </Button>
+          </div>
+        )}
       </div>
 
       {mode === 'calendar' && (
         <>
-          {isInsuranceReminderActive ? (
-            <div className="tax-reminder-banner">
-              <div className="tax-reminder-row">
-                <div className="tax-reminder-content">
-                  <div className="tax-reminder-icon">
-                    <Bell className="w-5 h-5 animate-bounce" />
+          <div className="tax-cal-top-grid">
+            <div className="tax-card tax-cal-card">
+              <div className="tax-cal-header">
+                <div className="tax-card-header-left">
+                  <div className="tax-icon-box tax-icon-box--blue">
+                    <CalendarIcon className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="tax-reminder-tags">
-                      <span className="tax-tag-urgent">CẢNH BÁO NGHĨA VỤ PHÁP LÝ ĐẾN HẠN</span>
-                      <span className="tax-badge tax-badge--rose">
-                        <Clock className="w-3 h-3" />
-                        Còn {daysUntilInsurance} ngày nữa (Hạn chót: {insuranceConfig.deadlineDay}/{viewMonth}/{viewYear})
-                      </span>
-                      <span className="tax-badge tax-badge--amber">
-                        Kích hoạt chu kỳ nhắc: Trước hạn {insuranceConfig.remindDaysBefore} ngày → Ngày hạn
-                      </span>
-                    </div>
-                    <h2 className="tax-reminder-title">
-                      Nhắc đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN) Tháng {viewMonth}/{viewYear}
-                    </h2>
-                    <p className="tax-reminder-desc">
-                      Đã bước vào khung giờ nhắc nhở trước hạn 3 ngày. Doanh nghiệp cần hoàn tất nộp tiền bảo hiểm bắt buộc số tiền{' '}
-                      <strong>{totalInsuranceAmount.toLocaleString('vi-VN')} đ</strong> (cho {insuranceConfig.employeesCount} nhân sự/chủ OPC) về tài khoản{' '}
-                      <strong>{insuranceConfig.agencyName}</strong> để không bị phạt lãi chậm đóng theo quy định.
+                    <h2 className="tax-card-title">Lịch Thuế &amp; Nghĩa vụ pháp lý</h2>
+                    <p className="tax-card-sub">
+                      Bấm vào sự kiện để xem chi tiết • GMT+7
                     </p>
                   </div>
                 </div>
 
-                <div className="tax-reminder-actions">
-                  <button type="button" onClick={onOpenPaymentModal} className="tax-btn-amber-solid">
-                    <CreditCard className="w-4 h-4" />
-                    <span>Nộp tiền / Ủy nhiệm chi ngay</span>
-                  </button>
+                <div className="tax-cal-header-right">
+                  <select
+                    value={legalFilterStatus}
+                    onChange={(e) => onChangeLegalFilterStatus(e.target.value)}
+                    className="tax-cal-filter"
+                    aria-label="Lọc trạng thái trên lịch"
+                  >
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="OVERDUE">Quá hạn</option>
+                    <option value="UPCOMING">Sắp đến hạn</option>
+                    <option value="PENDING">Chưa đến hạn</option>
+                    <option value="COMPLETED">Đã hoàn thành</option>
+                    <option value="IN_PROGRESS">Đang thực hiện</option>
+                    <option value="NEEDS_VERIFICATION">Cần xác minh</option>
+                    <option value="NOT_APPLICABLE">Không áp dụng</option>
+                  </select>
 
-                  <Button variant="secondary" onClick={onMarkAsPaid}>
-                    <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Đã nộp</span>
-                  </Button>
-
-                  <Button variant="secondary" onClick={onOpenInsuranceModal} title="Cài đặt thông số nhắc nhở" className="tax-btn-icon-pad">
-                    <Settings className="w-4 h-4 text-slate-500" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : insuranceConfig.isPaid ? (
-            <div className="tax-paid-banner">
-              <div className="tax-notice-left">
-                <div className="tax-icon-box tax-icon-box--emerald-soft">
-                  <CheckCircle2 className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="tax-paid-title">
-                    Đã hoàn tất nghĩa vụ đóng BHXH, BHYT &amp; BHTN Tháng {viewMonth}/{viewYear} ({totalInsuranceAmount.toLocaleString('vi-VN')} đ)
-                  </p>
-                  <p className="tax-paid-meta">
-                    Xác nhận nộp lúc {insuranceConfig.paidDate || '17/11/2026 10:30'} • Mã tham chiếu kho bạc: FT2632201991 • Doanh nghiệp tuân thủ pháp luật 100%.
-                  </p>
-                </div>
-              </div>
-              <div className="tax-row-inline">
-                <button
-                  type="button"
-                  onClick={() => onChangeInsuranceConfig((prev) => ({ ...prev, isPaid: false }))}
-                  className="tax-link-btn"
-                >
-                  Hủy đánh dấu
-                </button>
-                <Button variant="secondary" onClick={onOpenInsuranceModal}>
-                  Xem lịch sử
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="tax-main-grid">
-            <div className="tax-col-left tax-col-stack">
-              <div className="tax-card">
-                <div className="tax-card-header">
-                  <div className="tax-card-header-left">
-                    <div className="tax-icon-box tax-icon-box--blue">
-                      <CalendarIcon className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="tax-card-title">Lịch Thuế &amp; Nghĩa vụ Bảo hiểm</h2>
-                      <p className="tax-card-sub">Tháng {viewMonth} Năm {viewYear} • Giờ Hà Nội (GMT+7)</p>
-                    </div>
-                  </div>
                   <div className="tax-month-nav">
                     <button type="button" onClick={onPrevMonth} className="tax-month-btn" title="Tháng trước">
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -385,316 +460,468 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                     </button>
                   </div>
                 </div>
+              </div>
 
-                <div className="tax-calendar-grid">
-                  {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => (
-                    <div key={d} className="tax-calendar-weekday">{d}</div>
-                  ))}
-                  {calendarDays.map((d, index) => {
-                    const isSelected = d.isCurrentMonth && selectedDay === d.day;
-                    const dayStateClass = [
-                      d.isUrgent
-                        ? 'tax-calendar-day--urgent'
-                        : d.isDue
-                          ? 'tax-calendar-day--due'
-                          : d.isInfo
-                            ? 'tax-calendar-day--info'
-                            : d.isToday
-                              ? 'tax-calendar-day--today'
-                              : '',
-                      isSelected ? 'tax-calendar-day--selected' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ');
+              <div className="tax-cal-board">
+                {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => (
+                  <div key={d} className="tax-cal-weekday">{d}</div>
+                ))}
+                {calendarDays.map((d, index) => {
+                  const dayPeriods = d.isCurrentMonth ? periodsByDay.get(d.day) ?? [] : [];
+                  const visiblePeriods = dayPeriods.slice(0, MAX_EVENTS_PER_DAY);
+                  const hiddenCount = dayPeriods.length - visiblePeriods.length;
+
+                  return (
+                    <div
+                      key={index}
+                      className={`tax-cal-cell ${!d.isCurrentMonth ? 'tax-cal-cell--other' : ''} ${d.isToday ? 'tax-cal-cell--today' : ''}`}
+                    >
+                      <span className={`tax-cal-day-num ${d.isToday ? 'tax-cal-day-num--today' : ''}`}>
+                        {d.day}
+                      </span>
+
+                      {dayPeriods.length > 0 && (
+                        <button
+                          type="button"
+                          className="tax-cal-cell-mobile-tap"
+                          aria-label={`Xem ${dayPeriods.length} nghĩa vụ ngày ${d.day}/${viewMonth}/${viewYear}`}
+                          onClick={() => {
+                            if (dayPeriods.length === 1) {
+                              setViewingPeriod(dayPeriods[0]);
+                            } else {
+                              setViewingDayOverflow({ day: d.day, periods: dayPeriods });
+                            }
+                          }}
+                        />
+                      )}
+
+                      {visiblePeriods.length > 0 && (
+                        <div className="tax-cal-events">
+                          {visiblePeriods.map((period) => {
+                            const statusUi =
+                              PERIOD_CAL_STATUS_UI[period.computedStatus] ||
+                              PERIOD_CAL_STATUS_UI.PENDING;
+                            return (
+                              <button
+                                key={period.id}
+                                type="button"
+                                onClick={() => setViewingPeriod(period)}
+                                className={statusUi.chipClass}
+                                title={`${period.obligation.obligationName} (${period.periodName}) — ${statusUi.label}`}
+                              >
+                                <span className="tax-cal-event-dot" />
+                                <span className="tax-cal-event-text">
+                                  {period.obligation.obligationName}
+                                </span>
+                              </button>
+                            );
+                          })}
+
+                          {hiddenCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setViewingDayOverflow({ day: d.day, periods: dayPeriods })
+                              }
+                              className="tax-cal-more-btn"
+                            >
+                              +{hiddenCount} khác
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="tax-calendar-legend">
+                <div className="tax-legend-item">
+                  <span className="tax-legend-dot tax-legend-dot--rose" />
+                  <span>Quá hạn</span>
+                </div>
+                <div className="tax-legend-item">
+                  <span className="tax-legend-dot tax-legend-dot--amber" />
+                  <span className="tax-legend-highlight">Sắp đến hạn / Đang xử lý</span>
+                </div>
+                <div className="tax-legend-item">
+                  <span className="tax-legend-dot tax-legend-dot--purple" />
+                  <span>Chưa đến hạn</span>
+                </div>
+                <div className="tax-legend-item">
+                  <span className="tax-legend-dot tax-legend-dot--emerald" />
+                  <span>Đã hoàn thành</span>
+                </div>
+                <div className="tax-legend-item">
+                  <span className="tax-legend-dot tax-legend-dot--slate" />
+                  <span>Không áp dụng</span>
+                </div>
+                <div className="tax-legend-item">
+                  <span className="tax-legend-dot tax-legend-dot--blue" />
+                  <span>Hôm nay ({todayDay}/{todayMonth}/{todayYear})</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="tax-card tax-cal-progress-card tax-col-stack">
+              <div className="tax-row-between">
+                <h3 className="tax-progress-title">
+                  Tổng quan hạn Tháng {viewMonth}/{viewYear}
+                </h3>
+                <span className="tax-badge tax-badge--slate">
+                  {allMonthLegalPeriods.length} kỳ
+                </span>
+              </div>
+
+              <div className="tax-overview-kpi-grid">
+                <div className="tax-overview-kpi tax-overview-kpi--rose">
+                  <span className="tax-overview-kpi-label">Quá hạn</span>
+                  <span className="tax-overview-kpi-value">{monthOverdueCount}</span>
+                </div>
+                <div className="tax-overview-kpi tax-overview-kpi--amber">
+                  <span className="tax-overview-kpi-label">Sắp đến hạn</span>
+                  <span className="tax-overview-kpi-value">{monthUpcomingCount}</span>
+                </div>
+                <div className="tax-overview-kpi tax-overview-kpi--purple">
+                  <span className="tax-overview-kpi-label">Chưa đến hạn</span>
+                  <span className="tax-overview-kpi-value">{monthPendingCount}</span>
+                </div>
+                <div className="tax-overview-kpi tax-overview-kpi--emerald">
+                  <span className="tax-overview-kpi-label">Hoàn thành</span>
+                  <span className="tax-overview-kpi-value">{monthCompletedCount}</span>
+                </div>
+              </div>
+
+              <div className="tax-overview-section-title">Việc sắp tới / cần xử lý</div>
+
+              {nearestDuePeriods.length === 0 ? (
+                <p className="tax-overview-empty">
+                  Không còn kỳ nào chờ xử lý trong Tháng {viewMonth}/{viewYear}.
+                </p>
+              ) : (
+                <div className="tax-overview-list">
+                  {nearestDuePeriods.map((p) => {
+                    const isOverdue = p.computedStatus === LegalPeriodComputedStatus.OVERDUE;
+                    const isPending = p.computedStatus === LegalPeriodComputedStatus.PENDING;
+                    const dotClass = isOverdue
+                      ? 'tax-overview-item-dot tax-overview-item-dot--rose'
+                      : isPending
+                        ? 'tax-overview-item-dot tax-overview-item-dot--purple'
+                        : 'tax-overview-item-dot tax-overview-item-dot--amber';
+                    const badgeClass = isOverdue
+                      ? 'tax-badge tax-badge--rose'
+                      : isPending
+                        ? 'tax-badge tax-badge--purple'
+                        : 'tax-badge tax-badge--amber';
+                    const shortLabel =
+                      p.daysRemaining < 0
+                        ? `Quá ${Math.abs(p.daysRemaining)}n`
+                        : p.daysRemaining === 0
+                          ? 'Hôm nay'
+                          : `Còn ${p.daysRemaining}n`;
 
                     return (
                       <button
-                        key={index}
+                        key={p.id}
                         type="button"
-                        disabled={!d.isCurrentMonth}
-                        onClick={() => d.isCurrentMonth && onSelectDay(d.day)}
-                        className={`tax-calendar-cell ${!d.isCurrentMonth ? 'tax-calendar-cell--disabled' : ''}`}
+                        onClick={() => setViewingPeriod(p)}
+                        className="tax-overview-item"
                       >
-                        <span className={`tax-calendar-day ${dayStateClass}`}>{d.day}</span>
-                        <div className="tax-calendar-dots">
-                          {d.isToday && <span className="tax-dot tax-dot--blue" title="Hôm nay" />}
-                          {d.isUrgent && <span className="tax-dot tax-dot--rose" title="Hạn nộp thuế GTGT & TNCN" />}
-                          {d.hasInsurance && <span className="tax-dot tax-dot--amber" title="Hạn đóng BHXH, BHYT (Trước hạn 3 ngày)" />}
+                        <div className="tax-overview-item-left">
+                          <span className={dotClass} />
+                          <div className="tax-overview-item-text">
+                            <p className="tax-overview-item-name">{p.obligation.obligationName}</p>
+                            <p className="tax-overview-item-sub">
+                              {p.periodName} • {formatVnDate(p.dueDate)}
+                            </p>
+                          </div>
                         </div>
+                        <span className={badgeClass}>{shortLabel}</span>
                       </button>
                     );
                   })}
                 </div>
+              )}
 
-                <div className="tax-calendar-legend">
-                  <div className="tax-legend-item">
-                    <span className="tax-legend-dot tax-legend-dot--rose" />
-                    <span>Thuế GTGT, TNCN (20/{viewMonth})</span>
-                  </div>
-                  <div className="tax-legend-item">
-                    <span className="tax-legend-dot tax-legend-dot--amber" />
-                    <span className="tax-legend-highlight">Đóng BHXH, BHYT (Trước hạn 3 ngày)</span>
-                  </div>
-                  <div className="tax-legend-item">
-                    <span className="tax-legend-dot tax-legend-dot--purple" />
-                    <span>Tạm nộp TNDN (30/{viewMonth})</span>
-                  </div>
-                  <div className="tax-legend-item">
-                    <span className="tax-legend-dot tax-legend-dot--blue" />
-                    <span>Hôm nay ({todayDay}/{todayMonth}/{todayYear})</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="tax-col-stack">
-                {selectedDay === 20 && (
-                  <>
-                    <div className={`tax-event-card ${insuranceConfig.isPaid ? 'tax-event-card--emerald' : 'tax-event-card--amber'}`}>
-                      <div className={`tax-icon-box ${insuranceConfig.isPaid ? 'tax-icon-box--emerald-solid' : 'tax-icon-box--amber-solid'}`}>
-                        <HeartPulse className="w-4 h-4" />
-                      </div>
-                      <div className="tax-flex-1">
-                        <div className="tax-event-header">
-                          <div className="tax-row-inline tax-row-inline--wrap">
-                            <h3 className="tax-event-title">
-                              Ngày 20/{viewMonth}/{viewYear}: Hạn đóng Bảo hiểm Xã hội, Y tế &amp; Thất nghiệp (BHXH - BHYT - BHTN)
-                            </h3>
-                            <span className="tax-badge tax-badge--amber">Mã ĐV: {insuranceConfig.unitCode}</span>
-                          </div>
-                          <span className={`tax-badge ${insuranceConfig.isPaid ? 'tax-badge--emerald' : 'tax-badge--rose'}`}>
-                            {insuranceConfig.isPaid ? '✔ Đã hoàn thành' : getDaysRemainingText(viewYear, viewMonth, 20)}
-                          </span>
-                        </div>
-
-                        <p className="tax-event-desc">
-                          Căn cứ theo Luật BHXH và Quyết định 595/QĐ-BHXH. Doanh nghiệp cần đóng bảo hiểm cho {insuranceConfig.employeesCount} lao động/chủ OPC với mức lương căn cứ {insuranceConfig.baseSalary.toLocaleString('vi-VN')} đ.
-                        </p>
-
-                        <div className="tax-ins-breakdown">
-                          <div className="tax-ins-box-grid">
-                            <div className="tax-ins-box">
-                              <span className="tax-ins-box-label">BHXH (25.5%)</span>
-                              <span className="tax-ins-box-value">{Math.round(insuranceConfig.baseSalary * 0.255).toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub">DN 17.5% + NLĐ 8%</span>
-                            </div>
-                            <div className="tax-ins-box">
-                              <span className="tax-ins-box-label">BHYT (4.5%)</span>
-                              <span className="tax-ins-box-value">{Math.round(insuranceConfig.baseSalary * 0.045).toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub">DN 3% + NLĐ 1.5%</span>
-                            </div>
-                            <div className="tax-ins-box">
-                              <span className="tax-ins-box-label">BHTN (2.0%)</span>
-                              <span className="tax-ins-box-value">{Math.round(insuranceConfig.baseSalary * 0.02).toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub">DN 1% + NLĐ 1%</span>
-                            </div>
-                            <div className="tax-ins-box--total">
-                              <span className="tax-ins-box-label--total">Tổng nộp (32%)</span>
-                              <span className="tax-ins-box-value--total">{totalInsuranceAmount.toLocaleString('vi-VN')} đ</span>
-                              <span className="tax-ins-box-sub--total">
-                                DN: {employerAmount.toLocaleString('vi-VN')} đ | NLĐ: {employeeAmount.toLocaleString('vi-VN')} đ
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="tax-ins-footer">
-                            <span>
-                              TK nhận: <span className="tax-ins-account">{insuranceConfig.bankAccount}</span> ({insuranceConfig.agencyName})
-                            </span>
-                            <div className="tax-row-inline">
-                              {!insuranceConfig.isPaid ? (
-                                <>
-                                  <button type="button" onClick={onOpenPaymentModal} className="tax-btn-amber-sm">
-                                    Tạo lệnh thanh toán
-                                  </button>
-                                  <Button variant="secondary" onClick={onMarkAsPaid}>
-                                    Đánh dấu đã nộp
-                                  </Button>
-                                </>
-                              ) : (
-                                <span className="tax-ins-paid-text">
-                                  <CheckCircle2 className="w-3.5 h-3.5" /> Đã nộp ngày {insuranceConfig.paidDate || '17/11/2026'}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="tax-event-card tax-event-card--rose">
-                      <div className="tax-icon-box tax-icon-box--rose-solid">!</div>
-                      <div className="tax-flex-1">
-                        <div className="tax-event-header">
-                          <h3 className="tax-event-title">
-                            Ngày 20/{viewMonth}/{viewYear}: Hạn nộp tờ khai &amp; tiền thuế GTGT, TNCN kỳ trước
-                          </h3>
-                          <span className="tax-badge tax-badge--rose">{getDaysRemainingText(viewYear, viewMonth, 20)}</span>
-                        </div>
-                        <p className="tax-event-desc">
-                          Áp dụng cho kỳ khai thuế định kỳ tháng. Hệ thống tự động tạo mã nộp tiền điện tử vào Kho bạc Nhà nước.
-                        </p>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {selectedDay === 30 && (
-                  <div className="tax-event-card tax-event-card--purple">
-                    <div className="tax-icon-box tax-icon-box--purple-solid">
-                      <Clock className="w-4 h-4" />
-                    </div>
-                    <div className="tax-flex-1">
-                      <div className="tax-event-header">
-                        <h3 className="tax-event-title">
-                          Ngày 30/{viewMonth}/{viewYear}: Hạn tạm nộp thuế TNDN tạm tính Quý {currentQuarter}
-                        </h3>
-                        <span className="tax-badge tax-badge--purple">{getDaysRemainingText(viewYear, viewMonth, 30)}</span>
-                      </div>
-                      <p className="tax-event-desc">
-                        Mức tạm nộp không được thấp hơn 80% tổng số thuế TNDN phải nộp cả năm quyết toán theo Nghị định 91/2022/NĐ-CP.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {selectedDay === 15 && (
-                  <div className="tax-event-card tax-event-card--blue">
-                    <div className="tax-icon-box tax-icon-box--blue-solid">
-                      <CalendarIcon className="w-4 h-4" />
-                    </div>
-                    <div className="tax-flex-1">
-                      <div className="tax-event-header">
-                        <h3 className="tax-event-title">
-                          Ngày 15/{viewMonth}/{viewYear}: Đối soát định kỳ sao kê ngân hàng &amp; công nợ đối tác
-                        </h3>
-                        <span className="tax-badge tax-badge--blue">Định kỳ tháng</span>
-                      </div>
-                      <p className="tax-event-desc">
-                        Kiểm tra đối soát hóa đơn đầu ra và sao kê tài khoản ngân hàng của {getActiveTenantInfo().shortCompanyLabel}.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {selectedDay !== 20 && selectedDay !== 30 && selectedDay !== 15 && (
-                  <div className="tax-event-card tax-event-card--emerald">
-                    <div className="tax-icon-box tax-icon-box--emerald-solid">
-                      <Check className="w-4 h-4" />
-                    </div>
-                    <div className="tax-flex-1">
-                      <div className="tax-event-header">
-                        <h3 className="tax-event-title">
-                          Ngày {selectedDay}/{viewMonth}/{viewYear}: Không có nghĩa vụ thuế &amp; bảo hiểm đến hạn
-                        </h3>
-                        <span className="tax-badge tax-badge--emerald">An toàn</span>
-                      </div>
-                      <p className="tax-event-desc">
-                        Doanh nghiệp tuân thủ tốt. Dữ liệu kế toán {getActiveTenantInfo().shortCompanyLabel} tiếp tục được hệ thống đối soát tự động.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="tax-col-right tax-col-stack">
-              <div className="tax-card tax-col-stack">
-                <div className="tax-row-between">
-                  <span className="tax-section-label">THÔNG TIN PHÁP LÝ DOANH NGHIỆP</span>
-                  <span className="tax-badge tax-badge--emerald">
-                    <span className="tax-pulse-dot animate-pulse" />
-                    eTax &amp; BHXH Điện tử Kết nối
-                  </span>
-                </div>
-
-                <div className="tax-company-box">
-                  <div className="tax-icon-box tax-icon-box--lg tax-icon-box--blue-strong">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                  <div className="tax-min-w-0">
-                    <h3 className="tax-company-name">
-                      {taxCalculation?.company?.name || getActiveTenantInfo().companyName}
-                    </h3>
-                    <p className="tax-company-mst">
-                      MST: {taxCalculation?.company?.taxCode || getActiveTenantInfo().taxCode || 'Chưa cập nhật'} • Mã BHXH: {insuranceConfig.unitCode}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="tax-company-grid">
-                  <div className="tax-info-tile">
-                    <span className="tax-tile-label">Đại diện pháp luật</span>
-                    <span className="tax-tile-value">
-                      {taxCalculation?.company?.representative || `${getActiveTenantInfo().representative} (Giám đốc)`}
-                    </span>
-                  </div>
-                  <div className="tax-info-tile">
-                    <span className="tax-tile-label">Cơ quan quản lý BHXH</span>
-                    <span className="tax-tile-value">{insuranceConfig.agencyName}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="tax-card tax-col-stack">
-                <div className="tax-row-between">
-                  <h3 className="tax-progress-title">
-                    Tiến độ hồ sơ {taxCalculation?.periodName || `Quý ${currentQuarter}/${viewYear}`}
-                  </h3>
-                  <span className="tax-progress-percent">{auditProgress}% Hợp lệ</span>
-                </div>
-
-                <div className="tax-progress-bar">
-                  <div className="tax-progress-fill" style={{ width: `${auditProgress}%` }} />
-                </div>
-
-                <div className="tax-stats-3col">
-                  <div className="tax-stat-box">
-                    <span className="tax-stat-label">Đầu ra</span>
-                    <span className="tax-stat-value tax-stat-value--emerald">{outSummary?.totalInvoicesCount ?? 0} HĐ</span>
-                  </div>
-                  <div className="tax-stat-box">
-                    <span className="tax-stat-label">Đầu vào hợp lệ</span>
-                    <span className="tax-stat-value tax-stat-value--blue">{validInputCount}/{totalInputCount} HĐ</span>
-                  </div>
-                  <div className="tax-stat-box">
-                    <span className="tax-stat-label">Loại trừ</span>
-                    <span className="tax-stat-value tax-stat-value--rose">{invalidInputCount} HĐ</span>
-                  </div>
-                </div>
-
-                <div className="tax-ai-note">
-                  <Sparkles className="w-4 h-4 text-[#197a42] shrink-0 mt-0.5" />
-                  <p>
-                    Hệ thống tự động đối soát {totalInputCount} hóa đơn đầu vào và {outSummary?.totalInvoicesCount ?? 0} hóa đơn bán ra để tổng hợp lên Tờ khai Mẫu 01/GTGT.
-                  </p>
-                </div>
-              </div>
+              {monthNotApplicableCount > 0 && (
+                <p className="tax-overview-footnote">
+                  Không áp dụng: {monthNotApplicableCount} kỳ trong tháng này.
+                </p>
+              )}
             </div>
           </div>
 
           <LegalObligationsSection
             viewMonth={viewMonth}
             viewYear={viewYear}
-            periods={legalPeriods}
+            obligations={obligationsList}
             obligationTypes={legalTypes}
-            filterStatus={legalFilterStatus}
-            onChangeFilterStatus={onChangeLegalFilterStatus}
+            filterApplicability={legalApplicabilityFilter}
+            onChangeFilterApplicability={onChangeLegalApplicabilityFilter}
+            filterTracking={legalTrackingFilter}
+            onChangeFilterTracking={onChangeLegalTrackingFilter}
+            onOpenTaxDeclaration={
+              onNavigate ? () => onNavigate('tax-declarations') : undefined
+            }
             isLoading={legalLoading}
             isSubmitting={legalSubmitting}
+            documents={documentsList}
+            documentsLoading={documentsLoading}
             showCreateModal={showCreateLegalModal}
             onOpenCreateModal={onOpenCreateLegalModal}
             onCloseCreateModal={onCloseCreateLegalModal}
             createForm={createLegalForm}
             onChangeCreateForm={onChangeCreateLegalForm}
+            autoGenerateYearPeriods={autoGenerateYearPeriods}
+            onChangeAutoGenerateYearPeriods={onChangeAutoGenerateYearPeriods}
             onSubmitCreate={onSubmitCreateLegal}
-            onCompletePeriod={onCompleteLegalPeriod}
+            editingObligation={editingObligation}
+            editObligationForm={editObligationForm}
+            onOpenEditObligation={onOpenEditObligation}
+            onCloseEditObligation={onCloseEditObligation}
+            onChangeEditObligationForm={onChangeEditObligationForm}
+            onSubmitEditObligation={onSubmitEditObligation}
+            addingPeriodForObligation={addingPeriodForObligation}
+            addPeriodForm={addPeriodForm}
+            onOpenAddPeriod={onOpenAddPeriod}
+            onCloseAddPeriod={onCloseAddPeriod}
+            onChangeAddPeriodForm={onChangeAddPeriodForm}
+            onSubmitAddPeriod={onSubmitAddPeriod}
             editingPeriod={editingLegalPeriod}
             editPeriodForm={editLegalPeriodForm}
             onOpenEditPeriod={onOpenEditLegalPeriod}
             onCloseEditPeriod={onCloseEditLegalPeriod}
             onChangeEditPeriodForm={onChangeEditLegalPeriodForm}
             onSubmitEditPeriod={onSubmitEditLegalPeriod}
+            completingPeriod={completingPeriod}
+            completePeriodForm={completePeriodForm}
+            onOpenCompletePeriod={onOpenCompleteLegalPeriod}
+            onCloseCompletePeriod={onCloseCompleteLegalPeriod}
+            onChangeCompletePeriodForm={onChangeCompletePeriodForm}
+            onSubmitCompletePeriod={onSubmitCompleteLegalPeriod}
+            onDeleteObligation={onDeleteLegalObligation}
+            onDeletePeriod={onDeleteLegalPeriod}
           />
+
+          <Modal
+            isOpen={Boolean(viewingPeriod)}
+            onClose={() => setViewingPeriod(null)}
+            title={viewingPeriod?.obligation.obligationName || 'Chi tiết kỳ nghĩa vụ'}
+            subtitle={viewingPeriod?.periodName}
+          >
+            {viewingPeriod && (() => {
+              const statusUi =
+                PERIOD_CAL_STATUS_UI[viewingPeriod.computedStatus] ||
+                PERIOD_CAL_STATUS_UI.PENDING;
+              const isCompleted = viewingPeriod.computedStatus === LegalPeriodStatus.COMPLETED;
+              return (
+                <div>
+                  <div className="tax-detail-status-row">
+                    <span className={statusUi.badgeClass}>{statusUi.label}</span>
+                    <span className="tax-badge tax-badge--slate">
+                      {getPeriodRemainingLabel(viewingPeriod)}
+                    </span>
+                    {viewingPeriod.obligation.applicability && (
+                      <span className="tax-badge tax-badge--blue">
+                        {APPLICABILITY_LABEL[viewingPeriod.obligation.applicability] ||
+                          viewingPeriod.obligation.applicability}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="tax-detail-list">
+                    <div className="tax-detail-row">
+                      <Clock className="tax-detail-icon" />
+                      <div>
+                        <span className="tax-detail-label">Hạn hoàn thành: </span>
+                        <span>{formatVnDate(viewingPeriod.dueDate)}</span>
+                        {viewingPeriod.startDate && (
+                          <span> • Bắt đầu: {formatVnDate(viewingPeriod.startDate)}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="tax-detail-row">
+                      <CalendarIcon className="tax-detail-icon" />
+                      <div>
+                        <span className="tax-detail-label">Phân loại: </span>
+                        <span>
+                          {viewingPeriod.obligation.obligationType?.typeName || 'Chưa phân loại'}
+                          {viewingPeriod.obligation.frequencyType
+                            ? ` • ${FREQUENCY_LABEL[viewingPeriod.obligation.frequencyType] || viewingPeriod.obligation.frequencyType}`
+                            : ''}
+                        </span>
+                      </div>
+                    </div>
+
+                    {viewingPeriod.obligation.legalBasis && (
+                      <div className="tax-detail-row">
+                        <Scale className="tax-detail-icon" />
+                        <div>
+                          <span className="tax-detail-label">Căn cứ pháp lý: </span>
+                          <span>{viewingPeriod.obligation.legalBasis}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {viewingPeriod.obligation.description && (
+                      <div className="tax-detail-row">
+                        <FileText className="tax-detail-icon" />
+                        <div>
+                          <span className="tax-detail-label">Mô tả: </span>
+                          <span>{viewingPeriod.obligation.description}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {viewingPeriod.obligation.sourceUrl && (
+                      <div className="tax-detail-row">
+                        <ExternalLink className="tax-detail-icon" />
+                        <div>
+                          <span className="tax-detail-label">Nguồn văn bản: </span>
+                          {isSafeHttpUrl(viewingPeriod.obligation.sourceUrl) ? (
+                            <a
+                              href={viewingPeriod.obligation.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="tax-detail-link"
+                            >
+                              {viewingPeriod.obligation.sourceUrl}
+                            </a>
+                          ) : (
+                            <span>{viewingPeriod.obligation.sourceUrl}</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {viewingPeriod.note && (
+                      <div className="tax-detail-row">
+                        <StickyNote className="tax-detail-icon" />
+                        <div>
+                          <span className="tax-detail-label">Ghi chú kỳ: </span>
+                          <span>{viewingPeriod.note}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {viewingPeriod.evidenceDocument?.documentName && (
+                      <div className="tax-detail-row">
+                        <FileCheck2 className="tax-detail-icon text-emerald-600" />
+                        <div>
+                          <span className="tax-detail-label">Chứng từ bằng chứng: </span>
+                          <span>{viewingPeriod.evidenceDocument.documentName}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="tax-detail-footer">
+                    {onNavigate && /gtgt/i.test(viewingPeriod.obligation.obligationName) && (
+                      <Button
+                        variant="ghost"
+                        onClick={() => {
+                          setViewingPeriod(null);
+                          onNavigate('tax-declarations');
+                        }}
+                      >
+                        <FileText />
+                        <span>Mở tờ khai GTGT</span>
+                      </Button>
+                    )}
+
+                    {!isCompleted && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          disabled={legalSubmitting}
+                          onClick={() => {
+                            const target = viewingPeriod;
+                            setViewingPeriod(null);
+                            onOpenEditLegalPeriod(target);
+                          }}
+                        >
+                          <Pencil />
+                          <span>Cập nhật</span>
+                        </Button>
+                        <Button
+                          variant="primary"
+                          disabled={legalSubmitting}
+                          onClick={() => {
+                            const target = viewingPeriod;
+                            setViewingPeriod(null);
+                            onOpenCompleteLegalPeriod(target);
+                          }}
+                        >
+                          <CheckCircle2 />
+                          <span>Hoàn thành</span>
+                        </Button>
+                      </>
+                    )}
+
+                    <Button
+                      variant="ghost"
+                      disabled={legalSubmitting}
+                      className="tax-cal-delete-btn"
+                      onClick={() => {
+                        const target = viewingPeriod;
+                        setViewingPeriod(null);
+                        onDeleteLegalPeriod(target);
+                      }}
+                    >
+                      <Trash2 />
+                      <span>Xóa kỳ</span>
+                    </Button>
+
+                    <Button variant="secondary" onClick={() => setViewingPeriod(null)}>
+                      Đóng
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
+          </Modal>
+
+          <Modal
+            isOpen={Boolean(viewingDayOverflow)}
+            onClose={() => setViewingDayOverflow(null)}
+            title={
+              viewingDayOverflow
+                ? `Nghĩa vụ đến hạn ngày ${viewingDayOverflow.day}/${viewMonth}/${viewYear}`
+                : ''
+            }
+            subtitle={
+              viewingDayOverflow ? `${viewingDayOverflow.periods.length} kỳ thực hiện` : undefined
+            }
+          >
+            {viewingDayOverflow && (
+              <div className="tax-day-list">
+                {viewingDayOverflow.periods.map((p) => {
+                  const statusUi =
+                    PERIOD_CAL_STATUS_UI[p.computedStatus] || PERIOD_CAL_STATUS_UI.PENDING;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="tax-day-list-item"
+                      onClick={() => {
+                        setViewingDayOverflow(null);
+                        setViewingPeriod(p);
+                      }}
+                    >
+                      <div className="tax-min-w-0">
+                        <p className="tax-day-list-title">{p.obligation.obligationName}</p>
+                        <p className="tax-day-list-sub">
+                          {p.periodName} • {getPeriodRemainingLabel(p)}
+                        </p>
+                      </div>
+                      <span className={statusUi.badgeClass}>{statusUi.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Modal>
         </>
       )}
 
@@ -709,7 +936,11 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <div>
                   <div className="tax-row-inline tax-row-inline--wrap">
                     <h2 className="tax-card-title">
-                      Bản nháp Tờ khai thuế{' '}
+                      {!selectedDraftId
+                        ? 'Bản xem trước Tờ khai thuế'
+                        : selectedDraftStatus === ApprovalStatus.APPROVED
+                          ? 'Tờ khai thuế'
+                          : 'Bản nháp Tờ khai thuế'}{' '}
                       {taxCalculation?.periodName ||
                         (taxPeriodType === 'MONTH'
                           ? `Tháng ${taxPeriodValue}/${taxYear}`
@@ -806,10 +1037,10 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <Check className="w-3.5 h-3.5" />
                   <span>
                     {taxSubmitting
-                      ? 'Đang lưu...'
+                      ? 'Đang tạo...'
                       : approvedDraftForPeriodId
                         ? 'Đã phê duyệt'
-                        : 'Lưu bản nháp'}
+                        : 'Tạo bản nháp'}
                   </span>
                 </Button>
               </div>
@@ -843,6 +1074,9 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
               <>
                 <div className="tax-quick-strip">
                   <div className="tax-quick-strip-badges">
+                    <span className="tax-badge tax-badge--blue">
+                      1. Chọn kỳ &rarr; 2. Kiểm tra HĐ &rarr; 3. Tạo nháp &rarr; 4. Phê duyệt &amp; Xuất Excel
+                    </span>
                     <span className="tax-badge tax-badge--emerald">
                       [25] Khấu trừ: {formatVND(ind?.item25_deductibleInputTax)} ({validInputCount} HĐ hợp lệ)
                     </span>
@@ -858,25 +1092,25 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                   <p className="tax-quick-strip-hint">
                     {selectedDraftId && selectedDraftStatus === ApprovalStatus.APPROVED ? (
                       <>
-                        Kỳ này đã <strong>phê duyệt chính thức (#{selectedDraftId})</strong> — số
-                        liệu in A4 và xuất Excel đồng nhất theo bản đã chốt.
+                        Kỳ này đã <strong>phê duyệt chính thức</strong> — số liệu in A4 và xuất
+                        Excel đồng nhất theo bản đã chốt.
                       </>
                     ) : approvedDraftForPeriodId ? (
                       <>
                         Đang xem số liệu <strong>đối chiếu hóa đơn hiện tại</strong> (chưa lưu) — Kỳ
-                        này đã chốt hồ sơ #{approvedDraftForPeriodId}.{' '}
+                        này đã chốt hồ sơ chính thức.{' '}
                         <button
                           type="button"
                           onClick={() => onSelectDraft(approvedDraftForPeriodId)}
                           className="tax-link-btn"
                         >
-                          Quay lại bản đã duyệt (#{approvedDraftForPeriodId})
+                          Quay lại bản đã duyệt
                         </button>
                       </>
                     ) : selectedDraftId ? (
                       <>
-                        Đang xem bản nháp đã lưu (#{selectedDraftId}) — bấm{' '}
-                        <strong>Tính lại số liệu</strong> để cập nhật theo hóa đơn mới nhất.
+                        Đang xem bản nháp đã lưu — bấm <strong>Tính lại số liệu</strong> để cập
+                        nhật theo hóa đơn mới nhất.
                       </>
                     ) : (
                       <>
@@ -887,6 +1121,28 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                     )}
                   </p>
                 </div>
+
+                {taxCalculation.aiSummary?.executiveExplanation && (
+                  <div className="tax-formula-box">
+                    <div className="tax-row-inline tax-row-inline--wrap">
+                      <Sparkles className="w-3.5 h-3.5 text-[#197a42] shrink-0" />
+                      <strong>Giải trình AI Agent:</strong>
+                      <span>{taxCalculation.aiSummary.executiveExplanation}</span>
+                    </div>
+                    {taxCalculation.aiSummary.warnings?.length > 0 && (
+                      <div className="mt-1.5 space-y-0.5 text-rose-700">
+                        {taxCalculation.aiSummary.warnings.map((w, i) => (
+                          <div key={i}>• {w}</div>
+                        ))}
+                      </div>
+                    )}
+                    {taxCalculation.aiSummary.disclaimer && (
+                      <div className="mt-1 text-slate-500">
+                        {taxCalculation.aiSummary.disclaimer}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <OfficialVat01Form
                   calculation={taxCalculation}
@@ -908,24 +1164,6 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <h3 className="tax-drafts-heading">
                   Danh sách bản nháp Tờ khai năm {taxYear} ({taxDrafts.length})
                 </h3>
-                {selectedDraftId && selectedDraftStatus === ApprovalStatus.PENDING && (
-                  <div className="tax-row-inline">
-                    <Button
-                      variant="primary"
-                      isLoading={taxSubmitting}
-                      onClick={() => onApproveDraft(selectedDraftId, 'APPROVED')}
-                    >
-                      Phê duyệt tờ khai
-                    </Button>
-                    <Button
-                      variant="danger"
-                      isLoading={taxSubmitting}
-                      onClick={() => onOpenRejectBox(selectedDraftId)}
-                    >
-                      Từ chối
-                    </Button>
-                  </div>
-                )}
               </div>
 
               {rejectDraftId && (
@@ -962,7 +1200,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <p className="tax-drafts-empty">Chưa có bản nháp nào được lưu cho năm {taxYear}.</p>
               ) : (
                 <div className="tax-drafts-grid">
-                  {taxDrafts.map((draft) => {
+                  {taxDrafts.map((draft, idx) => {
                     const draftMeta = DRAFT_STATUS_UI[draft.status];
                     return (
                       <div
@@ -971,8 +1209,8 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         className={`tax-draft-card ${selectedDraftId === draft.id ? 'tax-draft-card--active' : ''}`}
                       >
                         <div className="tax-min-w-0">
-                          <p className="tax-draft-title">
-                            #{draft.id} • {draft.title}
+                          <p className="tax-draft-title" title={`ID hệ thống: #${draft.id}`}>
+                            {idx + 1} • {draft.title}
                           </p>
                           <p className="tax-draft-meta">
                             Phải nộp [40]: {formatVND(draft.item40_taxPayable)} • Khấu trừ [43]:{' '}
@@ -982,6 +1220,30 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         </div>
                         <div className="tax-draft-actions">
                           <span className={draftMeta.className}>{draftMeta.label}</span>
+                          {draft.status === ApprovalStatus.PENDING && (
+                            <>
+                              <Button
+                                variant="primary"
+                                isLoading={taxSubmitting}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onApproveDraft(draft.id, 'APPROVED');
+                                }}
+                              >
+                                Phê duyệt tờ khai
+                              </Button>
+                              <Button
+                                variant="danger"
+                                isLoading={taxSubmitting}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenRejectBox(draft.id);
+                                }}
+                              >
+                                Từ chối
+                              </Button>
+                            </>
+                          )}
                           <Button
                             variant="secondary"
                             onClick={(e) => {
@@ -1089,43 +1351,12 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                 <Sparkles className="w-3.5 h-3.5 text-[#197a42]" />
                 <span>Phân tích số liệu cùng Gemini</span>
               </button>
-
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  printOfficialVat01Element(
-                    mainSheetRef.current,
-                    selectedDraftTitle || `To-khai-01-GTGT-${taxCalculation?.periodName || ''}`
-                  )
-                }
-                disabled={!taxCalculation}
-              >
-                <Printer className="w-3.5 h-3.5 text-slate-500" />
-                <span>In Mẫu 01/GTGT (A4)</span>
-              </Button>
-
-              <Button variant="primary" onClick={() => onExportTaxExcel()}>
-                <Download className="w-4 h-4" />
-                <span>Xuất Excel (.xlsx) Mẫu 01/GTGT</span>
-              </Button>
             </div>
           </div>
         </>
       )}
 
       <TaxCalendarModals
-        companyName={taxCalculation?.company.name}
-        taxCode={taxCalculation?.company.taxCode}
-        periodLabel={`${String(viewMonth).padStart(2, '0')}/${viewYear}`}
-        showInsuranceModal={showInsuranceModal}
-        onCloseInsuranceModal={onCloseInsuranceModal}
-        insuranceConfig={insuranceConfig}
-        onChangeInsuranceConfig={onChangeInsuranceConfig}
-        totalInsuranceAmount={totalInsuranceAmount}
-        insuranceHistory={insuranceHistory}
-        showPaymentModal={showPaymentModal}
-        onClosePaymentModal={onClosePaymentModal}
-        onMarkAsPaid={onMarkAsPaid}
         showHistoryModal={showHistoryModal}
         onCloseHistoryModal={onCloseHistoryModal}
         filingHistory={filingHistory}

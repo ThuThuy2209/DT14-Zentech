@@ -2,6 +2,7 @@
 import React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button, LoadingState, Modal } from '../../common';
+import { PaymentScheduleEditor } from '../../common/PaymentScheduleEditor/PaymentScheduleEditor';
 import type { CustomerItem } from '../../../services/customerService';
 import type { CatalogServiceItem } from '../../../services/serviceCatalogService';
 import type { QuotationItem } from '../../../services/quoteService';
@@ -186,7 +187,7 @@ export const QuoteFormModal: React.FC<QuoteFormModalProps> = ({
                 return (
                   <div key={item.key} className="qt-item-card">
                     <div className="qt-item-card-top">
-                      <span className="qt-item-index">Hạng mục #{idx + 1}</span>
+                      <span className="qt-item-index">Hạng mục {idx + 1}</span>
                       {form.items.length > 1 && (
                         <button
                           type="button"
@@ -335,6 +336,13 @@ export const QuoteFormModal: React.FC<QuoteFormModalProps> = ({
               <span>{formatVND(totals.totalAmount)}</span>
             </div>
           </div>
+
+          {/* Đợt thanh toán */}
+          <PaymentScheduleEditor
+            totalAmount={totals.totalAmount}
+            value={form.paymentSchedule}
+            onChange={(paymentSchedule) => onChangeForm({ ...form, paymentSchedule })}
+          />
 
           {/* Ghi chú */}
           <div>

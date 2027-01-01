@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -59,7 +60,31 @@ export class ReceivablesController {
     );
     return {
       success: true,
-      message: 'Ghi nhận thanh toán thành công',
+      message:
+        data.payment.paymentStatus === 'PENDING'
+          ? 'Đã ghi nhận khoản chuyển khoản chờ sao kê đối chiếu (chưa trừ nợ)'
+          : 'Ghi nhận thanh toán thành công',
+      data,
+    };
+  }
+
+  /**
+   * HỦY KHOẢN THU CHUYỂN KHOẢN CHỜ SAO KÊ (PENDING)
+   */
+  @ApiOperation({ summary: 'Hủy khoản thanh toán chuyển khoản đang chờ sao kê' })
+  @Delete('payments/:paymentId')
+  async deletePendingPayment(
+    @Param('paymentId', ParseIntPipe) paymentId: number,
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.receivablesService.deletePendingPayment(
+      paymentId,
+      user?.id,
+      requireCompanyId(user),
+    );
+    return {
+      success: true,
+      message: data.message,
       data,
     };
   }

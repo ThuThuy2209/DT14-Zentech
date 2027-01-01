@@ -12,18 +12,27 @@ export interface EmailAccountItem {
   connectionStatus: EmailConnectionStatusType | string;
   lastSyncAt: string | null;
   hasCredentials: boolean;
+  imapHost?: string | null;
+  imapPort?: number | null;
+  imapSecure?: boolean | null;
+  smtpHost?: string | null;
+  smtpPort?: number | null;
+  smtpSecure?: boolean | null;
   _count?: {
     messages: number;
   };
 }
 
 export interface ConnectEmailAccountPayload {
-  emailAddress?: string;
+  emailAddress: string;
   provider?: EmailProviderType;
-  password?: string;
+  password: string;
   imapHost?: string;
   imapPort?: number;
   imapSecure?: boolean;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpSecure?: boolean;
 }
 
 export interface ConnectEmailAccountResult {
@@ -225,4 +234,45 @@ export async function importAttachmentAsInvoice(
   }>
 > {
   return post(`/emails/attachments/${attachmentId}/import-invoice`);
+}
+
+export interface PendingEmailInvoiceAttachment {
+  id: number;
+  emailId: number;
+  fileName: string;
+  fileType: string | null;
+  fileSize: number | null;
+  subject: string | null;
+  sender: string;
+  receivedAt: string;
+}
+
+export async function getPendingInvoiceAttachments(): Promise<
+  ApiResponse<{ count: number; items: PendingEmailInvoiceAttachment[] }>
+> {
+  return get<{ count: number; items: PendingEmailInvoiceAttachment[] }>(
+    '/emails/pending-invoice-attachments'
+  );
+}
+
+export async function importPendingInvoiceAttachments(limit = 10): Promise<
+  ApiResponse<{
+    totalPendingBefore: number;
+    processedCount: number;
+    failedCount: number;
+    remainingCount: number;
+    items: Array<{
+      attachmentId: number;
+      fileName: string;
+      invoiceId: number;
+      invoiceNumber?: string | null;
+    }>;
+    errors: Array<{
+      attachmentId: number;
+      fileName: string;
+      message: string;
+    }>;
+  }>
+> {
+  return post('/emails/import-pending-invoices', { limit });
 }

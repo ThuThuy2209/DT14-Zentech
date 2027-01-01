@@ -7,6 +7,10 @@ import type {
   BankTransactionItem,
   CreateBankAccountPayload,
 } from '../../../services/financeService';
+import {
+  getBankStatementStatusLabel,
+  resolveStatementAccountLabel,
+} from '../../../services/financeService';
 import { formatVnDate, formatVnDateTime } from '../../../utils/dateVn';
 import {
   Button,
@@ -278,14 +282,14 @@ export const BankTab: React.FC<BankTabProps> = ({
                     <div>
                       <p className="font-bold text-slate-800">{stmt.fileName}</p>
                       <p className="text-[11px] text-slate-500">
-                        TK #{stmt.bankAccountId} • {stmt.totalTransactions} giao dịch •{' '}
-                        {formatVnDateTime(stmt.uploadedAt)}
+                        {resolveStatementAccountLabel(stmt, bankAccounts)} • {stmt.totalTransactions}{' '}
+                        giao dịch • {formatVnDateTime(stmt.uploadedAt)}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">
-                      {stmt.status}
+                      {getBankStatementStatusLabel(stmt.status)}
                     </span>
                     <button
                       onClick={() => onDeleteStatement(stmt.id)}

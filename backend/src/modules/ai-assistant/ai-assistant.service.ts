@@ -10,8 +10,10 @@ import type { AppConfig } from '../../config/configuration.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   ApprovalStatus,
+  ApprovalType,
   BuyerTaxStatus,
   ExpenseStatus,
+  LegalApplicability,
   LegalPeriodStatus,
   PurchaseDuplicateStatus,
   PurchasePaymentStatus,
@@ -25,7 +27,10 @@ import {
   getVnDayRange,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
-import { evaluateLegalPeriodStatus } from '../legals/utils/legal-period-status.util.js';
+import {
+  buildActiveObligationWhere,
+  evaluateLegalPeriodStatus,
+} from '../legals/utils/legal-period-status.util.js';
 import { ReceivablesService } from '../receivables/receivables.service.js';
 import {
   AiChatContextType,
@@ -124,7 +129,10 @@ export class AiAssistantService {
               LegalPeriodStatus.NOT_APPLICABLE,
             ],
           },
-          ...(companyId ? { obligation: { companyId } } : {}),
+          obligation: {
+            ...buildActiveObligationWhere(companyId),
+            applicability: { not: LegalApplicability.NOT_APPLICABLE },
+          },
         },
         orderBy: [{ dueDate: 'asc' }, { id: 'desc' }],
         take: 20,
@@ -144,7 +152,7 @@ export class AiAssistantService {
       this.prisma.approvalRequest?.findMany
         ? this.prisma.approvalRequest.findMany({
             where: {
-              approvalType: 'DEBT_REMINDER',
+              approvalType: ApprovalType.DEBT_REMINDER,
               ...(companyId ? { companyId } : {}),
             },
             orderBy: { id: 'desc' },

@@ -1,6 +1,6 @@
 // src/components/web/invoices/SalesInvoicesTab.tsx
 import React from 'react';
-import { Pencil, Plus, RefreshCw, Search, Send, XCircle } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import type { SalesInvoiceItem } from '../../../services/invoiceService';
 import type { CustomerItem } from '../../../services/customerService';
 import type { ContractItem as ApiContractItem } from '../../../services/contractService';
@@ -14,12 +14,14 @@ import './SalesInvoicesTab.css';
 export interface SalesInvoicesTabProps {
   salesInvoices: SalesInvoiceItem[];
   totalSalesInvoices: number;
+  page: number;
+  totalPages: number;
+  onChangePage: (page: number) => void;
   isLoading: boolean;
   search: string;
   onChangeSearch: (val: string) => void;
   statusFilter: string;
   onChangeStatusFilter: (val: string) => void;
-  onRefresh: () => void;
   onOpenCreate: () => void;
   onOpenEdit?: (inv: SalesInvoiceItem) => void;
   onIssueInvoice: (inv: SalesInvoiceItem) => void;
@@ -49,12 +51,14 @@ const SALES_STATUS_LABELS: Record<string, string> = {
 export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
   salesInvoices,
   totalSalesInvoices,
+  page,
+  totalPages,
+  onChangePage,
   isLoading,
   search,
   onChangeSearch,
   statusFilter,
   onChangeStatusFilter,
-  onRefresh,
   onOpenCreate,
   onOpenEdit,
   onIssueInvoice,
@@ -91,11 +95,15 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
           <div className="si-kpi-val">{totalSalesInvoices} hóa đơn</div>
         </div>
         <div className="si-kpi-card si-kpi-card--green">
-          <div className="si-kpi-label">Tổng doanh thu xuất hóa đơn</div>
+          <div className="si-kpi-label">
+            {totalPages > 1 ? 'Doanh thu xuất HĐ (trang này)' : 'Tổng doanh thu xuất hóa đơn'}
+          </div>
           <div className="si-kpi-val">{formatVND(totalSalesAmount)}</div>
         </div>
         <div className="si-kpi-card si-kpi-card--amber">
-          <div className="si-kpi-label">Còn phải thu từ khách hàng</div>
+          <div className="si-kpi-label">
+            {totalPages > 1 ? 'Còn phải thu (trang này)' : 'Còn phải thu từ khách hàng'}
+          </div>
           <div className="si-kpi-val">{formatVND(totalOutstanding)}</div>
         </div>
       </div>
@@ -120,19 +128,15 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
               className="si-select"
             >
               <option value="">Tất cả trạng thái</option>
-              <option value={SalesInvoiceStatus.DRAFT}>Nháp (DRAFT)</option>
-              <option value={SalesInvoiceStatus.ISSUED}>Đã phát hành (ISSUED)</option>
+              <option value={SalesInvoiceStatus.DRAFT}>Bản nháp</option>
+              <option value={SalesInvoiceStatus.ISSUED}>Đã phát hành</option>
               <option value={SalesInvoiceStatus.PARTIALLY_PAID}>Thu một phần</option>
-              <option value={SalesInvoiceStatus.PAID}>Đã thu đủ (PAID)</option>
-              <option value={SalesInvoiceStatus.CANCELLED}>Đã hủy (CANCELLED)</option>
+              <option value={SalesInvoiceStatus.PAID}>Đã thu đủ</option>
+              <option value={SalesInvoiceStatus.CANCELLED}>Đã hủy</option>
             </select>
           </div>
 
           <div className="si-toolbar-right">
-            <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
-            </Button>
             <Button variant="primary" onClick={onOpenCreate}>
               <Plus className="w-4 h-4" />
               <span>Lập hóa đơn bán ra</span>
@@ -140,31 +144,32 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
           </div>
         </div>
 
-        <div className="si-table-wrap">
-          <table className="si-table">
-            <thead className="si-thead">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[860px]">
+            <thead>
               <tr>
+                <th className="opc-th-center">STT</th>
                 <th>Số hóa đơn</th>
                 <th>Khách hàng &amp; Hợp đồng</th>
                 <th>Ngày lập / Hạn TT</th>
-                <th className="si-right">Tổng thanh toán</th>
-                <th className="si-right">Còn phải thu</th>
-                <th className="si-center">Trạng thái</th>
-                <th className="si-center">Thao tác</th>
+                <th className="opc-th-right">Tổng thanh toán</th>
+                <th className="opc-th-right">Còn phải thu</th>
+                <th className="opc-th-center">Trạng thái</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="si-tbody">
+            <tbody>
               {isLoading ? (
-                <SkeletonTableRows rows={5} cols={7} />
+                <SkeletonTableRows rows={5} cols={8} />
               ) : salesInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="si-empty">
+                  <td colSpan={8} className="si-empty">
                     Chưa có hóa đơn bán ra nào. Bấm &quot;Lập hóa đơn bán ra&quot; để tạo mới hoặc
                     xuất từ biên bản nghiệm thu đạt.
                   </td>
                 </tr>
               ) : (
-                salesInvoices.map((inv) => {
+                salesInvoices.map((inv, idx) => {
                   const statusBadgeClass =
                     inv.invoiceStatus === SalesInvoiceStatus.PAID
                       ? 'si-badge--paid'
@@ -176,15 +181,18 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
 
                   return (
                     <tr key={inv.id}>
+                      <td className="opc-stt" title={`ID hệ thống: #${inv.id}`}>
+                        {(page - 1) * 15 + idx + 1}
+                      </td>
                       <td>
-                        <div className="si-code">{inv.invoiceNumber}</div>
+                        <div className="opc-code">{inv.invoiceNumber}</div>
                         {inv.acceptanceRecord && (
                           <div className="si-sub">NT: {inv.acceptanceRecord.acceptanceCode}</div>
                         )}
                       </td>
                       <td>
                         <div className="font-semibold text-slate-900">
-                          {inv.customer?.customerName || `Khách hàng #${inv.customerId}`}
+                          {inv.customer?.customerName || 'Khách hàng chưa rõ'}
                         </div>
                         <div className="si-sub">
                           {inv.contract
@@ -194,37 +202,36 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
                               : 'Xuất trực tiếp'}
                         </div>
                       </td>
-                      <td>
+                      <td className="opc-nowrap">
                         <div>{formatVnDate(inv.invoiceDate)}</div>
                         <div className="si-sub">
                           Hạn: {inv.dueDate ? formatVnDate(inv.dueDate) : '—'}
                         </div>
                       </td>
-                      <td className="si-right font-bold text-slate-900">
+                      <td className="opc-td-right font-bold text-slate-900 tabular-nums opc-nowrap">
                         {formatVND(Number(inv.totalAmount || 0))}
                         <div className="si-sub font-normal">
                           VAT: {formatVND(Number(inv.taxAmount || 0))}
                         </div>
                       </td>
-                      <td className="si-right font-bold text-rose-600">
+                      <td className="opc-td-right font-bold text-rose-600 tabular-nums opc-nowrap">
                         {formatVND(Number(inv.outstandingAmount || 0))}
                       </td>
-                      <td className="si-center">
+                      <td className="opc-td-center">
                         <span className={`si-badge ${statusBadgeClass}`}>
                           {SALES_STATUS_LABELS[inv.invoiceStatus] || inv.invoiceStatus}
                         </span>
                       </td>
-                      <td className="si-center">
-                        <div className="si-actions">
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
                           {inv.invoiceStatus === SalesInvoiceStatus.DRAFT && onOpenEdit && (
                             <button
                               type="button"
                               disabled={isProcessing}
                               onClick={() => onOpenEdit(inv)}
-                              className="si-action-btn si-action-btn--edit"
+                              className="opc-link opc-link--muted"
                             >
-                              <Pencil className="w-3 h-3" />
-                              <span>Sửa</span>
+                              Sửa
                             </button>
                           )}
                           {inv.invoiceStatus === SalesInvoiceStatus.DRAFT && (
@@ -232,10 +239,9 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
                               type="button"
                               disabled={isProcessing}
                               onClick={() => onIssueInvoice(inv)}
-                              className="si-action-btn si-action-btn--issue"
+                              className="opc-link"
                             >
-                              <Send className="w-3 h-3" />
-                              <span>Phát hành</span>
+                              Phát hành
                             </button>
                           )}
                           {inv.invoiceStatus !== SalesInvoiceStatus.CANCELLED &&
@@ -244,10 +250,9 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
                                 type="button"
                                 disabled={isProcessing}
                                 onClick={() => onCancelInvoice(inv)}
-                                className="si-action-btn si-action-btn--cancel"
+                                className="opc-link opc-link--danger"
                               >
-                                <XCircle className="w-3 h-3" />
-                                <span>Hủy</span>
+                                Hủy
                               </button>
                             )}
                         </div>
@@ -258,6 +263,30 @@ export const SalesInvoicesTab: React.FC<SalesInvoicesTabProps> = ({
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="si-pagination">
+          <span>
+            Trang {page} / {totalPages} • Tổng {totalSalesInvoices} hóa đơn
+          </span>
+          <div className="si-page-btns">
+            <button
+              type="button"
+              disabled={page <= 1 || isLoading}
+              onClick={() => onChangePage(page - 1)}
+              className="si-page-btn"
+            >
+              Trang trước
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages || isLoading}
+              onClick={() => onChangePage(page + 1)}
+              className="si-page-btn"
+            >
+              Trang sau
+            </button>
+          </div>
         </div>
       </div>
 

@@ -138,7 +138,7 @@ export class TaxDeclarationsController {
     summary:
       'Xuất Tờ khai thuế Mẫu 01/GTGT và Bảng kê đối chiếu ra file Excel (.xlsx)',
     description:
-      'Xuất file Excel gồm 3 Sheet: (1) Tờ khai Mẫu 01/GTGT, (2) Bảng kê mua vào hợp lệ, (3) Danh sách hóa đơn cảnh báo bị loại trừ.',
+      'Xuất file Excel gồm 4 Sheet: (1) Tờ khai Mẫu 01/GTGT, (2) Bảng kê mua vào hợp lệ, (3) Danh sách hóa đơn cảnh báo bị loại trừ, (4) Bảng kê hóa đơn bán ra.',
   })
   @ApiResponse({
     status: 200,

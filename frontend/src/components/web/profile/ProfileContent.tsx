@@ -174,7 +174,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
             initials={getNameInitials(fullName, 'DN')}
             title={fullName}
           />
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="profile-name">{fullName}</h1>
             <div className="profile-tags">
               <span className="profile-tag profile-tag--blue">
@@ -299,7 +299,7 @@ export const ProfileContent: React.FC<ProfileContentProps> = ({
               <button
                 type="button"
                 onClick={() => setShowLegalUploadModal(true)}
-                className="profile-btn profile-btn--secondary profile-btn--xs"
+                className="profile-btn profile-btn--primary profile-btn--xs"
               >
                 <Plus className="w-3 h-3" />
                 <span>Thêm</span>

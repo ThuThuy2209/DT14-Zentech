@@ -9,17 +9,20 @@ import {
 import type { WeeklyFinancialSummaryResult } from '../../../services/reportService';
 import { formatVND } from '../../../utils/format';
 import { Button, SkeletonCardList } from '../../common';
+import './ReportsContent.css';
 
 interface WeeklyAiSummaryCardProps {
   summary: WeeklyFinancialSummaryResult | null;
   isLoading: boolean;
   onRefresh: () => void;
+  compact?: boolean;
 }
 
 export const WeeklyAiSummaryCard: React.FC<WeeklyAiSummaryCardProps> = ({
   summary,
   isLoading,
   onRefresh,
+  compact = false,
 }) => {
   return (
     <div className="rep-card rep-cfo-card">
@@ -72,37 +75,39 @@ export const WeeklyAiSummaryCard: React.FC<WeeklyAiSummaryCardProps> = ({
         <div className="rep-cfo-body">
           <div className="rep-cfo-exec">{summary.executiveSummary}</div>
 
-          <div className="rep-cfo-metrics">
-            <div className="rep-cfo-metric">
-              <span className="rep-cfo-metric-label">Dòng tiền ròng kỳ</span>
-              <span
-                className={`rep-cfo-metric-val ${
-                  summary.keyMetrics.netCashflow >= 0 ? 'text-emerald-700' : 'text-rose-600'
-                }`}
-              >
-                {formatVND(summary.keyMetrics.netCashflow)}
-              </span>
+          {!compact && (
+            <div className="rep-cfo-metrics">
+              <div className="rep-cfo-metric">
+                <span className="rep-cfo-metric-label">Dòng tiền ròng kỳ</span>
+                <span
+                  className={`rep-cfo-metric-val ${
+                    summary.keyMetrics.netCashflow >= 0 ? 'text-emerald-700' : 'text-rose-600'
+                  }`}
+                >
+                  {formatVND(summary.keyMetrics.netCashflow)}
+                </span>
+              </div>
+              <div className="rep-cfo-metric">
+                <span className="rep-cfo-metric-label">Biên lợi nhuận</span>
+                <span className="rep-cfo-metric-val text-slate-800">
+                  {summary.keyMetrics.profitMargin}
+                </span>
+              </div>
+              <div className="rep-cfo-metric">
+                <span className="rep-cfo-metric-label">Công nợ quá hạn</span>
+                <span className="rep-cfo-metric-val text-rose-600">
+                  {summary.keyMetrics.overdueCount} khoản (
+                  {formatVND(summary.keyMetrics.overdueTotalAmount)})
+                </span>
+              </div>
+              <div className="rep-cfo-metric">
+                <span className="rep-cfo-metric-label">Nghĩa vụ sắp tới</span>
+                <span className="rep-cfo-metric-val text-amber-700">
+                  {summary.keyMetrics.upcomingObligationsCount} kỳ
+                </span>
+              </div>
             </div>
-            <div className="rep-cfo-metric">
-              <span className="rep-cfo-metric-label">Biên lợi nhuận</span>
-              <span className="rep-cfo-metric-val text-slate-800">
-                {summary.keyMetrics.profitMargin}
-              </span>
-            </div>
-            <div className="rep-cfo-metric">
-              <span className="rep-cfo-metric-label">Công nợ quá hạn</span>
-              <span className="rep-cfo-metric-val text-rose-600">
-                {summary.keyMetrics.overdueCount} khoản (
-                {formatVND(summary.keyMetrics.overdueTotalAmount)})
-              </span>
-            </div>
-            <div className="rep-cfo-metric">
-              <span className="rep-cfo-metric-label">Nghĩa vụ sắp tới</span>
-              <span className="rep-cfo-metric-val text-amber-700">
-                {summary.keyMetrics.upcomingObligationsCount} kỳ
-              </span>
-            </div>
-          </div>
+          )}
 
           <div className="rep-cfo-columns">
             <div className="rep-cfo-box rep-cfo-box--risk">

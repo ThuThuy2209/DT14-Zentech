@@ -1,12 +1,23 @@
 """Định nghĩa các Pydantic Schema cho các API của AI Agent (nhắc nợ, hỏi đáp, tóm tắt tài chính)."""
 
-from typing import List, Optional
-from pydantic import BaseModel, Field
+from typing import Any, Dict, List, Optional
+from pydantic import AliasChoices, BaseModel, Field
 
 
 # ============================================================================
 # CÁC SCHEMA CHO TÍNH NĂNG SOẠN BẢN NHÁP EMAIL NHẮC NỢ (BR-AI-06)
 # ============================================================================
+
+class ReminderInstallmentItem(BaseModel):
+    label: Optional[str] = Field(default="", description="Tên đợt thanh toán (vd: Đợt 1)")
+    description: Optional[str] = Field(default="", description="Nội dung/điều kiện đợt thanh toán")
+    due_date: Optional[str] = Field(default="", description="Hạn thanh toán của đợt (YYYY-MM-DD hoặc DD/MM/YYYY)")
+    amount: float = Field(default=0.0, description="Số tiền của đợt (VNĐ)")
+    remaining_amount: Optional[float] = Field(
+        default=None, description="Số tiền còn phải thu của đợt (VNĐ)"
+    )
+    overdue_days: int = Field(default=0, description="Số ngày quá hạn của đợt")
+
 
 class ReminderEmailRequest(BaseModel):
     customer_name: str = Field(description="Tên khách hàng hoặc doanh nghiệp cần nhắc nợ")
@@ -49,6 +60,13 @@ class ReminderEmailRequest(BaseModel):
     )
     company_name: Optional[str] = Field(
         default=None, description="Tên doanh nghiệp gửi email nhắc nợ (multi-tenant)"
+    )
+    custom_prompt: Optional[str] = Field(
+        default=None, description="Yêu cầu chỉnh sửa lời văn tùy chọn từ người dùng"
+    )
+    installments: List[ReminderInstallmentItem] = Field(
+        default_factory=list,
+        description="Danh sách các đợt thanh toán quá hạn/đến hạn (nếu hóa đơn chia theo đợt hợp đồng)",
     )
 
 
@@ -190,4 +208,119 @@ class WeeklySummaryResponseData(BaseModel):
         default="AI Agent tự động tổng hợp tình hình tài chính tuần theo quy tắc nghiệp vụ BR-AI-07 và BR-AI-10.",
         description="Giải trình nhật ký kiểm toán (Audit Trail)",
     )
+
+
+# ============================================================================
+# CÁC SCHEMA CHO TÍNH NĂNG LẬP BẢN NHÁP TỜ KHAI THUẾ GTGT 01/GTGT (BR-AI-08)
+# ============================================================================
+
+class TaxCompanyInfo(BaseModel):
+    name: str = Field(default="", description="Tên doanh nghiệp")
+    tax_code: str = Field(
+        default="",
+        validation_alias=AliasChoices("tax_code", "taxCode"),
+        description="Mã số thuế doanh nghiệp",
+    )
+    address: str = Field(default="", description="Địa chỉ doanh nghiệp")
+    representative: str = Field(default="", description="Người đại diện pháp luật")
+
+
+class TaxDeclarationDraftRequest(BaseModel):
+    company: Optional[TaxCompanyInfo] = Field(
+        default=None,
+        description="Thông tin doanh nghiệp lập tờ khai (multi-tenant)",
+    )
+    period_name: str = Field(
+        default="Quý 4/2026",
+        description="Tên kỳ kê khai thuế GTGT (vd: Quý 4/2026)",
+    )
+    start_date: str = Field(
+        default="",
+        description="Ngày bắt đầu kỳ kê khai (YYYY-MM-DD)",
+    )
+    end_date: str = Field(
+        default="",
+        description="Ngày kết thúc kỳ kê khai (YYYY-MM-DD)",
+    )
+    item22_previous_deduction: float = Field(
+        default=0.0,
+        description="Chỉ tiêu [22] Thuế GTGT còn được khấu trừ kỳ trước chuyển sang",
+    )
+    sales_invoices: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="Danh sách hóa đơn bán ra trong kỳ",
+    )
+    purchase_invoices: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="Danh sách hóa đơn mua vào trong kỳ",
+    )
+
+
+class TaxDeclarationIndicators(BaseModel):
+    item21_noTransactions: bool = Field(default=False, description="[21] Không phát sinh hoạt động mua, bán trong kỳ")
+    item22_previousVatDeduction: int = Field(default=0, description="[22] Thuế GTGT còn được khấu trừ kỳ trước chuyển sang")
+    item23_inputPreTaxAmount: int = Field(default=0, description="[23] Giá trị HHDV mua vào chưa thuế")
+    item23a_importPreTaxAmount: int = Field(default=0, description="[23a] Trong đó: HHDV nhập khẩu chưa thuế")
+    item24_inputTaxAmount: int = Field(default=0, description="[24] Thuế GTGT của HHDV mua vào")
+    item24a_importTaxAmount: int = Field(default=0, description="[24a] Trong đó: Thuế GTGT của HHDV nhập khẩu")
+    item25_deductibleInputTax: int = Field(default=0, description="[25] Thuế GTGT của HHDV mua vào được khấu trừ kỳ này")
+    item26_nonTaxableRevenue: int = Field(default=0, description="[26] HHDV bán ra không chịu thuế GTGT")
+    item27_taxableRevenue: int = Field(default=0, description="[27] Giá trị HHDV bán ra chịu thuế GTGT ([29]+[30]+[32]+[32a])")
+    item28_taxableOutputTax: int = Field(default=0, description="[28] Thuế GTGT của HHDV bán ra chịu thuế GTGT ([31]+[33])")
+    item29_zeroTaxRevenue: int = Field(default=0, description="[29] HHDV bán ra chịu thuế suất 0%")
+    item30_fivePercentRevenue: int = Field(default=0, description="[30] HHDV bán ra chịu thuế suất 5%")
+    item31_fivePercentTax: int = Field(default=0, description="[31] Thuế GTGT của HHDV bán ra chịu thuế suất 5%")
+    item32_tenPercentRevenue: int = Field(default=0, description="[32] HHDV bán ra chịu thuế suất 10%")
+    item33_tenPercentTax: int = Field(default=0, description="[33] Thuế GTGT của HHDV bán ra chịu thuế suất 10%")
+    item32a_notCalculatedTaxRevenue: int = Field(default=0, description="[32a] HHDV bán ra không tính thuế")
+    item34_totalRevenue: int = Field(default=0, description="[34] Tổng doanh thu của HHDV bán ra ([26]+[27])")
+    item35_totalOutputTax: int = Field(default=0, description="[35] Tổng thuế GTGT của HHDV bán ra (= [28])")
+    item36_taxDifference: int = Field(default=0, description="[36] Thuế GTGT phát sinh trong kỳ ([35]-[25])")
+    item37_decreaseAdjustment: int = Field(default=0, description="[37] Điều chỉnh giảm thuế GTGT còn được khấu trừ các kỳ trước")
+    item38_increaseAdjustment: int = Field(default=0, description="[38] Điều chỉnh tăng thuế GTGT còn được khấu trừ các kỳ trước")
+    item39a_transferredDeductibleTax: int = Field(default=0, description="[39a] Thuế GTGT nhận bàn giao được khấu trừ trong kỳ")
+    item40a_businessTaxPayable: int = Field(default=0, description="[40a] Thuế GTGT phải nộp của HĐ SXKD trong kỳ")
+    item40b_investmentOffsetTax: int = Field(default=0, description="[40b] Thuế GTGT mua vào dự án đầu tư được bù trừ")
+    item40_taxPayable: int = Field(default=0, description="[40] Thuế GTGT còn phải nộp trong kỳ ([40a]-[40b])")
+    item41_undeductedTax: int = Field(default=0, description="[41] Thuế GTGT chưa khấu trừ hết kỳ này")
+    item42_refundRequestedTax: int = Field(default=0, description="[42] Thuế GTGT đề nghị hoàn")
+    item43_taxCarriedForward: int = Field(default=0, description="[43] Thuế GTGT còn được khấu trừ chuyển kỳ sau ([41]-[42])")
+
+
+class TaxDeclarationAiNarrative(BaseModel):
+    executive_explanation: str = Field(
+        description="Đoạn giải trình ngắn gọn kết quả tờ khai thuế GTGT 01/GTGT cho chủ doanh nghiệp"
+    )
+    warnings: List[str] = Field(
+        default_factory=list,
+        description="Danh sách cảnh báo chi tiết từng hóa đơn bị loại trừ và hạn nộp tờ khai",
+    )
+    audit_explanation: str = Field(
+        description="Giải trình nhật ký kiểm toán (Audit Trail)"
+    )
+
+
+class TaxDeclarationDraftResponseData(BaseModel):
+    action_type: str = Field(default="DRAFT_TAX_DECLARATION")
+    status: str = Field(default="DRAFT")
+    periodName: str = Field(description="Kỳ kê khai thuế GTGT")
+    startDate: str = Field(default="", description="Ngày bắt đầu kỳ")
+    endDate: str = Field(default="", description="Ngày kết thúc kỳ")
+    company: TaxCompanyInfo
+    indicators: TaxDeclarationIndicators
+    input_invoices_summary: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="Bảng kê đối chiếu hóa đơn đầu vào (hợp lệ & bị loại trừ)",
+    )
+    output_invoices_summary: Dict[str, Any] = Field(
+        default_factory=dict,
+        description="Bảng kê đối chiếu hóa đơn đầu ra",
+    )
+    executive_explanation: str
+    warnings: List[str] = Field(default_factory=list)
+    disclaimer: str = Field(
+        default="Lưu ý (FR-107): Bản nháp tờ khai 01/GTGT và lời giải trình do AI hỗ trợ tổng hợp ở trạng thái DRAFT, cần chủ doanh nghiệp kiểm tra và phê duyệt trước khi nộp.",
+        description="Cảnh báo pháp lý theo FR-107",
+    )
+    audit_explanation: str
 

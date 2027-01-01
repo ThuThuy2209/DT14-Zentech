@@ -144,6 +144,7 @@
 
 .inv-ext-box {
   padding: 8px 12px;
+  min-height: 36px;
   border-radius: 6px;
   border: 1px solid #e2e8f0;
   background-color: #f8fafc;
@@ -219,6 +220,7 @@
 
 .inv-ext-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -230,6 +232,7 @@
   padding: 10px 14px;
   border-radius: 6px;
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 

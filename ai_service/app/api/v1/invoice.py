@@ -15,6 +15,27 @@ from app.services.anomaly_detector import detect_duplicate
 
 router = APIRouter(prefix="/invoices", tags=["Invoice Processing"])
 
+NOT_INVOICE_MESSAGE = "Tài liệu tải lên không phải hóa đơn GTGT"
+
+
+def _empty_invoice_payload() -> dict:
+    """Trả về cấu trúc hóa đơn rỗng ("" / 0.0), tuyệt đối không tự bịa số liệu."""
+    return {
+        "supplier_tax_id": "",
+        "supplier_name": "",
+        "buyer_tax_id": "",
+        "buyer_name": "",
+        "invoice_number": "",
+        "invoice_date": "",
+        "subtotal": 0.0,
+        "vat_amount": 0.0,
+        "total_amount": 0.0,
+        "items": [],
+        "suggested_account": "",
+        "accounting_reason": "",
+        "flags": ["ERROR_NOT_INVOICE"],
+    }
+
 
 @router.post("/extract-ocr")
 async def extract_invoice(
@@ -69,9 +90,10 @@ async def extract_invoice(
 
     if not raw_text.strip():
         return error_response(
-            "ERR_EMPTY_TEXT",
-            "Không thể trích xuất văn bản từ tài liệu. Với hóa đơn scan dạng ảnh bọc trong PDF, vui lòng chuyển sang dạng ảnh (.png, .jpg).",
+            "ERR_NOT_AN_INVOICE",
+            NOT_INVOICE_MESSAGE,
             status_code=400,
+            data=_empty_invoice_payload(),
         )
 
     # 3. Trích xuất dữ liệu có cấu trúc bằng Gemini AI & Gợi ý tài khoản TT 133
@@ -81,6 +103,22 @@ async def extract_invoice(
             company_name=company_name,
             company_tax_id=company_tax_id,
         )
+        has_core_invoice_data = any(
+            [
+                bool((structured_data.invoice_number or "").strip()),
+                bool((structured_data.supplier_tax_id or "").strip()),
+                bool((structured_data.supplier_name or "").strip()),
+                float(structured_data.total_amount or 0.0) > 0.0,
+            ]
+        )
+        if not has_core_invoice_data:
+            return error_response(
+                "ERR_NOT_AN_INVOICE",
+                NOT_INVOICE_MESSAGE,
+                status_code=400,
+                data=_empty_invoice_payload(),
+            )
+
         invoice_data = structured_data.model_dump()
 
         # 4. Kiểm tra tự động các cờ cảnh báo bất thường (flags)

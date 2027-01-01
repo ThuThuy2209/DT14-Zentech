@@ -10,11 +10,13 @@ import {
   LegalApplicability,
   LegalPeriodStatus,
   PurchaseDuplicateStatus,
+  PurchaseOcrStatus,
   PurchasePaymentStatus,
 } from '../../common/constants/status.constant.js';
 import { ExportReportType } from './dto/export-report.dto.js';
 import {
   addDaysToVnDate,
+  formatVnDate,
   getTodayVnDate,
 } from '../../common/utils/date-vn.util.js';
 
@@ -92,6 +94,7 @@ describe('DashboardReportsService', () => {
           totalAmount: 5_000_000,
           duplicateStatus: PurchaseDuplicateStatus.VALID,
           buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
           paymentStatus: PurchasePaymentStatus.PAID,
         },
         {
@@ -99,7 +102,40 @@ describe('DashboardReportsService', () => {
           totalAmount: 2_000_000,
           duplicateStatus: PurchaseDuplicateStatus.DUPLICATE,
           buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
           paymentStatus: PurchasePaymentStatus.REJECTED,
+        },
+        {
+          id: 12,
+          totalAmount: 1_500_000,
+          duplicateStatus: PurchaseDuplicateStatus.DUPLICATE,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 13,
+          totalAmount: 6_700_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 14,
+          totalAmount: 900_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.FAILED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 15,
+          totalAmount: 400_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.PENDING,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
         },
       ]);
 
@@ -141,13 +177,15 @@ describe('DashboardReportsService', () => {
       expect(result.financial).toEqual({
         totalRevenue: 40_000_000,
         totalCollected: 22_000_000,
-        totalPurchaseCost: 5_000_000, // Loại bỏ hóa đơn REJECTED
+        totalPurchaseCost: 5_000_000, // Chỉ cộng hóa đơn VALID + MATCHED + COMPLETED + chưa REJECTED
         totalOperatingExpense: 3_000_000,
         totalExpense: 8_000_000,
         estimatedProfit: 32_000_000,
       });
-      expect(result.invoices.duplicatePurchaseCount).toBe(1);
-      expect(result.invoices.mismatchedBuyerTaxCount).toBe(1);
+      expect(result.invoices.purchaseCount).toBe(6);
+      expect(result.invoices.duplicatePurchaseCount).toBe(2);
+      expect(result.invoices.mismatchedBuyerTaxCount).toBe(2);
+      expect(result.invoices.ocrFailedPurchaseCount).toBe(1);
       expect(result.receivables.totalOverdue).toBe(18_000_000);
       expect(result.receivables.overdueCount).toBe(1);
       expect(result.receivables.paidCount).toBe(1);
@@ -202,6 +240,44 @@ describe('DashboardReportsService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('tính OVERDUE theo hạn đợt chưa thu đủ trong contract.paymentTerms (khớp receivables PR #142)', async () => {
+      const today = getTodayVnDate();
+      const pastInstIso = formatVnDate(addDaysToVnDate(today, -6), 'iso');
+      const futureInv = addDaysToVnDate(today, 25);
+      prismaMock.salesInvoice.findMany.mockResolvedValue([
+        {
+          id: 9,
+          invoiceNumber: 'HD-009',
+          customer: { id: 1, customerName: 'ABC', email: 'a@b.c', phone: '01' },
+          invoiceDate: addDaysToVnDate(today, -15),
+          dueDate: futureInv,
+          totalAmount: 100_000_000,
+          paidAmount: 0,
+          outstandingAmount: 100_000_000,
+          paymentStatus: 'UNPAID',
+          contract: {
+            id: 2,
+            contractCode: 'HD-2',
+            contractValue: 100_000_000,
+            paymentTerms: [
+              { installment: 1, percentage: 30, dueDate: pastInstIso, amount: 30_000_000 },
+              { installment: 2, percentage: 70, dueDate: formatVnDate(futureInv, 'iso'), amount: 70_000_000 },
+            ],
+          },
+          payments: [],
+        },
+      ]);
+
+      const report = await service.getReceivablesReport({ status: 'OVERDUE' });
+      expect(report.items).toHaveLength(1);
+      expect(report.items[0].invoiceNumber).toBe('HD-009');
+      expect(report.items[0].overdueDays).toBe(6);
+      expect(formatVnDate(report.items[0].effectiveDueDate, 'iso')).toBe(
+        pastInstIso,
+      );
+      expect(report.summary.totalOverdue).toBe(100_000_000);
+    });
+
     it('trả về hasData = false khi không có hóa đơn phù hợp và không truy vấn mua vào khi lọc theo customerId', async () => {
       prismaMock.salesInvoice.findMany.mockResolvedValue([]);
 
@@ -209,6 +285,112 @@ describe('DashboardReportsService', () => {
 
       expect(report.hasData).toBe(false);
       expect(prismaMock.purchaseInvoice.findMany).not.toHaveBeenCalled();
+    });
+
+    it('chỉ cộng tổng tiền mua vào từ các hóa đơn hợp lệ trong getInvoicesReport', async () => {
+      prismaMock.salesInvoice.findMany.mockResolvedValue([]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValue([
+        {
+          id: 1,
+          subtotal: 10_000_000,
+          taxAmount: 1_000_000,
+          totalAmount: 11_000_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 2,
+          subtotal: 6_000_000,
+          taxAmount: 700_000,
+          totalAmount: 6_700_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 3,
+          subtotal: 2_000_000,
+          taxAmount: 200_000,
+          totalAmount: 2_200_000,
+          duplicateStatus: PurchaseDuplicateStatus.DUPLICATE,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+        {
+          id: 4,
+          subtotal: 1_000_000,
+          taxAmount: 100_000,
+          totalAmount: 1_100_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.REJECTED,
+        },
+        {
+          id: 5,
+          subtotal: 3_000_000,
+          taxAmount: 300_000,
+          totalAmount: 3_300_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.FAILED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
+        },
+      ]);
+
+      const report = await service.getInvoicesReport({
+        invoiceType: 'PURCHASE',
+      });
+
+      expect(report.summary.purchase).toEqual({
+        count: 5,
+        validCount: 1,
+        subtotal: 10_000_000,
+        taxAmount: 1_000_000,
+        totalAmount: 11_000_000,
+        duplicateCount: 1,
+        mismatchedTaxCount: 2,
+        ocrFailedCount: 1,
+      });
+    });
+
+    it('kèm hóa đơn mua vào lỗi OCR thiếu invoiceDate khi lọc theo khoảng ngày', async () => {
+      prismaMock.salesInvoice.findMany.mockResolvedValue([]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValue([]);
+
+      await service.getInvoicesReport(
+        {
+          invoiceType: 'PURCHASE',
+          fromDate: '2026-12-01',
+          toDate: '2026-12-31',
+        },
+        1,
+      );
+
+      expect(prismaMock.purchaseInvoice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [
+              {
+                invoiceDate: {
+                  gte: expect.any(Date),
+                  lte: expect.any(Date),
+                },
+              },
+              {
+                invoiceDate: null,
+                ocrStatus: PurchaseOcrStatus.FAILED,
+                paymentStatus: { not: PurchasePaymentStatus.REJECTED },
+              },
+            ],
+            companyId: 1,
+          }),
+        }),
+      );
     });
   });
 
@@ -277,7 +459,16 @@ describe('DashboardReportsService', () => {
           totalAmount: 5_000_000,
           duplicateStatus: PurchaseDuplicateStatus.VALID,
           buyerTaxStatus: BuyerTaxStatus.MATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
           paymentStatus: PurchasePaymentStatus.PAID,
+        },
+        {
+          id: 11,
+          totalAmount: 6_700_000,
+          duplicateStatus: PurchaseDuplicateStatus.VALID,
+          buyerTaxStatus: BuyerTaxStatus.MISMATCHED,
+          ocrStatus: PurchaseOcrStatus.COMPLETED,
+          paymentStatus: PurchasePaymentStatus.UNPAID,
         },
       ]);
       prismaMock.expense.findMany.mockResolvedValue([

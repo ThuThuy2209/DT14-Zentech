@@ -1,10 +1,24 @@
 // src/services/receivableService.ts
-import { get, post } from '../utils/request';
+import { del, get, post } from '../utils/request';
 import type { ApiResponse } from '../utils/request';
 import type { ApprovalRequestItem } from './approvalService';
+import type { ApiPaymentTerm } from '../utils/paymentSchedule';
 
 export type ReceivableAgingStatus = 'PAID' | 'OVERDUE' | 'DUE_SOON' | 'NOT_DUE';
 export type PaymentMethodType = 'BANK_TRANSFER' | 'CASH' | 'CREDIT_CARD' | 'OTHER';
+
+export interface ReceivableInstallmentProgress {
+  installment: number;
+  percentage: number;
+  description: string;
+  dueDate: string | null;
+  expectedAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: 'PAID' | 'PARTIAL' | 'UNPAID' | string;
+  isOverdue?: boolean;
+  overdueDays?: number;
+}
 
 export interface ReceivableSummary {
   totalInvoiced: number;
@@ -26,8 +40,17 @@ export interface ReceivablePaymentItem {
   paymentDate: string;
   paymentMethod?: string | null;
   transactionReference?: string | null;
+  paymentStatus?: 'CONFIRMED' | 'PENDING' | 'FAILED' | string;
   note?: string | null;
   status?: string;
+}
+
+export interface ReceivableLatestReminder {
+  approvalId: number;
+  status: string;
+  sendStatus?: string | null;
+  sentAt?: string | null;
+  reviewedAt?: string | null;
 }
 
 export interface ReceivableItem {
@@ -35,6 +58,7 @@ export interface ReceivableItem {
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string;
+  effectiveDueDate?: string | null;
   totalAmount: number;
   paidAmount: number;
   outstandingAmount: number;
@@ -42,6 +66,7 @@ export interface ReceivableItem {
   paymentStatus: string;
   overdueDays: number;
   agingStatus: ReceivableAgingStatus | string;
+  latestReminder?: ReceivableLatestReminder | null;
   customer?: {
     id: number;
     customerName: string;
@@ -55,8 +80,12 @@ export interface ReceivableItem {
     id: number;
     contractCode: string;
     contractName?: string | null;
+    contractValue?: number | string | null;
+    paymentTerms?: ApiPaymentTerm[] | null;
   } | null;
+  installmentProgress?: ReceivableInstallmentProgress[];
   payments?: ReceivablePaymentItem[];
+  reminderHistory?: ApprovalRequestItem[];
 }
 
 export interface ReceivableListResponse {
@@ -74,6 +103,7 @@ export interface RecordPaymentPayload {
   paymentMethod?: PaymentMethodType;
   transactionReference?: string;
   note?: string;
+  installment?: number;
 }
 
 export interface CreateReminderDraftPayload {
@@ -117,6 +147,12 @@ export async function recordReceivablePayment(
   payload: RecordPaymentPayload
 ): Promise<ApiResponse<{ message?: string; payment?: ReceivablePaymentItem }>> {
   return post<{ message?: string; payment?: ReceivablePaymentItem }>('/receivables/payments', payload);
+}
+
+export async function deletePendingReceivablePayment(
+  paymentId: number
+): Promise<ApiResponse<{ message?: string }>> {
+  return del<{ message?: string }>(`/receivables/payments/${paymentId}`);
 }
 
 export async function createReminderDraft(

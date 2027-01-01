@@ -1,13 +1,11 @@
 // src/pages/settings/SettingsPage.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  getActivityLogById,
   getActivityLogs,
   type ActivityLogItem,
 } from '../../services/activityLogService';
 import type { SettingsTab } from './settings.types';
 import { SettingsContent } from '../../components/web/settings/SettingsContent';
-import { notifyError } from '../../utils/notify';
 
 interface SettingsPageProps {
   initialTab?: SettingsTab;
@@ -24,7 +22,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = () => {
   const [logPage, setLogPage] = useState(1);
   const [totalLogs, setTotalLogs] = useState(0);
   const [totalLogPages, setTotalLogPages] = useState(1);
-  const [selectedLog, setSelectedLog] = useState<ActivityLogItem | null>(null);
 
   const fetchActivityLogs = useCallback(async () => {
     setIsLoadingLogs(true);
@@ -58,20 +55,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = () => {
     void fetchActivityLogs();
   }, [fetchActivityLogs]);
 
-  const handleSelectLog = async (id: number) => {
-    try {
-      const res = await getActivityLogById(id);
-
-      if (res.success && res.data) {
-        setSelectedLog(res.data);
-      } else {
-        void notifyError(res.message || 'Không thể tải chi tiết nhật ký.');
-      }
-    } catch {
-      void notifyError('Lỗi kết nối máy chủ khi tải chi tiết nhật ký.');
-    }
-  };
-
   return (
     <SettingsContent
       logsTabProps={{
@@ -103,9 +86,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = () => {
         totalPages: totalLogPages,
         onChangePage: setLogPage,
         onRefresh: () => void fetchActivityLogs(),
-        selectedLog,
-        onSelectLog: (id) => void handleSelectLog(id),
-        onCloseDetail: () => setSelectedLog(null),
       }}
     />
   );

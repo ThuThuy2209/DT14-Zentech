@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { formatVnDate } from '../../common/utils/date-vn.util.js';
+import { DEFAULT_AI_OCR_TIMEOUT_MS } from '../../common/utils/ai-service.util.js';
 
 export interface ExtractedInvoiceResult {
   supplierName: string;
@@ -53,8 +54,11 @@ export class AiExtractionService {
       if (fs.existsSync(filePath)) {
         // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
         const controller = new AbortController();
-        // thời gian chờ AI trả lời (tối đa 30s)
-        const timeoutId = setTimeout(() => controller.abort(), 30_000);
+        // thời gian chờ AI OCR trả lời
+        const timeoutId = setTimeout(
+          () => controller.abort(),
+          DEFAULT_AI_OCR_TIMEOUT_MS,
+        );
 
         try {
           const formData = new FormData();
@@ -80,6 +84,23 @@ export class AiExtractionService {
           if (response.ok) {
             const result = await response.json();
             const d = result?.data || result;
+
+            if (
+              d?.errorCode === 'ERR_NOT_AN_INVOICE' ||
+              d?.error_code === 'ERR_NOT_AN_INVOICE' ||
+              result?.errorCode === 'ERR_NOT_AN_INVOICE' ||
+              d?.is_invoice === false ||
+              result?.is_invoice === false ||
+              d?.ocr_status === 'INVALID_DOCUMENT' ||
+              d?.ocrStatus === 'INVALID_DOCUMENT'
+            ) {
+              throw new BadRequestException(
+                d?.message ||
+                  result?.message ||
+                  'Tài liệu tải lên không phải hóa đơn GTGT',
+              );
+            }
+
             this.logger.log(
               `AI Service bóc tách thành công file ${originalName}`,
             );
@@ -87,9 +108,9 @@ export class AiExtractionService {
             // 1. Trường hợp AI Service đã trả về đầy đủ các trường cấu trúc (Bản mới của SV05)
             if (d.supplier_name || d.supplierName) {
               return {
-                supplierName:
-                  String(d.supplier_name || d.supplierName || '').trim() ||
-                  'Chưa nhận diện được (cần kiểm tra)',
+                supplierName: String(
+                  d.supplier_name || d.supplierName || '',
+                ).trim(),
                 invoiceNumber: String(
                   d.invoice_number || d.invoiceNumber || '',
                 ).trim(),
@@ -128,6 +149,19 @@ export class AiExtractionService {
                 return parsedFromText;
               }
             }
+          } else if (response.status === 400 || response.status === 422) {
+            const errPayload = await response.json().catch(() => null);
+            const isNotInvoice =
+              errPayload?.errorCode === 'ERR_NOT_AN_INVOICE' ||
+              errPayload?.error_code === 'ERR_NOT_AN_INVOICE' ||
+              errPayload?.data?.errorCode === 'ERR_NOT_AN_INVOICE';
+            throw new BadRequestException(
+              errPayload?.message ||
+                errPayload?.detail ||
+                (isNotInvoice
+                  ? 'Tài liệu tải lên không phải hóa đơn GTGT'
+                  : 'Ảnh/tệp tải lên không phải hóa đơn GTGT hợp lệ. Vui lòng kiểm tra lại!'),
+            );
           } else {
             this.logger.warn(
               `AI Service phản hồi lỗi: HTTP ${response.status}`,
@@ -138,6 +172,9 @@ export class AiExtractionService {
         }
       }
     } catch (err: any) {
+      if (err instanceof BadRequestException) {
+        throw err;
+      }
       this.logger.warn(
         `Không thể kết nối AI Service (${err?.message}). Kích hoạt bộ phân tích dự phòng (Fallback Heuristic)...`,
       );
@@ -155,10 +192,10 @@ export class AiExtractionService {
       try {
         return formatVnDate(rawDate, 'iso');
       } catch {
-        // Bỏ qua chuỗi ngày OCR lỗi và dùng ngày hiện tại theo giờ VN
+        // Bỏ qua chuỗi ngày OCR lỗi và trả rỗng để lưu null
       }
     }
-    return formatVnDate(new Date(), 'iso');
+    return '';
   }
 
   /**
@@ -201,9 +238,7 @@ export class AiExtractionService {
 
     if (sellerMatch || invNumMatch) {
       return {
-        supplierName: sellerMatch
-          ? sellerMatch[1].trim()
-          : 'Chưa nhận diện được (cần kiểm tra)',
+        supplierName: sellerMatch ? sellerMatch[1].trim() : '',
         invoiceNumber: invNumMatch ? invNumMatch[1].trim() : '',
         sellerTaxCode: sellerTaxMatch ? sellerTaxMatch[1].trim() : '',
         buyerTaxCode: buyerTaxMatch ? buyerTaxMatch[1].trim() : '',
@@ -268,11 +303,11 @@ export class AiExtractionService {
     }
 
     return {
-      supplierName: 'Chưa nhận diện được (OCR lỗi - vui lòng nhập tay)',
+      supplierName: '',
       invoiceNumber: '',
       sellerTaxCode: '',
       buyerTaxCode: '',
-      invoiceDate: formatVnDate(new Date(), 'iso'),
+      invoiceDate: '',
       subtotal: 0,
       taxAmount: 0,
       totalAmount: 0,

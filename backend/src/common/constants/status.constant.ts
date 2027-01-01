@@ -130,6 +130,14 @@ export const ExpenseStatus = {
 } as const;
 
 /**
+ * Loại yêu cầu phê duyệt (bảng approval_requests)
+ */
+export const ApprovalType = {
+  DEBT_REMINDER: 'DEBT_REMINDER',
+  TAX_DECLARATION: 'TAX_DECLARATION',
+} as const;
+
+/**
  * Trạng thái yêu cầu phê duyệt (Tờ khai thuế, Email nhắc nợ, ...)
  */
 export const ApprovalStatus = {

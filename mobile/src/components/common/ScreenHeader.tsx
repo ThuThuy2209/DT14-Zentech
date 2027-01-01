@@ -116,6 +116,7 @@ const styles = StyleSheet.create({
     color: COLORS.textInverse,
     fontSize: FONT_SIZE.xl,
     fontWeight: '800',
+    textTransform: 'uppercase',
   },
   subtitle: {
     color: 'rgba(255,255,255,0.8)',

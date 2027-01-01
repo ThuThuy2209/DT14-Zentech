@@ -31,14 +31,16 @@
 .profile-banner {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 992px) {
   .profile-banner {
     flex-direction: row;
     align-items: center;
+    flex-wrap: wrap;
   }
 }
 
@@ -46,6 +48,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
+  flex: 1 1 260px;
   min-width: 0;
 }
 
@@ -54,6 +57,8 @@
   font-size: 22px;
   font-weight: 700;
   color: #0f172a;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
 }
 
 @media (min-width: 640px) {
@@ -93,6 +98,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .profile-btn {
@@ -252,6 +258,7 @@
   padding: 13px 14px;
   border-radius: 6px;
   border: 1px solid #f1f5f9;
+  min-width: 0;
 }
 
 .profile-field-box--row {
@@ -276,6 +283,8 @@
   font-size: 14px;
   font-weight: 700;
   color: #0f172a;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .profile-field-value--mono {
@@ -287,6 +296,8 @@
   font-weight: 500;
   color: #1e293b;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .profile-company-row {

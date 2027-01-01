@@ -1,4 +1,6 @@
 // src/pages/contracts/contracts.types.ts
+import type { PaymentScheduleConfig } from '../../utils/paymentSchedule';
+
 export type ContractsViewMode = 'contracts' | 'templates';
 
 export interface ContractCreateFormState {
@@ -10,6 +12,7 @@ export interface ContractCreateFormState {
   startDate: string;
   endDate: string;
   contractContent: string;
+  paymentSchedule: PaymentScheduleConfig;
 }
 
 export interface ContractEditFormState {
@@ -18,6 +21,7 @@ export interface ContractEditFormState {
   startDate: string;
   endDate: string;
   contractContent: string;
+  paymentSchedule: PaymentScheduleConfig;
 }
 
 export interface ContractTemplateFormState {

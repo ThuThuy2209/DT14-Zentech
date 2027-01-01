@@ -54,11 +54,27 @@ type PurchaseTabFilter = 'ALL' | 'NEEDS_REVIEW' | 'VALID' | 'REJECTED';
 type SalesStatusFilter = 'ALL' | 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID';
 type InvoicesNav = BottomTabNavigationProp<MainTabParamList, 'Invoices'>;
 
+const isUnresolvedOcrFailure = (item: PurchaseInvoiceItem): boolean => {
+  if (item.ocrStatus !== 'FAILED') return false;
+  const supplier = (item.supplierName || '').trim();
+  const hasPlaceholderSupplier = !supplier || /OCR lỗi|Chưa nhận diện được/i.test(supplier);
+  return (
+    !item.invoiceNumber?.trim() ||
+    !item.buyerTaxCode?.trim() ||
+    !item.sellerTaxCode?.trim() ||
+    hasPlaceholderSupplier ||
+    (Number(item.totalAmount) || 0) <= 0
+  );
+};
+
 const getPurchaseStatusBadge = (
   item: PurchaseInvoiceItem
 ): { label: string; tone: BadgeTone } => {
   if (item.paymentStatus === 'REJECTED') {
     return { label: 'Đã từ chối', tone: 'danger' };
+  }
+  if (isUnresolvedOcrFailure(item)) {
+    return { label: 'Lỗi OCR', tone: 'danger' };
   }
   if (item.duplicateStatus === 'DUPLICATE') {
     return { label: 'Trùng lặp', tone: 'danger' };
@@ -101,6 +117,7 @@ export const InvoicesScreen: React.FC = () => {
 
   // Sales state
   const [salesItems, setSalesItems] = useState<SalesInvoiceItem[]>([]);
+  const [salesTotal, setSalesTotal] = useState<number>(0);
   const [salesStatus, setSalesStatus] = useState<SalesStatusFilter>('ALL');
   const [salesSearch, setSalesSearch] = useState<string>('');
   const [isLoadingSales, setIsLoadingSales] = useState<boolean>(false);
@@ -116,6 +133,10 @@ export const InvoicesScreen: React.FC = () => {
   const [editNumber, setEditNumber] = useState<string>('');
   const [editSellerTax, setEditSellerTax] = useState<string>('');
   const [editBuyerTax, setEditBuyerTax] = useState<string>('');
+  const [editInvoiceDate, setEditInvoiceDate] = useState<string>('');
+  const [editDueDate, setEditDueDate] = useState<string>('');
+  const [editSubtotal, setEditSubtotal] = useState<string>('');
+  const [editTaxAmount, setEditTaxAmount] = useState<string>('');
   const [editTotal, setEditTotal] = useState<string>('');
   const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
 
@@ -166,6 +187,7 @@ export const InvoicesScreen: React.FC = () => {
         });
         if (res.success && res.data) {
           setSalesItems(res.data.items || []);
+          setSalesTotal(res.data.total ?? res.data.items?.length ?? 0);
         }
       } finally {
         setIsLoadingSales(false);
@@ -251,11 +273,16 @@ export const InvoicesScreen: React.FC = () => {
   }, [mainMode, salesStatus, salesSearch, loadSales]);
 
   const handleOpenEdit = (item: PurchaseInvoiceItem) => {
+    const toDateInput = (iso?: string | null) => (iso ? iso.slice(0, 10) : '');
     setEditTarget(item);
     setEditSupplier(item.supplierName || '');
     setEditNumber(item.invoiceNumber || '');
     setEditSellerTax(item.sellerTaxCode || '');
     setEditBuyerTax(item.buyerTaxCode || '');
+    setEditInvoiceDate(toDateInput(item.invoiceDate));
+    setEditDueDate(toDateInput(item.dueDate));
+    setEditSubtotal(item.subtotal != null ? String(Math.round(Number(item.subtotal))) : '');
+    setEditTaxAmount(item.taxAmount != null ? String(Math.round(Number(item.taxAmount))) : '');
     setEditTotal(String(Math.round(Number(item.totalAmount) || 0)));
   };
 
@@ -267,11 +294,17 @@ export const InvoicesScreen: React.FC = () => {
     }
     setIsSavingEdit(true);
     try {
+      const subVal = editSubtotal.trim() !== '' ? Number(editSubtotal) : undefined;
+      const taxVal = editTaxAmount.trim() !== '' ? Number(editTaxAmount) : undefined;
       const res = await updatePurchaseInvoice(editTarget.id, {
         supplierName: editSupplier.trim(),
         invoiceNumber: editNumber.trim(),
         sellerTaxCode: editSellerTax.trim() || undefined,
         buyerTaxCode: editBuyerTax.trim() || undefined,
+        invoiceDate: editInvoiceDate.trim() || undefined,
+        dueDate: editDueDate.trim() || undefined,
+        subtotal: subVal,
+        taxAmount: taxVal,
         totalAmount: Number(editTotal) || 0,
       });
       if (res.success) {
@@ -388,7 +421,7 @@ export const InvoicesScreen: React.FC = () => {
         subtitle={
           mainMode === 'purchase'
             ? `${tabCounts.all} mua vào • ${tabCounts.needsReview} cần kiểm tra`
-            : `${salesItems.length} hóa đơn bán ra`
+            : `${salesTotal} hóa đơn bán ra`
         }
       />
 
@@ -459,7 +492,7 @@ export const InvoicesScreen: React.FC = () => {
               >
                 <Ionicons name="cloud-download-outline" size={15} color={COLORS.primary} />
                 <Text style={styles.actionPillSoftText} numberOfLines={1}>
-                  {isSyncingDemo ? 'Đang nạp...' : 'Nạp mẫu'}
+                  {isSyncingDemo ? 'Đang đặt lại...' : 'Đặt lại 25 mẫu'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -531,15 +564,18 @@ export const InvoicesScreen: React.FC = () => {
               }
               renderItem={({ item }) => {
                 const badge = getPurchaseStatusBadge(item);
+                const ocrFailed = isUnresolvedOcrFailure(item);
                 const hasWarning =
-                  item.duplicateStatus === 'DUPLICATE' || item.buyerTaxStatus === 'MISMATCHED';
+                  item.duplicateStatus === 'DUPLICATE' ||
+                  item.buyerTaxStatus === 'MISMATCHED' ||
+                  ocrFailed;
                 const isRejected = item.paymentStatus === 'REJECTED';
 
                 return (
                   <AppCard style={[styles.itemCard, hasWarning && !isRejected && styles.cardWarn]}>
                     <View style={styles.itemTop}>
                       <Text style={styles.invCode} numberOfLines={1}>
-                        HĐ #{item.invoiceNumber}
+                        {item.invoiceNumber ? `HĐ ${item.invoiceNumber}` : 'Chưa rõ số HĐ'}
                       </Text>
                       <StatusBadge label={badge.label} tone={badge.tone} />
                     </View>
@@ -559,9 +595,11 @@ export const InvoicesScreen: React.FC = () => {
                       <View style={styles.warnStrip}>
                         <Ionicons name="warning-outline" size={14} color={COLORS.danger} />
                         <Text style={styles.warnStripText}>
-                          {item.duplicateStatus === 'DUPLICATE'
-                            ? 'Phát hiện trùng số hóa đơn và nhà cung cấp.'
-                            : `MST người mua (${item.buyerTaxCode || 'trống'}) không khớp MST doanh nghiệp.`}
+                          {ocrFailed
+                            ? 'AI không phản hồi hoặc chưa đọc đủ dữ liệu hóa đơn. Vui lòng bấm Sửa để bổ sung tay trước khi xác nhận.'
+                            : item.duplicateStatus === 'DUPLICATE'
+                              ? 'Phát hiện trùng số hóa đơn và nhà cung cấp.'
+                              : `MST người mua (${item.buyerTaxCode || 'trống'}) không khớp MST doanh nghiệp.`}
                         </Text>
                       </View>
                     )}
@@ -585,15 +623,33 @@ export const InvoicesScreen: React.FC = () => {
                         <Text style={styles.miniBtnText}>Sửa</Text>
                       </TouchableOpacity>
 
-                      {!isRejected && item.paymentStatus !== 'PAID' && (
+                      {isRejected && !hasWarning && (
                         <TouchableOpacity
                           activeOpacity={0.8}
                           disabled={processingId === item.id}
                           onPress={() => handleConfirmPurchase(item)}
                           style={[styles.miniBtn, styles.miniBtnPrimary]}
                         >
+                          <Ionicons name="refresh-outline" size={14} color={COLORS.textInverse} />
+                          <Text style={styles.miniBtnTextLight}>Khôi phục &amp; Hợp lệ</Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {!isRejected && item.paymentStatus !== 'PAID' && (
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          disabled={processingId === item.id || hasWarning}
+                          onPress={() => handleConfirmPurchase(item)}
+                          style={[
+                            styles.miniBtn,
+                            styles.miniBtnPrimary,
+                            hasWarning && { opacity: 0.45 },
+                          ]}
+                        >
                           <Ionicons name="checkmark-outline" size={14} color={COLORS.textInverse} />
-                          <Text style={styles.miniBtnTextLight}>Xác nhận</Text>
+                          <Text style={styles.miniBtnTextLight}>
+                            {hasWarning ? 'Cần sửa lỗi' : 'Xác nhận hợp lệ'}
+                          </Text>
                         </TouchableOpacity>
                       )}
 
@@ -797,7 +853,11 @@ export const InvoicesScreen: React.FC = () => {
       {/* Modal Chi tiết Hóa đơn mua vào (AppModal boxed - cuộn trọn vẹn không cắt chữ) */}
       <AppModal
         visible={Boolean(detailPurchase)}
-        title={`Hóa đơn #${detailPurchase?.invoiceNumber ?? ''}`}
+        title={
+          detailPurchase?.invoiceNumber
+            ? `Hóa đơn ${detailPurchase.invoiceNumber}`
+            : 'Chi tiết hóa đơn'
+        }
         boxed
         onClose={() => setDetailPurchase(null)}
         footer={
@@ -809,6 +869,15 @@ export const InvoicesScreen: React.FC = () => {
           />
         }
       >
+        {detailPurchase && isUnresolvedOcrFailure(detailPurchase) && (
+          <View style={[styles.warnStrip, { marginBottom: 8 }]}>
+            <Ionicons name="warning-outline" size={14} color={COLORS.danger} />
+            <Text style={styles.warnStripText}>
+              SỰ CỐ OCR: AI không phản hồi hoặc chưa đọc đủ dữ liệu hóa đơn. Vui lòng sửa bổ sung
+              tay trước khi xác nhận.
+            </Text>
+          </View>
+        )}
         <DetailRow label="Nhà cung cấp" value={detailPurchase?.supplierName} />
         <DetailRow label="MST người bán" value={detailPurchase?.sellerTaxCode || '—'} />
         <DetailRow label="MST người mua" value={detailPurchase?.buyerTaxCode || '—'} />
@@ -893,6 +962,52 @@ export const InvoicesScreen: React.FC = () => {
         <TextInput value={editSellerTax} onChangeText={setEditSellerTax} style={styles.modalInput} />
         <Text style={styles.modalLabel}>MST người mua</Text>
         <TextInput value={editBuyerTax} onChangeText={setEditBuyerTax} style={styles.modalInput} />
+        <Text style={styles.modalLabel}>Ngày lập hóa đơn (YYYY-MM-DD)</Text>
+        <TextInput
+          value={editInvoiceDate}
+          onChangeText={setEditInvoiceDate}
+          placeholder="2026-12-24"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Hạn thanh toán (YYYY-MM-DD)</Text>
+        <TextInput
+          value={editDueDate}
+          onChangeText={setEditDueDate}
+          placeholder="2027-01-23"
+          placeholderTextColor={COLORS.textMuted}
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Tiền trước thuế (VNĐ)</Text>
+        <TextInput
+          value={editSubtotal}
+          onChangeText={(val) => {
+            setEditSubtotal(val);
+            if (val.trim() !== '' && Number.isFinite(Number(val))) {
+              const tax = editTaxAmount.trim() !== '' ? Number(editTaxAmount) || 0 : 0;
+              setEditTotal(String(Math.round(Number(val) + tax)));
+            }
+          }}
+          keyboardType="numeric"
+          style={styles.modalInput}
+        />
+        <Text style={styles.modalLabel}>Tiền thuế GTGT (VNĐ)</Text>
+        <TextInput
+          value={editTaxAmount}
+          onChangeText={(val) => {
+            setEditTaxAmount(val);
+            if (
+              val.trim() !== '' &&
+              editSubtotal.trim() !== '' &&
+              Number.isFinite(Number(val)) &&
+              Number.isFinite(Number(editSubtotal))
+            ) {
+              setEditTotal(String(Math.round(Number(editSubtotal) + Number(val))));
+            }
+          }}
+          keyboardType="numeric"
+          style={styles.modalInput}
+        />
         <Text style={styles.modalLabel}>Tổng tiền (VNĐ)</Text>
         <TextInput
           value={editTotal}

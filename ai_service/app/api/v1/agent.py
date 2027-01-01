@@ -6,11 +6,13 @@ from app.schemas.agent import (
     ReminderEmailRequest,
     ChatRequest,
     WeeklySummaryRequest,
+    TaxDeclarationDraftRequest,
 )
 from app.services.ai_agent import (
     generate_reminder_email,
     chat_with_assistant,
     generate_weekly_financial_summary,
+    generate_tax_declaration_draft,
 )
 
 router = APIRouter(prefix="/agent", tags=["AI Agent"])
@@ -83,6 +85,26 @@ async def weekly_financial_summary_endpoint(request: WeeklySummaryRequest):
         return error_response(
             "ERR_FINANCIAL_SUMMARY_FAILED",
             f"Lỗi phân tích tóm tắt tài chính: {str(e)}",
+            status_code=500,
+        )
+
+
+@router.post("/tax-declaration-draft")
+async def tax_declaration_draft_endpoint(request: TaxDeclarationDraftRequest):
+    """
+    AI Agent kiểm chứng công thức Mẫu 01/GTGT ([22]..[43]) và viết giải trình bản nháp
+    tờ khai thuế ở trạng thái DRAFT chờ chủ doanh nghiệp phê duyệt (Human-in-the-Loop).
+    """
+    try:
+        draft_data = generate_tax_declaration_draft(request)
+        return success_response(
+            data=draft_data.model_dump(),
+            message="Tạo bản nháp giải trình tờ khai thuế GTGT thành công",
+        )
+    except Exception as e:
+        return error_response(
+            "ERR_TAX_DECLARATION_DRAFT_FAILED",
+            f"Lỗi tạo bản nháp tờ khai thuế: {str(e)}",
             status_code=500,
         )
 

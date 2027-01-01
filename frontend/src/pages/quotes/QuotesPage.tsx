@@ -7,6 +7,7 @@ import {
   getQuoteById,
   getQuoteHistory,
   getQuotes,
+  sendQuoteEmail,
   updateQuote,
   updateQuoteStatus,
   type CreateQuotePayload,
@@ -17,7 +18,14 @@ import { getCustomers, type CustomerItem } from '../../services/customerService'
 import { getCatalogServices, type CatalogServiceItem } from '../../services/serviceCatalogService';
 import type { QuoteStatusType } from '../../constants/status.constant';
 import { getTodayVnIso, toApiDate } from '../../utils/dateVn';
+import {
+  buildDefaultPaymentSchedule,
+  resolveQuotePaymentSchedule,
+  sumPaymentPercentages,
+  toApiPaymentTerms,
+} from '../../utils/paymentSchedule';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import { QuotesContent, type QuoteFilterKey } from '../../components/web/quotes/QuotesContent';
 import {
   createEmptyLineItem,
@@ -40,6 +48,7 @@ const createInitialQuoteForm = (): QuoteFormState => ({
   validUntil: '',
   note: '',
   items: [createEmptyLineItem(0)],
+  paymentSchedule: buildDefaultPaymentSchedule(1),
 });
 
 const STATUS_CONFIRM_COPY: Record<
@@ -52,9 +61,9 @@ const STATUS_CONFIRM_COPY: Record<
     confirmText: 'Chuyển bản nháp',
   },
   SENT: {
-    title: 'Đánh dấu đã gửi khách?',
+    title: 'Đánh dấu đã gửi email?',
     getText: (code) =>
-      `Ghi nhận báo giá ${code} đã được trao đổi hoặc gửi tới khách hàng (chưa gửi email tự động).`,
+      `Ghi nhận báo giá ${code} đã được trao đổi hoặc gửi email tới khách hàng (thao tác này chỉ đổi trạng thái, không gửi email; dùng nút "Gửi email" để gửi thật).`,
     confirmText: 'Đánh dấu đã gửi',
   },
   ACCEPTED: {
@@ -96,6 +105,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
   const [isLoadingEdit, setIsLoadingEdit] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
+  const [sendingEmailId, setSendingEmailId] = useState<number | null>(null);
 
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [catalogServices, setCatalogServices] = useState<CatalogServiceItem[]>([]);
@@ -189,6 +199,8 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         createdDate: toApiDate(full.createdDate) || getTodayVnIso(),
         validUntil: toApiDate(full.validUntil) || '',
         note: full.note || '',
+        paymentSchedule:
+          resolveQuotePaymentSchedule(full) || buildDefaultPaymentSchedule(1),
         items:
           full.items && full.items.length > 0
             ? full.items.map((item, idx) => ({
@@ -238,6 +250,13 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       void notifyError('Báo giá phải có ít nhất 1 hạng mục dịch vụ.');
       return;
     }
+    const scheduleTotalPct = sumPaymentPercentages(quoteForm.paymentSchedule.items);
+    if (Math.abs(scheduleTotalPct - 100) >= 0.01) {
+      void notifyError(
+        `Tổng tỷ lệ các đợt thanh toán đang là ${scheduleTotalPct}%. Vui lòng điều chỉnh đủ 100%.`
+      );
+      return;
+    }
 
     const itemsPayload: CreateQuotePayload['items'] = [];
     for (let i = 0; i < quoteForm.items.length; i += 1) {
@@ -250,30 +269,30 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       const taxRate = row.taxRate === '' ? 0 : Number(row.taxRate);
 
       if (desc.length < 3 || !HAS_LETTER_REGEX.test(desc)) {
-        void notifyError(`Mô tả hạng mục #${idx} phải có ít nhất 3 ký tự và chứa chữ cái.`);
+        void notifyError(`Mô tả hạng mục ${idx} phải có ít nhất 3 ký tự và chứa chữ cái.`);
         return;
       }
       if (!Number.isFinite(qty) || qty <= 0) {
-        void notifyError(`Số lượng của hạng mục #${idx} phải lớn hơn 0.`);
+        void notifyError(`Số lượng của hạng mục ${idx} phải lớn hơn 0.`);
         return;
       }
       if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-        void notifyError(`Đơn giá của hạng mục #${idx} không được âm.`);
+        void notifyError(`Đơn giá của hạng mục ${idx} không được âm.`);
         return;
       }
       const lineSubtotal = qty * unitPrice;
       if (!Number.isFinite(discountAmount) || discountAmount < 0) {
-        void notifyError(`Chiết khấu của hạng mục #${idx} không được âm.`);
+        void notifyError(`Chiết khấu của hạng mục ${idx} không được âm.`);
         return;
       }
       if (discountAmount > lineSubtotal) {
         void notifyError(
-          `Chiết khấu của hạng mục #${idx} không được lớn hơn thành tiền (${lineSubtotal.toLocaleString('vi-VN')} đ).`
+          `Chiết khấu của hạng mục ${idx} không được lớn hơn thành tiền (${lineSubtotal.toLocaleString('vi-VN')} đ).`
         );
         return;
       }
       if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 100) {
-        void notifyError(`Thuế VAT của hạng mục #${idx} phải trong khoảng 0% - 100%.`);
+        void notifyError(`Thuế VAT của hạng mục ${idx} phải trong khoảng 0% - 100%.`);
         return;
       }
 
@@ -293,6 +312,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       validUntil: quoteForm.validUntil,
       note: quoteForm.note.trim() || undefined,
       items: itemsPayload,
+      paymentTerms: toApiPaymentTerms(quoteForm.paymentSchedule),
     };
 
     setIsSubmitting(true);
@@ -309,6 +329,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         );
         const updatedId = editingQuote?.id;
         handleCloseForm();
+        refreshSidebarBadges();
         await loadQuotes();
         if (updatedId && detailQuote?.id === updatedId) {
           const refreshed = await getQuoteById(updatedId);
@@ -383,6 +404,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         void notifySuccess(
           `Đã cập nhật ${q.quotationCode} sang trạng thái "${getQuoteStatusMeta(nextStatus).label}".`
         );
+        refreshSidebarBadges();
         await loadQuotes();
         if (detailQuote?.id === q.id && res.data) {
           setDetailQuote((prev) => (prev ? { ...prev, status: res.data!.status } : prev));
@@ -403,19 +425,80 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
     }
   };
 
-  const handleConvertToContract = async (q: QuotationItem) => {
+  const handleSendEmail = async (q: QuotationItem) => {
+    const recipient = q.customer?.email?.trim();
+    if (!recipient) {
+      void notifyError(
+        `Khách hàng "${q.customer?.customerName || q.quotationCode}" chưa có email, vui lòng bổ sung email trước khi gửi.`
+      );
+      return;
+    }
+
     const ok = await confirmAction({
-      title: 'Chuyển báo giá thành hợp đồng?',
-      text: `Hệ thống sẽ tạo hợp đồng mới từ báo giá ${q.quotationCode}.`,
-      confirmText: 'Chuyển đổi',
+      title: 'Gửi báo giá qua email?',
+      text: `Hệ thống sẽ gửi email báo giá ${q.quotationCode} tới ${recipient}.`,
+      confirmText: 'Gửi email',
     });
     if (!ok) return;
 
+    setSendingEmailId(q.id);
     try {
-      const res = await convertQuoteToContract(q.id);
+      const res = await sendQuoteEmail(q.id);
+      if (res.success) {
+        void notifySuccess(
+          res.message || `Đã gửi email báo giá ${q.quotationCode} tới ${recipient}.`
+        );
+        await loadQuotes();
+        if (detailQuote?.id === q.id) {
+          const refreshed = await getQuoteById(q.id);
+          if (refreshed.success && refreshed.data) {
+            setDetailQuote(refreshed.data);
+          }
+        }
+        if (historyQuote?.id === q.id) {
+          const histRes = await getQuoteHistory(q.id);
+          if (histRes.success && Array.isArray(histRes.data)) {
+            setHistoryEntries(histRes.data);
+          }
+        }
+      } else {
+        void notifyError(res.message || 'Không thể gửi email báo giá.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi gửi email báo giá.');
+    } finally {
+      setSendingEmailId(null);
+    }
+  };
+
+  const [convertQuote, setConvertQuote] = useState<QuotationItem | null>(null);
+  const [convertStartDate, setConvertStartDate] = useState<string>(() => getTodayVnIso());
+  const [isConvertingContract, setIsConvertingContract] = useState<boolean>(false);
+
+  const handleConvertToContract = (q: QuotationItem) => {
+    setConvertQuote(q);
+    setConvertStartDate(getTodayVnIso());
+  };
+
+  const handleCloseConvertModal = () => {
+    if (isConvertingContract) return;
+    setConvertQuote(null);
+  };
+
+  const handleConfirmConvertToContract = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!convertQuote) return;
+    const q = convertQuote;
+    setIsConvertingContract(true);
+    try {
+      const res = await convertQuoteToContract(q.id, {
+        startDate: convertStartDate || undefined,
+      });
       if (res.success) {
         void notifySuccess(res.message || `Đã tạo hợp đồng mới từ báo giá ${q.quotationCode}!`);
+        setConvertQuote(null);
         setDetailQuote(null);
+        refreshSidebarBadges();
         await loadQuotes();
         onNavigate?.('contracts');
       } else {
@@ -423,6 +506,8 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       }
     } catch {
       void notifyError('Lỗi kết nối khi chuyển đổi hợp đồng.');
+    } finally {
+      setIsConvertingContract(false);
     }
   };
 
@@ -441,6 +526,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
         void notifySuccess(res.message || `Đã xóa báo giá ${q.quotationCode}.`);
         if (detailQuote?.id === q.id) setDetailQuote(null);
         if (historyQuote?.id === q.id) setHistoryQuote(null);
+        refreshSidebarBadges();
         await loadQuotes();
       } else {
         void notifyError(res.message || 'Không thể xóa báo giá này.');
@@ -482,6 +568,7 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       isLoadingEdit={isLoadingEdit}
       isSubmitting={isSubmitting}
       updatingStatusId={updatingStatusId}
+      sendingEmailId={sendingEmailId}
       customers={customers}
       catalogServices={catalogServices}
       quoteForm={quoteForm}
@@ -491,7 +578,14 @@ export const QuotesPage: React.FC<QuotesPageProps> = ({
       onCloseForm={handleCloseForm}
       onSubmitForm={(e) => void handleSubmitForm(e)}
       onUpdateStatus={(q, status) => void handleUpdateStatus(q, status)}
-      onConvertToContract={(q) => void handleConvertToContract(q)}
+      onSendEmail={(q) => void handleSendEmail(q)}
+      onConvertToContract={handleConvertToContract}
+      convertQuote={convertQuote}
+      convertStartDate={convertStartDate}
+      isConvertingContract={isConvertingContract}
+      onChangeConvertStartDate={setConvertStartDate}
+      onCloseConvertModal={handleCloseConvertModal}
+      onConfirmConvertToContract={(e) => void handleConfirmConvertToContract(e)}
       onDeleteQuote={(q) => void handleDeleteQuote(q)}
       detailQuote={detailQuote}
       isLoadingDetail={isLoadingDetail}

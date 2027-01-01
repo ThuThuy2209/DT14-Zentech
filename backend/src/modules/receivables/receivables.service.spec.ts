@@ -1,15 +1,27 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReceivablesService } from './receivables.service.js';
+import { ApprovalsService } from '../approvals/approvals.service.js';
+import { EmailDispatchService } from '../mailer/email-dispatch.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
+import {
+  EmailAccountNotConnectedException,
+  type OutboundSmtpResolverService,
+} from '../mailer/outbound-smtp.resolver.service.js';
 import {
   ApprovalStatus,
   EmailSendStatus,
+  PaymentRecordStatus,
   SalesInvoiceStatus,
 } from '../../common/constants/status.constant.js';
 
 function createMockPrisma() {
-  return {
+  const prisma = {
     salesInvoice: {
       findUnique: vi.fn(),
     },
@@ -44,26 +56,68 @@ function createMockPrisma() {
         }),
       ),
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       update: vi.fn().mockResolvedValue({ id: 99, status: ApprovalStatus.APPROVED }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     emailLog: {
+      update: vi.fn().mockImplementation(({ where, data }) =>
+        Promise.resolve({ id: where.id, ...data }),
+      ),
+      create: vi.fn().mockImplementation(({ data }) =>
+        Promise.resolve({ id: 201, ...data }),
+      ),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     activityLog: {
       create: vi.fn().mockResolvedValue({ id: 500 }),
     },
-    $transaction: vi.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
+    $transaction: vi.fn((arg: unknown) =>
+      typeof arg === 'function'
+        ? (arg as (tx: unknown) => Promise<unknown>)(prisma)
+        : Promise.all(arg as Promise<unknown>[]),
+    ),
   };
+  return prisma;
 }
 
 describe('ReceivablesService (AI Reminder Email Integration)', () => {
   let service: ReceivablesService;
   let prismaMock: ReturnType<typeof createMockPrisma>;
+  let smtpMailerMock: { sendMail: ReturnType<typeof vi.fn> };
+  let outboundSmtpResolverMock: {
+    resolveOutboundSmtp: ReturnType<typeof vi.fn>;
+  };
   const originalAiUrl = process.env.AI_SERVICE_URL;
 
   beforeEach(() => {
     prismaMock = createMockPrisma();
-    service = new ReceivablesService(prismaMock as unknown as PrismaService);
+    smtpMailerMock = {
+      sendMail: vi.fn().mockResolvedValue({ messageId: '<msg-rec@mail>' }),
+    };
+    outboundSmtpResolverMock = {
+      resolveOutboundSmtp: vi.fn().mockResolvedValue({
+        host: 'smtp.gmail.com',
+        port: 587,
+        secure: false,
+        user: 'ketoan@minhsoftware.example',
+        pass: 'app-pass',
+        from: 'ketoan@minhsoftware.example',
+      }),
+    };
+    const approvalsService = new ApprovalsService(
+      prismaMock as unknown as PrismaService,
+    );
+    const emailDispatchService = new EmailDispatchService(
+      prismaMock as unknown as PrismaService,
+      smtpMailerMock as unknown as SmtpMailerService,
+      outboundSmtpResolverMock as unknown as OutboundSmtpResolverService,
+    );
+    service = new ReceivablesService(
+      prismaMock as unknown as PrismaService,
+      approvalsService,
+      emailDispatchService,
+    );
     delete process.env.AI_SERVICE_URL;
   });
 
@@ -241,9 +295,27 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('approveReminder kiểm tra người nhận và cập nhật trạng thái đã duyệt', async () => {
+  it('approveReminder gửi email thật qua MailerModule và cập nhật trạng thái đã duyệt', async () => {
     prismaMock.approvalRequest.findUnique.mockResolvedValue({
       id: 99,
+      companyId: 1,
+      approvalType: 'DEBT_REMINDER',
+      title: 'Nhắc nợ',
+      content: 'Nội dung mẫu',
+      status: ApprovalStatus.PENDING,
+      emailLogs: [
+        {
+          id: 101,
+          recipient: 'ketoan@daiviet.vn',
+          subject: 'Nhắc thanh toán',
+          content: 'Nội dung mẫu',
+          sendStatus: EmailSendStatus.PENDING,
+        },
+      ],
+    });
+    prismaMock.approvalRequest.findFirst.mockResolvedValue({
+      id: 99,
+      companyId: 1,
       approvalType: 'DEBT_REMINDER',
       title: 'Nhắc nợ',
       content: 'Nội dung mẫu',
@@ -266,14 +338,100 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
     );
 
     expect(result.success).toBe(true);
-    expect(prismaMock.emailLog.updateMany).toHaveBeenCalledWith(
+    expect(result.messageId).toBe('<msg-rec@mail>');
+    expect(outboundSmtpResolverMock.resolveOutboundSmtp).toHaveBeenCalledWith(1);
+    expect(smtpMailerMock.sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { approvalId: 99 },
+        to: 'ketoan@daiviet.vn',
+        subject: 'Tiêu đề đã sửa',
+        text: 'Nội dung đã sửa',
+        companyName: 'Công ty TNHH Một thành viên Minh Software',
+      }),
+    );
+    expect(prismaMock.emailLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 101 },
         data: expect.objectContaining({
           subject: 'Tiêu đề đã sửa',
           content: 'Nội dung đã sửa',
           recipient: 'ketoan@daiviet.vn',
           sendStatus: EmailSendStatus.SENT,
+        }),
+      }),
+    );
+    expect(prismaMock.approvalRequest.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 99, status: ApprovalStatus.PENDING, companyId: 1 },
+        data: expect.objectContaining({
+          status: ApprovalStatus.APPROVED,
+          content: 'Nội dung đã sửa',
+        }),
+      }),
+    );
+  });
+
+  it('approveReminder chặn (400) khi doanh nghiệp chưa kết nối tài khoản email', async () => {
+    prismaMock.approvalRequest.findUnique.mockResolvedValue({
+      id: 100,
+      companyId: 1,
+      approvalType: 'DEBT_REMINDER',
+      title: 'Nhắc nợ',
+      content: 'Nội dung mẫu',
+      status: ApprovalStatus.PENDING,
+      emailLogs: [
+        {
+          id: 102,
+          recipient: 'ketoan@daiviet.vn',
+          subject: 'Nhắc thanh toán',
+          content: 'Nội dung mẫu',
+          sendStatus: EmailSendStatus.PENDING,
+        },
+      ],
+    });
+    outboundSmtpResolverMock.resolveOutboundSmtp.mockRejectedValueOnce(
+      new EmailAccountNotConnectedException(),
+    );
+
+    await expect(service.approveReminder(100, {}, 7)).rejects.toThrow(
+      EmailAccountNotConnectedException,
+    );
+    expect(smtpMailerMock.sendMail).not.toHaveBeenCalled();
+    expect(prismaMock.approvalRequest.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.emailLog.update).not.toHaveBeenCalled();
+  });
+
+  it('approveReminder ghi EmailLog FAILED và giữ PENDING khi gửi SMTP thất bại', async () => {
+    prismaMock.approvalRequest.findUnique.mockResolvedValue({
+      id: 101,
+      companyId: 1,
+      approvalType: 'DEBT_REMINDER',
+      title: 'Nhắc nợ',
+      content: 'Nội dung mẫu',
+      status: ApprovalStatus.PENDING,
+      emailLogs: [
+        {
+          id: 103,
+          recipient: 'ketoan@daiviet.vn',
+          subject: 'Nhắc thanh toán',
+          content: 'Nội dung mẫu',
+          sendStatus: EmailSendStatus.PENDING,
+        },
+      ],
+    });
+    smtpMailerMock.sendMail.mockRejectedValueOnce(
+      new Error('SMTP authentication failed'),
+    );
+
+    await expect(service.approveReminder(101, {}, 7)).rejects.toThrow(
+      BadGatewayException,
+    );
+    expect(prismaMock.approvalRequest.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.emailLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 103 },
+        data: expect.objectContaining({
+          sendStatus: EmailSendStatus.FAILED,
+          errorMessage: 'SMTP authentication failed',
         }),
       }),
     );
@@ -383,5 +541,198 @@ describe('ReceivablesService (AI Reminder Email Integration)', () => {
       reviewedAt,
     });
     expect(result.items[1].latestReminder).toBeNull();
+  });
+
+  it('findAll lọc status=OVERDUE bao gồm hóa đơn chưa đến hạn tổng nhưng có đợt thanh toán quá hạn', async () => {
+    const overdueInstDate = '2020-01-10';
+    const futureInvoiceDue = new Date('2099-01-25T00:00:00.000Z');
+    (prismaMock.salesInvoice as any).findMany = vi.fn().mockResolvedValue([
+      {
+        id: 201,
+        companyId: 2,
+        invoiceNumber: 'HD-202612-0006',
+        invoiceDate: new Date('2026-12-26T00:00:00.000Z'),
+        dueDate: futureInvoiceDue,
+        paidAmount: 0,
+        outstandingAmount: 5_000_000,
+        customer: { id: 1, customerName: 'ABC' },
+        contract: {
+          id: 11,
+          contractCode: 'HD-202612-0001',
+          contractName: 'HĐ mẫu',
+          contractValue: 5_000_000,
+          paymentTerms: [
+            {
+              installment: 1,
+              percentage: 30,
+              description: 'Tạm ứng',
+              dueDate: overdueInstDate,
+            },
+            {
+              installment: 2,
+              percentage: 70,
+              description: 'Nghiệm thu',
+              dueDate: '2099-01-12',
+            },
+          ],
+        },
+        payments: [],
+      },
+      {
+        id: 202,
+        companyId: 2,
+        invoiceNumber: 'HD-202612-0008',
+        invoiceDate: new Date('2026-12-26T00:00:00.000Z'),
+        dueDate: futureInvoiceDue,
+        paidAmount: 0,
+        outstandingAmount: 3_000_000,
+        customer: { id: 1, customerName: 'ABC' },
+        contract: null,
+        payments: [],
+      },
+    ]);
+    (prismaMock.approvalRequest as any).findMany = vi.fn().mockResolvedValue([]);
+
+    const result = await service.findAll(
+      { page: 1, limit: 10, status: 'OVERDUE' },
+      2,
+    );
+
+    expect(result.total).toBe(1);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].invoiceNumber).toBe('HD-202612-0006');
+    expect(result.items[0].agingStatus).toBe('OVERDUE');
+    expect(result.items[0].effectiveDueDate).toBe(overdueInstDate);
+    expect(result.items[0].overdueDays).toBeGreaterThan(0);
+    expect(result.items[0].installmentProgress[0].isOverdue).toBe(true);
+    expect(result.items[0].installmentProgress[1].isOverdue).toBe(false);
+  });
+
+  it('recordPayment BANK_TRANSFER tạo Payment PENDING và chưa trừ nợ hóa đơn', async () => {
+    const updateMock = vi.fn();
+    const createPaymentMock = vi.fn().mockResolvedValue({
+      id: 301,
+      amount: 10_000_000,
+      paymentMethod: 'BANK_TRANSFER',
+      paymentStatus: PaymentRecordStatus.PENDING,
+    });
+    (prismaMock.salesInvoice as any).findFirst = vi.fn().mockResolvedValue({
+      id: 20,
+      companyId: 1,
+      invoiceNumber: 'HD-BAN-020',
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      totalAmount: 20_000_000,
+      paidAmount: 0,
+      outstandingAmount: 20_000_000,
+      customer: { customerName: 'Khách A' },
+    });
+    (prismaMock.salesInvoice as any).update = updateMock;
+    (prismaMock as any).payment = { create: createPaymentMock };
+
+    const res = await service.recordPayment(
+      {
+        salesInvoiceId: 20,
+        amount: 10_000_000,
+        paymentMethod: 'BANK_TRANSFER',
+      },
+      1,
+      1,
+    );
+
+    expect(createPaymentMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paymentStatus: PaymentRecordStatus.PENDING,
+          paymentMethod: 'BANK_TRANSFER',
+        }),
+      }),
+    );
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(res.payment.paymentStatus).toBe(PaymentRecordStatus.PENDING);
+  });
+
+  it('recordPayment CASH tạo Payment CONFIRMED và cập nhật công nợ ngay', async () => {
+    const updateMock = vi.fn().mockResolvedValue({
+      id: 21,
+      paidAmount: 5_000_000,
+      outstandingAmount: 15_000_000,
+    });
+    const createPaymentMock = vi.fn().mockResolvedValue({
+      id: 302,
+      amount: 5_000_000,
+      paymentMethod: 'CASH',
+      paymentStatus: PaymentRecordStatus.CONFIRMED,
+    });
+    (prismaMock.salesInvoice as any).findFirst = vi.fn().mockResolvedValue({
+      id: 21,
+      companyId: 1,
+      invoiceNumber: 'HD-BAN-021',
+      invoiceStatus: SalesInvoiceStatus.ISSUED,
+      totalAmount: 20_000_000,
+      paidAmount: 0,
+      outstandingAmount: 20_000_000,
+      customer: { customerName: 'Khách B' },
+    });
+    (prismaMock.salesInvoice as any).update = updateMock;
+    (prismaMock as any).payment = { create: createPaymentMock };
+
+    const res = await service.recordPayment(
+      {
+        salesInvoiceId: 21,
+        amount: 5_000_000,
+        paymentMethod: 'CASH',
+      },
+      1,
+      1,
+    );
+
+    expect(createPaymentMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paymentStatus: PaymentRecordStatus.CONFIRMED,
+          paymentMethod: 'CASH',
+        }),
+      }),
+    );
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          paidAmount: 5_000_000,
+          outstandingAmount: 15_000_000,
+        }),
+      }),
+    );
+    expect(res.payment.paymentStatus).toBe(PaymentRecordStatus.CONFIRMED);
+  });
+
+  it('deletePendingPayment chỉ cho phép hủy Payment PENDING', async () => {
+    const deleteMock = vi.fn().mockResolvedValue({});
+    (prismaMock as any).payment = {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({
+          id: 400,
+          salesInvoiceId: 20,
+          amount: 5_000_000,
+          paymentStatus: PaymentRecordStatus.CONFIRMED,
+          salesInvoice: { companyId: 1, invoiceNumber: 'HD-BAN-020' },
+        })
+        .mockResolvedValueOnce({
+          id: 401,
+          salesInvoiceId: 20,
+          amount: 5_000_000,
+          paymentStatus: PaymentRecordStatus.PENDING,
+          salesInvoice: { companyId: 1, invoiceNumber: 'HD-BAN-020' },
+        }),
+      delete: deleteMock,
+    };
+
+    await expect(service.deletePendingPayment(400, 1, 1)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(deleteMock).not.toHaveBeenCalled();
+
+    await service.deletePendingPayment(401, 1, 1);
+    expect(deleteMock).toHaveBeenCalledWith({ where: { id: 401 } });
   });
 });

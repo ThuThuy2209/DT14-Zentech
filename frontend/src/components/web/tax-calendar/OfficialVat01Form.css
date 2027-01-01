@@ -121,6 +121,19 @@
   align-items: center;
   gap: 4px;
   font-size: 13.5px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.vat01-activity-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .vat01-center-meta-row {
@@ -132,7 +145,7 @@
 }
 
 .vat01-inline-select {
-  padding: 1px 6px;
+  padding: 2px 8px;
   border: 1px solid #cbd5e1;
   border-radius: 4px;
   background-color: #f8fafc;
@@ -140,7 +153,11 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
+  width: min(360px, 100%);
   max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
   outline: none;
 }
 

@@ -50,8 +50,6 @@ const DEFAULT_DISCLAIMER =
 const DEFAULT_AUDIT =
   'Hệ thống tổng hợp doanh thu, chi phí, công nợ quá hạn và nghĩa vụ pháp lý tuần để phân tích điều hành (BR-AI-07).';
 
-const AI_SUMMARY_TIMEOUT_MS = DEFAULT_AI_AGENT_TIMEOUT_MS;
-
 function formatVnd(amount: number): string {
   return `${Math.round(amount).toLocaleString('vi-VN')} VNĐ`;
 }
@@ -171,7 +169,10 @@ export async function fetchWeeklyAiSummary(
   // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
   const controller = new AbortController();
   //thời gian chờ ai trả lời
-  const timeoutId = setTimeout(() => controller.abort(), AI_SUMMARY_TIMEOUT_MS);
+  const timeoutId = setTimeout(
+    () => controller.abort(),
+    DEFAULT_AI_AGENT_TIMEOUT_MS,
+  );
 
   try {
     const response = await fetch(endpoint, {
@@ -235,7 +236,7 @@ export async function fetchWeeklyAiSummary(
   } catch (error) {
     const reason =
       error instanceof Error && error.name === 'AbortError'
-        ? `Quá thời gian chờ AI Service (${AI_SUMMARY_TIMEOUT_MS / 1000}s)`
+        ? `Quá thời gian chờ AI Service (${DEFAULT_AI_AGENT_TIMEOUT_MS / 1000}s)`
         : error instanceof Error
           ? error.message
           : 'Không kết nối được tới AI Service';

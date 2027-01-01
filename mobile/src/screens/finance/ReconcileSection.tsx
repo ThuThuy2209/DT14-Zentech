@@ -1,5 +1,5 @@
 // src/screens/finance/ReconcileSection.tsx
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -32,7 +32,11 @@ interface ReconcileSectionProps {
   processingTxId: number | null;
   rollingBackId: number | null;
   onScanAutoMatch: () => void;
-  onConfirmMatch: (item: AutoMatchItem) => void;
+  onConfirmMatch: (
+    item: AutoMatchItem,
+    selectedInstallment?: number,
+    overrideAmount?: number
+  ) => void;
   onRejectMatch: (item: AutoMatchItem) => void;
   onRollback: (reconciliationId: number) => void;
   onOpenCompensatingExpense: (tx: BankTransactionItem) => void;
@@ -65,12 +69,15 @@ const getTargetTitle = (match: AutoMatchItem['bestMatch']): string => {
 };
 
 const getHistoryTargetLabel = (rec: ReconciliationItem): string => {
-  if (rec.salesInvoice?.invoiceNumber) return `HĐ ${rec.salesInvoice.invoiceNumber}`;
+  const instSuffix = rec.installment ? ` · Đợt ${rec.installment}` : '';
+  if (rec.salesInvoice?.invoiceNumber) {
+    return `HĐ ${rec.salesInvoice.invoiceNumber}${instSuffix}`;
+  }
   if (rec.purchaseInvoice?.invoiceNumber) {
     return `HĐ mua ${rec.purchaseInvoice.invoiceNumber}`;
   }
-  if (rec.expense?.id) return `Chi phí #${rec.expense.id}`;
-  return `Đối chiếu #${rec.id}`;
+  if (rec.expense?.id) return `Chi phí ${rec.expense.id}`;
+  return `Đối chiếu ${rec.id}`;
 };
 
 function getTxAmounts(tx: BankTransactionItem): { isMoneyIn: boolean; amount: number } {
@@ -107,6 +114,8 @@ export const ReconcileSection: React.FC<ReconcileSectionProps> = ({
   onDeleteStatement,
   onOpenUploadStmt,
 }) => {
+  const [selectedInstByTx, setSelectedInstByTx] = useState<Record<number, number>>({});
+
   const findConfirmedRec = (tx: BankTransactionItem): ReconciliationItem | undefined => {
     const inline = (tx.reconciliations || []).find((r) => r.matchStatus === 'CONFIRMED');
     if (inline) return inline;
@@ -184,45 +193,111 @@ export const ReconcileSection: React.FC<ReconcileSectionProps> = ({
                 {bankName ? ` • ${bankName}` : ''}
               </Text>
 
-              {!confirmedRec && matchItem && (
-                <View style={styles.matchBox}>
-                  <View style={styles.rowBetween}>
-                    <StatusBadge
-                      label={`${MATCH_TARGET_LABELS[matchItem.bestMatch.type] || matchItem.bestMatch.type} • ${matchItem.bestMatch.confidence}`}
-                      tone={getConfidenceTone(matchItem.bestMatch.confidence)}
-                    />
-                  </View>
-                  <Text style={styles.matchTitle}>{getTargetTitle(matchItem.bestMatch)}</Text>
-                  <Text style={styles.matchAmt}>
-                    Đề xuất gạch nợ: {formatVND(matchItem.bestMatch.suggestedAmount)}
-                  </Text>
-                  {matchItem.bestMatch.reasons.slice(0, 2).map((r, idx) => (
-                    <Text key={idx} style={styles.reasonText}>
-                      • {r}
+              {!confirmedRec && matchItem && (() => {
+                const instList =
+                  matchItem.bestMatch.type === 'SALES_INVOICE' &&
+                  Array.isArray(matchItem.bestMatch.document.installments)
+                    ? matchItem.bestMatch.document.installments
+                    : [];
+                const defaultInst =
+                  matchItem.bestMatch.document.suggestedInstallment ??
+                  instList.find((i) => i.status !== 'PAID' && i.remainingAmount > 0.01)
+                    ?.installment;
+                const activeInstNo = selectedInstByTx[tx.id] ?? defaultInst ?? undefined;
+                const activeInstObj = instList.find((i) => i.installment === activeInstNo);
+                const confirmAmt = activeInstObj
+                  ? Math.min(Number(activeInstObj.remainingAmount) || amount, amount)
+                  : matchItem.bestMatch.suggestedAmount;
+
+                return (
+                  <View style={styles.matchBox}>
+                    <View style={styles.rowBetween}>
+                      <StatusBadge
+                        label={`${MATCH_TARGET_LABELS[matchItem.bestMatch.type] || matchItem.bestMatch.type} • ${matchItem.bestMatch.confidence}`}
+                        tone={getConfidenceTone(matchItem.bestMatch.confidence)}
+                      />
+                      {activeInstNo != null && (
+                        <StatusBadge label={`Đợt ${activeInstNo}`} tone="primary" />
+                      )}
+                    </View>
+                    <Text style={styles.matchTitle}>{getTargetTitle(matchItem.bestMatch)}</Text>
+                    <Text style={styles.matchAmt}>
+                      Đề xuất gạch nợ: {formatVND(confirmAmt)}
                     </Text>
-                  ))}
-                  <View style={styles.actionsRow}>
-                    <TouchableOpacity
-                      disabled={isBusy}
-                      onPress={() => onRejectMatch(matchItem)}
-                      style={[styles.btn, styles.btnDanger]}
-                    >
-                      <Ionicons name="close-outline" size={14} color={COLORS.danger} />
-                      <Text style={styles.btnDangerText}>Từ chối</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      disabled={isBusy}
-                      onPress={() => onConfirmMatch(matchItem)}
-                      style={[styles.btn, styles.btnPrimary]}
-                    >
-                      <Ionicons name="checkmark-outline" size={14} color={COLORS.textInverse} />
-                      <Text style={styles.btnPrimaryText}>
-                        {isBusy ? 'Đang lưu...' : 'Xác nhận khớp'}
+                    {instList.length > 0 && (
+                      <View style={styles.instPickWrap}>
+                        <Text style={styles.instPickLabel}>Chọn đợt thanh toán:</Text>
+                        <View style={styles.instPickRow}>
+                          {instList.map((inst) => {
+                            const isPaid = inst.status === 'PAID' || inst.remainingAmount <= 0.01;
+                            const isSelected = activeInstNo === inst.installment;
+                            const isOverdue = Boolean(inst.isOverdue) && !isPaid;
+                            return (
+                              <TouchableOpacity
+                                key={inst.installment}
+                                disabled={isPaid}
+                                activeOpacity={0.8}
+                                onPress={() =>
+                                  setSelectedInstByTx((prev) => ({
+                                    ...prev,
+                                    [tx.id]: inst.installment,
+                                  }))
+                                }
+                                style={[
+                                  styles.instChip,
+                                  isPaid && styles.instChipPaid,
+                                  isSelected && styles.instChipSelected,
+                                  !isPaid && !isSelected && isOverdue && styles.instChipOverdue,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.instChipText,
+                                    isSelected && styles.instChipTextSelected,
+                                    !isPaid && !isSelected && isOverdue && { color: COLORS.danger },
+                                  ]}
+                                >
+                                  Đợt {inst.installment} ({inst.percentage}%)
+                                  {isPaid
+                                    ? ' ✓'
+                                    : isOverdue
+                                      ? ` · QH ${inst.overdueDays ?? 0}n`
+                                      : ''}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    )}
+                    {matchItem.bestMatch.reasons.slice(0, 2).map((r, idx) => (
+                      <Text key={idx} style={styles.reasonText}>
+                        • {r}
                       </Text>
-                    </TouchableOpacity>
+                    ))}
+                    <View style={styles.actionsRow}>
+                      <TouchableOpacity
+                        disabled={isBusy}
+                        onPress={() => onRejectMatch(matchItem)}
+                        style={[styles.btn, styles.btnDanger]}
+                      >
+                        <Ionicons name="close-outline" size={14} color={COLORS.danger} />
+                        <Text style={styles.btnDangerText}>Từ chối</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={isBusy}
+                        onPress={() => onConfirmMatch(matchItem, activeInstNo, confirmAmt)}
+                        style={[styles.btn, styles.btnPrimary]}
+                      >
+                        <Ionicons name="checkmark-outline" size={14} color={COLORS.textInverse} />
+                        <Text style={styles.btnPrimaryText}>
+                          {isBusy ? 'Đang lưu...' : 'Xác nhận khớp'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              )}
+                );
+              })()}
 
               <View style={styles.statusFootRow}>
                 {confirmedRec ? (
@@ -353,6 +428,37 @@ const styles = StyleSheet.create({
   btnPrimary: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   btnDanger: { backgroundColor: COLORS.dangerBg, borderColor: COLORS.dangerBorder },
   btnPrimaryText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.textInverse },
+  instPickWrap: { gap: 4, marginTop: 2 },
+  instPickLabel: { fontSize: 11, fontWeight: '700', color: COLORS.textSecondary },
+  instPickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  instChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.borderStrong,
+    backgroundColor: COLORS.surface,
+  },
+  instChipSelected: {
+    backgroundColor: COLORS.primarySoft,
+    borderColor: COLORS.primary,
+  },
+  instChipOverdue: {
+    backgroundColor: COLORS.dangerBg,
+    borderColor: COLORS.dangerBorder,
+  },
+  instChipPaid: {
+    opacity: 0.5,
+    backgroundColor: COLORS.surfaceMuted,
+  },
+  instChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  instChipTextSelected: {
+    color: COLORS.primary,
+  },
   btnDangerText: { fontSize: FONT_SIZE.xs, fontWeight: '700', color: COLORS.danger },
   statusFootRow: {
     flexDirection: 'row',

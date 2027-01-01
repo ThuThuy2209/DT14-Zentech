@@ -28,7 +28,7 @@ import {
   SyncEmailDto,
   UpdateEmailCategoryDto,
 } from './dto/filter-email.dto.js';
-import { EmailCryptoUtil } from './utils/email-crypto.util.js';
+import { EmailCryptoUtil } from '../mailer/email-crypto.util.js';
 import { classifyEmail } from './utils/email-classifier.util.js';
 import {
   resolveEmailAttachmentPath,
@@ -41,7 +41,14 @@ import {
   ImapClientService,
 } from './imap-client.service.js';
 
-const INVOICE_ATTACHMENT_EXTS = new Set(['.pdf', '.png', '.jpg', '.jpeg']);
+// Đồng bộ đúng các định dạng Multer & AI Service hỗ trợ OCR (chưa có parser XML)
+const INVOICE_ATTACHMENT_EXTS = new Set([
+  '.pdf',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+]);
 
 const SAFE_ACCOUNT_SELECT = {
   id: true,
@@ -76,31 +83,16 @@ export class EmailsService {
     };
   }
 
-  /*
-   * Giải mã mật khẩu cũ trong DB; nếu lỗi (ví dụ đã đổi EMAIL_ENCRYPTION_KEY)
-   * thì trả null để tầng gọi yêu cầu người dùng nhập lại thay vì làm sập API.
-   */
-  private safeDecryptPassword(
-    encryptedPassword?: string | null,
-  ): string | null {
-    if (!encryptedPassword) return null;
-    try {
-      return this.emailCrypto.decryptPassword(encryptedPassword);
-    } catch {
-      return null;
-    }
-  }
-
   /**
    * Chuẩn hóa toàn bộ thông số kết nối dùng chung 1 tài khoản/mật khẩu cho IMAP (nhận) & SMTP (gửi).
-   * Thứ tự ưu tiên:
+   * Thứ tự ưu tiên cấu hình máy chủ:
    *   1. Dữ liệu người dùng vừa nhập (dto)
    *   2. Mặc định theo nhà cung cấp GMAIL / OUTLOOK (host, port, secure)
-   *   3. Cấu hình cũ đã lưu trong DB
-   * Không đọc .env ở đây vì mọi tài khoản email doanh nghiệp đều do từng công ty tự nhập.
+   *   3. Cấu hình máy chủ cũ đã lưu trong DB (khi cập nhật cùng emailAddress)
+   * Luôn bắt buộc nhập emailAddress và password (App Password) mỗi lần kết nối/cập nhật.
    */
   private async resolveConnectInput(
-    dto: ConnectEmailAccountDto,
+    dto: Partial<ConnectEmailAccountDto>,
     companyId?: number,
   ) {
     // [Bước 1] Kiểm tra địa chỉ email người dùng nhập vào
@@ -111,7 +103,15 @@ export class EmailsService {
       );
     }
 
-    // [Bước 2] Tìm xem email này đã từng lưu trong DB của công ty hiện tại chưa (không phân biệt hoa/thường)
+    // [Bước 2] Kiểm tra mật khẩu ứng dụng bắt buộc nhập (không lấy lại mật khẩu cũ trong DB hay .env)
+    const password = dto.password?.trim() || '';
+    if (!password) {
+      throw new BadRequestException(
+        'Vui lòng nhập mật khẩu ứng dụng email của doanh nghiệp!',
+      );
+    }
+
+    // [Bước 3] Tìm bản ghi cùng emailAddress trong công ty để cập nhật lại thay vì tạo trùng dòng mới
     const existing = await this.prisma.emailAccount.findFirst({
       where: {
         emailAddress: { equals: emailAddress, mode: 'insensitive' },
@@ -119,36 +119,13 @@ export class EmailsService {
       },
     });
 
-    // [Bước 3] Xác định mật khẩu dùng chung cho cả IMAP và SMTP:
-    // - Người dùng có nhập mật khẩu mới -> dùng mật khẩu mới
-    // - Không nhập -> thử giải mã mật khẩu cũ đã lưu trong DB
-    const explicitPassword = dto.password?.trim();
-    const existingPassword = explicitPassword
-      ? null
-      : this.safeDecryptPassword(existing?.encryptedPassword);
-    const password = explicitPassword || existingPassword || '';
-
-    if (!password) {
-      throw new BadRequestException(
-        existing?.encryptedPassword
-          ? 'Không giải mã được mật khẩu đã lưu, vui lòng nhập lại mật khẩu ứng dụng email của doanh nghiệp!'
-          : 'Vui lòng nhập mật khẩu ứng dụng email của doanh nghiệp!',
-      );
-    }
-
-    // [Bước 4] Nếu user không đổi mật khẩu và mật khẩu cũ vẫn giải mã được -> giữ nguyên chuỗi mã hóa cũ trong DB
-    const keepExistingPassword =
-      !explicitPassword &&
-      Boolean(existing?.encryptedPassword) &&
-      existingPassword === password;
-
-    // [Bước 5] Lấy bộ mặc định IMAP/SMTP theo nhà cung cấp (GMAIL / OUTLOOK; CUSTOM thì tự nhập)
+    // [Bước 4] Lấy bộ mặc định IMAP/SMTP theo nhà cung cấp (GMAIL / OUTLOOK; CUSTOM thì tự nhập)
     const provider =
       dto.provider?.trim() || existing?.provider || EmailProvider.GMAIL;
     const imapDefaults = PROVIDER_IMAP_DEFAULTS[provider];
     const smtpDefaults = PROVIDER_SMTP_DEFAULTS[provider];
 
-    // [Bước 6] Chuẩn hóa thông số chiều NHẬN (IMAP): host, port, secure
+    // [Bước 5] Chuẩn hóa thông số chiều NHẬN (IMAP): host, port, secure
     const host =
       dto.imapHost?.trim() || imapDefaults?.host || existing?.imapHost;
 
@@ -165,8 +142,8 @@ export class EmailsService {
       existing?.imapSecure ??
       port === 993;
 
-    // [Bước 7] Chuẩn hóa thông số chiều GỬI (SMTP): host, port, secure
-    // (đăng nhập SMTP dùng chung emailAddress + password đã chốt ở Bước 1 & 3)
+    // [Bước 6] Chuẩn hóa thông số chiều GỬI (SMTP): host, port, secure
+    // (đăng nhập SMTP dùng chung emailAddress + password đã kiểm tra ở Bước 1 & 2)
     const smtpHost = (
       dto.smtpHost?.trim() ||
       smtpDefaults?.host ||
@@ -194,7 +171,6 @@ export class EmailsService {
       port,
       secure,
       password,
-      keepExistingPassword,
       smtpHost,
       smtpPort,
       smtpSecure,
@@ -204,11 +180,11 @@ export class EmailsService {
    * Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (dùng chung cho IMAP & SMTP)
    */
   async connectAccount(
-    dto: ConnectEmailAccountDto = {},
+    dto: Partial<ConnectEmailAccountDto> = {},
     userId?: number,
     companyId?: number,
   ) {
-    // [Bước 1] Chuẩn bị đủ thông số kết nối (input -> defaults -> DB cũ)
+    // [Bước 1] Chuẩn bị đủ thông số kết nối (input -> defaults -> host/port cũ nếu có)
     const {
       existing,
       emailAddress,
@@ -217,16 +193,13 @@ export class EmailsService {
       port,
       secure,
       password,
-      keepExistingPassword,
       smtpHost,
       smtpPort,
       smtpSecure,
     } = await this.resolveConnectInput(dto, companyId);
 
-    // [Bước 2] Mã hóa mật khẩu AES-256-GCM trước khi lưu (hoặc giữ nguyên token cũ nếu không đổi mật khẩu)
-    const encryptedPassword = keepExistingPassword
-      ? (existing?.encryptedPassword ?? null)
-      : this.emailCrypto.encryptPassword(password);
+    // [Bước 2] Mã hóa mật khẩu AES-256-GCM trước khi lưu
+    const encryptedPassword = this.emailCrypto.encryptPassword(password);
 
     // [Bước 3] Thử đăng nhập thật vào máy chủ IMAP để biết trạng thái CONNECTED hay ERROR
     let connected = false;
@@ -421,7 +394,7 @@ export class EmailsService {
       });
 
       throw new BadGatewayException(
-        `Kiểm tra kết nối email thất bại: ${errorMessage}`,
+        'Kiểm tra kết nối email thất bại, vui lòng kiểm tra lại cấu hình!',
       );
     }
   }
@@ -604,7 +577,9 @@ export class EmailsService {
         });
       });
 
-      throw new BadGatewayException(`Đồng bộ email thất bại: ${errorMessage}`);
+      throw new BadGatewayException(
+        'Đồng bộ email thất bại, vui lòng kiểm tra lại cấu hình tài khoản email!',
+      );
     }
 
     // lấy ra danh sách toàn bộ mã ID của các email vừa quét trong hộp thư
@@ -1100,15 +1075,14 @@ export class EmailsService {
     const ext = path.extname(attachment.fileName).toLowerCase();
     if (!INVOICE_ATTACHMENT_EXTS.has(ext)) {
       throw new BadRequestException(
-        `Chỉ hỗ trợ trích xuất OCR hóa đơn cho tệp PDF/Ảnh (.pdf, .png, .jpg, .jpeg). Tệp hiện tại: "${ext || 'không xác định'}"`,
+        `Chỉ hỗ trợ trích xuất OCR hóa đơn cho tệp PDF/Ảnh (.pdf, .png, .jpg, .jpeg, .webp). Tệp hiện tại: "${ext || 'không xác định'}"`,
       );
     }
 
-    // Chặn import lặp cùng 1 tệp đính kèm từ cùng email (M-06)
+    // Chặn import lặp cùng 1 tệp đính kèm từ cùng email (kể cả hóa đơn đã REJECTED)
     const alreadyImported = await this.prisma.purchaseInvoice.findFirst({
       where: {
         emailMessageId: attachment.emailId,
-        paymentStatus: { not: 'REJECTED' },
         document: { documentName: attachment.fileName },
         ...(companyId ? { companyId } : {}),
       },
@@ -1135,6 +1109,38 @@ export class EmailsService {
         companyId,
       );
 
+      // Chỉ đánh dấu email là PROCESSED khi mọi tệp hóa đơn hợp lệ trong email đã được nhập
+      const [siblingAttachments, importedInvoices] = await Promise.all([
+        this.prisma.emailAttachment.findMany({
+          where: { emailId: attachment.emailId },
+          select: { id: true, fileName: true },
+        }),
+        this.prisma.purchaseInvoice.findMany({
+          where: {
+            emailMessageId: attachment.emailId,
+            ...(companyId ? { companyId } : {}),
+          },
+          select: {
+            document: { select: { documentName: true } },
+          },
+        }),
+      ]);
+      const importedFileNames = new Set(
+        importedInvoices
+          .map((inv) => inv.document?.documentName)
+          .filter((name): name is string => Boolean(name)),
+      );
+      importedFileNames.add(attachment.fileName);
+
+      const hasOtherPendingAttachment = siblingAttachments.some(
+        (att) =>
+          att.id !== attachment.id &&
+          INVOICE_ATTACHMENT_EXTS.has(
+            path.extname(att.fileName).toLowerCase(),
+          ) &&
+          !importedFileNames.has(att.fileName),
+      );
+
       // cập nhật hóa đơn, tài liệu đính kèm
       const [linkedInvoice] = await this.prisma.$transaction([
         this.prisma.purchaseInvoice.update({
@@ -1149,7 +1155,9 @@ export class EmailsService {
           where: { id: attachment.emailId },
           data: {
             category: EmailCategory.INVOICE,
-            syncStatus: EmailSyncStatus.PROCESSED,
+            ...(hasOtherPendingAttachment
+              ? {}
+              : { syncStatus: EmailSyncStatus.PROCESSED }),
           },
         }),
         this.prisma.activityLog.create({
@@ -1196,5 +1204,137 @@ export class EmailsService {
 
       throw error;
     }
+  }
+
+  /**
+   * Liệt kê các tệp đính kèm hóa đơn từ Email chưa được đẩy sang OCR
+   */
+  async getPendingInvoiceAttachments(companyId?: number) {
+    const candidates = await this.prisma.emailAttachment.findMany({
+      where: {
+        emailMessage: {
+          syncStatus: { not: EmailSyncStatus.PROCESSED },
+          ...(companyId ? { emailAccount: { companyId } } : {}),
+        },
+      },
+      include: {
+        emailMessage: {
+          select: {
+            id: true,
+            subject: true,
+            sender: true,
+            receivedAt: true,
+            category: true,
+            syncStatus: true,
+          },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    const validExtCandidates = candidates.filter((att) =>
+      INVOICE_ATTACHMENT_EXTS.has(path.extname(att.fileName).toLowerCase()),
+    );
+
+    if (validExtCandidates.length === 0) {
+      return { count: 0, items: [] };
+    }
+
+    const emailIds = Array.from(
+      new Set(validExtCandidates.map((att) => att.emailId)),
+    );
+    const existingInvoices = await this.prisma.purchaseInvoice.findMany({
+      where: {
+        emailMessageId: { in: emailIds },
+        ...(companyId ? { companyId } : {}),
+      },
+      select: {
+        emailMessageId: true,
+        document: { select: { documentName: true } },
+      },
+    });
+
+    const importedKeys = new Set(
+      existingInvoices.map(
+        (inv) => `${inv.emailMessageId}:${inv.document?.documentName ?? ''}`,
+      ),
+    );
+
+    const items = validExtCandidates
+      .filter((att) => !importedKeys.has(`${att.emailId}:${att.fileName}`))
+      .map((att) => ({
+        id: att.id,
+        emailId: att.emailId,
+        fileName: att.fileName,
+        fileType: att.fileType,
+        fileSize: att.fileSize,
+        subject: att.emailMessage.subject,
+        sender: att.emailMessage.sender,
+        receivedAt: att.emailMessage.receivedAt,
+      }));
+
+    return { count: items.length, items };
+  }
+
+  /**
+   * Đẩy tuần tự các tệp đính kèm hóa đơn chưa xử lý từ Email sang OCR (tránh tràn RAM)
+   */
+  async importPendingInvoiceAttachments(
+    userId?: number,
+    companyId?: number,
+    limit = 10,
+  ) {
+    const safeLimit = Math.min(10, Math.max(1, Number(limit) || 10));
+    const pending = await this.getPendingInvoiceAttachments(companyId);
+    const batch = pending.items.slice(0, safeLimit);
+
+    const results: Array<{
+      attachmentId: number;
+      fileName: string;
+      invoiceId: number;
+      invoiceNumber?: string | null;
+    }> = [];
+    const errors: Array<{
+      attachmentId: number;
+      fileName: string;
+      message: string;
+    }> = [];
+
+    for (const att of batch) {
+      try {
+        const res = await this.importAttachmentAsInvoice(
+          att.id,
+          userId,
+          companyId,
+        );
+        results.push({
+          attachmentId: att.id,
+          fileName: att.fileName,
+          invoiceId: res.invoice.id,
+          invoiceNumber: res.invoice.invoiceNumber,
+        });
+      } catch (error) {
+        errors.push({
+          attachmentId: att.id,
+          fileName: att.fileName,
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Lỗi không xác định khi bóc tách tệp từ email',
+        });
+      }
+    }
+
+    // Các tệp lỗi vẫn còn trong danh sách chờ xử lý lại nên không trừ errors.length
+    const remainingCount = Math.max(0, pending.count - results.length);
+
+    return {
+      totalPendingBefore: pending.count,
+      processedCount: results.length,
+      failedCount: errors.length,
+      remainingCount,
+      items: results,
+      errors,
+    };
   }
 }

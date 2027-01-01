@@ -3,10 +3,11 @@ import {
   Inbox,
   Mail,
   Paperclip,
-  RefreshCw,
   RotateCcw,
   Search,
+  Send,
 } from 'lucide-react';
+import type { ApprovalEmailLogItem } from '../../../services/approvalService';
 import type {
   EmailAccountItem,
   EmailCategoryType,
@@ -18,18 +19,23 @@ import type {
   EmailAttachmentFilter,
   EmailCategoryFilter,
   EmailFiltersState,
+  EmailSendStatusFilter,
+  EmailsMainTab,
   EmailSyncFormState,
   EmailSyncStatusFilter,
 } from '../../../pages/emails/emails.types';
 import { formatVnDateTime } from '../../../utils/dateVn';
-import { Button, Skeleton, SkeletonCardList } from '../../common';
+import { Skeleton, SkeletonCardList } from '../../common';
 import { EmailAccountsSection } from './EmailAccountsSection';
 import { EmailDetailPanel } from './EmailDetailPanel';
 import { EmailModals } from './EmailModals';
+import { EmailSentLogsSection } from './EmailSentLogsSection';
 import './EmailsContent.css';
 
 interface EmailsContentProps {
   onNavigate?: (tab: string) => void;
+  mainTab: EmailsMainTab;
+  onChangeMainTab: (tab: EmailsMainTab) => void;
   accounts: EmailAccountItem[];
   isLoadingAccounts: boolean;
   messages: EmailMessageItem[];
@@ -68,6 +74,24 @@ interface EmailsContentProps {
   onSaveAttachmentAsDocument: (attachmentId: number) => void;
   onImportAttachmentAsInvoice: (attachmentId: number) => void;
 
+  emailLogs: ApprovalEmailLogItem[];
+  totalEmailLogs: number;
+  emailLogPage: number;
+  emailLogTotalPages: number;
+  isLoadingLogs: boolean;
+  logSearch: string;
+  onChangeLogSearch: (value: string) => void;
+  sendStatusFilter: EmailSendStatusFilter;
+  onChangeSendStatusFilter: (value: EmailSendStatusFilter) => void;
+  logFromDate: string;
+  logToDate: string;
+  onChangeLogFromDate: (value: string) => void;
+  onChangeLogToDate: (value: string) => void;
+  onChangeEmailLogPage: (page: number) => void;
+  selectedLog: ApprovalEmailLogItem | null;
+  onSelectLog: (item: ApprovalEmailLogItem) => void;
+  onCloseLogDetail: () => void;
+
   modalProps: {
     isAccountModalOpen: boolean;
     editingAccount: EmailAccountItem | null;
@@ -102,6 +126,8 @@ const CATEGORY_META: Record<string, { label: string; cls: string }> = {
 
 export const EmailsContent: React.FC<EmailsContentProps> = ({
   onNavigate,
+  mainTab,
+  onChangeMainTab,
   accounts,
   isLoadingAccounts,
   messages,
@@ -113,7 +139,6 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
   onChangeFilters,
   onResetFilters,
   onChangePage,
-  onRefreshAll,
   selectedMessageId,
   detailMessage,
   isLoadingDetail,
@@ -136,6 +161,23 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
   onDownloadAttachment,
   onSaveAttachmentAsDocument,
   onImportAttachmentAsInvoice,
+  emailLogs,
+  totalEmailLogs,
+  emailLogPage,
+  emailLogTotalPages,
+  isLoadingLogs,
+  logSearch,
+  onChangeLogSearch,
+  sendStatusFilter,
+  onChangeSendStatusFilter,
+  logFromDate,
+  logToDate,
+  onChangeLogFromDate,
+  onChangeLogToDate,
+  onChangeEmailLogPage,
+  selectedLog,
+  onSelectLog,
+  onCloseLogDetail,
   modalProps,
 }) => {
   const connectedCount = accounts.filter(
@@ -152,21 +194,7 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
     <div className="eml-page">
       <div className="eml-header">
         <div>
-          <div className="eml-breadcrumb">
-            KẾ TOÁN / <span className="text-slate-800">Hộp thư Email (IMAP)</span>
-          </div>
           <h1 className="eml-title">Hộp thư Email Doanh nghiệp</h1>
-        </div>
-
-        <div className="eml-header-actions">
-          <Button
-            variant="primary"
-            onClick={onRefreshAll}
-            isLoading={isLoadingAccounts || isLoadingMessages}
-          >
-            {!(isLoadingAccounts || isLoadingMessages) && <RefreshCw className="w-3.5 h-3.5" />}
-            <span>Làm mới dữ liệu</span>
-          </Button>
         </div>
       </div>
 
@@ -194,33 +222,62 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
         </div>
 
         <div className="eml-kpi-card eml-kpi-card--amber">
-          <div className="eml-kpi-label">Hóa đơn / Có tệp đính kèm (trang này)</div>
+          <div className="eml-kpi-label">
+            {mainTab === 'inbox'
+              ? 'Hóa đơn / Có tệp đính kèm (trang này)'
+              : 'Tổng lượt gửi Email'}
+          </div>
           <div className="eml-kpi-value">
-            {isLoadingMessages && messages.length === 0 ? (
+            {(mainTab === 'inbox'
+              ? isLoadingMessages && messages.length === 0
+              : isLoadingLogs && emailLogs.length === 0) ? (
               <Skeleton width="60%" height={24} />
-            ) : (
+            ) : mainTab === 'inbox' ? (
               `${invoiceEmailsCount} hóa đơn • ${withAttachmentsCount} đính kèm`
+            ) : (
+              `${totalEmailLogs} email`
             )}
           </div>
         </div>
       </div>
 
-      <EmailAccountsSection
-        accounts={accounts}
-        isLoading={isLoadingAccounts}
-        testingAccountId={testingAccountId}
-        syncingAccountId={syncingAccountId}
-        disconnectingAccountId={disconnectingAccountId}
-        deletingAccountId={deletingAccountId}
-        onOpenConnectNew={onOpenConnectNew}
-        onOpenEditAccount={onOpenEditAccount}
-        onTestConnection={onTestConnection}
-        onOpenSyncModal={onOpenSyncModal}
-        onDisconnect={onDisconnectAccount}
-        onDelete={onDeleteAccount}
-      />
+      <div className="eml-tabs">
+        <button
+          type="button"
+          onClick={() => onChangeMainTab('inbox')}
+          className={`eml-tab-btn ${mainTab === 'inbox' ? 'eml-tab-btn--active' : ''}`}
+        >
+          <Inbox className="w-4 h-4" />
+          <span>Hộp thư đến (IMAP)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onChangeMainTab('sent-logs')}
+          className={`eml-tab-btn ${mainTab === 'sent-logs' ? 'eml-tab-btn--active' : ''}`}
+        >
+          <Send className="w-4 h-4" />
+          <span>Nhật ký gửi Email ({totalEmailLogs})</span>
+        </button>
+      </div>
 
-      <section className="eml-panel">
+      {mainTab === 'inbox' ? (
+        <>
+          <EmailAccountsSection
+            accounts={accounts}
+            isLoading={isLoadingAccounts}
+            testingAccountId={testingAccountId}
+            syncingAccountId={syncingAccountId}
+            disconnectingAccountId={disconnectingAccountId}
+            deletingAccountId={deletingAccountId}
+            onOpenConnectNew={onOpenConnectNew}
+            onOpenEditAccount={onOpenEditAccount}
+            onTestConnection={onTestConnection}
+            onOpenSyncModal={onOpenSyncModal}
+            onDisconnect={onDisconnectAccount}
+            onDelete={onDeleteAccount}
+          />
+
+          <section className="eml-panel">
         <div className="eml-toolbar">
           <div className="eml-category-tabs">
             {CATEGORY_TABS.map((tab) => (
@@ -442,6 +499,28 @@ export const EmailsContent: React.FC<EmailsContentProps> = ({
           />
         </div>
       </section>
+        </>
+      ) : (
+        <EmailSentLogsSection
+          emailLogs={emailLogs}
+          totalEmailLogs={totalEmailLogs}
+          emailLogPage={emailLogPage}
+          emailLogTotalPages={emailLogTotalPages}
+          isLoadingLogs={isLoadingLogs}
+          logSearch={logSearch}
+          onChangeLogSearch={onChangeLogSearch}
+          sendStatusFilter={sendStatusFilter}
+          onChangeSendStatusFilter={onChangeSendStatusFilter}
+          fromDate={logFromDate}
+          toDate={logToDate}
+          onChangeFromDate={onChangeLogFromDate}
+          onChangeToDate={onChangeLogToDate}
+          onChangeEmailLogPage={onChangeEmailLogPage}
+          selectedLog={selectedLog}
+          onSelectLog={onSelectLog}
+          onCloseLogDetail={onCloseLogDetail}
+        />
+      )}
 
       <EmailModals {...modalProps} />
     </div>

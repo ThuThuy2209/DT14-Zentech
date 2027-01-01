@@ -23,14 +23,12 @@ const INITIAL_CUSTOMER_FORM: CreateCustomerPayload = {
 };
 
 export const CustomersPage: React.FC = () => {
-  const [customers, setCustomers] = useState<CustomerItem[]>([]);
+  const [allCustomers, setAllCustomers] = useState<CustomerItem[]>([]);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerStatusFilter, setCustomerStatusFilter] =
     useState<CustomerStatusFilter>('ALL');
   const [customerPage, setCustomerPage] = useState(1);
-  const [totalCustomers, setTotalCustomers] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createForm, setCreateForm] = useState<CreateCustomerPayload>(INITIAL_CUSTOMER_FORM);
@@ -47,26 +45,48 @@ export const CustomersPage: React.FC = () => {
   const fetchCustomerList = useCallback(async () => {
     setIsLoadingCustomers(true);
     try {
-      const res = await getCustomers({
+      const baseParams = {
         search: customerSearch.trim() || undefined,
         status: customerStatusFilter === 'ALL' ? undefined : customerStatusFilter,
-        page: customerPage,
-        limit: 10,
-      });
+        limit: 100,
+      };
+      const firstRes = await getCustomers({ ...baseParams, page: 1 });
 
-      if (res.success && res.data) {
-        setCustomers(res.data.items || []);
-        setTotalCustomers(res.data.total || 0);
-        setTotalPages(res.data.totalPages || 1);
+      if (firstRes.success && firstRes.data) {
+        let collected = [...(firstRes.data.items || [])];
+        const fetchedTotalPages = firstRes.data.totalPages || 1;
+        if (fetchedTotalPages > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: fetchedTotalPages - 1 }, (_, idx) =>
+              getCustomers({ ...baseParams, page: idx + 2 })
+            )
+          );
+          rest.forEach((r) => {
+            if (r.success && r.data?.items) {
+              collected = collected.concat(r.data.items);
+            }
+          });
+        }
+        // Sắp xếp từ cũ đến mới (ID tăng dần: thêm trước ở trên, thêm sau ở dưới)
+        collected.sort((a, b) => a.id - b.id);
+        setAllCustomers(collected);
       } else {
-        void notifyError(res.message || 'Không thể tải danh sách khách hàng từ máy chủ.');
+        void notifyError(firstRes.message || 'Không thể tải danh sách khách hàng từ máy chủ.');
       }
     } catch {
       void notifyError('Không thể kết nối tới máy chủ. Vui lòng thử lại sau.');
     } finally {
       setIsLoadingCustomers(false);
     }
-  }, [customerSearch, customerStatusFilter, customerPage]);
+  }, [customerSearch, customerStatusFilter]);
+
+  const PAGE_SIZE = 10;
+  const totalCustomers = allCustomers.length;
+  const totalPages = Math.max(1, Math.ceil(totalCustomers / PAGE_SIZE));
+  const safePage = Math.min(customerPage, totalPages);
+  const customers = allCustomers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const activeCustomersCount = allCustomers.filter((c) => c.status === 'ACTIVE').length;
+  const inactiveCustomersCount = totalCustomers - activeCustomersCount;
 
   useEffect(() => {
     void fetchCustomerList();
@@ -182,9 +202,11 @@ export const CustomersPage: React.FC = () => {
         setCustomerStatusFilter(v);
         setCustomerPage(1);
       }}
-      customerPage={customerPage}
+      customerPage={safePage}
       totalCustomers={totalCustomers}
       totalPages={totalPages}
+      activeCustomersCount={activeCustomersCount}
+      inactiveCustomersCount={inactiveCustomersCount}
       onChangeCustomerPage={setCustomerPage}
       onRefreshCustomers={() => void fetchCustomerList()}
       onOpenCreateCustomer={() => setIsCreateModalOpen(true)}

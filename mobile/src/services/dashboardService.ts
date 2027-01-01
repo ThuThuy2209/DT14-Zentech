@@ -18,6 +18,7 @@ export interface OverviewReportData {
     purchaseTotalAmount: number;
     duplicatePurchaseCount: number;
     mismatchedBuyerTaxCount: number;
+    ocrFailedPurchaseCount?: number;
   };
   receivables: {
     totalInvoiced: number;

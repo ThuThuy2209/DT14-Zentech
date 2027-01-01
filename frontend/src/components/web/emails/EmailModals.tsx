@@ -23,10 +23,25 @@ interface EmailModalsProps {
   onSubmitSync: (e: React.FormEvent) => void;
 }
 
-const PROVIDER_HINTS: Record<EmailProviderType, { host: string; port: string }> = {
-  GMAIL: { host: 'imap.gmail.com', port: '993' },
-  OUTLOOK: { host: 'outlook.office365.com', port: '993' },
-  CUSTOM: { host: '', port: '993' },
+const PROVIDER_HINTS: Record<
+  EmailProviderType,
+  {
+    imap: { host: string; port: string; secure: boolean };
+    smtp: { host: string; port: string; secure: boolean };
+  }
+> = {
+  GMAIL: {
+    imap: { host: 'imap.gmail.com', port: '993', secure: true },
+    smtp: { host: 'smtp.gmail.com', port: '587', secure: false },
+  },
+  OUTLOOK: {
+    imap: { host: 'outlook.office365.com', port: '993', secure: true },
+    smtp: { host: 'smtp.office365.com', port: '587', secure: false },
+  },
+  CUSTOM: {
+    imap: { host: '', port: '993', secure: true },
+    smtp: { host: '', port: '587', secure: false },
+  },
 };
 
 export const EmailModals: React.FC<EmailModalsProps> = ({
@@ -49,9 +64,12 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
     onChangeAccountForm({
       ...accountForm,
       provider,
-      imapHost: provider === 'CUSTOM' ? accountForm.imapHost : preset.host,
-      imapPort: preset.port,
-      imapSecure: true,
+      imapHost: provider === 'CUSTOM' ? accountForm.imapHost : preset.imap.host,
+      imapPort: preset.imap.port,
+      imapSecure: preset.imap.secure,
+      smtpHost: provider === 'CUSTOM' ? accountForm.smtpHost : preset.smtp.host,
+      smtpPort: preset.smtp.port,
+      smtpSecure: preset.smtp.secure,
     });
   };
 
@@ -62,8 +80,8 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
         onClose={onCloseAccountModal}
         title={
           editingAccount
-            ? `Cập nhật hộp thư ${editingAccount.emailAddress}`
-            : 'Kết nối hộp thư doanh nghiệp (IMAP)'
+            ? `Cập nhật tài khoản email ${editingAccount.emailAddress}`
+            : 'Kết nối tài khoản email doanh nghiệp (Nhận & Gửi)'
         }
       >
         <form onSubmit={onSubmitAccount} className="eml-modal-form">
@@ -74,38 +92,35 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
               onChange={(e) => handleProviderChange(e.target.value as EmailProviderType)}
               className="eml-field-input"
             >
-              <option value="GMAIL">Gmail (imap.gmail.com:993)</option>
-              <option value="OUTLOOK">Outlook / Microsoft 365 (outlook.office365.com:993)</option>
-              <option value="CUSTOM">Máy chủ IMAP riêng (Custom)</option>
+              <option value="GMAIL">Gmail</option>
+              <option value="OUTLOOK">Outlook / Microsoft 365</option>
+              <option value="CUSTOM">Máy chủ riêng (Host &amp; Port)</option>
             </select>
           </div>
 
           <div className="eml-form-group">
-            <label className="eml-field-label">Địa chỉ Email</label>
+            <label className="eml-field-label">Địa chỉ Email *</label>
             <input
               type="email"
               value={accountForm.emailAddress}
+              disabled={Boolean(editingAccount)}
               onChange={(e) =>
                 onChangeAccountForm({ ...accountForm, emailAddress: e.target.value })
               }
-              placeholder="Ví dụ: ketoan@congty.vn (hoặc bỏ trống nếu dùng mặc định .env)"
+              placeholder="Ví dụ: ketoan@congty.vn"
               className="eml-field-input"
             />
           </div>
 
           <div className="eml-form-group">
-            <label className="eml-field-label">Mật khẩu ứng dụng (App Password)</label>
+            <label className="eml-field-label">Mật khẩu ứng dụng (App Password) *</label>
             <input
               type="password"
               value={accountForm.password}
               onChange={(e) =>
                 onChangeAccountForm({ ...accountForm, password: e.target.value })
               }
-              placeholder={
-                editingAccount
-                  ? 'Để trống để giữ lại mật khẩu cũ đã mã hóa'
-                  : 'Nhập App Password hoặc bỏ trống nếu dùng mặc định .env'
-              }
+              placeholder="Nhập mật khẩu ứng dụng (App Password)"
               className="eml-field-input"
             />
           </div>
@@ -151,6 +166,54 @@ export const EmailModals: React.FC<EmailModalsProps> = ({
                 }
               />
               <span>Bật kết nối bảo mật SSL/TLS trực tiếp (khuyến nghị cổng 993)</span>
+            </label>
+          )}
+
+          {accountForm.provider === 'CUSTOM' && (
+            <div className="eml-config-section">Gửi email (SMTP)</div>
+          )}
+
+          {accountForm.provider === 'CUSTOM' && (
+            <div className="eml-form-row">
+              <div className="eml-form-group flex-1">
+                <label className="eml-field-label">Máy chủ SMTP (Host) *</label>
+                <input
+                  type="text"
+                  value={accountForm.smtpHost}
+                  onChange={(e) =>
+                    onChangeAccountForm({ ...accountForm, smtpHost: e.target.value })
+                  }
+                  placeholder="smtp.domain.vn"
+                  className="eml-field-input"
+                />
+              </div>
+
+              <div className="eml-form-group w-28">
+                <label className="eml-field-label">Cổng SMTP</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={accountForm.smtpPort}
+                  onChange={(e) =>
+                    onChangeAccountForm({ ...accountForm, smtpPort: e.target.value })
+                  }
+                  className="eml-field-input"
+                />
+              </div>
+            </div>
+          )}
+
+          {accountForm.provider === 'CUSTOM' && (
+            <label className="eml-checkbox-row">
+              <input
+                type="checkbox"
+                checked={accountForm.smtpSecure}
+                onChange={(e) =>
+                  onChangeAccountForm({ ...accountForm, smtpSecure: e.target.checked })
+                }
+              />
+              <span>SMTP dùng SSL/TLS trực tiếp (chọn khi cổng 465; bỏ chọn cho cổng 587/STARTTLS)</span>
             </label>
           )}
 

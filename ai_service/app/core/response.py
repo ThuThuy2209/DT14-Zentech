@@ -13,7 +13,12 @@ def success_response(data: Any, message: str = "Thành công") -> dict:
     }
 
 
-def error_response(error_code: str, message: str, status_code: int = 400) -> JSONResponse:
+def error_response(
+    error_code: str,
+    message: str,
+    status_code: int = 400,
+    data: Any = None,
+) -> JSONResponse:
     """Trả về phản hồi JSON lỗi kèm mã lỗi nghiệp vụ và HTTP status code."""
     return JSONResponse(
         status_code=status_code,
@@ -21,6 +26,6 @@ def error_response(error_code: str, message: str, status_code: int = 400) -> JSO
             "success": False,
             "errorCode": error_code,
             "message": message,
-            "data": None,
+            "data": data,
         },
     )

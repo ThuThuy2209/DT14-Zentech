@@ -1,8 +1,7 @@
-import type { ConfigService } from '@nestjs/config';
 import { SmtpMailerService } from './smtp-mailer.service.js';
 
 describe('SmtpMailerService.renderStandardHtml', () => {
-  const service = new SmtpMailerService({} as ConfigService);
+  const service = new SmtpMailerService();
 
   it('điền đúng tên công ty, tiêu đề và giữ nguyên xuống dòng vào templates/standard-email.html', () => {
     const html = service.renderStandardHtml({
@@ -34,21 +33,9 @@ describe('SmtpMailerService.renderStandardHtml', () => {
   });
 });
 
-describe('SmtpMailerService all-or-nothing tenant SMTP override (C-05)', () => {
-  it('từ chối cấu hình SMTP công ty bị thiếu trường thay vì trộn với .env hệ thống', async () => {
-    const configWithEnv = {
-      get: (key: string) => {
-        const map: Record<string, string> = {
-          SMTP_HOST: 'smtp.system.local',
-          SMTP_PORT: '587',
-          MAIL_USER: 'system@opc.local',
-          MAIL_PASSWORD: 'system-secret-pass',
-        };
-        return map[key];
-      },
-    } as unknown as ConfigService;
-
-    const service = new SmtpMailerService(configWithEnv);
+describe('SmtpMailerService tenant SMTP validation', () => {
+  it('từ chối khi cấu hình SMTP của doanh nghiệp chưa đầy đủ (không fallback sang .env)', async () => {
+    const service = new SmtpMailerService();
 
     await expect(
       service.sendMail({
@@ -61,6 +48,6 @@ describe('SmtpMailerService all-or-nothing tenant SMTP override (C-05)', () => {
           pass: undefined,
         },
       }),
-    ).rejects.toThrow('Cấu hình SMTP riêng của doanh nghiệp chưa đầy đủ');
+    ).rejects.toThrow('Cấu hình SMTP của doanh nghiệp chưa đầy đủ');
   });
 });

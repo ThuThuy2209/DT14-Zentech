@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo giá {{quotationCode}}</title>
+</head>
+
+<body style="margin: 0; padding: 0; background-color: #e2e8f0; font-family: 'Segoe UI', Arial, Helvetica, sans-serif; color: #0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; background-color: #e2e8f0;">
+    <tr>
+      <td align="center" style="padding: 20px 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 794px; margin: 0 auto; background-color: #ffffff; border: 1px solid #94a3b8;">
+          <tr>
+            <td style="padding: 28px 34px; text-align: left; color: #0f172a; font-family: 'Segoe UI', Arial, Helvetica, sans-serif; font-size: 12.5px; line-height: 1.5;">
+              <!-- Phần đầu: Logo & thông tin công ty báo giá -->
+              <div style="padding-bottom: 14px; border-bottom: 2px solid #0f172a; text-align: center;">
+                <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto 6px auto;">
+                  <tr>
+                    <td width="42" height="42" align="center" valign="middle" style="width: 42px; height: 42px; background-color: #145a32; border: 2px solid #145a32; color: #ffffff; font-size: 14px; font-weight: 800; letter-spacing: 0.04em; text-align: center; vertical-align: middle;">
+                      {{companyInitials}}
+                    </td>
+                    <td valign="middle" style="padding: 0 10px; color: #64748b; font-weight: 400; vertical-align: middle;">
+                      —
+                    </td>
+                    <td valign="middle" style="font-size: 15.5px; font-weight: 800; color: #0f172a; text-transform: uppercase; letter-spacing: 0.02em; text-align: left; vertical-align: middle;">
+                      {{companyName}}
+                    </td>
+                  </tr>
+                </table>
+                <div style="font-size: 12px; color: #334155; line-height: 1.6; text-align: center;">
+                  <span><strong>Địa chỉ:</strong> {{companyAddress}}</span>
+                  <span style="color: #94a3b8; padding: 0 8px;">|</span>
+                  <span><strong>MST:</strong> {{companyTaxCode}}</span>
+                  <span style="color: #94a3b8; padding: 0 8px;">|</span>
+                  <span><strong>Hotline:</strong> {{companyPhone}}</span>
+                </div>
+              </div>
+
+              <!-- Tiêu đề & số báo giá -->
+              <div style="text-align: center; padding: 18px 0 14px 0; border-bottom: 1px solid #cbd5e1;">
+                <h2 style="margin: 0 0 6px 0; font-size: 19px; font-weight: 800; color: #0f172a; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.3;">
+                  BẢNG BÁO GIÁ DỊCH VỤ / PHẦN MỀM
+                </h2>
+                <div style="font-size: 12px; color: #334155; line-height: 1.6; text-align: center;">
+                  <span><strong>Số:</strong> {{quotationCode}}</span>
+                  <span style="color: #94a3b8; padding: 0 8px;">|</span>
+                  <span><strong>Ngày:</strong> {{createdDate}}</span>
+                  <span style="color: #94a3b8; padding: 0 8px;">|</span>
+                  <span><strong>Hiệu lực đến:</strong> {{validUntil}}</span>
+                </div>
+              </div>
+
+              <!-- Thông tin khách hàng -->
+              <div style="padding: 14px 0 10px 0; font-size: 12.5px; color: #1e293b; line-height: 1.6;">
+                <div style="margin: 0 0 4px 0;">
+                  <strong>Kính gửi:</strong> {{customerName}}
+                </div>
+                <div style="margin: 0 0 4px 0; font-size: 12px; color: #334155;">
+                  <span><strong>Địa chỉ:</strong> {{customerAddress}}</span>
+                  <span style="color: #94a3b8; padding: 0 8px;">|</span>
+                  <span><strong>MST:</strong> {{customerTaxCode}}</span>
+                </div>
+                <div style="margin: 0; font-size: 12px; color: #334155;">
+                  <span><strong>Người nhận:</strong> {{customerContactPerson}}</span>
+                  <span style="color: #94a3b8; padding: 0 8px;">|</span>
+                  <span><strong>Email:</strong> {{customerEmail}}</span>
+                </div>
+              </div>
+
+              <p style="margin: 8px 0 14px 0; font-size: 12.5px; color: #1e293b;">
+                Công ty chúng tôi trân trọng gửi đến Quý Khách hàng bảng báo giá chi tiết cho giải pháp phần mềm theo nhu cầu trao đổi như sau:
+              </p>
+
+              <!-- 1. Bảng kê chi tiết -->
+              <h3 style="margin: 14px 0 8px 0; font-size: 13px; font-weight: 800; color: #0f172a;">
+                1. Bảng kê chi tiết hạng mục &amp; chi phí
+              </h3>
+              <div style="width: 100%; overflow-x: auto;">
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 12px;">
+                  <thead>
+                    <tr>
+                      <th align="center" style="width: 40px; background-color: #f1f5f9; color: #0f172a; font-weight: 700; padding: 8px 6px; border: 1px solid #334155; text-align: center; white-space: nowrap;">
+                        STT
+                      </th>
+                      <th align="left" style="background-color: #f1f5f9; color: #0f172a; font-weight: 700; padding: 8px; border: 1px solid #334155; text-align: left;">
+                        Tên Phần Mềm / Hạng mục dịch vụ
+                      </th>
+                      <th align="center" style="width: 52px; background-color: #f1f5f9; color: #0f172a; font-weight: 700; padding: 8px 6px; border: 1px solid #334155; text-align: center; white-space: nowrap;">
+                        ĐVT
+                      </th>
+                      <th align="center" style="width: 42px; background-color: #f1f5f9; color: #0f172a; font-weight: 700; padding: 8px 6px; border: 1px solid #334155; text-align: center; white-space: nowrap;">
+                        SL
+                      </th>
+                      <th align="right" style="width: 105px; background-color: #f1f5f9; color: #0f172a; font-weight: 700; padding: 8px; border: 1px solid #334155; text-align: right;">
+                        Đơn giá (chưa VAT)
+                      </th>
+                      <th align="center" style="width: 50px; background-color: #f1f5f9; color: #0f172a; font-weight: 700; padding: 8px 6px; border: 1px solid #334155; text-align: center; white-space: nowrap;">
+                        VAT
+                      </th>
+                      <th align="right" style="width: 112px; background-color: #f1f5f9; color: #0f172a; font-weight: 700; padding: 8px; border: 1px solid #334155; text-align: right;">
+                        Thành tiền (đã VAT)
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>{{rowsHtml}}</tbody>
+                </table>
+              </div>
+
+              <!-- Tổng hợp tiền -->
+              <ul style="margin: 8px 0 14px 0; padding-left: 18px; font-size: 12.5px; color: #0f172a; list-style-type: disc;">
+                <li style="margin: 4px 0;">
+                  <strong>Cộng tiền hàng (chưa VAT):</strong> {{subtotal}} đồng
+                </li>
+                {{discountBullet}}
+                <li style="margin: 4px 0;">
+                  <strong>Tiền thuế GTGT (VAT):</strong> {{taxAmount}} đồng
+                </li>
+                <li style="margin: 4px 0;">
+                  <strong>Tổng cộng thanh toán (đã bao gồm VAT):</strong> {{totalAmount}} đồng
+                </li>
+                <li style="margin: 4px 0; font-style: italic; color: #1e293b;">
+                  (Bằng chữ: {{totalWords}}./.)
+                </li>
+              </ul>
+
+              <!-- 2. Phạm vi hỗ trợ & Điều khoản áp dụng -->
+              <h3 style="margin: 14px 0 8px 0; font-size: 13px; font-weight: 800; color: #0f172a;">
+                2. Phạm vi hỗ trợ &amp; Điều khoản áp dụng
+              </h3>
+              <ul style="margin: 8px 0 14px 0; padding-left: 18px; font-size: 12.5px; color: #0f172a; list-style-type: disc;">
+                <li style="margin: 4px 0;">
+                  <strong>Thời gian triển khai dự kiến:</strong> 15 – 30 ngày làm việc kể từ ngày ký hợp đồng và nhận tạm ứng (tùy theo phạm vi từng hạng mục).
+                </li>
+                <li style="margin: 4px 0;">
+                  <strong>Bảo hành &amp; Hỗ trợ kỹ thuật:</strong> Miễn phí bảo hành 12 tháng kể từ ngày nghiệm thu bàn giao.
+                </li>
+                <li style="margin: 4px 0;">
+                  <strong>Phương thức thanh toán dự kiến:</strong> Chuyển khoản qua tài khoản ngân hàng của Công ty; tiến độ thanh toán chi tiết sẽ được thống nhất cụ thể trong Hợp đồng kinh tế.
+                </li>
+                <li style="margin: 4px 0;">
+                  <strong>Hiệu lực báo giá:</strong> {{validityClause}}
+                </li>
+                {{noteBullet}}
+              </ul>
+
+              <p style="margin: 16px 0 20px 0; font-size: 12.5px; color: #0f172a;">
+                Rất mong nhận được sự hợp tác từ Quý Khách hàng!
+              </p>
+
+              <!-- Chữ ký (dùng table để căn phải chuẩn trên mọi Email Client) -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; margin-top: 10px;">
+                <tr>
+                  <td align="right" style="text-align: right;">
+                    <table role="presentation" width="250" cellpadding="0" cellspacing="0" border="0" style="width: 250px; display: inline-table;">
+                      <tr>
+                        <td align="center" style="text-align: center; font-size: 12.5px; font-weight: 800; text-transform: uppercase; color: #0f172a;">
+                          ĐẠI DIỆN BÊN BÁO GIÁ
+                        </td>
+                      </tr>
+                      <tr>
+                        <td align="center" style="text-align: center; font-size: 11.5px; font-style: italic; color: #475569; padding-top: 2px;">
+                          (Ký, ghi rõ họ tên, đóng dấu)
+                        </td>
+                      </tr>
+                      <tr>
+                        <td height="72" style="height: 72px;">&nbsp;</td>
+                      </tr>
+                      <tr>
+                        <td align="center" style="text-align: center; font-weight: 700; font-size: 12.5px; color: #0f172a;">
+                          {{companyRepresentative}}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+
+</html>

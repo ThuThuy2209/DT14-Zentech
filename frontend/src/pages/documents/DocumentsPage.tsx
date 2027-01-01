@@ -6,6 +6,7 @@ import {
   getDocuments,
   uploadDocument,
   type DocumentItem,
+  type DocumentSummaryCounts,
 } from '../../services/documentService';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type { DocumentTypeFilter, DocumentUploadForm } from './documents.types';
@@ -23,6 +24,7 @@ interface DocumentsPageProps {
 
 export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [summary, setSummary] = useState<DocumentSummaryCounts | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
   const [documentTypeFilter, setDocumentTypeFilter] = useState<DocumentTypeFilter>('ALL');
@@ -47,6 +49,7 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
 
       if (res.success && res.data) {
         setDocuments(res.data.items || []);
+        setSummary(res.data.summary ?? null);
         setTotal(res.data.total || 0);
         setTotalPages(res.data.totalPages || 1);
       } else {
@@ -60,7 +63,10 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
   }, [page, search, documentTypeFilter]);
 
   useEffect(() => {
-    void fetchDocuments();
+    const timer = window.setTimeout(() => {
+      void fetchDocuments();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchDocuments]);
 
   const handleOpenUpload = () => {
@@ -149,6 +155,7 @@ export const DocumentsPage: React.FC<DocumentsPageProps> = ({ onNavigate }) => {
     <DocumentsContent
       onNavigate={onNavigate}
       documents={documents}
+      summary={summary}
       isLoading={isLoading}
       search={search}
       onChangeSearch={(v) => {

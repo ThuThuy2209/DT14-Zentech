@@ -267,8 +267,9 @@
   width: 64px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 700;
-  color: #94a3b8;
+  color: #0f172a;
   text-align: center;
+  white-space: nowrap;
 }
 
 .svc-mgr-name {

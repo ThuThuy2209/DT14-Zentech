@@ -1,8 +1,8 @@
 // src/components/web/documents/DocumentsContent.tsx
 import React from 'react';
-import { Download, FileText, Trash2, Upload } from 'lucide-react';
+import { FileText, Upload } from 'lucide-react';
 import { Button, Modal, PageShell, SkeletonTableRows } from '../../common';
-import type { DocumentItem } from '../../../services/documentService';
+import type { DocumentItem, DocumentSummaryCounts } from '../../../services/documentService';
 import type {
   DocumentTypeFilter,
   DocumentUploadForm,
@@ -14,6 +14,7 @@ import './DocumentsContent.css';
 interface DocumentsContentProps {
   onNavigate?: (tab: string) => void;
   documents: DocumentItem[];
+  summary?: DocumentSummaryCounts | null;
   isLoading: boolean;
   search: string;
   onChangeSearch: (value: string) => void;
@@ -42,27 +43,67 @@ const DOC_TYPE_OPTIONS: { key: DocumentTypeFilter; label: string }[] = [
   { key: 'CONTRACT', label: 'Hợp đồng' },
   { key: 'INVOICE', label: 'Hóa đơn' },
   { key: 'ACCEPTANCE', label: 'Nghiệm thu' },
-  { key: 'TAX', label: 'Hồ sơ thuế' },
+  { key: 'TAX', label: 'Thuế & Pháp lý' },
   { key: 'OTHER', label: 'Khác' },
 ];
 
 const getDocumentTypeMeta = (type?: string | null) => {
-  switch ((type || '').toUpperCase()) {
+  switch ((type || '').trim().toUpperCase()) {
     case 'CONTRACT':
       return { label: 'Hợp đồng', badgeClass: 'doc-badge doc-badge--blue' };
     case 'INVOICE':
       return { label: 'Hóa đơn', badgeClass: 'doc-badge doc-badge--emerald' };
+    case 'PURCHASE_INVOICE':
+      return { label: 'Hóa đơn mua vào', badgeClass: 'doc-badge doc-badge--emerald' };
     case 'ACCEPTANCE':
+    case 'ACCEPTANCE_EVIDENCE':
       return { label: 'Nghiệm thu', badgeClass: 'doc-badge doc-badge--purple' };
     case 'TAX':
       return { label: 'Hồ sơ thuế', badgeClass: 'doc-badge doc-badge--amber' };
+    case 'LEGAL':
+    case 'LEGAL_EVIDENCE':
+      return { label: 'Chứng từ pháp lý', badgeClass: 'doc-badge doc-badge--amber' };
+    case 'EMAIL_ATTACHMENT':
+      return { label: 'Đính kèm email', badgeClass: 'doc-badge' };
+    case 'OTHER':
+    case '':
+      return { label: 'Khác', badgeClass: 'doc-badge' };
     default:
       return { label: type || 'Khác', badgeClass: 'doc-badge' };
   }
 };
 
+const FILE_MIME_LABELS: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'image/png': 'PNG',
+  'image/jpeg': 'JPG',
+  'image/jpg': 'JPG',
+  'image/webp': 'WEBP',
+  'application/msword': 'DOC',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
+  'application/vnd.ms-excel': 'XLS',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
+  'text/csv': 'CSV',
+  'text/plain': 'TXT',
+};
+
+const formatFileTypeLabel = (fileType?: string | null, documentName?: string | null): string => {
+  const rawMime = (fileType || '').trim().toLowerCase();
+  if (FILE_MIME_LABELS[rawMime]) return FILE_MIME_LABELS[rawMime];
+
+  const extMatch = (documentName || '').trim().match(/\.([a-z0-9]{2,6})$/i);
+  if (extMatch) return extMatch[1].toUpperCase();
+
+  if (rawMime.includes('/')) {
+    const sub = rawMime.split('/')[1] || '';
+    if (sub && sub.length <= 8) return sub.toUpperCase();
+  }
+  return fileType || '—';
+};
+
 export const DocumentsContent: React.FC<DocumentsContentProps> = ({
   documents,
+  summary = null,
   isLoading,
   search,
   onChangeSearch,
@@ -84,13 +125,24 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
   onDownload,
   onDelete,
 }) => {
-  const contractCount = documents.filter(
+  const fallbackContractCount = documents.filter(
     (d) => (d.documentType || '').toUpperCase() === 'CONTRACT'
   ).length;
-  const invoiceTaxCount = documents.filter((d) => {
+  const fallbackInvoiceTaxCount = documents.filter((d) => {
     const t = (d.documentType || '').toUpperCase();
-    return t === 'INVOICE' || t === 'TAX';
+    return (
+      t === 'INVOICE' ||
+      t === 'PURCHASE_INVOICE' ||
+      t === 'TAX' ||
+      t === 'LEGAL_EVIDENCE' ||
+      t === 'LEGAL'
+    );
   }).length;
+  const totalDocsCount = summary ? summary.totalAll : total;
+  const contractCount = summary ? summary.contractCount : fallbackContractCount;
+  const invoiceTaxCount = summary
+    ? summary.invoiceCount + summary.taxLegalCount
+    : fallbackInvoiceTaxCount;
 
   return (
     <>
@@ -104,9 +156,9 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
           </Button>
         }
         kpis={[
-          { label: 'Tổng tài liệu lưu trữ', value: `${total} tệp`, accent: 'blue' },
-          { label: 'Hồ sơ Hợp đồng (trang này)', value: `${contractCount} tài liệu`, accent: 'amber' },
-          { label: 'Hóa đơn & Thuế (trang này)', value: `${invoiceTaxCount} tài liệu`, accent: 'green' },
+          { label: 'Tổng tài liệu lưu trữ', value: `${totalDocsCount} tệp`, accent: 'blue' },
+          { label: 'Hồ sơ Hợp đồng', value: `${contractCount} tài liệu`, accent: 'amber' },
+          { label: 'Hóa đơn, Thuế & Pháp lý', value: `${invoiceTaxCount} tài liệu`, accent: 'green' },
         ]}
         isLoadingKpis={isLoading && documents.length === 0}
         searchValue={search}
@@ -116,72 +168,73 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
         activeFilter={documentTypeFilter}
         onFilterChange={(key) => onChangeDocumentTypeFilter(key as DocumentTypeFilter)}
       >
-        <div className="doc-table-wrap">
-          <table className="doc-table">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[780px]">
             <thead>
               <tr>
+                <th className="opc-th-center">STT</th>
                 <th>Tên tài liệu</th>
                 <th>Phân loại</th>
                 <th>Định dạng</th>
                 <th>Dung lượng</th>
                 <th>Người tải lên</th>
                 <th>Ngày lưu</th>
-                <th className="text-right">Thao tác</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <SkeletonTableRows rows={5} cols={7} />
+                <SkeletonTableRows rows={5} cols={8} />
               ) : documents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="doc-empty-cell">
+                  <td colSpan={8} className="doc-empty-cell">
                     Chưa có tài liệu nào phù hợp. Nhấn &quot;Tải lên tài liệu&quot; để bổ sung hồ sơ mới.
                   </td>
                 </tr>
               ) : (
-                documents.map((doc) => {
+                documents.map((doc, idx) => {
                   const typeMeta = getDocumentTypeMeta(doc.documentType);
                   const dateText = formatVnDate(doc.uploadedAt || doc.createdAt);
                   const uploaderName = doc.uploader?.fullName || doc.uploader?.username || 'Hệ thống';
 
                   return (
                     <tr key={doc.id}>
+                      <td className="opc-stt" title={`ID hệ thống: #${doc.id}`}>
+                        {(page - 1) * 15 + idx + 1}
+                      </td>
                       <td>
                         <div className="doc-name-cell">
                           <div className="doc-file-icon">
                             <FileText className="w-4 h-4" />
                           </div>
-                          <div>
-                            <div className="doc-name-text">{doc.documentName}</div>
-                            <div className="doc-sub-meta">Mã hồ sơ #{doc.id}</div>
-                          </div>
+                          <div className="doc-name-text">{doc.documentName}</div>
                         </div>
                       </td>
                       <td>
                         <span className={typeMeta.badgeClass}>{typeMeta.label}</span>
                       </td>
-                      <td className="whitespace-nowrap">{doc.fileType || '—'}</td>
-                      <td className="whitespace-nowrap">{formatFileSize(doc.fileSize)}</td>
+                      <td className="opc-nowrap" title={doc.fileType || undefined}>
+                        {formatFileTypeLabel(doc.fileType, doc.documentName)}
+                      </td>
+                      <td className="opc-nowrap">{formatFileSize(doc.fileSize)}</td>
                       <td>{uploaderName}</td>
-                      <td className="whitespace-nowrap">{dateText || '—'}</td>
-                      <td>
-                        <div className="doc-actions">
+                      <td className="opc-nowrap">{dateText || '—'}</td>
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
                           <button
                             type="button"
                             onClick={() => onDownload(doc)}
                             disabled={downloadingId === doc.id}
-                            className="doc-icon-btn doc-icon-btn--blue"
+                            className="opc-link"
                           >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>{downloadingId === doc.id ? 'Đang tải...' : 'Tải về'}</span>
+                            {downloadingId === doc.id ? 'Đang tải...' : 'Tải về'}
                           </button>
                           <button
                             type="button"
                             onClick={() => onDelete(doc)}
-                            className="doc-icon-btn doc-icon-btn--danger"
+                            className="opc-link opc-link--danger"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Xóa</span>
+                            Xóa
                           </button>
                         </div>
                       </td>
@@ -272,6 +325,7 @@ export const DocumentsContent: React.FC<DocumentsContentProps> = ({
               <option value="INVOICE">Hóa đơn</option>
               <option value="ACCEPTANCE">Biên bản nghiệm thu</option>
               <option value="TAX">Hồ sơ thuế &amp; Tờ khai</option>
+              <option value="LEGAL_EVIDENCE">Chứng từ pháp lý</option>
               <option value="OTHER">Tài liệu khác</option>
             </select>
           </div>

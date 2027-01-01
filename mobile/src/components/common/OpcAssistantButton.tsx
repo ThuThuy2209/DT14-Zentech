@@ -35,7 +35,7 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({ onPress 
       accessibilityLabel="Mở Trợ lý Gemini"
       style={styles.btn}
     >
-      <Svg width={28} height={28} viewBox="0 0 28 28" fill="none">
+      <Svg width={32} height={32} viewBox="0 0 28 28" fill="none">
         {/* Ăng-ten trợ lý */}
         <Path
           d="M13 3.5V6.5"
@@ -94,8 +94,8 @@ export const OpcAssistantButton: React.FC<OpcAssistantButtonProps> = ({ onPress 
 
 const styles = StyleSheet.create({
   btn: {
-    width: 52,
-    height: 52,
+    width: 56,
+    height: 56,
     borderRadius: RADIUS.full,
     backgroundColor: '#ECFDF3',
     borderWidth: 2,

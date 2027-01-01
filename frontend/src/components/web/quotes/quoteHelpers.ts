@@ -4,6 +4,7 @@ import type { QuotationItem, QuotationLineItem } from '../../../services/quoteSe
 import { formatVnDate, toApiDate } from '../../../utils/dateVn';
 import { formatNumber } from '../../../utils/format';
 import type { ActiveTenantInfo } from '../../../utils/tenantContext';
+import type { PaymentScheduleConfig } from '../../../utils/paymentSchedule';
 
 export interface QuoteStatusMeta {
   value: QuoteStatusType;
@@ -13,7 +14,7 @@ export interface QuoteStatusMeta {
 
 export const QUOTE_STATUS_OPTIONS: QuoteStatusMeta[] = [
   { value: 'DRAFT', label: 'Bản nháp', tone: 'slate' },
-  { value: 'SENT', label: 'Đã gửi khách', tone: 'amber' },
+  { value: 'SENT', label: 'Đã gửi email', tone: 'amber' },
   { value: 'ACCEPTED', label: 'Khách đồng ý', tone: 'green' },
   { value: 'REJECTED', label: 'Khách từ chối', tone: 'rose' },
   { value: 'EXPIRED', label: 'Hết hạn', tone: 'slate' },
@@ -70,6 +71,7 @@ export interface QuoteFormState {
   validUntil: string;
   note: string;
   items: QuoteLineFormItem[];
+  paymentSchedule: PaymentScheduleConfig;
 }
 
 export const createEmptyLineItem = (index = 0): QuoteLineFormItem => ({
@@ -513,7 +515,7 @@ export const downloadQuoteHtml = (quote: QuotationItem, company: ActiveTenantInf
               item.service?.serviceName ||
               item.description ||
               item.serviceName ||
-              `Hạng mục #${idx + 1}`;
+              `Hạng mục ${idx + 1}`;
             const desc =
               item.description &&
               item.service?.serviceName &&

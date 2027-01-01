@@ -84,6 +84,6 @@ export async function toggleCatalogServiceStatus(
 
 export async function deleteCatalogService(
   id: number
-): Promise<ApiResponse<{ isSoftDeleted: boolean }>> {
-  return del<{ isSoftDeleted: boolean }>(`/services/${id}`);
+): Promise<ApiResponse<{ isSoftDeleted: boolean; message?: string }>> {
+  return del<{ isSoftDeleted: boolean; message?: string }>(`/services/${id}`);
 }

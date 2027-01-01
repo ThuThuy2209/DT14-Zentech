@@ -3,7 +3,6 @@ import React from 'react';
 import {
   FileCheck2,
   Download,
-  RefreshCw,
   Sparkles,
   CheckCheck,
   CircleDollarSign,
@@ -17,7 +16,11 @@ import {
   CheckCircle2,
   Clock,
 } from 'lucide-react';
-import type { AutoMatchSuggestion, ReconciliationItem } from '../../../services/financeService';
+import {
+  getReconciliationTargetLabel,
+  type AutoMatchSuggestion,
+  type ReconciliationItem,
+} from '../../../services/financeService';
 import type { ReconcileFilterType, ReconcileRecord } from '../../../pages/finance/finance.types';
 import { notifyInfo } from '../../../utils/notify';
 import { Skeleton, SkeletonCardList } from '../../common';
@@ -98,7 +101,6 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
   reconcileMonth,
   onChangeMonth,
   isLoading,
-  onRefresh,
   autoMatchSuggestions,
   apiReconcileItems,
   onConfirmAutoMatch,
@@ -157,14 +159,6 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 <Download className="w-3.5 h-3.5" />
                 <span>Xuất Biên bản</span>
               </button>
-              <button
-                onClick={onRefresh}
-                disabled={isLoading}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-md transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                <span>{isLoading ? 'Đang tải...' : 'Làm mới'}</span>
-              </button>
             </div>
           </div>
 
@@ -183,8 +177,12 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                     className="bg-white p-3 rounded-md border border-[#d1ecdc] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
                   >
                     <div>
-                      <p className="font-bold text-slate-800">
-                        GD #{item.transactionId} • {item.transactionAmount.toLocaleString('vi-VN')} đ
+                      <p
+                        className="font-bold text-slate-800"
+                        title={`Mã giao dịch hệ thống: #${item.transactionId}`}
+                      >
+                        {item.transactionDescription || 'Giao dịch ngân hàng'} •{' '}
+                        {item.transactionAmount.toLocaleString('vi-VN')} đ
                       </p>
                       <p className="text-[11px] text-slate-500">{item.transactionDescription}</p>
                       {item.suggestions?.[0] && (
@@ -226,14 +224,17 @@ export const ReconcileTab: React.FC<ReconcileTabProps> = ({
                 <span>Lịch sử đối chiếu đã ghi nhận trên hệ thống ({apiReconcileItems.length})</span>
               </div>
               <div className="reconcile-history-list space-y-1.5">
-                {apiReconcileItems.map((rec) => (
+                {apiReconcileItems.map((rec, idx) => (
                   <div
                     key={rec.id}
                     className="bg-white p-2.5 rounded-md border border-emerald-100 flex items-center justify-between gap-2 text-xs"
                   >
                     <div>
-                      <span className="font-bold text-slate-800">
-                        #{rec.id} (GD #{rec.transactionId})
+                      <span
+                        className="font-bold text-slate-800"
+                        title={`ID hệ thống: #${rec.id} (GD #${rec.transactionId})`}
+                      >
+                        {getReconciliationTargetLabel(rec, `Đối chiếu ${idx + 1}`)}
                       </span>
                       <span className="mx-2 text-slate-300">|</span>
                       <span className="font-bold text-emerald-700">

@@ -17,6 +17,7 @@ import { CreateQuoteDto } from './dto/create-quote.dto.js';
 import { UpdateQuoteDto } from './dto/update-quote.dto.js';
 import { FilterQuoteDto } from './dto/filter-quote.dto.js';
 import { UpdateQuoteStatusDto } from './dto/update-quote-status.dto.js';
+import { ConvertQuoteToContractDto } from './dto/convert-quote-to-contract.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import {
   type AuthenticatedTenantUser,
@@ -146,11 +147,13 @@ export class QuotesController {
   async convertToContract(
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: AuthenticatedTenantUser,
+    @Body() body?: ConvertQuoteToContractDto,
   ) {
     const data = await this.quotesService.convertToContract(
       id,
       user?.id,
       requireCompanyId(user),
+      body,
     );
     return {
       success: true,

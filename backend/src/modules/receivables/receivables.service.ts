@@ -5,21 +5,23 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { ApprovalsService } from '../approvals/approvals.service.js';
+import { EmailDispatchService } from '../mailer/email-dispatch.service.js';
 import { RecordPaymentDto } from './dto/record-payment.dto.js';
 import { FilterReceivableDto } from './dto/filter-receivable.dto.js';
 import { CreateReminderDraftDto } from './dto/create-reminder-draft.dto.js';
 import { ApproveReminderDto } from './dto/approve-reminder.dto.js';
 import {
-  addDaysToVnDate,
   diffVnDays,
   formatVnDate,
   getTodayVnDate,
   toVnDate,
 } from '../../common/utils/date-vn.util.js';
 import { getPrimaryCompanyInfo } from '../../common/utils/company-info.util.js';
+import { DEFAULT_AI_AGENT_TIMEOUT_MS } from '../../common/utils/ai-service.util.js';
 import {
   ApprovalStatus,
-  EmailSendStatus,
+  ApprovalType,
   PaymentRecordStatus,
   RecordStatus,
   SalesInvoiceStatus,
@@ -30,7 +32,11 @@ import {
 export class ReceivablesService {
   private readonly logger = new Logger(ReceivablesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly approvalsService: ApprovalsService,
+    private readonly emailDispatchService: EmailDispatchService,
+  ) {}
 
   private computeAging(
     invoice: {
@@ -39,9 +45,26 @@ export class ReceivablesService {
       outstandingAmount: any;
     },
     todayVn = getTodayVnDate(),
+    installmentProgress?: Array<{
+      dueDate: string | null;
+      remainingAmount: number;
+    }>,
   ) {
     const outstanding = Number(invoice.outstandingAmount);
-    const dueDate = toVnDate(invoice.dueDate ?? invoice.invoiceDate);
+    let dueDate = toVnDate(invoice.dueDate ?? invoice.invoiceDate);
+
+    if (Array.isArray(installmentProgress) && installmentProgress.length > 0) {
+      const unpaidDates = installmentProgress
+        .filter((inst) => inst.remainingAmount > 0.01 && Boolean(inst.dueDate))
+        .map((inst) => toVnDate(inst.dueDate!));
+
+      for (const instDue of unpaidDates) {
+        if (diffVnDays(instDue, dueDate) > 0) {
+          dueDate = instDue;
+        }
+      }
+    }
+
     // Số ngày quá hạn = hôm nay (VN) - ngày đến hạn (> 0 là đã quá hạn)
     const diffDays = diffVnDays(dueDate, todayVn);
 
@@ -130,6 +153,57 @@ export class ReceivablesService {
     const paymentDate = dto.paymentDate
       ? toVnDate(dto.paymentDate)
       : getTodayVnDate();
+    const installmentPrefix = dto.installment ? `[Đợt ${dto.installment}] ` : '';
+    const finalNote = dto.note?.trim()
+      ? dto.installment && !dto.note.includes(`Đợt ${dto.installment}`)
+        ? `${installmentPrefix}${dto.note.trim()}`
+        : dto.note.trim()
+      : dto.installment
+        ? `Thu tiền Đợt ${dto.installment} hóa đơn ${invoice.invoiceNumber}`
+        : null;
+
+    const method = dto.paymentMethod || 'BANK_TRANSFER';
+    const isPendingBank = method === 'BANK_TRANSFER';
+
+    if (isPendingBank) {
+      const [payment, currentInvoice] = await this.prisma.$transaction([
+        this.prisma.payment.create({
+          data: {
+            salesInvoiceId: dto.salesInvoiceId,
+            paymentDate,
+            amount: paymentAmount,
+            paymentMethod: method,
+            transactionReference: dto.transactionReference?.trim() || null,
+            paymentStatus: PaymentRecordStatus.PENDING,
+            note: finalNote,
+          },
+        }),
+        this.prisma.salesInvoice.findUnique({
+          where: { id: dto.salesInvoiceId },
+          include: {
+            customer: true,
+            payments: {
+              orderBy: { paymentDate: 'desc' },
+            },
+          },
+        }),
+        this.prisma.activityLog.create({
+          data: {
+            companyId: resolvedCompanyId ?? null,
+            userId: userId || null,
+            action: 'RECORD_PENDING_PAYMENT',
+            entityType: 'PAYMENT',
+            entityId: dto.salesInvoiceId,
+            description: `Ghi nhận khoản chuyển khoản chờ sao kê ${paymentAmount.toLocaleString('vi-VN')} VND cho hóa đơn ${invoice.invoiceNumber} (${invoice.customer.customerName})`,
+          },
+        }),
+      ]);
+
+      return {
+        payment,
+        invoice: currentInvoice,
+      };
+    }
 
     const [payment, updatedInvoice] = await this.prisma.$transaction([
       this.prisma.payment.create({
@@ -137,10 +211,10 @@ export class ReceivablesService {
           salesInvoiceId: dto.salesInvoiceId,
           paymentDate,
           amount: paymentAmount,
-          paymentMethod: dto.paymentMethod || 'BANK_TRANSFER',
+          paymentMethod: method,
           transactionReference: dto.transactionReference?.trim() || null,
           paymentStatus: PaymentRecordStatus.CONFIRMED,
-          note: dto.note?.trim() || null,
+          note: finalNote,
         },
       }),
       this.prisma.salesInvoice.update({
@@ -177,6 +251,55 @@ export class ReceivablesService {
   }
 
   /**
+   * HỦY KHOẢN THU CHUYỂN KHOẢN ĐANG CHỜ SAO KÊ (PENDING)
+   */
+  async deletePendingPayment(
+    paymentId: number,
+    userId?: number,
+    companyId?: number,
+  ) {
+    const payment = await this.prisma.payment.findFirst({
+      where: {
+        id: paymentId,
+        ...(companyId ? { salesInvoice: { companyId } } : {}),
+      },
+      include: {
+        salesInvoice: true,
+      },
+    });
+
+    if (!payment) {
+      throw new NotFoundException(
+        `Không tìm thấy khoản thanh toán với ID #${paymentId}`,
+      );
+    }
+
+    if (payment.paymentStatus !== PaymentRecordStatus.PENDING) {
+      throw new BadRequestException(
+        'Chỉ được hủy khoản thanh toán đang ở trạng thái chờ sao kê (PENDING)!',
+      );
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.payment.delete({ where: { id: paymentId } }),
+      this.prisma.activityLog.create({
+        data: {
+          companyId: companyId ?? payment.salesInvoice.companyId ?? null,
+          userId: userId || null,
+          action: 'DELETE_PENDING_PAYMENT',
+          entityType: 'PAYMENT',
+          entityId: payment.salesInvoiceId,
+          description: `Hủy khoản chuyển khoản chờ sao kê ${Number(payment.amount).toLocaleString('vi-VN')} VND của hóa đơn ${payment.salesInvoice.invoiceNumber}`,
+        },
+      }),
+    ]);
+
+    return {
+      message: 'Đã hủy khoản chuyển khoản chờ sao kê thành công',
+    };
+  }
+
+  /**
    * TỔNG HỢP CÔNG NỢ PHẢI THU (FR-73, FR-76)
    */
   async getSummary(companyId?: number) {
@@ -185,6 +308,22 @@ export class ReceivablesService {
         ...(companyId ? { companyId } : {}),
         invoiceStatus: {
           notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
+        },
+      },
+      include: {
+        contract: {
+          select: {
+            contractValue: true,
+            paymentTerms: true,
+          },
+        },
+        payments: {
+          where: { paymentStatus: PaymentRecordStatus.CONFIRMED },
+          select: {
+            amount: true,
+            paymentStatus: true,
+            note: true,
+          },
         },
       },
     });
@@ -203,7 +342,17 @@ export class ReceivablesService {
     for (const inv of invoices) {
       const total = Number(inv.totalAmount);
       const paid = Number(inv.paidAmount);
-      const { outstanding, agingStatus } = this.computeAging(inv, todayVn);
+      const installmentProgress = this.buildInstallmentProgress(
+        inv.contract,
+        inv.payments,
+        paid,
+        todayVn,
+      );
+      const { outstanding, agingStatus } = this.computeAging(
+        inv,
+        todayVn,
+        installmentProgress,
+      );
 
       totalInvoiced += total;
       totalCollected += paid;
@@ -265,59 +414,106 @@ export class ReceivablesService {
     }
 
     const todayVn = getTodayVnDate();
-    const dueSoonLimit = addDaysToVnDate(todayVn, 7);
+    const isInstallmentAgingFilter =
+      query.status === 'OVERDUE' ||
+      query.status === 'DUE_SOON' ||
+      query.status === 'NOT_DUE';
 
     if (query.status === 'PAID') {
       where.outstandingAmount = 0;
-    } else if (query.status === 'OVERDUE') {
+    } else if (isInstallmentAgingFilter) {
+      // Không lọc cứng theo invoice.dueDate ở DB vì hóa đơn có đợt thanh toán sớm hơn đã quá hạn vẫn phải lọt vào đúng nhóm tuổi nợ
       where.outstandingAmount = { gt: 0 };
-      where.dueDate = { lt: todayVn };
-    } else if (query.status === 'DUE_SOON') {
-      where.outstandingAmount = { gt: 0 };
-      where.dueDate = { gte: todayVn, lte: dueSoonLimit };
-    } else if (query.status === 'NOT_DUE') {
-      where.outstandingAmount = { gt: 0 };
-      where.dueDate = { gt: dueSoonLimit };
     }
 
-    const [items, total] = await Promise.all([
-      this.prisma.salesInvoice.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { dueDate: 'asc' },
-        include: {
-          customer: {
-            select: {
-              id: true,
-              customerName: true,
-              contactPerson: true,
-              email: true,
-              phone: true,
-            },
-          },
-          contract: {
-            select: {
-              id: true,
-              contractCode: true,
-              contractName: true,
-            },
-          },
-          payments: {
-            select: {
-              id: true,
-              amount: true,
-              paymentDate: true,
-              paymentMethod: true,
-            },
-          },
+    const includeRelations = {
+      customer: {
+        select: {
+          id: true,
+          customerName: true,
+          contactPerson: true,
+          email: true,
+          phone: true,
         },
-      }),
-      this.prisma.salesInvoice.count({ where }),
-    ]);
+      },
+      contract: {
+        select: {
+          id: true,
+          contractCode: true,
+          contractName: true,
+          contractValue: true,
+          paymentTerms: true,
+        },
+      },
+      payments: {
+        select: {
+          id: true,
+          amount: true,
+          paymentDate: true,
+          paymentMethod: true,
+          paymentStatus: true,
+          transactionReference: true,
+          note: true,
+        },
+      },
+    };
+
+    const [rawItems, rawCount] = isInstallmentAgingFilter
+      ? [
+          await this.prisma.salesInvoice.findMany({
+            where,
+            orderBy: { dueDate: 'asc' },
+            include: includeRelations,
+          }),
+          0,
+        ]
+      : await Promise.all([
+          this.prisma.salesInvoice.findMany({
+            where,
+            skip,
+            take: limit,
+            orderBy: { dueDate: 'asc' },
+            include: includeRelations,
+          }),
+          this.prisma.salesInvoice.count({ where }),
+        ]);
+
+    const enrichedAll = rawItems.map((inv) => {
+      const installmentProgress = this.buildInstallmentProgress(
+        inv.contract,
+        inv.payments,
+        Number(inv.paidAmount || 0),
+        todayVn,
+      );
+      const { dueDate, overdueDays, agingStatus } = this.computeAging(
+        inv,
+        todayVn,
+        installmentProgress,
+      );
+      return {
+        item: {
+          ...inv,
+          overdueDays,
+          agingStatus,
+          effectiveDueDate: formatVnDate(dueDate, 'iso'),
+          installmentProgress,
+        },
+        sortDueMs: dueDate.getTime(),
+      };
+    });
+
+    const filtered = isInstallmentAgingFilter
+      ? enrichedAll
+          .filter((entry) => entry.item.agingStatus === query.status)
+          .sort((a, b) => a.sortDueMs - b.sortDueMs)
+      : enrichedAll;
+    const total = isInstallmentAgingFilter ? filtered.length : rawCount;
+    const pagedEnriched = (
+      isInstallmentAgingFilter ? filtered.slice(skip, skip + limit) : filtered
+    ).map((e) => e.item);
 
     // Lấy bản nháp/trạng thái nhắc nợ mới nhất theo từng hóa đơn để FE hiển thị trạng thái đã duyệt/đã gửi
-    const invoiceIds = items.map((inv) => inv.id);
+    const invoiceIds = pagedEnriched.map((inv) => inv.id);
     const latestReminderByInvoiceId = new Map<
       number,
       {
@@ -332,7 +528,7 @@ export class ReceivablesService {
     if (invoiceIds.length > 0) {
       const reminderApprovals = await this.prisma.approvalRequest.findMany({
         where: {
-          approvalType: 'DEBT_REMINDER',
+          approvalType: ApprovalType.DEBT_REMINDER,
           referenceId: { in: invoiceIds },
           ...(companyId ? { companyId } : {}),
         },
@@ -370,16 +566,10 @@ export class ReceivablesService {
       }
     }
 
-    // Bổ sung thông tin phân loại tuổi nợ (Aging) và trạng thái nhắc nợ gần nhất
-    const enrichedItems = items.map((inv) => {
-      const { overdueDays, agingStatus } = this.computeAging(inv, todayVn);
-      return {
-        ...inv,
-        overdueDays,
-        agingStatus,
-        latestReminder: latestReminderByInvoiceId.get(inv.id) ?? null,
-      };
-    });
+    const enrichedItems = pagedEnriched.map((inv) => ({
+      ...inv,
+      latestReminder: latestReminderByInvoiceId.get(inv.id as number) ?? null,
+    }));
 
     return {
       items: enrichedItems,
@@ -420,7 +610,18 @@ export class ReceivablesService {
     }
 
     const resolvedCompanyId = companyId ?? invoice.companyId ?? undefined;
-    const { overdueDays, agingStatus } = this.computeAging(invoice);
+    const todayVn = getTodayVnDate();
+    const installmentProgress = this.buildInstallmentProgress(
+      invoice.contract,
+      invoice.payments,
+      Number(invoice.paidAmount || 0),
+      todayVn,
+    );
+    const { dueDate, overdueDays, agingStatus } = this.computeAging(
+      invoice,
+      todayVn,
+      installmentProgress,
+    );
 
     const reminderHistory = await this.getReminderHistory(
       salesInvoiceId,
@@ -431,8 +632,114 @@ export class ReceivablesService {
       ...invoice,
       overdueDays,
       agingStatus,
+      effectiveDueDate: formatVnDate(dueDate, 'iso'),
+      installmentProgress,
       reminderHistory,
     };
+  }
+
+  private buildInstallmentProgress(
+    contract: { paymentTerms?: unknown; contractValue?: unknown } | null | undefined,
+    payments:
+      | Array<{
+          amount?: unknown;
+          paymentStatus?: string | null;
+          note?: string | null;
+        }>
+      | null
+      | undefined,
+    totalPaidAmount: number,
+    todayVn = getTodayVnDate(),
+  ) {
+    const rawTerms = Array.isArray(contract?.paymentTerms)
+      ? (contract.paymentTerms as Array<{
+          installment?: number;
+          percentage?: number;
+          description?: string | null;
+          dueDate?: string | null;
+          amount?: number;
+        }>)
+      : [];
+
+    if (rawTerms.length === 0) return [];
+
+    const sortedTerms = [...rawTerms].sort(
+      (a, b) => (Number(a.installment) || 0) - (Number(b.installment) || 0),
+    );
+
+    const taggedPaidByInstallment = new Map<number, number>();
+    let untaggedPaid = 0;
+
+    if (Array.isArray(payments) && payments.length > 0) {
+      for (const p of payments) {
+        if (p.paymentStatus && p.paymentStatus !== PaymentRecordStatus.CONFIRMED) {
+          continue;
+        }
+        const amt = Number(p.amount || 0);
+        if (amt <= 0) continue;
+        const match = p.note?.match(/\[Đợt\s+(\d+)\]/i);
+        if (match) {
+          const instNo = Number(match[1]);
+          taggedPaidByInstallment.set(
+            instNo,
+            (taggedPaidByInstallment.get(instNo) || 0) + amt,
+          );
+        } else {
+          untaggedPaid += amt;
+        }
+      }
+    } else {
+      untaggedPaid = Math.max(0, totalPaidAmount);
+    }
+
+    const contractVal = Number(contract?.contractValue || 0);
+
+    return sortedTerms.map((term, idx) => {
+      const installment = Number(term.installment) || idx + 1;
+      const percentage = Number(term.percentage) || 0;
+      const expectedAmount =
+        term.amount != null
+          ? Number(term.amount)
+          : Math.round(((contractVal * percentage) / 100) * 100) / 100;
+
+      const tagged = taggedPaidByInstallment.get(installment) || 0;
+      const fromUntagged = Math.min(
+        Math.max(0, expectedAmount - tagged),
+        untaggedPaid,
+      );
+      untaggedPaid = Math.max(0, untaggedPaid - fromUntagged);
+
+      const paidAmount = Math.round((tagged + fromUntagged) * 100) / 100;
+      const remainingAmount = Math.max(
+        0,
+        Math.round((expectedAmount - paidAmount) * 100) / 100,
+      );
+      const status =
+        expectedAmount > 0 && remainingAmount <= 0.01
+          ? 'PAID'
+          : paidAmount > 0
+            ? 'PARTIAL'
+            : 'UNPAID';
+      const diffInstDays =
+        remainingAmount > 0.01 && term.dueDate
+          ? diffVnDays(toVnDate(term.dueDate), todayVn)
+          : 0;
+      const isOverdue = diffInstDays > 0;
+      const overdueDays = isOverdue ? diffInstDays : 0;
+
+      return {
+        installment,
+        percentage,
+        description: term.description?.trim() || `Đợt ${installment}`,
+        dueDate: term.dueDate ?? null,
+        expectedAmount,
+        paidAmount,
+        remainingAmount,
+        status,
+        isOverdue,
+        overdueDays,
+      };
+    });
   }
 
   private getAiAgentEndpoint(pathSuffix: string): string {
@@ -547,6 +854,14 @@ ${params.companyName}`;
     companyName?: string;
     representative?: string;
     customPrompt?: string;
+    installments?: Array<{
+      label: string;
+      description: string;
+      due_date: string | null;
+      amount: number;
+      remaining_amount: number;
+      overdue_days: number;
+    }>;
   }): Promise<{
     subject: string;
     body: string;
@@ -558,7 +873,10 @@ ${params.companyName}`;
     // dùng để ra lệnh hủy bỏ HTTP request fetch đang chạy giữa chừng.
     const controller = new AbortController();
     //thời gian chờ ai trả lời
-    const timeoutId = setTimeout(() => controller.abort(), 15_000);
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      DEFAULT_AI_AGENT_TIMEOUT_MS,
+    );
 
     try {
       this.logger.log(
@@ -594,6 +912,9 @@ ${params.companyName}`;
             : {}),
           ...(payload.customPrompt
             ? { custom_prompt: payload.customPrompt }
+            : {}),
+          ...(payload.installments && payload.installments.length > 0
+            ? { installments: payload.installments }
             : {}),
         }),
         signal: controller.signal,
@@ -663,12 +984,36 @@ ${params.companyName}`;
           where: { id: invoiceId, companyId },
           include: {
             customer: true,
+            contract: {
+              select: {
+                contractValue: true,
+                paymentTerms: true,
+              },
+            },
+            payments: {
+              select: {
+                amount: true,
+                note: true,
+              },
+            },
           },
         })
       : await this.prisma.salesInvoice.findUnique({
           where: { id: invoiceId },
           include: {
             customer: true,
+            contract: {
+              select: {
+                contractValue: true,
+                paymentTerms: true,
+              },
+            },
+            payments: {
+              select: {
+                amount: true,
+                note: true,
+              },
+            },
           },
         });
 
@@ -689,8 +1034,15 @@ ${params.companyName}`;
       );
     }
 
+    const todayVn = getTodayVnDate();
+    const installmentProgress = this.buildInstallmentProgress(
+      invoice.contract,
+      invoice.payments,
+      Number(invoice.paidAmount || 0),
+      todayVn,
+    );
     const { outstanding, dueDate, diffDays, overdueDays } =
-      this.computeAging(invoice);
+      this.computeAging(invoice, todayVn, installmentProgress);
     if (outstanding <= 0) {
       throw new BadRequestException(
         'Hóa đơn này không có công nợ tồn đọng, không cần tạo email nhắc nợ',
@@ -752,6 +1104,21 @@ ${params.companyName}`;
 
     // Endpoint AI draft-reminder-email chỉ dành cho nợ đã quá hạn; hóa đơn chưa quá hạn dùng mẫu nhắc đến hạn chuẩn
     if (overdueDays > 0) {
+      const totalInstCount = installmentProgress.length;
+      const aiInstallments = installmentProgress
+        .filter((inst) => inst.remainingAmount > 0.01)
+        .map((inst) => ({
+          label:
+            totalInstCount === 1
+              ? 'Thanh toán 1 lần'
+              : `Đợt ${inst.installment}`,
+          description: inst.description,
+          due_date: inst.dueDate,
+          amount: inst.expectedAmount,
+          remaining_amount: inst.remainingAmount,
+          overdue_days: inst.overdueDays,
+        }));
+
       const aiDraft = await this.requestAiReminderDraft({
         customerName,
         invoiceNumber: invoice.invoiceNumber,
@@ -769,6 +1136,7 @@ ${params.companyName}`;
         companyName: company.companyName,
         representative: company.representative,
         customPrompt: dto.customPrompt?.trim(),
+        installments: aiInstallments,
       });
 
       if (aiDraft) {
@@ -792,48 +1160,32 @@ ${params.companyName}`;
       }
     }
 
-    // Tạo bản ghi phê duyệt (ApprovalRequest) và EmailLog ở trạng thái PENDING (chờ chủ doanh nghiệp duyệt)
-    const approval = await this.prisma.approvalRequest.create({
-      data: {
-        companyId: resolvedCompanyId ?? null,
-        approvalType: 'DEBT_REMINDER',
-        referenceId: invoiceId,
-        title: `AI soạn email nhắc nợ hóa đơn ${invoice.invoiceNumber} (${customerName})`,
+    // Tạo bản ghi phê duyệt (ApprovalRequest) và EmailLog PENDING qua ApprovalsService
+    return this.approvalsService.createDraft({
+      companyId: resolvedCompanyId,
+      userId,
+      approvalType: ApprovalType.DEBT_REMINDER,
+      referenceId: invoiceId,
+      title: `AI soạn email nhắc nợ hóa đơn ${invoice.invoiceNumber} (${customerName})`,
+      content,
+      emailDraft: {
+        recipient,
+        subject,
         content,
-        status: ApprovalStatus.PENDING,
-        emailLogs: {
-          create: {
-            companyId: resolvedCompanyId ?? null,
-            recipient,
-            subject,
-            content,
-            sendStatus: EmailSendStatus.PENDING,
-          },
-        },
       },
-      include: {
-        emailLogs: true,
-      },
-    });
-
-    await this.prisma.activityLog.create({
-      data: {
-        companyId: resolvedCompanyId ?? null,
-        userId: userId || null,
+      activityLog: {
         action: 'AI_DRAFT_DEBT_REMINDER',
-        entityType: 'APPROVAL_REQUEST',
-        entityId: approval.id,
         description: usedAi
           ? `AI Service soạn nháp email nhắc nợ cho hóa đơn ${invoice.invoiceNumber} (${formattedAmount} VND)${aiAuditNote}`
           : `Soạn nháp email nhắc nợ (mẫu chuẩn) cho hóa đơn ${invoice.invoiceNumber} (${formattedAmount} VND)`,
       },
     });
-
-    return approval;
   }
 
   /**
    * CHỦ DOANH NGHIỆP DUYỆT & GỬI EMAIL NHẮC NỢ (FR-78, FR-79, FR-80)
+   * Điều phối: EmailDispatchService gửi email trước (nếu SMTP lỗi thì giữ nguyên PENDING),
+   * sau khi gửi thành công mới gọi ApprovalsService đánh dấu APPROVED.
    */
   async approveReminder(
     approvalId: number,
@@ -841,21 +1193,9 @@ ${params.companyName}`;
     userId?: number,
     companyId?: number,
   ) {
-    const approval = companyId
-      ? await this.prisma.approvalRequest.findFirst({
-          where: { id: approvalId, companyId },
-          include: {
-            emailLogs: true,
-          },
-        })
-      : await this.prisma.approvalRequest.findUnique({
-          where: { id: approvalId },
-          include: {
-            emailLogs: true,
-          },
-        });
+    const approval = await this.approvalsService.findOne(approvalId, companyId);
 
-    if (!approval || approval.approvalType !== 'DEBT_REMINDER') {
+    if (approval.approvalType !== ApprovalType.DEBT_REMINDER) {
       throw new NotFoundException(
         `Không tìm thấy yêu cầu phê duyệt nhắc nợ với ID #${approvalId}`,
       );
@@ -891,42 +1231,42 @@ ${params.companyName}`;
       throw new BadRequestException('Nội dung email không được để trống');
     }
 
-    // Cập nhật trạng thái duyệt và gửi email
-    const [updatedApproval] = await this.prisma.$transaction([
-      this.prisma.approvalRequest.update({
-        where: { id: approvalId },
-        data: {
-          status: ApprovalStatus.APPROVED,
-          reviewedBy: userId || null,
-          reviewedAt: new Date(),
-          content: finalContent,
-        },
-      }),
-      this.prisma.emailLog.updateMany({
-        where: { approvalId },
-        data: {
-          subject: finalSubject,
-          content: finalContent,
-          recipient: finalRecipient,
-          sentAt: new Date(),
-          sendStatus: EmailSendStatus.SENT,
-        },
-      }),
-      this.prisma.activityLog.create({
-        data: {
-          companyId: resolvedCompanyId ?? null,
-          userId: userId || null,
-          action: 'APPROVE_AND_SEND_DEBT_REMINDER',
-          entityType: 'APPROVAL_REQUEST',
-          entityId: approvalId,
-          description: `Chủ doanh nghiệp duyệt và gửi email nhắc nợ tới ${finalRecipient}`,
-        },
-      }),
-    ]);
+    const dispatchResult = await this.emailDispatchService.sendApprovalEmail({
+      companyId: resolvedCompanyId,
+      userId,
+      approvalId,
+      existingEmailLogId: emailLog?.id,
+      recipient: finalRecipient,
+      subject: finalSubject,
+      content: finalContent,
+      sentAction: 'SEND_REMINDER_EMAIL',
+      sentDescription: `Gửi email nhắc nợ thành công tới ${finalRecipient} (yêu cầu #${approvalId})`,
+      failedDescription: `Gửi email nhắc nợ thất bại tới ${finalRecipient}`,
+      badGatewayMessage:
+        'Gửi email nhắc nợ thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',
+    });
+
+    const updatedApproval = await this.approvalsService.approve(
+      approvalId,
+      userId,
+      resolvedCompanyId,
+      {
+        expectedType: ApprovalType.DEBT_REMINDER,
+        content: finalContent,
+        action: 'APPROVE_AND_SEND_DEBT_REMINDER',
+        description: `Chủ doanh nghiệp duyệt và gửi email nhắc nợ tới ${finalRecipient}`,
+        notFoundMessage: `Không tìm thấy yêu cầu phê duyệt nhắc nợ với ID #${approvalId}`,
+        alreadyApprovedMessage:
+          'Yêu cầu nhắc nợ này đã được phê duyệt và gửi đi trước đó',
+        alreadyRejectedMessage:
+          'Yêu cầu nhắc nợ này đã bị từ chối trước đó, vui lòng tạo bản nháp mới',
+      },
+    );
 
     return {
       success: true,
       approval: updatedApproval,
+      messageId: dispatchResult.messageId,
       message: `Đã phê duyệt và gửi email nhắc nợ thành công tới ${finalRecipient}`,
     };
   }
@@ -947,7 +1287,7 @@ ${params.companyName}`;
 
     return this.prisma.approvalRequest.findMany({
       where: {
-        approvalType: 'DEBT_REMINDER',
+        approvalType: ApprovalType.DEBT_REMINDER,
         referenceId: invoiceId,
         ...(companyId ? { companyId } : {}),
       },

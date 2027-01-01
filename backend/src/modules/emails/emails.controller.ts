@@ -36,7 +36,7 @@ export class EmailsController {
     summary:
       'Kết nối hoặc cập nhật cấu hình tài khoản email doanh nghiệp (dùng chung IMAP & SMTP)',
     description:
-      'Doanh nghiệp cần nhập emailAddress và password (có thể nhập trùng tài khoản trong .env để test). Khi cập nhật tài khoản đã lưu, có thể bỏ trống password để giữ lại mật khẩu cũ.',
+      'Doanh nghiệp bắt buộc nhập emailAddress và password (App Password) mỗi lần kết nối hoặc cập nhật cấu hình để dùng chung cho chiều nhận (IMAP) và gửi (SMTP).',
   })
   @Post('accounts')
   @HttpCode(HttpStatus.CREATED)
@@ -53,7 +53,7 @@ export class EmailsController {
       success: true,
       message: data.connected
         ? 'Kết nối tài khoản email thành công'
-        : `Đã lưu cấu hình nhưng kết nối IMAP thất bại: ${data.errorMessage}`,
+        : 'Cấu hình chưa đúng hoặc kết nối thất bại, vui lòng kiểm tra lại',
       data,
     };
   }
@@ -253,6 +253,43 @@ export class EmailsController {
     return {
       success: true,
       message: 'Tiếp nhận và bóc tách hóa đơn từ email thành công',
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Danh sách tệp đính kèm hóa đơn từ email chưa bóc tách OCR',
+  })
+  @Get('pending-invoice-attachments')
+  async getPendingInvoiceAttachments(
+    @CurrentUser() user: AuthenticatedTenantUser,
+  ) {
+    const data = await this.service.getPendingInvoiceAttachments(
+      requireCompanyId(user),
+    );
+    return {
+      success: true,
+      data,
+    };
+  }
+
+  @ApiOperation({
+    summary: 'Đẩy tuần tự các tệp đính kèm hóa đơn chưa xử lý từ email sang OCR',
+  })
+  @Post('import-pending-invoices')
+  @HttpCode(HttpStatus.OK)
+  async importPendingInvoiceAttachments(
+    @CurrentUser() user: AuthenticatedTenantUser,
+    @Body() body?: { limit?: number },
+  ) {
+    const data = await this.service.importPendingInvoiceAttachments(
+      user?.id,
+      requireCompanyId(user),
+      body?.limit,
+    );
+    return {
+      success: true,
+      message: `Đã xử lý ${data.processedCount} tệp từ email${data.remainingCount > 0 ? `, còn ${data.remainingCount} tệp chưa bóc` : ''}`,
       data,
     };
   }

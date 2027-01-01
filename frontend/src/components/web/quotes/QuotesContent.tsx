@@ -3,6 +3,7 @@ import React from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import {
   Button,
+  Modal,
   PageShell,
   SkeletonTableRows,
   type PageFilterOption,
@@ -44,6 +45,7 @@ interface QuotesContentProps {
   isLoadingEdit: boolean;
   isSubmitting: boolean;
   updatingStatusId: number | null;
+  sendingEmailId: number | null;
   customers: CustomerItem[];
   catalogServices: CatalogServiceItem[];
   quoteForm: QuoteFormState;
@@ -53,7 +55,14 @@ interface QuotesContentProps {
   onCloseForm: () => void;
   onSubmitForm: (e: React.FormEvent) => void;
   onUpdateStatus: (q: QuotationItem, status: QuoteStatusType) => void;
+  onSendEmail: (q: QuotationItem) => void;
   onConvertToContract: (q: QuotationItem) => void;
+  convertQuote: QuotationItem | null;
+  convertStartDate: string;
+  isConvertingContract: boolean;
+  onChangeConvertStartDate: (value: string) => void;
+  onCloseConvertModal: () => void;
+  onConfirmConvertToContract: (e: React.FormEvent) => void;
   onDeleteQuote: (q: QuotationItem) => void;
   detailQuote: QuotationItem | null;
   isLoadingDetail: boolean;
@@ -73,7 +82,7 @@ interface QuotesContentProps {
 const QUOTE_FILTER_OPTIONS: PageFilterOption[] = [
   { key: 'ALL', label: 'Tất cả' },
   { key: 'DRAFT', label: 'Bản nháp' },
-  { key: 'SENT', label: 'Đã gửi' },
+  { key: 'SENT', label: 'Đã gửi email' },
   { key: 'ACCEPTED', label: 'Khách đồng ý' },
   { key: 'CONTRACTED', label: 'Đã lập HĐ' },
   { key: 'CLOSED', label: 'Từ chối / Hết hạn' },
@@ -92,6 +101,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
   isLoadingEdit,
   isSubmitting,
   updatingStatusId,
+  sendingEmailId,
   customers,
   catalogServices,
   quoteForm,
@@ -101,7 +111,14 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
   onCloseForm,
   onSubmitForm,
   onUpdateStatus,
+  onSendEmail,
   onConvertToContract,
+  convertQuote,
+  convertStartDate,
+  isConvertingContract,
+  onChangeConvertStartDate,
+  onCloseConvertModal,
+  onConfirmConvertToContract,
   onDeleteQuote,
   detailQuote,
   isLoadingDetail,
@@ -147,41 +164,48 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
         activeFilter={filter}
         onFilterChange={(k) => onChangeFilter(k as QuoteFilterKey)}
       >
-        <div className="qt-table-wrap">
-          <table className="qt-table">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[820px]">
             <thead>
               <tr>
+                <th className="opc-th-center">STT</th>
                 <th>Mã BG</th>
                 <th>Khách hàng</th>
                 <th>Ngày lập</th>
                 <th>Hạn hiệu lực</th>
-                <th className="qt-th-right">Tổng giá trị</th>
+                <th className="opc-th-right">Tổng giá trị</th>
                 <th>Trạng thái</th>
-                <th className="qt-th-right">Thao tác</th>
+                <th className="opc-th-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
-                <SkeletonTableRows rows={5} cols={7} />
+                <SkeletonTableRows rows={5} cols={8} />
               ) : filteredQuotes.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="qt-empty-cell">
+                  <td colSpan={8} className="qt-empty-cell">
                     Không có báo giá nào phù hợp.
                   </td>
                 </tr>
               ) : (
-                filteredQuotes.map((q) => {
+                filteredQuotes.map((q, idx) => {
                   const hasContract = Boolean(q.contract);
                   const statusMeta = getQuoteStatusMeta(q.status);
                   const canConvert = q.status === 'ACCEPTED' && !hasContract;
                   const canEdit = !hasContract;
                   const canDelete = !hasContract;
                   const isUpdatingRow = updatingStatusId === q.id;
+                  const canSendEmail =
+                    !hasContract && (q.status === 'DRAFT' || q.status === 'SENT');
+                  const isSendingEmail = sendingEmailId === q.id;
 
                   return (
                     <tr key={q.id}>
+                      <td className="opc-stt" title={`ID hệ thống: #${q.id}`}>
+                        {idx + 1}
+                      </td>
                       <td>
-                        <div className="qt-code">{q.quotationCode}</div>
+                        <div className="opc-code">{q.quotationCode}</div>
                         {q.contract && (
                           <div className="qt-contract-tag">HĐ: {q.contract.contractCode}</div>
                         )}
@@ -228,13 +252,28 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="qt-td-right">
-                        <div className="qt-action-group">
+                      <td className="opc-td-right">
+                        <div className="opc-actions">
+                          {canSendEmail && (
+                            <button
+                              type="button"
+                              onClick={() => onSendEmail(q)}
+                              disabled={isSendingEmail}
+                              className="opc-link"
+                              title={
+                                isSendingEmail
+                                  ? 'Đang gửi email...'
+                                  : `Gửi email báo giá tới ${q.customer?.email || 'khách hàng'}`
+                              }
+                            >
+                              {isSendingEmail ? 'Đang gửi...' : 'Gửi email'}
+                            </button>
+                          )}
                           {canConvert && (
                             <button
                               type="button"
                               onClick={() => onConvertToContract(q)}
-                              className="qt-action-link"
+                              className="opc-link"
                             >
                               Chuyển HĐ
                             </button>
@@ -242,7 +281,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenDetail(q)}
-                            className="qt-action-link qt-action-link--muted"
+                            className="opc-link opc-link--muted"
                           >
                             Chi tiết
                           </button>
@@ -250,7 +289,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenEdit(q)}
-                              className="qt-action-link qt-action-link--muted"
+                              className="opc-link opc-link--muted"
                             >
                               Sửa
                             </button>
@@ -258,7 +297,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenHistory(q)}
-                            className="qt-action-link qt-action-link--muted"
+                            className="opc-link opc-link--muted"
                           >
                             Lịch sử
                           </button>
@@ -266,7 +305,7 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
                             <button
                               type="button"
                               onClick={() => onDeleteQuote(q)}
-                              className="qt-action-link qt-action-link--danger"
+                              className="opc-link opc-link--danger"
                             >
                               Xóa
                             </button>
@@ -310,6 +349,72 @@ export const QuotesContent: React.FC<QuotesContentProps> = ({
         isLoading={isLoadingHistory}
         onClose={onCloseHistory}
       />
+
+      {/* Modal chọn ngày bắt đầu khi chuyển báo giá thành hợp đồng */}
+      <Modal
+        isOpen={Boolean(convertQuote)}
+        onClose={onCloseConvertModal}
+        title={
+          convertQuote
+            ? `Chuyển báo giá ${convertQuote.quotationCode} thành hợp đồng`
+            : 'Chuyển báo giá thành hợp đồng'
+        }
+        subtitle="Chọn ngày bắt đầu (ngày ký) hợp đồng trước khi tạo hợp đồng mới."
+        maxWidthClass="max-w-md"
+      >
+        {convertQuote && (
+          <form onSubmit={onConfirmConvertToContract} className="space-y-4">
+            <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-3 space-y-1">
+              <div>
+                Khách hàng:{' '}
+                <strong className="text-slate-900">
+                  {convertQuote.customer?.customerName || `Khách hàng #${convertQuote.customerId}`}
+                </strong>
+              </div>
+              <div>
+                Tổng giá trị:{' '}
+                <strong className="text-slate-900">
+                  {formatVND(Number(convertQuote.totalAmount))}
+                </strong>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Ngày bắt đầu hợp đồng
+              </label>
+              <input
+                type="date"
+                value={convertStartDate}
+                onChange={(e) => onChangeConvertStartDate(e.target.value)}
+                className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-300 rounded outline-none focus:border-[#197a42]"
+              />
+              <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                Các đợt thanh toán chưa có ngày hạn sẽ được tự động tính từ ngày này. Bỏ trống sẽ
+                lấy ngày hôm nay.
+              </p>
+            </div>
+
+            <div className="qt-form-footer">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isConvertingContract}
+                onClick={onCloseConvertModal}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={isConvertingContract}
+              >
+                {isConvertingContract ? 'Đang chuyển đổi...' : 'Tạo hợp đồng'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </>
   );
 };

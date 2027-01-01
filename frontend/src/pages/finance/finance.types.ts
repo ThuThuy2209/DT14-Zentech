@@ -1,26 +1,43 @@
 // src/pages/finance/finance.types.ts
-export type MainTabType = 'debt' | 'reconcile' | 'expenses' | 'bank';
-export type DebtTabType = 'all' | 'overdue' | 'in_term';
+import type { ReceivableInstallmentProgress } from '../../services/receivableService';
+
+export type MainTabType = 'debt' | 'cashflow' | 'reconcile' | 'expenses' | 'bank';
+export type DebtTabType = 'ALL' | 'OVERDUE' | 'DUE_SOON' | 'NOT_DUE' | 'PAID';
 export type ReconcileFilterType = 'all' | 'fully_paid' | 'partial' | 'unpaid' | 'overdue';
+
+export interface DebtLatestReminder {
+  approvalId: number;
+  status: string;
+  sendStatus?: string | null;
+  sentAt?: string | null;
+  reviewedAt?: string | null;
+}
 
 export interface DebtRecord {
   id: string;
   salesInvoiceId?: number;
-  invoiceNumber?: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  dueDate: string;
+  effectiveDueDate?: string | null;
+  overdueInstallmentNo?: number | null;
   recipientEmail?: string;
-  avatarText: string;
-  avatarBg: string;
   companyName: string;
   taxId: string;
-  city: string;
-  contractCode: string;
-  contractName: string;
+  phone?: string;
+  contractCode?: string;
+  contractName?: string;
   totalValue: number;
   paidValue: number;
   remainingDebt: number;
+  paymentStatus: string;
+  agingStatus: string;
   isOverdue: boolean;
-  dueDateText: string;
-  overdueDays?: number;
+  isDueSoon: boolean;
+  isPaid: boolean;
+  overdueDays: number;
+  latestReminder?: DebtLatestReminder | null;
+  installmentProgress?: ReceivableInstallmentProgress[];
 }
 
 export interface DebtDraftFormState {
@@ -28,13 +45,16 @@ export interface DebtDraftFormState {
   recipient: string;
   subject: string;
   content: string;
+  errorMessage?: string;
 }
 
 export interface DebtPaymentFormState {
   amount: string;
+  paymentDate: string;
   paymentMethod: 'BANK_TRANSFER' | 'CASH' | 'CREDIT_CARD' | 'OTHER';
   transactionReference: string;
   note: string;
+  installment?: number;
 }
 
 export interface PaymentEntry {

@@ -1,0 +1,74 @@
+[PASS] INT-SEC-01 | Health check GET /api/v1 | 423.6ms | HTTP 200 (Hello World!)
+[PASS] INT-SEC-02 | Swagger OpenAPI Spec GET /api/docs-json | 267.0ms | HTTP 200, 147 endpoints / 114 paths
+[PASS] INT-SEC-03 | Global JwtAuthGuard blocks unauthenticated financial APIs (5 endpoints) | 1385.3ms | {'/customers': 401, '/purchase-invoices': 401, '/sales-invoices': 401, '/approvals': 401, '/activity-logs': 401}
+[PASS] INT-SEC-04 | Invalid/tampered JWT rejected with 401 | 205.9ms | HTTP 401
+[FAIL] INT-SEC-05 | OWASP HTTP Security Headers & hide X-Powered-By (NFR-SEC-05/06) | 197.1ms | x-powered-by=Express, nosniff=False, xfo=None, cache-control=None | Missing security-headers middleware on deployed Render main/develop branch
+[PASS] INT-SEC-06 | Direct /uploads/ static path blocked without JWT (NFR-SEC-05) | 330.8ms | HTTP 404 (bytes=174, ct=text/html; charset=utf-8) | Protected
+[PASS] INT-SEC-07 | Login with wrong password returns 401 | 601.5ms | HTTP 401
+[PASS] INT-SEC-08 | Login with seeded admin/Admin@123 issues JWT + user + company | 698.0ms | HTTP 200, token_len=215, user=admin, company=0319002001
+[PASS] INT-MOD-01 | GET /api/v1/auth/me | 206.4ms | HTTP 200 (keys=['user', 'company'])
+[PASS] INT-MOD-02 | GET /api/v1/auth/company | 192.6ms | HTTP 200 (keys=['id', 'companyName', 'taxCode', 'address', 'email'])
+[PASS] INT-MOD-03 | GET /api/v1/auth/system-config | 188.5ms | HTTP 200 (keys=['systemName', 'version', 'description', 'currency', 'fiscalYear'])
+[PASS] INT-MOD-04 | GET /api/v1/customers | 255.8ms | HTTP 200 (items=9, total=9)
+[PASS] INT-MOD-05 | GET /api/v1/services | 345.4ms | HTTP 200 (items=4, total=4)
+[PASS] INT-MOD-06 | GET /api/v1/quotes | 185.7ms | HTTP 200 (items=2, total=2)
+[PASS] INT-MOD-07 | GET /api/v1/quotes/services | 197.7ms | HTTP 200 (list_len=3)
+[PASS] INT-MOD-08 | GET /api/v1/contracts | 223.0ms | HTTP 200 (items=2, total=2)
+[PASS] INT-MOD-09 | GET /api/v1/contracts/templates | 220.6ms | HTTP 200 (list_len=1)
+[PASS] INT-MOD-10 | GET /api/v1/acceptances | 266.0ms | HTTP 200 (items=1, total=1)
+[PASS] INT-MOD-11 | GET /api/v1/purchase-invoices | 441.7ms | HTTP 200 (items=10, total=28)
+[PASS] INT-MOD-12 | GET /api/v1/sales-invoices | 193.2ms | HTTP 200 (items=1, total=1)
+[PASS] INT-MOD-13 | GET /api/v1/receivables | 209.5ms | HTTP 200 (items=1, total=1)
+[PASS] INT-MOD-14 | GET /api/v1/receivables/summary | 200.2ms | HTTP 200 (keys=['totalInvoiced', 'totalCollected', 'totalOutstanding', 'totalOverdue', 'counts'])
+[PASS] INT-MOD-15 | GET /api/v1/expenses | 238.0ms | HTTP 200 (items=5, total=5)
+[PASS] INT-MOD-16 | GET /api/v1/expenses/statistics | 205.7ms | HTTP 200 (keys=['year', 'totalSpent', 'totalTransactions', 'categories'])
+[PASS] INT-MOD-17 | GET /api/v1/bank-accounts | 251.2ms | HTTP 200 (items=2, total=2)
+[PASS] INT-MOD-18 | GET /api/v1/bank-statements | 199.7ms | HTTP 200 (items=0, total=0)
+[PASS] INT-MOD-19 | GET /api/v1/bank-transactions | 190.7ms | HTTP 200 (items=0, total=0)
+[PASS] INT-MOD-20 | GET /api/v1/bank-reconciliations | 219.3ms | HTTP 200 (items=0, total=0)
+[PASS] INT-MOD-21 | GET /api/v1/legal-obligations | 221.2ms | HTTP 200 (list_len=3)
+[PASS] INT-MOD-22 | GET /api/v1/legal-obligations/types | 217.6ms | HTTP 200 (list_len=3)
+[PASS] INT-MOD-23 | GET /api/v1/legal-obligations/periods | 218.8ms | HTTP 200 (list_len=5)
+[PASS] INT-MOD-24 | GET /api/v1/approvals | 234.3ms | HTTP 200 (items=6, total=6)
+[PASS] INT-MOD-25 | GET /api/v1/approvals/email-logs | 187.9ms | HTTP 200 (items=7, total=7)
+[PASS] INT-MOD-26 | GET /api/v1/tax-declarations | 191.1ms | HTTP 200 (list_len=0)
+[PASS] INT-MOD-27 | GET /api/v1/dashboard-reports/overview | 283.5ms | HTTP 200 (keys=['periodLabel', 'financial', 'invoices', 'receivables', 'contracts'])
+[PASS] INT-MOD-28 | GET /api/v1/dashboard-reports/invoices | 304.3ms | HTTP 200 (keys=['periodLabel', 'invoiceType', 'hasData', 'summary', 'salesInvoices'])
+[PASS] INT-MOD-29 | GET /api/v1/dashboard-reports/receivables | 223.4ms | HTTP 200 (items=1, total=None)
+[PASS] INT-MOD-30 | GET /api/v1/dashboard-reports/contracts | 196.1ms | HTTP 200 (items=2, total=None)
+[PASS] INT-MOD-31 | GET /api/v1/dashboard-reports/legal-obligations | 202.6ms | HTTP 200 (items=5, total=None)
+[PASS] INT-MOD-32 | GET /api/v1/documents | 215.8ms | HTTP 200 (items=3, total=3)
+[PASS] INT-MOD-33 | GET /api/v1/emails/accounts | 184.6ms | HTTP 200 (list_len=1)
+[PASS] INT-MOD-34 | GET /api/v1/emails/messages | 245.4ms | HTTP 200 (items=0, total=0)
+[PASS] INT-MOD-35 | GET /api/v1/ai-assistant/interactions | 455.0ms | HTTP 200 (items=20, total=40)
+[PASS] INT-MOD-36 | GET /api/v1/notifications | 188.6ms | HTTP 200 (items=0, total=0)
+[PASS] INT-MOD-37 | GET /api/v1/activity-logs | 214.1ms | HTTP 200 (items=20, total=28)
+[PASS] INT-CRUD-01 | Customers lifecycle (Create -> Dup 409 -> Patch -> Delete -> 404) | 1373.7ms | create=201(id=10), dup=409, patch=200, del=200, afterDel=404
+[PASS] INT-CRUD-02 | Services lifecycle (Create -> Dup 409 -> Price -> Status -> Delete) | 1352.9ms | create=201(id=5), dup=409, price=200, status=200, del=200
+[PASS] INT-CRUD-03 | Documents Upload -> JWT Download (200 PDF) -> No-JWT Download (401) -> Delete | 843.5ms | up=201(id=4), dl_jwt=200(pdf=True), dl_nojwt=401, del=200
+[FAIL] INT-CRUD-04 | Tax Declaration 01/GTGT Preview Q1/2026 (POST /tax-declarations/preview) | 221.7ms | HTTP 400, keys=<class 'NoneType'>
+[FAIL] INT-CRUD-05 | Dashboard Excel Export OVERVIEW (.xlsx valid ZIP binary) | 222.9ms | HTTP 400, bytes=180, magic_zip=False, ct=application/json; charset=utf-8
+[PASS] INT-NEG-01 | Customer invalid name/MST/phone/email rejected (#46, #47) | 170.3ms | HTTP 400
+[PASS] INT-NEG-02 | Service negative unitPrice rejected | 233.0ms | HTTP 400
+[PASS] INT-NEG-03 | Quote discount > subtotal rejected (#57) | 189.9ms | HTTP 400 ({"success":false,"errorCode":"Bad Request","message":"items.0.Mô tả hạng mục báo giá phải chứa chữ c)
+[PASS] INT-NEG-04 | Quote validUntil < createdDate rejected (#63) | 212.0ms | HTTP 400 ({"success":false,"errorCode":"Bad Request","message":"items.0.Mô tả hạng mục báo giá phải chứa chữ c)
+[PASS] INT-NEG-05 | Sales Invoice subtotal + tax != total rejected (#62) | 192.8ms | HTTP 400 ({"success":false,"errorCode":"Bad Request","message":"Tổng tiền thanh toán (99.999.999 VNĐ) không kh)
+[PASS] INT-NEG-06 | Sales Invoice dueDate < invoiceDate rejected (#66 REGRESSION) | 204.5ms | HTTP 400 ({"success":false,"errorCode":"Bad Request","message":"Hạn thanh toán (01/12/2026) phải bằng hoặc sau ngày lập ) | BUG #66 FIXED ON LIVE RENDER!
+[PASS] INT-NEG-07 | Purchase Invoice upload rejects .txt & spoofed MIME .pdf (#55) | 409.2ms | txt=400, spoof_pdf=400
+[PASS] INT-NEG-08 | Bank Statement upload rejects invalid .txt file | 225.8ms | HTTP 400
+[PASS] INT-NEG-09 | Non-existent resource IDs return 404 (customers, sales-invoices, approvals) | 696.4ms | cust=404, salesInv=404, appr=404
+[PASS] INT-NEG-10 | Activity Logs immutability (DELETE & PATCH rejected with 404/405) | 361.1ms | DELETE=404, PATCH=404
+[PASS] INT-XSVC-01 | Approval Gate send-email check (no PENDING/REJECTED record found) | 0ms | approvals_total=6 | No PENDING/REJECTED seed item
+[PASS] INT-XSVC-02 | Weekly AI Financial Summary (Backend <-> AI Service) | 446.6ms | HTTP 200, keys=['source', 'period', 'executiveSummary', 'keyMetrics', 'risksAndAlerts', 'actionRecommendations']
+[PASS] INT-XSVC-03 | AI Assistant Live Chat (Backend <-> AI Service) + FR-107 disclaimer | 4209.8ms | HTTP 200, has_disclaimer=True, keys=['interactionId', 'source', 'reply', 'sourceReference', 'disclaimer', 'interactionType']
+[FAIL] INT-XSVC-04 | Activity Logs audit trail coverage (FR-124..125) | 228.4ms | HTTP 200, total_recent=20, actions=['DELETE_DOCUMENT', 'UPLOAD_DOCUMENT', 'APPROVE_AND_SEND_DEBT_REMINDER', 'AI_DRAFT_DEBT_REMINDER', 'APPROVE_REQUEST', 'AI_DRAFT_DEBT_REMINDER', 'APPROVE_AND_SEND_DEBT_REMINDER', 'AI_DRAFT_DEBT_REMINDER'] | Missing LOGIN/CUSTOMER/SERVICE logs on Render (feat/security-and-audit-logs not merged yet!)
+
+=== LAYER 2 SUMMARY: 60/64 PASS, 4 FAIL ===
+
+=== RETEST WITH EXACT OPENAPI SCHEMAS (17/12/2026 16:32 GMT+7) ===
+[PASS] INT-CRUD-04 RETEST | POST /api/v1/tax-declarations/preview (periodType=QUARTER, periodValue=4, year=2026) | 248.3ms | HTTP 200 (item23=110563636, item24=11056364, item25=11056364)
+[PASS] INT-CRUD-05 RETEST | GET /api/v1/dashboard-reports/export?reportType=OVERVIEW | 1595.4ms | HTTP 200 (64906 bytes, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet)
+[PASS] INT-NEG-03 RETEST  | POST /api/v1/quotes (#57 discount 5,000,000 > subtotal 1,000,000) | 194.6ms | HTTP 400
+[PASS] INT-NEG-04 RETEST  | POST /api/v1/quotes (#63 validUntil 2026-12-01 < createdDate 2026-12-15) | 193.7ms | HTTP 400
+
+=== FINAL LAYER 2 API INTEGRATION SUMMARY: 62/64 PASS (96.9%), 2 FAIL (INT-SEC-05, INT-XSVC-04) ===

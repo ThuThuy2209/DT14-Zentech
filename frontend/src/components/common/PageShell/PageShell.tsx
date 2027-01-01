@@ -16,7 +16,7 @@ export interface PageFilterOption {
 }
 
 interface PageShellProps {
-  groupLabel: string;
+  groupLabel?: string;
   title: string;
   subtitle?: string;
   headerTabs?: PageFilterOption[];
@@ -35,7 +35,6 @@ interface PageShellProps {
 }
 
 export const PageShell: React.FC<PageShellProps> = ({
-  groupLabel,
   title,
   subtitle,
   headerTabs = [],
@@ -57,9 +56,6 @@ export const PageShell: React.FC<PageShellProps> = ({
       {/* Header trang */}
       <div className="page-shell-header">
         <div>
-          <div className="page-shell-breadcrumb">
-            {groupLabel} / <span className="text-slate-800">{title}</span>
-          </div>
           <h1 className="page-shell-title">{title}</h1>
           {subtitle && <p className="page-shell-subtitle">{subtitle}</p>}
         </div>

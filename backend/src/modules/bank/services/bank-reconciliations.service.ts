@@ -7,7 +7,17 @@ import { PrismaService } from '../../../prisma/prisma.service.js';
 import { ConfirmReconciliationDto } from '../dto/confirm-reconciliation.dto.js';
 import { RejectReconciliationDto } from '../dto/reject-reconciliation.dto.js';
 import { FilterReconciliationDto } from '../dto/filter-reconciliation.dto.js';
-import { ReconciliationMatcherUtil } from '../utils/reconciliation-matcher.util.js';
+import { FilterAutoMatchDto } from '../dto/filter-auto-match.dto.js';
+import {
+  attachInstallmentsToReconciliations,
+  pickBestPendingPayment,
+  ReconciliationMatcherUtil,
+} from '../utils/reconciliation-matcher.util.js';
+import {
+  computeInstallmentSnapshots,
+  formatInstallmentPaymentNote,
+  parseInstallmentFromBankMemo,
+} from '../../receivables/receivable-aging.js';
 import { toVnDate } from '../../../common/utils/date-vn.util.js';
 import {
   BankDuplicateStatus,
@@ -15,15 +25,177 @@ import {
   MatchStatus,
   PaymentRecordStatus,
   PurchaseDuplicateStatus,
+  PurchaseOcrStatus,
   PurchasePaymentStatus,
   ReconciliationStatus,
   SalesInvoiceStatus,
   SalesPaymentStatus,
 } from '../../../common/constants/status.constant.js';
 
+// Cho phép hóa đơn cũ (ocrStatus = null) và chặn hóa đơn đang OCR lỗi (FAILED)
+const ELIGIBLE_PURCHASE_OCR_WHERE = {
+  OR: [{ ocrStatus: null }, { ocrStatus: { not: PurchaseOcrStatus.FAILED } }],
+};
+
+function parseLocalizedMoney(raw: string): number {
+  const cleaned = raw.trim();
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
+    return Number(cleaned.replace(/\./g, '').replace(',', '.'));
+  }
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
+    return Number(cleaned.replace(/,/g, ''));
+  }
+  if (/^\d+,\d+$/.test(cleaned)) {
+    return Number(cleaned.replace(',', '.'));
+  }
+  return Number(cleaned.replace(/[^\d.]/g, ''));
+}
+
+function isRejectedSuggestion(
+  reconciliations: Array<{
+    matchStatus: string;
+    salesInvoiceId?: number | null;
+    purchaseInvoiceId?: number | null;
+    expenseId?: number | null;
+  }>,
+  suggestion: { type: string; document?: { id?: number } },
+): boolean {
+  const docId = Number(suggestion.document?.id);
+  if (!docId) return false;
+  return reconciliations.some((r) => {
+    if (r.matchStatus !== MatchStatus.REJECTED) return false;
+    if (suggestion.type === 'SALES_INVOICE') return r.salesInvoiceId === docId;
+    if (suggestion.type === 'PURCHASE_INVOICE')
+      return r.purchaseInvoiceId === docId;
+    if (suggestion.type === 'EXPENSE') return r.expenseId === docId;
+    return false;
+  });
+}
+
 @Injectable()
 export class BankReconciliationsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async findCandidateExpenses(companyId?: number) {
+    const rawExpenses = await this.prisma.expense.findMany({
+      where: {
+        status: { not: ExpenseStatus.CANCELLED },
+        ...(companyId ? { companyId } : {}),
+      },
+      include: {
+        bankReconciliations: {
+          where: { matchStatus: MatchStatus.CONFIRMED },
+          select: { matchedAmount: true },
+        },
+      },
+      take: 200,
+      orderBy: { expenseDate: 'desc' },
+    });
+
+    return rawExpenses
+      .map((exp) => {
+        const expAmount = this.roundMoney(Number(exp.amount || 0));
+        const matched = this.roundMoney(
+          (exp.bankReconciliations || []).reduce(
+            (sum, r) => sum + Number(r.matchedAmount || 0),
+            0,
+          ),
+        );
+        const remainingAmount = this.roundMoney(Math.max(expAmount - matched, 0));
+        return { ...exp, remainingAmount };
+      })
+      .filter((exp) => exp.remainingAmount > 0.005);
+  }
+
+  private getTransactionRemainingAmount(tx: {
+    creditAmount?: unknown;
+    debitAmount?: unknown;
+    reconciliations?: Array<{ matchStatus: string; matchedAmount: unknown }>;
+  }): number {
+    const txAmount = this.roundMoney(
+      Math.max(Number(tx.creditAmount || 0), Number(tx.debitAmount || 0)),
+    );
+    const alreadyMatched = this.roundMoney(
+      (tx.reconciliations || [])
+        .filter((r) => r.matchStatus === MatchStatus.CONFIRMED)
+        .reduce((sum, r) => sum + Number(r.matchedAmount || 0), 0),
+    );
+    return this.roundMoney(Math.max(txAmount - alreadyMatched, 0));
+  }
+
+  // Nạp các chứng từ đủ điều kiện đối chiếu (dùng chung cho gợi ý đơn lẻ & quét tổng hợp)
+  private async loadMatchCandidates(
+    companyId: number | undefined,
+    hasMoneyIn: boolean,
+    hasMoneyOut: boolean,
+  ) {
+    const [salesInvoices, purchaseInvoices, expenses] = await Promise.all([
+      hasMoneyIn
+        ? this.prisma.salesInvoice.findMany({
+            where: {
+              outstandingAmount: { gt: 0 },
+              invoiceStatus: {
+                notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
+              },
+              ...(companyId ? { companyId } : {}),
+            },
+            take: 200,
+            include: {
+              customer: true,
+              contract: {
+                select: {
+                  id: true,
+                  contractCode: true,
+                  contractValue: true,
+                  paymentTerms: true,
+                },
+              },
+              payments: {
+                where: {
+                  paymentStatus: {
+                    in: [
+                      PaymentRecordStatus.PENDING,
+                      PaymentRecordStatus.CONFIRMED,
+                    ],
+                  },
+                },
+                select: {
+                  id: true,
+                  amount: true,
+                  paymentStatus: true,
+                  transactionReference: true,
+                  note: true,
+                  createdAt: true,
+                },
+                orderBy: { createdAt: 'asc' },
+              },
+            },
+            orderBy: { invoiceDate: 'desc' },
+          })
+        : Promise.resolve([]),
+      hasMoneyOut
+        ? this.prisma.purchaseInvoice.findMany({
+            where: {
+              outstandingAmount: { gt: 0 },
+              paymentStatus: {
+                notIn: [
+                  PurchasePaymentStatus.PAID,
+                  PurchasePaymentStatus.REJECTED,
+                ],
+              },
+              duplicateStatus: { not: PurchaseDuplicateStatus.DUPLICATE },
+              AND: [ELIGIBLE_PURCHASE_OCR_WHERE],
+              ...(companyId ? { companyId } : {}),
+            },
+            take: 200,
+            orderBy: { invoiceDate: 'desc' },
+          })
+        : Promise.resolve([]),
+      hasMoneyOut ? this.findCandidateExpenses(companyId) : Promise.resolve([]),
+    ]);
+
+    return { salesInvoices, purchaseInvoices, expenses };
+  }
 
   // 1. Đề xuất đối chiếu cho 1 giao dịch ngân hàng
   async getSuggestions(transactionId: number, companyId?: number) {
@@ -46,69 +218,42 @@ export class BankReconciliationsService {
 
     const credit = Number(transaction.creditAmount || 0); // tiền vào
     const debit = Number(transaction.debitAmount || 0); // tiền ra
+    const remainingAmount = this.getTransactionRemainingAmount(transaction);
 
-    if (credit <= 0 && debit <= 0) {
-      return { transaction, suggestions: [] };
+    if (
+      transaction.duplicateStatus === BankDuplicateStatus.DUPLICATE ||
+      (credit <= 0 && debit <= 0) ||
+      remainingAmount <= 0.005
+    ) {
+      return { transaction, remainingAmount: 0, suggestions: [] };
     }
 
     const isMoneyIn = credit > 0;
+    const { salesInvoices, purchaseInvoices, expenses } =
+      await this.loadMatchCandidates(companyId, isMoneyIn, !isMoneyIn);
 
-    let salesInvoices: any[] = [];
-    let purchaseInvoices: any[] = [];
-    let expenses: any[] = [];
-
-    if (isMoneyIn) {
-      salesInvoices = await this.prisma.salesInvoice.findMany({
-        where: {
-          outstandingAmount: { gt: 0 },
-          invoiceStatus: {
-            notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
-          },
-          ...(companyId ? { companyId } : {}),
-        },
-        take: 200,
-        include: { customer: true },
-        orderBy: { invoiceDate: 'desc' },
-      });
-    } else {
-      [purchaseInvoices, expenses] = await Promise.all([
-        this.prisma.purchaseInvoice.findMany({
-          where: {
-            outstandingAmount: { gt: 0 },
-            paymentStatus: {
-              notIn: [
-                PurchasePaymentStatus.PAID,
-                PurchasePaymentStatus.REJECTED,
-              ],
-            },
-            duplicateStatus: { not: PurchaseDuplicateStatus.DUPLICATE },
-            ...(companyId ? { companyId } : {}),
-          },
-          take: 200,
-          orderBy: { invoiceDate: 'desc' },
-        }),
-        this.prisma.expense.findMany({
-          where: {
-            status: ExpenseStatus.UNPAID,
-            ...(companyId ? { companyId } : {}),
-          },
-          take: 200,
-          orderBy: { expenseDate: 'desc' },
-        }),
-      ]);
-    }
-
-    return ReconciliationMatcherUtil.match(
+    const matched = ReconciliationMatcherUtil.match(
       transaction,
       salesInvoices,
       purchaseInvoices,
       expenses,
     );
+    const suggestions = matched.suggestions.filter(
+      (s) => !isRejectedSuggestion(transaction.reconciliations || [], s),
+    );
+    return {
+      transaction: matched.transaction,
+      remainingAmount,
+      suggestions,
+    };
   }
 
-  // 2. Đề xuất đối chiếu cho tất cả giao dịch ngân hàng
-  async getAutoMatches(companyId?: number) {
-    // 1. Lấy danh sách giao dịch chưa hoặc mới đối chiếu một phần
+  // 2. Đề xuất đối chiếu tổng hợp cho các giao dịch ngân hàng
+  async getAutoMatches(companyId?: number, query?: FilterAutoMatchDto) {
+    const statementId = query?.statementId ? Number(query.statementId) : undefined;
+    const includeUnmatched = Boolean(query?.includeUnmatched);
+
+    // 1. Lấy danh sách giao dịch chưa hoặc mới đối chiếu một phần (loại DUPLICATE)
     const candidateTransactions = await this.prisma.bankTransaction.findMany({
       where: {
         reconciliationStatus: {
@@ -117,9 +262,14 @@ export class BankReconciliationsService {
             ReconciliationStatus.PARTIALLY_RECONCILED,
           ],
         },
+        ...(statementId ? { statementId } : {}),
+        OR: [
+          { duplicateStatus: null },
+          { duplicateStatus: { not: BankDuplicateStatus.DUPLICATE } },
+        ],
         ...(companyId ? { statement: { bankAccount: { companyId } } } : {}),
       },
-      take: 50,
+      take: statementId ? 500 : 100,
       orderBy: { transactionDate: 'desc' },
       include: {
         statement: { include: { bankAccount: true } },
@@ -131,64 +281,22 @@ export class BankReconciliationsService {
       return [];
     }
 
-    // 2. KT Có tiền ra hay vào ko ?
+    // 2. Nạp danh sách chứng từ ứng viên theo chiều dòng tiền thực có
     const hasMoneyIn = candidateTransactions.some(
       (tx) => Number(tx.creditAmount || 0) > 0,
     );
     const hasMoneyOut = candidateTransactions.some(
       (tx) => Number(tx.debitAmount || 0) > 0,
     );
+    const { salesInvoices, purchaseInvoices, expenses } =
+      await this.loadMatchCandidates(companyId, hasMoneyIn, hasMoneyOut);
 
-    // Có thì lấy hóa đơn bán ra, mua vào, khoản chi hợp lệ (giới hạn 200 bản ghi mới nhất)
-    const [salesInvoices, purchaseInvoices, expenses] = await Promise.all([
-      hasMoneyIn
-        ? this.prisma.salesInvoice.findMany({
-            where: {
-              outstandingAmount: { gt: 0 },
-              invoiceStatus: {
-                notIn: [SalesInvoiceStatus.DRAFT, SalesInvoiceStatus.CANCELLED],
-              },
-              ...(companyId ? { companyId } : {}),
-            },
-            take: 200,
-            include: { customer: true },
-            orderBy: { invoiceDate: 'desc' },
-          })
-        : Promise.resolve([]),
-      hasMoneyOut
-        ? this.prisma.purchaseInvoice.findMany({
-            where: {
-              outstandingAmount: { gt: 0 },
-              paymentStatus: {
-                notIn: [
-                  PurchasePaymentStatus.PAID,
-                  PurchasePaymentStatus.REJECTED,
-                ],
-              },
-              duplicateStatus: { not: PurchaseDuplicateStatus.DUPLICATE },
-              ...(companyId ? { companyId } : {}),
-            },
-            take: 200,
-            orderBy: { invoiceDate: 'desc' },
-          })
-        : Promise.resolve([]),
-      hasMoneyOut
-        ? this.prisma.expense.findMany({
-            where: {
-              status: ExpenseStatus.UNPAID,
-              ...(companyId ? { companyId } : {}),
-            },
-            take: 200,
-            orderBy: { expenseDate: 'desc' },
-          })
-        : Promise.resolve([]),
-    ]);
-
-    // 3. Lấy từng dòng giao dịch
-    // so với toàn bộ hóa đơn mua vao, bán ra, khoản chi
-    // lấy ra mức độ tin cậy để đề xuất đối chiếu
+    // 3. So khớp từng giao dịch với hóa đơn bán, mua và khoản chi
     const results = [];
     for (const tx of candidateTransactions) {
+      const remainingAmount = this.getTransactionRemainingAmount(tx);
+      if (remainingAmount <= 0.005) continue;
+
       const { suggestions } = ReconciliationMatcherUtil.match(
         tx,
         salesInvoices,
@@ -196,16 +304,35 @@ export class BankReconciliationsService {
         expenses,
       );
 
-      // chỉ lấy ra độ tin cậy high và medium
-      const goodMatches = suggestions.filter(
+      // Bỏ qua các cặp đã bị người dùng từ chối trước đó
+      const nonRejected = suggestions.filter(
+        (s) => !isRejectedSuggestion(tx.reconciliations || [], s),
+      );
+      const goodMatches = nonRejected.filter(
         (s) => s.confidence === 'HIGH' || s.confidence === 'MEDIUM',
       );
+      const lowMatches = nonRejected.filter((s) => s.confidence === 'LOW');
 
       if (goodMatches.length > 0) {
         results.push({
           transaction: tx,
-          bestMatch: goodMatches[0], // lấy phương án tốt nhất
-          otherMatchesCount: goodMatches.length - 1,
+          remainingAmount,
+          bestMatch: goodMatches[0],
+          otherMatchesCount: Math.max(0, nonRejected.length - 1),
+          otherMatches: nonRejected.slice(1, 5),
+          matchStatus: 'MATCHED_SUGGESTION' as const,
+        });
+      } else if (includeUnmatched) {
+        results.push({
+          transaction: tx,
+          remainingAmount,
+          bestMatch: null,
+          otherMatchesCount: lowMatches.length,
+          otherMatches: lowMatches.slice(0, 5),
+          matchStatus:
+            Number(tx.debitAmount || 0) > 0
+              ? ('UNMATCHED_MONEY_OUT' as const)
+              : ('UNMATCHED_MONEY_IN' as const),
         });
       }
     }
@@ -329,6 +456,22 @@ export class BankReconciliationsService {
             id: dto.salesInvoiceId,
             ...(companyId ? { companyId } : {}),
           },
+          include: {
+            contract: {
+              select: {
+                contractValue: true,
+                paymentTerms: true,
+              },
+            },
+            payments: {
+              where: { paymentStatus: PaymentRecordStatus.CONFIRMED },
+              select: {
+                amount: true,
+                paymentStatus: true,
+                note: true,
+              },
+            },
+          },
         });
         if (!invoice) {
           throw new NotFoundException(
@@ -356,6 +499,36 @@ export class BankReconciliationsService {
           );
         }
 
+        // Tính tiến độ các đợt để validate số đợt người dùng chọn (Phương án A: không cho trả lố 1 đợt)
+        const installmentSnapshots = computeInstallmentSnapshots(
+          invoice.contract,
+          invoice.payments,
+          currentPaid,
+        );
+        const openInstallments = installmentSnapshots.filter(
+          (item) => item.remainingAmount > 0.01,
+        );
+        if (dto.installment !== undefined) {
+          if (installmentSnapshots.length === 0) {
+            throw new BadRequestException(
+              'Hóa đơn này không có lịch thanh toán theo đợt trong hợp đồng, không thể gắn số đợt!',
+            );
+          }
+          const selectedInst = installmentSnapshots.find(
+            (item) => item.installment === dto.installment,
+          );
+          if (!selectedInst) {
+            throw new BadRequestException(
+              `Đợt ${dto.installment} không tồn tại trong lịch thanh toán hợp đồng của hóa đơn này!`,
+            );
+          }
+          if (matchedAmount > selectedInst.remainingAmount + 0.005) {
+            throw new BadRequestException(
+              `Số tiền đối chiếu (${matchedAmount.toLocaleString('vi-VN')} đ) vượt quá số tiền còn lại của Đợt ${selectedInst.installment} (${selectedInst.remainingAmount.toLocaleString('vi-VN')} đ). Vui lòng tách thành 2 lần đối chiếu riêng cho từng đợt!`,
+            );
+          }
+        }
+
         // cập nhật lại tờ hóa đơn
         // cộng tiền trả, trừ tiền nợ
         const newPaid = this.roundMoney(currentPaid + matchedAmount);
@@ -378,23 +551,103 @@ export class BankReconciliationsService {
           },
         });
 
-        // Tạo bản ghi Thanh toán (Payment) có gắn mã [REC-#id] để Hủy kết quả đối chiếu chính xác
-        const baseNote =
-          dto.notes?.trim() || 'Thanh toán đối chiếu từ sao kê ngân hàng';
-        await tx.payment.create({
-          data: {
-            salesInvoiceId: invoice.id,
-            paymentDate: toVnDate(transaction.transactionDate),
-            amount: matchedAmount,
-            paymentMethod: 'BANK_TRANSFER',
-            transactionReference:
-              transaction.referenceCode ||
-              transaction.externalTransactionId ||
-              `REC-${reconciliation.id}`,
-            paymentStatus: PaymentRecordStatus.CONFIRMED,
-            note: `${baseNote} [REC-${reconciliation.id}]`,
-          },
-        });
+        // Ưu tiên chốt khoản thu chuyển khoản đang chờ sao kê (PENDING) nếu có
+        const txRef =
+          transaction.referenceCode ||
+          transaction.externalTransactionId ||
+          null;
+        const memoInstallment = parseInstallmentFromBankMemo(
+          transaction.description || '',
+        );
+        let pendingPayment: any = null;
+
+        if (dto.pendingPaymentId) {
+          pendingPayment = await tx.payment.findFirst({
+            where: {
+              id: dto.pendingPaymentId,
+              salesInvoiceId: invoice.id,
+              paymentStatus: PaymentRecordStatus.PENDING,
+            },
+          });
+          if (!pendingPayment) {
+            throw new BadRequestException(
+              `Không tìm thấy khoản chuyển khoản chờ sao kê #${dto.pendingPaymentId} hợp lệ cho hóa đơn này!`,
+            );
+          }
+        } else if (typeof tx.payment?.findMany === 'function') {
+          const pendingList = await tx.payment.findMany({
+            where: {
+              salesInvoiceId: invoice.id,
+              paymentStatus: PaymentRecordStatus.PENDING,
+            },
+            orderBy: { createdAt: 'asc' },
+          });
+          pendingPayment = pickBestPendingPayment({
+            pendingPayments: pendingList,
+            availableAmount: matchedAmount,
+            txRefNoSpace: ReconciliationMatcherUtil.stripAll(txRef || ''),
+            descNoSpace: ReconciliationMatcherUtil.stripAll(
+              transaction.description || '',
+            ),
+            targetInstallment: dto.installment ?? memoInstallment,
+            allowSingleFallback: true,
+            openInstallments,
+          }).payment;
+        }
+
+        // Chỉ gắn thẻ [Đợt X] khi người dùng chọn rõ hoặc kế thừa từ khoản PENDING (không tự đoán ghi đè từ sao kê)
+        const resolvedInstallment =
+          dto.installment ??
+          parseInstallmentFromBankMemo(pendingPayment?.note);
+
+        if (pendingPayment) {
+          const declaredAmount = this.roundMoney(Number(pendingPayment.amount));
+          const hasDiff = Math.abs(declaredAmount - matchedAmount) >= 0.01;
+          const baseNote =
+            pendingPayment.note?.trim() ||
+            dto.notes?.trim() ||
+            'Thanh toán đối chiếu từ sao kê ngân hàng';
+          const diffNote = hasDiff
+            ? ` (Khai báo ${declaredAmount.toLocaleString('vi-VN')} đ → Thực nhận ${matchedAmount.toLocaleString('vi-VN')} đ)`
+            : '';
+          const paymentNote = formatInstallmentPaymentNote(
+            `${baseNote}${diffNote} [REC-PEND-${reconciliation.id}]`,
+            resolvedInstallment,
+          );
+          await tx.payment.update({
+            where: { id: pendingPayment.id },
+            data: {
+              amount: matchedAmount,
+              paymentDate: toVnDate(transaction.transactionDate),
+              paymentMethod: 'BANK_TRANSFER',
+              transactionReference:
+                txRef ||
+                pendingPayment.transactionReference ||
+                `REC-${reconciliation.id}`,
+              paymentStatus: PaymentRecordStatus.CONFIRMED,
+              note: paymentNote,
+            },
+          });
+        } else {
+          // Tạo bản ghi Thanh toán (Payment) mới có gắn mã [REC-#id] để Hủy kết quả đối chiếu chính xác
+          const baseNote =
+            dto.notes?.trim() || 'Thanh toán đối chiếu từ sao kê ngân hàng';
+          const paymentNote = formatInstallmentPaymentNote(
+            `${baseNote} [REC-${reconciliation.id}]`,
+            resolvedInstallment,
+          );
+          await tx.payment.create({
+            data: {
+              salesInvoiceId: invoice.id,
+              paymentDate: toVnDate(transaction.transactionDate),
+              amount: matchedAmount,
+              paymentMethod: 'BANK_TRANSFER',
+              transactionReference: txRef || `REC-${reconciliation.id}`,
+              paymentStatus: PaymentRecordStatus.CONFIRMED,
+              note: paymentNote,
+            },
+          });
+        }
       }
 
       // 3. Xử lý Hóa đơn mua vào (Tiền ra -> Gạch nợ nhà cung cấp)
@@ -411,13 +664,14 @@ export class BankReconciliationsService {
           );
         }
 
-        // nếu trùng lặp, hóa đơn mua vào bị từ chối -> lỗi
+        // nếu trùng lặp, bị từ chối hoặc OCR lỗi -> chặn đối chiếu
         if (
           invoice.duplicateStatus === PurchaseDuplicateStatus.DUPLICATE ||
-          invoice.paymentStatus === PurchasePaymentStatus.REJECTED
+          invoice.paymentStatus === PurchasePaymentStatus.REJECTED ||
+          invoice.ocrStatus === PurchaseOcrStatus.FAILED
         ) {
           throw new BadRequestException(
-            'Không thể đối chiếu với hóa đơn mua vào bị trùng lặp (DUPLICATE) hoặc đã bị từ chối (REJECTED)!',
+            'Không thể đối chiếu với hóa đơn mua vào bị trùng lặp (DUPLICATE), đã từ chối (REJECTED) hoặc lỗi OCR (FAILED)!',
           );
         }
 
@@ -493,6 +747,12 @@ export class BankReconciliationsService {
           await tx.expense.update({
             where: { id: expense.id },
             data: { status: ExpenseStatus.PAID },
+          });
+        } else if (expense.status === ExpenseStatus.PAID) {
+          // Đồng bộ trạng thái khi khoản chi mới đối chiếu 1 phần so với tổng tiền
+          await tx.expense.update({
+            where: { id: expense.id },
+            data: { status: ExpenseStatus.UNPAID },
           });
         }
       }
@@ -732,33 +992,78 @@ export class BankReconciliationsService {
             },
           });
 
-          // Xóa đúng bản ghi Payment sinh từ đối chiếu này (khớp theo tag [REC-#id] hoặc mã REC-#id)
-          let payment = await tx.payment.findFirst({
+          // Nếu Payment vốn là PENDING từ Công nợ ([REC-PEND-#id]) -> hoàn về PENDING (không xóa mất khai báo gốc)
+          const pendingLinkedPayment = await tx.payment.findFirst({
             where: {
               salesInvoiceId: invoice.id,
-              note: { contains: `[REC-${reconciliation.id}]` },
+              note: { contains: `[REC-PEND-${reconciliation.id}]` },
             },
             orderBy: { createdAt: 'desc' },
           });
 
-          if (!payment) {
-            const txRef =
-              reconciliation.transaction.referenceCode ||
-              reconciliation.transaction.externalTransactionId ||
-              `REC-${reconciliation.id}`;
-            payment = await tx.payment.findFirst({
+          if (pendingLinkedPayment) {
+            const rawNote = pendingLinkedPayment.note || '';
+            const declaredMatch = rawNote.match(
+              /\(Khai báo\s+([\d.,]+)\s*đ\s*→\s*Thực nhận\s+[\d.,]+\s*đ\)/,
+            );
+            const restoredAmount = declaredMatch
+              ? parseLocalizedMoney(declaredMatch[1])
+              : Number(pendingLinkedPayment.amount);
+            const cleanedNote = rawNote
+              .replace(/\s*\(Khai báo\s+[\d.,]+\s*đ\s*→\s*Thực nhận\s+[\d.,]+\s*đ\)/g, '')
+              .replace(
+                new RegExp(`\\s*\\[REC-PEND-${reconciliation.id}\\]`, 'g'),
+                '',
+              )
+              .trim();
+            await tx.payment.update({
+              where: { id: pendingLinkedPayment.id },
+              data: {
+                paymentStatus: PaymentRecordStatus.PENDING,
+                amount:
+                  Number.isFinite(restoredAmount) && restoredAmount > 0
+                    ? restoredAmount
+                    : pendingLinkedPayment.amount,
+                ...(pendingLinkedPayment.createdAt
+                  ? { paymentDate: toVnDate(pendingLinkedPayment.createdAt) }
+                  : {}),
+                ...(pendingLinkedPayment.transactionReference ===
+                `REC-${reconciliation.id}`
+                  ? { transactionReference: null }
+                  : {}),
+                note: cleanedNote || null,
+              },
+            });
+          } else {
+            // Xóa đúng bản ghi Payment sinh từ đối chiếu này (khớp theo tag [REC-#id] hoặc mã REC-#id)
+            let payment = await tx.payment.findFirst({
               where: {
                 salesInvoiceId: invoice.id,
-                amount: matchedAmount,
-                paymentMethod: 'BANK_TRANSFER',
-                transactionReference: txRef,
+                note: { contains: `[REC-${reconciliation.id}]` },
               },
               orderBy: { createdAt: 'desc' },
             });
-          }
 
-          if (payment) {
-            await tx.payment.delete({ where: { id: payment.id } });
+            if (!payment) {
+              const txRef =
+                reconciliation.transaction.referenceCode ||
+                reconciliation.transaction.externalTransactionId ||
+                `REC-${reconciliation.id}`;
+              payment = await tx.payment.findFirst({
+                where: {
+                  salesInvoiceId: invoice.id,
+                  amount: matchedAmount,
+                  paymentMethod: 'BANK_TRANSFER',
+                  paymentStatus: PaymentRecordStatus.CONFIRMED,
+                  transactionReference: txRef,
+                },
+                orderBy: { createdAt: 'desc' },
+              });
+            }
+
+            if (payment) {
+              await tx.payment.delete({ where: { id: payment.id } });
+            }
           }
         }
       }
@@ -886,7 +1191,7 @@ export class BankReconciliationsService {
     });
   }
 
-  // 5. Lấy danh sách lịch sử đối chiếu
+  // 6. Lấy danh sách lịch sử đối chiếu (hỗ trợ lọc theo file sao kê & trạng thái)
   async findAll(query: FilterReconciliationDto, companyId?: number) {
     const page = Math.max(Number(query.page) || 1, 1);
     const limit = Math.max(Number(query.limit) || 20, 1);
@@ -894,8 +1199,11 @@ export class BankReconciliationsService {
 
     if (query.transactionId) where.transactionId = Number(query.transactionId);
     if (query.matchStatus) where.matchStatus = query.matchStatus;
-    if (companyId) {
-      where.transaction = { statement: { bankAccount: { companyId } } };
+    if (query.statementId || companyId) {
+      where.transaction = {
+        ...(query.statementId ? { statementId: Number(query.statementId) } : {}),
+        ...(companyId ? { statement: { bankAccount: { companyId } } } : {}),
+      };
     }
 
     const [items, total] = await Promise.all([
@@ -948,6 +1256,17 @@ export class BankReconciliationsService {
       this.prisma.bankReconciliation.count({ where }),
     ]);
 
-    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+    const enrichedItems = await attachInstallmentsToReconciliations(
+      this.prisma.payment,
+      items,
+    );
+
+    return {
+      items: enrichedItems,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 }

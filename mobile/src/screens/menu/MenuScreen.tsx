@@ -33,14 +33,8 @@ interface MenuModuleItem {
 
 const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
   {
-    title: 'Tổng quan & Kinh doanh',
+    title: 'Kinh doanh',
     items: [
-      {
-        label: 'Báo cáo & Biểu đồ',
-        subtitle: 'Thu chi, công nợ và hợp đồng',
-        route: 'Reports',
-        icon: 'bar-chart-outline',
-      },
       {
         label: 'Kinh doanh',
         subtitle: 'Dịch vụ, khách hàng, báo giá, HĐ & nghiệm thu',
@@ -75,8 +69,8 @@ const MENU_GROUPS: { title: string; items: MenuModuleItem[] }[] = [
     title: 'Thuế và pháp lý',
     items: [
       {
-        label: 'Tờ khai & Lịch nghĩa vụ pháp lý',
-        subtitle: 'Lịch thuế, BHXH và tờ khai GTGT',
+        label: 'Lịch nghĩa vụ pháp lý & Tờ khai thuế',
+        subtitle: 'Lịch pháp lý, BHXH và tờ khai 01/GTGT',
         route: 'TaxCalendar',
         icon: 'calendar-outline',
       },
@@ -326,7 +320,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: FONT_SIZE.xs, color: COLORS.primary, fontWeight: '700', marginTop: 4 },
   listCard: { paddingVertical: SPACING.md },
   listTitle: {
-    fontSize: FONT_SIZE.xs,
+    fontSize: 12.5,
     fontWeight: '700',
     color: COLORS.textMuted,
     textTransform: 'uppercase',

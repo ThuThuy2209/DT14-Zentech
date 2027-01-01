@@ -2,3 +2,4 @@
 /* File style tổng hợp: import CSS thư viện + global */
 @import '../index.css';
 @import './global.css';
+@import './table.css';

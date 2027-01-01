@@ -16,7 +16,7 @@ import { EmailProvider } from './dto/connect-email-account.dto.js';
 import { EmailsService } from './emails.service.js';
 import type { ImapClientService } from './imap-client.service.js';
 import { classifyEmail } from './utils/email-classifier.util.js';
-import { EmailCryptoUtil } from './utils/email-crypto.util.js';
+import { EmailCryptoUtil } from '../mailer/email-crypto.util.js';
 import * as emailStorageUtil from './utils/email-storage.util.js';
 
 vi.mock('./utils/email-storage.util.js', async (importOriginal) => {
@@ -61,6 +61,7 @@ function createPrismaMock() {
     },
     emailAttachment: {
       findUnique: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     customer: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -72,6 +73,7 @@ function createPrismaMock() {
     },
     purchaseInvoice: {
       findFirst: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
       update: vi.fn(),
     },
     activityLog: {
@@ -106,6 +108,7 @@ function createPrismaMock() {
     };
     emailAttachment: {
       findUnique: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
     };
     customer: {
       findMany: ReturnType<typeof vi.fn>;
@@ -117,6 +120,7 @@ function createPrismaMock() {
     };
     purchaseInvoice: {
       findFirst: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
     };
     activityLog: {
@@ -211,10 +215,7 @@ describe('EmailsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prismaMock = createPrismaMock();
-    configMock = createConfigMock('zentech-email-test-secret-key', {
-      MAIL_USER: 'company.default@gmail.com',
-      MAIL_PASSWORD: 'env-app-password-16ch',
-    });
+    configMock = createConfigMock('zentech-email-test-secret-key');
     emailCrypto = new EmailCryptoUtil(configMock);
     imapClientMock = {
       testConnection: vi.fn(),
@@ -359,7 +360,7 @@ describe('EmailsService', () => {
       expect(imapClientMock.testConnection).not.toHaveBeenCalled();
     });
 
-    it('giữ nguyên mật khẩu cũ trong DB khi cập nhật tài khoản mà không truyền password', async () => {
+    it('bắt buộc nhập password cả khi cập nhật tài khoản đã tồn tại (không tái sử dụng mật khẩu cũ trong DB)', async () => {
       const oldToken = emailCrypto.encryptPassword('saved-old-password');
       prismaMock.emailAccount.findFirst.mockResolvedValue({
         id: 4,
@@ -374,46 +375,28 @@ describe('EmailsService', () => {
         smtpPort: 587,
         smtpSecure: false,
       });
-      imapClientMock.testConnection.mockResolvedValue({
-        totalMessages: 8,
-        unseenMessages: 0,
-      });
-      prismaMock.emailAccount.update.mockImplementation(
-        async ({ data }: { data: Record<string, unknown> }) => ({
-          id: 4,
-          ...data,
-          lastSyncAt: null,
-        }),
-      );
 
-      const result = await service.connectAccount({
-        emailAddress: 'other.box@gmail.com',
-      });
-
-      expect(imapClientMock.testConnection).toHaveBeenCalledWith({
-        emailAddress: 'other.box@gmail.com',
-        host: 'imap.gmail.com',
-        port: 993,
-        secure: true,
-        password: 'saved-old-password',
-      });
-      expect(prismaMock.emailAccount.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            encryptedPassword: oldToken,
-          }),
-        }),
-      );
-      expect(result.connected).toBe(true);
+      await expect(
+        service.connectAccount(
+          {
+            emailAddress: 'other.box@gmail.com',
+          },
+          2,
+          2,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(imapClientMock.testConnection).not.toHaveBeenCalled();
+      expect(prismaMock.emailAccount.update).not.toHaveBeenCalled();
     });
 
-    it('báo lỗi rõ ràng thay vì xóa mật khẩu cũ khi đổi khóa mã hóa và không nhập lại password', async () => {
+    it('cập nhật đúng bản ghi cũ theo emailAddress và mã hóa lại mật khẩu mới khi nhập đủ thông tin', async () => {
+      const oldToken = emailCrypto.encryptPassword('saved-old-password');
       prismaMock.emailAccount.findFirst.mockResolvedValueOnce({
         id: 11,
         companyId: 2,
         emailAddress: 'ketoan@lan.vn',
         provider: EmailProvider.GMAIL,
-        encryptedPassword: 'encrypted-with-old-key',
+        encryptedPassword: oldToken,
         imapHost: 'imap.gmail.com',
         imapPort: 993,
         imapSecure: true,
@@ -421,18 +404,49 @@ describe('EmailsService', () => {
         smtpPort: 587,
         smtpSecure: false,
       });
+      imapClientMock.testConnection.mockResolvedValueOnce({
+        totalMessages: 8,
+        unseenMessages: 0,
+      });
+      prismaMock.emailAccount.update.mockImplementationOnce(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 11,
+          companyId: 2,
+          ...data,
+          lastSyncAt: null,
+        }),
+      );
 
-      await expect(
-        service.connectAccount(
-          {
-            emailAddress: 'ketoan@lan.vn',
-            provider: EmailProvider.GMAIL,
-          },
-          2,
-          2,
-        ),
-      ).rejects.toThrow(BadRequestException);
-      expect(prismaMock.emailAccount.update).not.toHaveBeenCalled();
+      const result = await service.connectAccount(
+        {
+          emailAddress: 'ketoan@lan.vn',
+          provider: EmailProvider.GMAIL,
+          password: 'new-app-password',
+        },
+        2,
+        2,
+      );
+
+      expect(imapClientMock.testConnection).toHaveBeenCalledWith({
+        emailAddress: 'ketoan@lan.vn',
+        host: 'imap.gmail.com',
+        port: 993,
+        secure: true,
+        password: 'new-app-password',
+      });
+      expect(prismaMock.emailAccount.create).not.toHaveBeenCalled();
+      expect(prismaMock.emailAccount.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 11 },
+          data: expect.objectContaining({
+            encryptedPassword: expect.any(String),
+          }),
+        }),
+      );
+      const updatedToken = prismaMock.emailAccount.update.mock.calls[0][0].data
+        .encryptedPassword as string;
+      expect(emailCrypto.decryptPassword(updatedToken)).toBe('new-app-password');
+      expect(result.connected).toBe(true);
     });
   });
 
@@ -696,6 +710,199 @@ describe('EmailsService', () => {
         ConflictException,
       );
       expect(purchaseInvoicesServiceMock.uploadInvoice).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getPendingInvoiceAttachments & importPendingInvoiceAttachments', () => {
+    it('lọc đúng tệp đính kèm hóa đơn chưa xử lý và loại bỏ tệp đã nhập trước đó', async () => {
+      prismaMock.emailAttachment.findMany.mockResolvedValueOnce([
+        {
+          id: 101,
+          emailId: 1,
+          fileName: 'hd-001.pdf',
+          fileType: 'application/pdf',
+          fileSize: 1200,
+          emailMessage: {
+            id: 1,
+            subject: 'Hoa don 001',
+            sender: 'ncc1@example.com',
+            receivedAt: new Date('2026-12-20T08:00:00Z'),
+            category: EmailCategory.INVOICE,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+        {
+          id: 102,
+          emailId: 2,
+          fileName: 'hd-002.webp',
+          fileType: 'image/webp',
+          fileSize: 800,
+          emailMessage: {
+            id: 2,
+            subject: 'Hoa don 002',
+            sender: 'ncc2@example.com',
+            receivedAt: new Date('2026-12-20T09:00:00Z'),
+            category: EmailCategory.INVOICE,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+        {
+          id: 104,
+          emailId: 4,
+          fileName: 'hd-004.xml',
+          fileType: 'application/xml',
+          fileSize: 800,
+          emailMessage: {
+            id: 4,
+            subject: 'Hoa don XML chua ho tro OCR',
+            sender: 'ncc4@example.com',
+            receivedAt: new Date('2026-12-20T09:30:00Z'),
+            category: EmailCategory.INVOICE,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+        {
+          id: 103,
+          emailId: 3,
+          fileName: 'hop-dong.docx',
+          fileType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          fileSize: 2000,
+          emailMessage: {
+            id: 3,
+            subject: 'Hop dong',
+            sender: 'kh@example.com',
+            receivedAt: new Date('2026-12-20T10:00:00Z'),
+            category: EmailCategory.CONTRACT,
+            syncStatus: EmailSyncStatus.SYNCED,
+          },
+        },
+      ]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValueOnce([
+        {
+          emailMessageId: 1,
+          document: { documentName: 'hd-001.pdf' },
+        },
+      ]);
+
+      const res = await service.getPendingInvoiceAttachments(10);
+
+      expect(res.count).toBe(1);
+      expect(res.items[0].id).toBe(102);
+      expect(res.items[0].fileName).toBe('hd-002.webp');
+    });
+
+    it('không đánh dấu PROCESSED khi email còn tệp hóa đơn hợp lệ chưa nhập', async () => {
+      const stagedMockFile = {
+        path: '/mock/uploads/documents/hd-a-staged.pdf',
+      } as unknown as Express.Multer.File;
+      vi.mocked(emailStorageUtil.stageAttachmentToDocuments).mockReturnValue(
+        stagedMockFile,
+      );
+      prismaMock.emailAttachment.findUnique.mockResolvedValueOnce({
+        id: 301,
+        emailId: 50,
+        fileName: 'hd-a.pdf',
+        fileType: 'application/pdf',
+        filePath: 'uploads/emails/hd-a.pdf',
+        fileSize: 100,
+        emailMessage: { id: 50, category: EmailCategory.INVOICE },
+      });
+      prismaMock.emailAttachment.findMany.mockResolvedValueOnce([
+        { id: 301, fileName: 'hd-a.pdf' },
+        { id: 302, fileName: 'hd-b.png' },
+      ]);
+      prismaMock.purchaseInvoice.findMany.mockResolvedValueOnce([]);
+      purchaseInvoicesServiceMock.uploadInvoice.mockResolvedValueOnce({
+        invoice: { id: 201, invoiceNumber: 'HD-201' },
+        document: { id: 301 },
+        aiExtraction: { status: 'COMPLETED' },
+        alerts: [],
+      });
+      prismaMock.purchaseInvoice.update.mockResolvedValueOnce({
+        id: 201,
+        emailMessageId: 50,
+      });
+      prismaMock.document.update.mockResolvedValueOnce({ id: 301 });
+      prismaMock.emailMessage.update.mockResolvedValueOnce({ id: 50 });
+
+      await service.importAttachmentAsInvoice(301, 5);
+
+      expect(prismaMock.emailMessage.update).toHaveBeenCalledWith({
+        where: { id: 50 },
+        data: { category: EmailCategory.INVOICE },
+      });
+    });
+
+    it('đẩy tuần tự tối đa 10 tệp mỗi lượt và báo đúng số remainingCount', async () => {
+      const pendingItems = Array.from({ length: 12 }, (_, i) => ({
+        id: 200 + i,
+        emailId: 300 + i,
+        fileName: `hd-${i + 1}.pdf`,
+        fileType: 'application/pdf',
+        fileSize: 500,
+        subject: `HD ${i + 1}`,
+        sender: `ncc${i + 1}@example.com`,
+        receivedAt: new Date('2026-12-20T08:00:00Z'),
+      }));
+
+      vi.spyOn(service, 'getPendingInvoiceAttachments').mockResolvedValueOnce({
+        count: 12,
+        items: pendingItems,
+      });
+      const importSpy = vi
+        .spyOn(service, 'importAttachmentAsInvoice')
+        .mockImplementation(async (attId: number) => ({
+          invoice: { id: attId + 1000, invoiceNumber: `HD-${attId}` } as any,
+          document: { id: attId + 2000 } as any,
+          aiExtraction: { status: 'COMPLETED' } as any,
+          alerts: {} as any,
+        }));
+
+      const res = await service.importPendingInvoiceAttachments(5, 10);
+
+      expect(importSpy).toHaveBeenCalledTimes(10);
+      expect(res.totalPendingBefore).toBe(12);
+      expect(res.processedCount).toBe(10);
+      expect(res.failedCount).toBe(0);
+      expect(res.remainingCount).toBe(2);
+    });
+
+    it('không trừ errors.length khỏi remainingCount khi có tệp OCR lỗi', async () => {
+      const pendingItems = Array.from({ length: 3 }, (_, i) => ({
+        id: 400 + i,
+        emailId: 500 + i,
+        fileName: `hd-${i + 1}.pdf`,
+        fileType: 'application/pdf',
+        fileSize: 500,
+        subject: `HD ${i + 1}`,
+        sender: `ncc${i + 1}@example.com`,
+        receivedAt: new Date('2026-12-20T08:00:00Z'),
+      }));
+
+      vi.spyOn(service, 'getPendingInvoiceAttachments').mockResolvedValueOnce({
+        count: 3,
+        items: pendingItems,
+      });
+      vi.spyOn(service, 'importAttachmentAsInvoice')
+        .mockResolvedValueOnce({
+          invoice: { id: 1, invoiceNumber: 'HD-1' } as any,
+          document: { id: 1 } as any,
+          aiExtraction: { status: 'COMPLETED' } as any,
+          alerts: {} as any,
+        })
+        .mockRejectedValueOnce(new Error('OCR lỗi'))
+        .mockResolvedValueOnce({
+          invoice: { id: 3, invoiceNumber: 'HD-3' } as any,
+          document: { id: 3 } as any,
+          aiExtraction: { status: 'COMPLETED' } as any,
+          alerts: {} as any,
+        });
+
+      const res = await service.importPendingInvoiceAttachments(5, 10);
+
+      expect(res.processedCount).toBe(2);
+      expect(res.failedCount).toBe(1);
+      expect(res.remainingCount).toBe(1);
     });
   });
 });

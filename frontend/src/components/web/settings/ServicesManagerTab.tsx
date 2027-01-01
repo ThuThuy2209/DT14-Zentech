@@ -4,7 +4,6 @@ import {
   Briefcase,
   Search,
   Plus,
-  RefreshCw,
   Edit3,
   Trash2,
   DollarSign,
@@ -76,7 +75,6 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
   total,
   totalPages,
   onChangePage,
-  onRefresh,
   isFormOpen,
   editingService,
   serviceForm,
@@ -113,10 +111,6 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
         </div>
 
         <div className="svc-mgr-header-actions">
-          <Button variant="secondary" onClick={onRefresh} disabled={isLoading}>
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </Button>
           <Button variant="primary" onClick={onOpenCreate}>
             <Plus className="w-4 h-4" />
             <span>Thêm dịch vụ</span>
@@ -181,20 +175,20 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
 
       {/* Table */}
       <div className="svc-mgr-table-card">
-        <div className="svc-mgr-table-scroll">
-          <table className="svc-mgr-table">
-            <thead className="svc-mgr-thead">
+        <div className="opc-table-wrap">
+          <table className="opc-table min-w-[760px]">
+            <thead>
               <tr>
-                <th className="svc-mgr-cell-center w-16">ID</th>
+                <th className="opc-th-center">STT</th>
                 <th>Tên dịch vụ &amp; Mô tả</th>
-                <th className="svc-mgr-cell-center">Loại / ĐVT</th>
-                <th className="svc-mgr-cell-right">Đơn giá (VNĐ)</th>
-                <th className="svc-mgr-cell-center">Báo giá</th>
-                <th className="svc-mgr-cell-center">Trạng thái</th>
-                <th className="svc-mgr-cell-center">Thao tác</th>
+                <th className="opc-th-center">Loại / ĐVT</th>
+                <th className="opc-th-right">Đơn giá (VNĐ)</th>
+                <th className="opc-th-center">Báo giá</th>
+                <th className="opc-th-center">Trạng thái</th>
+                <th className="opc-th-center">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="svc-mgr-tbody">
+            <tbody>
               {isLoading ? (
                 <SkeletonTableRows rows={5} cols={7} />
               ) : services.length === 0 ? (
@@ -208,12 +202,14 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
                   </td>
                 </tr>
               ) : (
-                services.map((item) => {
+                services.map((item, idx) => {
                   const isActive = item.status === 'ACTIVE';
                   const numericPrice = Number(item.unitPrice) || 0;
                   return (
                     <tr key={item.id}>
-                      <td className="svc-mgr-id-cell">#{item.id}</td>
+                      <td className="opc-stt" title={`ID hệ thống: #${item.id}`}>
+                        {(page - 1) * 10 + idx + 1}
+                      </td>
                       <td>
                         <p className="svc-mgr-name">{item.serviceName}</p>
                         <p className="svc-mgr-desc">
@@ -317,7 +313,11 @@ export const ServicesManagerTab: React.FC<ServicesManagerTabProps> = ({
       <Modal
         isOpen={isFormOpen}
         onClose={onCloseForm}
-        title={editingService ? `Cập nhật dịch vụ #${editingService.id}` : 'Thêm dịch vụ mới'}
+        title={
+          editingService
+            ? `Cập nhật dịch vụ: ${editingService.serviceName}`
+            : 'Thêm dịch vụ mới'
+        }
         subtitle={
           editingService
             ? 'Chỉnh sửa tên, loại đơn vị tính, đơn giá hoặc trạng thái kinh doanh'

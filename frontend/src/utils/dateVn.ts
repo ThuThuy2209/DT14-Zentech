@@ -120,10 +120,6 @@ export const buildMonthGridCells = (
       day,
       isCurrentMonth: true,
       isToday: year === todayYear && month === todayMonth && day === todayDay,
-      isInfo: day === 15,
-      isUrgent: day === 20,
-      hasInsurance: day === 20,
-      isDue: (month === 11 || [1, 4, 7, 10].includes(month)) && day === 30,
     });
   }
 
@@ -143,4 +139,62 @@ export const getDaysRemainingText = (
   if (diffDays === 0) return 'Hôm nay';
   if (diffDays > 0) return `Còn ${diffDays} ngày`;
   return `Đã qua ${Math.abs(diffDays)} ngày`;
+};
+
+export type DashboardPeriodPreset = 'week' | 'month' | 'quarter' | 'year';
+
+/**
+ * Trả về khoảng ngày YYYY-MM-DD và nhãn hiển thị theo kỳ (Tuần/Tháng/Quý/Năm) giờ Việt Nam.
+ */
+export const getPeriodDateRange = (
+  preset: DashboardPeriodPreset
+): { fromDate: string; toDate: string; label: string } => {
+  const todayIso = getTodayVnIso();
+  const [y, m, d] = todayIso.split('-').map(Number);
+
+  const fmt = (year: number, month: number, day: number) =>
+    `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const fmtShort = (dateObj: Date) =>
+    `${String(dateObj.getUTCDate()).padStart(2, '0')}/${String(dateObj.getUTCMonth() + 1).padStart(2, '0')}`;
+
+  if (preset === 'week') {
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    const dayOfWeek = (dt.getUTCDay() + 6) % 7; // Thứ 2 = 0 ... CN = 6
+    const start = new Date(dt);
+    start.setUTCDate(dt.getUTCDate() - dayOfWeek);
+    const end = new Date(start);
+    end.setUTCDate(start.getUTCDate() + 6);
+    return {
+      fromDate: fmt(start.getUTCFullYear(), start.getUTCMonth() + 1, start.getUTCDate()),
+      toDate: fmt(end.getUTCFullYear(), end.getUTCMonth() + 1, end.getUTCDate()),
+      label: `Tuần này (${fmtShort(start)} - ${fmtShort(end)})`,
+    };
+  }
+
+  if (preset === 'month') {
+    const lastDay = getDaysInMonth(y, m);
+    return {
+      fromDate: fmt(y, m, 1),
+      toDate: fmt(y, m, lastDay),
+      label: `Tháng ${m}/${y}`,
+    };
+  }
+
+  if (preset === 'quarter') {
+    const q = getQuarter(m);
+    const qStart = (q - 1) * 3 + 1;
+    const qEnd = qStart + 2;
+    const lastDay = getDaysInMonth(y, qEnd);
+    return {
+      fromDate: fmt(y, qStart, 1),
+      toDate: fmt(y, qEnd, lastDay),
+      label: `Quý ${q}/${y}`,
+    };
+  }
+
+  return {
+    fromDate: `${y}-01-01`,
+    toDate: `${y}-12-31`,
+    label: `Năm ${y}`,
+  };
 };

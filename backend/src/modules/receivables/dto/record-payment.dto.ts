@@ -9,6 +9,7 @@ import {
   IsString,
   Matches,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
@@ -59,4 +60,10 @@ export class RecordPaymentDto {
   @IsString({ message: 'Ghi chú thanh toán phải là chuỗi' })
   @MaxLength(500, { message: 'Ghi chú thanh toán tối đa 500 ký tự' })
   note?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Số đợt thanh toán phải là số nguyên' })
+  @Min(1, { message: 'Số đợt thanh toán phải từ 1 trở lên' })
+  installment?: number;
 }

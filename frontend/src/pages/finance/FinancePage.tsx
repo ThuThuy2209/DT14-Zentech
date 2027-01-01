@@ -2,7 +2,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   getExpenses,
+  getExpenseById,
   getExpenseStatistics,
+  getCashflowLedger,
   createExpense,
   deleteExpense,
   updateExpense,
@@ -13,14 +15,22 @@ import {
   updateBankAccountStatus,
   deleteBankAccount,
   getBankTransactions,
+  getBankTransactionById,
   uploadBankStatement,
   getBankStatements,
+  getBankStatementById,
   deleteBankStatement,
   getReconciliationHistory,
   confirmReconciliation,
   rejectReconciliation,
   deleteReconciliation,
   getAutoMatch,
+  getSuggestMatch,
+  getBankTransactionAmountSummary,
+  getBankTransactionRemainingAmount,
+  isSameMatchSuggestion,
+  buildReconciliationTargetPayload,
+  type ExpenseDocumentInfo,
   type ExpenseItem,
   type ExpenseStatistics,
   type CreateExpensePayload,
@@ -43,13 +53,16 @@ import type {
 import {
   getReceivables,
   getReceivableSummary,
+  getReceivableDetail,
+  getReminderHistory,
   createReminderDraft,
-  approveReminder,
   recordReceivablePayment,
+  deletePendingReceivablePayment,
   type ReceivableItem,
   type ReceivableSummary,
 } from '../../services/receivableService';
-import { getApprovals } from '../../services/approvalService';
+import { getApprovals, type ApprovalRequestItem } from '../../services/approvalService';
+import { downloadDocument, uploadDocument } from '../../services/documentService';
 import { FinanceHeader, type LedgerSummary } from '../../components/web/finance/FinanceHeader';
 import { DebtTab } from '../../components/web/finance/DebtTab';
 import {
@@ -59,17 +72,17 @@ import {
   type UnifiedLedgerEntry,
 } from '../../components/web/finance/CashflowLedgerTab';
 import { ExpensesTab } from '../../components/web/finance/ExpensesTab';
+import { ExpenseDetailModal } from '../../components/web/finance/ExpenseDetailModal';
+import {
+  BankStatementDetailModal,
+  BankTransactionDetailModal,
+  ReconciliationHistoryModal,
+  SuggestMatchModal,
+} from '../../components/web/finance/BankReconcileModals';
 import { BankTab } from '../../components/web/finance/BankTab';
 import { formatVND } from '../../utils/format';
 import { formatVnDate, getTodayVnIso } from '../../utils/dateVn';
-import { getActiveTenantInfo } from '../../utils/tenantContext';
-import {
-  EXPENSE_CATEGORIES,
-  loadCashLedgerExtras,
-  saveCashLedgerExtras,
-  type CashChannel,
-  type CashLedgerExtrasState,
-} from '../../utils/cashLedgerExtras';
+import { EXPENSE_CATEGORIES } from '../../utils/cashLedgerExtras';
 import {
   confirmAction,
   notifyError,
@@ -77,50 +90,62 @@ import {
   notifySuccess,
   promptInput,
 } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 
 interface FinancePageProps {
   initialTab?: MainTabType;
   onNavigate?: (tab: string) => void;
 }
 
-function buildInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[parts.length - 2][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase() || 'KH';
-}
+const DEBT_PAGE_LIMIT = 10;
+const TRANSACTION_REF_REGEX = /^[A-Za-z0-9\-_/]+$/;
 
 function mapReceivableToDebt(item: ReceivableItem): DebtRecord {
-  const companyName = item.customer?.customerName || `Khách hàng #${item.id}`;
+  const companyName =
+    item.customer?.customerName ||
+    (item.invoiceNumber ? `Khách hàng (${item.invoiceNumber})` : 'Khách hàng công nợ');
+  const outstanding = Number(item.outstandingAmount) || 0;
+  const isPaid = item.agingStatus === 'PAID' || outstanding <= 0;
+  const installments = item.installmentProgress || [];
+  const overdueInstallments = installments
+    .filter((inst) => inst.remainingAmount > 0.01 && inst.isOverdue)
+    .sort((a, b) => (b.overdueDays ?? 0) - (a.overdueDays ?? 0));
+  const primaryOverdueInst = overdueInstallments[0];
   const isOverdue =
-    item.agingStatus === 'OVERDUE' ||
-    item.paymentStatus === 'OVERDUE' ||
-    (item.overdueDays ?? 0) > 0;
-  const isPaid = item.agingStatus === 'PAID' || Number(item.outstandingAmount) <= 0;
+    !isPaid &&
+    (item.agingStatus === 'OVERDUE' ||
+      item.paymentStatus === 'OVERDUE' ||
+      (item.overdueDays ?? 0) > 0 ||
+      Boolean(primaryOverdueInst));
+  const isDueSoon = !isPaid && !isOverdue && item.agingStatus === 'DUE_SOON';
+  const effectiveDueDate =
+    item.effectiveDueDate || primaryOverdueInst?.dueDate || item.dueDate;
 
   return {
     id: String(item.id),
     salesInvoiceId: item.id,
     invoiceNumber: item.invoiceNumber,
-    recipientEmail: item.customer?.email || 'ketoan@doitac.example',
-    avatarText: buildInitials(companyName),
-    avatarBg: isOverdue ? 'bg-rose-100 text-rose-700' : 'bg-[#d1ecdc] text-[#145a32]',
+    invoiceDate: item.invoiceDate,
+    dueDate: item.dueDate,
+    effectiveDueDate,
+    overdueInstallmentNo: primaryOverdueInst?.installment ?? null,
+    recipientEmail: item.customer?.email || undefined,
     companyName,
     taxId: item.customer?.taxCode || '—',
-    city: item.customer?.address || item.customer?.phone || '—',
-    contractCode: item.contract?.contractCode || item.invoiceNumber,
-    contractName: item.contract?.contractName || `Hóa đơn ${item.invoiceNumber}`,
+    phone: item.customer?.phone || undefined,
+    contractCode: item.contract?.contractCode,
+    contractName: item.contract?.contractName || undefined,
     totalValue: Number(item.totalAmount) || 0,
     paidValue: Number(item.paidAmount) || 0,
-    remainingDebt: Number(item.outstandingAmount) || 0,
+    remainingDebt: outstanding,
+    paymentStatus: item.paymentStatus,
+    agingStatus: item.agingStatus,
     isOverdue,
-    overdueDays: item.overdueDays || 0,
-    dueDateText: isPaid
-      ? 'Đã thanh toán'
-      : isOverdue
-        ? `Quá hạn (${item.overdueDays || 0} ngày - ${formatVnDate(item.dueDate)})`
-        : `Trong hạn (Hạn: ${formatVnDate(item.dueDate)})`,
+    isDueSoon,
+    isPaid,
+    overdueDays: item.overdueDays || primaryOverdueInst?.overdueDays || 0,
+    latestReminder: item.latestReminder ?? null,
+    installmentProgress: installments,
   };
 }
 
@@ -146,7 +171,27 @@ function normalizeAutoMatchSuggestions(raw: unknown): AutoMatchSuggestion[] {
       const transactionAmount = Number(
         rec.transactionAmount ?? (credit > 0 ? credit : debit > 0 ? debit : tx?.amount ?? 0)
       );
-      const rawSuggestions = Array.isArray(rec.suggestions) ? rec.suggestions : [];
+      const rawSuggestions = Array.isArray(rec.suggestions)
+        ? rec.suggestions
+        : rec.bestMatch && typeof rec.bestMatch === 'object'
+          ? [rec.bestMatch]
+          : [];
+      const matchStatus: AutoMatchSuggestion['matchStatus'] =
+        rec.matchStatus === 'MATCHED_SUGGESTION' ||
+        rec.matchStatus === 'UNMATCHED_MONEY_OUT' ||
+        rec.matchStatus === 'UNMATCHED_MONEY_IN'
+          ? rec.matchStatus
+          : rawSuggestions.length > 0
+            ? 'MATCHED_SUGGESTION'
+            : debit > 0
+              ? 'UNMATCHED_MONEY_OUT'
+              : 'UNMATCHED_MONEY_IN';
+      const otherMatchesCount =
+        typeof rec.otherMatchesCount === 'number'
+          ? rec.otherMatchesCount
+          : Math.max(0, rawSuggestions.length - 1);
+      const remainingAmount =
+        typeof rec.remainingAmount === 'number' ? rec.remainingAmount : undefined;
 
       const suggestions = rawSuggestions.map((s) => {
         const sObj = s as Record<string, unknown>;
@@ -157,11 +202,12 @@ function normalizeAutoMatchSuggestions(raw: unknown): AutoMatchSuggestion[] {
         let fallbackDesc = String(sObj.description || '');
         if (!fallbackDesc && doc) {
           if (type === 'SALES_INVOICE') {
-            fallbackDesc = `HĐ bán ${String(doc.invoiceNumber || `#${doc.id ?? ''}`)}`;
+            fallbackDesc = doc.invoiceNumber ? `HĐ bán ${String(doc.invoiceNumber)}` : 'Hóa đơn bán ra';
           } else if (type === 'PURCHASE_INVOICE') {
-            fallbackDesc = `HĐ mua ${String(doc.invoiceNumber || `#${doc.id ?? ''}`)}`;
+            fallbackDesc = doc.invoiceNumber ? `HĐ mua ${String(doc.invoiceNumber)}` : 'Hóa đơn mua vào';
           } else if (type === 'EXPENSE') {
-            fallbackDesc = `Chi phí #${String(doc.id ?? '')} (${String(doc.category || doc.description || '')})`;
+            const expLabel = String(doc.description || doc.category || '').trim();
+            fallbackDesc = expLabel ? `Chi phí: ${expLabel}` : 'Khoản chi phí';
           }
         }
         return {
@@ -181,44 +227,38 @@ function normalizeAutoMatchSuggestions(raw: unknown): AutoMatchSuggestion[] {
       return {
         transactionId,
         transactionAmount,
+        remainingAmount,
         transactionDate: String(rec.transactionDate ?? tx?.transactionDate ?? ''),
         transactionDescription: String(rec.transactionDescription ?? tx?.description ?? ''),
         transaction: tx,
+        matchStatus,
+        otherMatchesCount,
         suggestions,
       } satisfies AutoMatchSuggestion;
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 }
 
-function getTxAmountInfo(tx: BankTransactionItem): { isMoneyIn: boolean; amount: number } {
-  const credit = Number(tx.creditAmount ?? 0);
-  const debit = Number(tx.debitAmount ?? 0);
-  if (credit > 0 || debit > 0) {
-    return credit >= debit
-      ? { isMoneyIn: true, amount: credit }
-      : { isMoneyIn: false, amount: debit };
-  }
-  const fallback = Number(tx.amount ?? 0);
-  return {
-    isMoneyIn: String(tx.type).toUpperCase() === 'CREDIT',
-    amount: fallback,
-  };
-}
-
 function buildDefaultMiscForm(): MiscCashFormState {
   return {
-    channel: 'CASH',
     category: EXPENSE_CATEGORIES[0],
     description: '',
     amount: '',
     date: getTodayVnIso(),
     expenseStatus: 'PAID',
+    file: null,
   };
 }
 
-export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', onNavigate }) => {
+export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt' }) => {
   const [mainTab, setMainTab] = useState<MainTabType>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState<MainTabType>(initialTab);
   const [apiNotice, setApiNotice] = useState<ApiNoticeState | null>(null);
+
+  if (prevInitialTab !== initialTab) {
+    setPrevInitialTab(initialTab);
+    setMainTab(initialTab);
+  }
 
   useEffect(() => {
     if (!apiNotice) return;
@@ -229,20 +269,25 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
     }
   }, [apiNotice]);
 
-  useEffect(() => {
-    setMainTab(initialTab);
-  }, [initialTab]);
-
   // ================= 1. State Quản lý Công nợ =================
-  const [debtTab, setDebtTab] = useState<DebtTabType>('all');
+  const [debtTab, setDebtTab] = useState<DebtTabType>('ALL');
+  const [debtSearch, setDebtSearch] = useState<string>('');
+  const [debtPage, setDebtPage] = useState<number>(1);
+  const [debtTotalItems, setDebtTotalItems] = useState<number>(0);
+  const [debtTotalPages, setDebtTotalPages] = useState<number>(1);
   const [debts, setDebts] = useState<DebtRecord[]>([]);
   const [receivableSummary, setReceivableSummary] = useState<ReceivableSummary | null>(null);
   const [isLoadingDebts, setIsLoadingDebts] = useState<boolean>(false);
 
+  const [isDetailOpen, setIsDetailOpen] = useState<boolean>(false);
+  const [detailInvoiceId, setDetailInvoiceId] = useState<number | null>(null);
+  const [detailItem, setDetailItem] = useState<ReceivableItem | null>(null);
+  const [reminderHistory, setReminderHistory] = useState<ApprovalRequestItem[]>([]);
+  const [isLoadingDetail, setIsLoadingDetail] = useState<boolean>(false);
+
   const [showEmailModal, setShowEmailModal] = useState<boolean>(false);
   const [selectedDebt, setSelectedDebt] = useState<DebtRecord | null>(null);
   const [isCreatingDraft, setIsCreatingDraft] = useState<boolean>(false);
-  const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
   const [emailDraft, setEmailDraft] = useState<DebtDraftFormState>({
     recipient: '',
     subject: '',
@@ -253,35 +298,73 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   const [isSubmittingPayment, setIsSubmittingPayment] = useState<boolean>(false);
   const [paymentForm, setPaymentForm] = useState<DebtPaymentFormState>({
     amount: '',
+    paymentDate: getTodayVnIso(),
     paymentMethod: 'BANK_TRANSFER',
     transactionReference: '',
     note: '',
   });
 
-  const overdueDebtsCount = debts.filter((d) => d.isOverdue).length;
-  const inTermDebtsCount = debts.filter((d) => !d.isOverdue).length;
-
-  const filteredDebts = debts.filter((d) => {
-    if (debtTab === 'overdue') return d.isOverdue;
-    if (debtTab === 'in_term') return !d.isOverdue;
-    return true;
-  });
-
   // ================= 2. State Sổ Thu–Chi & Đối chiếu sao kê =================
   const [isLoadingReconcile, setIsLoadingReconcile] = useState<boolean>(false);
   const [isAutoMatching, setIsAutoMatching] = useState<boolean>(false);
+  const [autoMatchScanActive, setAutoMatchScanActive] = useState<boolean>(false);
   const [autoMatchSuggestions, setAutoMatchSuggestions] = useState<AutoMatchSuggestion[]>([]);
-  const [apiReconcileItems, setApiReconcileItems] = useState<ReconciliationItem[]>([]);
-  const [receivableItems, setReceivableItems] = useState<ReceivableItem[]>([]);
-  const [ledgerExtras, setLedgerExtras] = useState<CashLedgerExtrasState>(() =>
-    loadCashLedgerExtras()
-  );
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilterKey>('all');
+  const [ledgerPage, setLedgerPage] = useState<number>(1);
+  const [ledgerTotalItems, setLedgerTotalItems] = useState<number>(0);
+  const [ledgerTotalPages, setLedgerTotalPages] = useState<number>(1);
+  const [cashflowEntries, setCashflowEntries] = useState<UnifiedLedgerEntry[]>([]);
+  const [cashflowSummary, setCashflowSummary] = useState<LedgerSummary>({
+    totalIn: 0,
+    totalOut: 0,
+    netCashflow: 0,
+    bankNet: 0,
+    cashNet: 0,
+  });
+  const [isLoadingCashflow, setIsLoadingCashflow] = useState<boolean>(false);
+  const [reconcileStatusFilter, setReconcileStatusFilter] = useState<
+    'ALL' | 'UNRECONCILED' | 'PARTIALLY_RECONCILED' | 'RECONCILED'
+  >('ALL');
+  const [reconcileTypeFilter, setReconcileTypeFilter] = useState<'ALL' | 'IN' | 'OUT'>('ALL');
+  const [reconcileStatementFilter, setReconcileStatementFilter] = useState<string>('ALL');
+  const [reconcileSearch, setReconcileSearch] = useState<string>('');
+  const [reconcilePage, setReconcilePage] = useState<number>(1);
+  const [reconcileTotalItems, setReconcileTotalItems] = useState<number>(0);
+  const [reconcileTotalPages, setReconcileTotalPages] = useState<number>(1);
+  const [bankKpiCounts, setBankKpiCounts] = useState<{ totalTx: number; reconciledTx: number }>({
+    totalTx: 0,
+    reconciledTx: 0,
+  });
+
+  const [isSuggestModalOpen, setIsSuggestModalOpen] = useState<boolean>(false);
+  const [isLoadingSuggest, setIsLoadingSuggest] = useState<boolean>(false);
+  const [suggestTargetTx, setSuggestTargetTx] = useState<BankTransactionItem | null>(null);
+  const [suggestItems, setSuggestItems] = useState<AutoMatchSuggestion['suggestions']>([]);
+
+  const [isTxDetailOpen, setIsTxDetailOpen] = useState<boolean>(false);
+  const [isLoadingTxDetail, setIsLoadingTxDetail] = useState<boolean>(false);
+  const [selectedTxDetail, setSelectedTxDetail] = useState<BankTransactionItem | null>(null);
+
+  const [isStmtDetailOpen, setIsStmtDetailOpen] = useState<boolean>(false);
+  const [isLoadingStmtDetail, setIsLoadingStmtDetail] = useState<boolean>(false);
+  const [selectedStmtDetail, setSelectedStmtDetail] = useState<BankStatementItem | null>(null);
+
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState<boolean>(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(false);
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'REJECTED'>(
+    'ALL'
+  );
+  const [historyStatementFilter, setHistoryStatementFilter] = useState<string>('ALL');
+  const [historyPage, setHistoryPage] = useState<number>(1);
+  const [historyItems, setHistoryItems] = useState<ReconciliationItem[]>([]);
+  const [historyTotalItems, setHistoryTotalItems] = useState<number>(0);
+  const [historyTotalPages, setHistoryTotalPages] = useState<number>(1);
   const [isMiscModalOpen, setIsMiscModalOpen] = useState<boolean>(false);
   const [isSubmittingMisc, setIsSubmittingMisc] = useState<boolean>(false);
   const [miscForm, setMiscForm] = useState<MiscCashFormState>(() => buildDefaultMiscForm());
   const [linkedBankTxId, setLinkedBankTxId] = useState<number | null>(null);
   const [linkedBankTxLabel, setLinkedBankTxLabel] = useState<string | null>(null);
+  const [linkedBankTxAmount, setLinkedBankTxAmount] = useState<number | null>(null);
 
   // ================= 3. State Sổ chi phí (Expenses API) =================
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
@@ -289,6 +372,11 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
   const [isLoadingExpenses, setIsLoadingExpenses] = useState<boolean>(false);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState<boolean>(false);
   const [isSubmittingExpense, setIsSubmittingExpense] = useState<boolean>(false);
+  const [expenseFile, setExpenseFile] = useState<File | null>(null);
+  const [isExpenseDetailOpen, setIsExpenseDetailOpen] = useState<boolean>(false);
+  const [selectedExpenseDetail, setSelectedExpenseDetail] = useState<ExpenseItem | null>(null);
+  const [isLoadingExpenseDetail, setIsLoadingExpenseDetail] = useState<boolean>(false);
+  const [downloadingExpenseDocId, setDownloadingExpenseDocId] = useState<number | null>(null);
   const [expenseForm, setExpenseForm] = useState<CreateExpensePayload>({
     category: 'Chi phí dịch vụ mua ngoài (TK 6427)',
     description: '',
@@ -347,7 +435,13 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
       if (accRes.success && accRes.data) {
         const items = accRes.data.items || [];
         setBankAccounts(items);
-        setUploadAccountId((prev) => prev || (items[0] ? String(items[0].id) : ''));
+        setUploadAccountId((prev) =>
+          prev && items.some((a) => String(a.id) === prev)
+            ? prev
+            : items[0]
+              ? String(items[0].id)
+              : ''
+        );
       }
       if (transRes.success && transRes.data) setTransactions(transRes.data.items || []);
       if (stmtRes.success && stmtRes.data) setBankStatements(stmtRes.data.items || []);
@@ -360,232 +454,308 @@ export const FinancePage: React.FC<FinancePageProps> = ({ initialTab = 'debt', o
 
   const fetchReconcileData = useCallback(async () => {
     setIsLoadingReconcile(true);
-    setLedgerExtras(loadCashLedgerExtras());
     try {
-      const [histRes, autoRes, recRes, expRes, expStatRes, accRes, transRes, stmtRes] =
-        await Promise.allSettled([
-          getReconciliationHistory({ page: 1, limit: 50 }),
-          getAutoMatch(),
-          getReceivables({ page: 1, limit: 50 }),
-          getExpenses({ page: 1, limit: 50 }),
-          getExpenseStatistics(),
-          getBankAccounts(),
-          getBankTransactions({ page: 1, limit: 50 }),
-          getBankStatements(),
-        ]);
+      const [accRes, transRes, kpiAllRes, kpiRecRes, stmtRes] = await Promise.allSettled([
+        getBankAccounts(),
+        getBankTransactions({
+          page: reconcilePage,
+          limit: 10,
+          statementId:
+            reconcileStatementFilter === 'ALL' ? undefined : Number(reconcileStatementFilter),
+          reconciliationStatus:
+            reconcileStatusFilter === 'ALL' ? undefined : reconcileStatusFilter,
+          type: reconcileTypeFilter === 'ALL' ? undefined : reconcileTypeFilter,
+          search: reconcileSearch.trim() || undefined,
+        }),
+        getBankTransactions({ page: 1, limit: 1 }),
+        getBankTransactions({ page: 1, limit: 1, reconciliationStatus: 'RECONCILED' }),
+        getBankStatements(),
+      ]);
 
-      if (histRes.status === 'fulfilled' && histRes.value.success && histRes.value.data) {
-        setApiReconcileItems(histRes.value.data.items || []);
-      }
-      if (autoRes.status === 'fulfilled' && autoRes.value.success) {
-        setAutoMatchSuggestions(normalizeAutoMatchSuggestions(autoRes.value.data));
-      }
-      if (recRes.status === 'fulfilled' && recRes.value.success && recRes.value.data) {
-        setReceivableItems(recRes.value.data.items || []);
-      }
-      if (expRes.status === 'fulfilled' && expRes.value.success && expRes.value.data) {
-        setExpenses(expRes.value.data.items || []);
-      }
-      if (expStatRes.status === 'fulfilled' && expStatRes.value.success && expStatRes.value.data) {
-        setExpenseStats(expStatRes.value.data);
-      }
       if (accRes.status === 'fulfilled' && accRes.value.success && accRes.value.data) {
         const items = accRes.value.data.items || [];
         setBankAccounts(items);
-        setUploadAccountId((prev) => prev || (items[0] ? String(items[0].id) : ''));
+        setUploadAccountId((prev) =>
+          prev && items.some((a) => String(a.id) === prev)
+            ? prev
+            : items[0]
+              ? String(items[0].id)
+              : ''
+        );
       }
       if (transRes.status === 'fulfilled' && transRes.value.success && transRes.value.data) {
-        setTransactions(transRes.value.data.items || []);
+        const items = transRes.value.data.items || [];
+        const total = transRes.value.data.total ?? items.length;
+        setTransactions(items);
+        setReconcileTotalItems(total);
+        setReconcileTotalPages(
+          Math.max(1, transRes.value.data.totalPages || Math.ceil(total / 10) || 1)
+        );
+      }
+      if (kpiAllRes.status === 'fulfilled' && kpiAllRes.value.success && kpiAllRes.value.data) {
+        const totalAll = kpiAllRes.value.data.total ?? 0;
+        const totalRec =
+          kpiRecRes.status === 'fulfilled' && kpiRecRes.value.success && kpiRecRes.value.data
+            ? kpiRecRes.value.data.total ?? 0
+            : 0;
+        setBankKpiCounts({ totalTx: totalAll, reconciledTx: totalRec });
       }
       if (stmtRes.status === 'fulfilled' && stmtRes.value.success && stmtRes.value.data) {
         setBankStatements(stmtRes.value.data.items || []);
       }
     } catch {
-      setApiNotice({ type: 'error', message: 'Không thể tải Sổ Thu–Chi & sao kê từ máy chủ' });
+      setApiNotice({ type: 'error', message: 'Không thể tải dữ liệu đối chiếu sao kê từ máy chủ' });
     } finally {
       setIsLoadingReconcile(false);
     }
-  }, []);
+  }, [reconcilePage, reconcileStatusFilter, reconcileTypeFilter, reconcileStatementFilter, reconcileSearch]);
+
+  const fetchReconcileHistoryModal = useCallback(
+    async (
+      page = historyPage,
+      status = historyStatusFilter,
+      statementFilter = historyStatementFilter
+    ) => {
+      setIsLoadingHistory(true);
+      try {
+        const res = await getReconciliationHistory({
+          page,
+          limit: 10,
+          matchStatus: status === 'ALL' ? undefined : status,
+          statementId: statementFilter === 'ALL' ? undefined : Number(statementFilter),
+        });
+        if (res.success && res.data) {
+          const items = res.data.items || [];
+          const total = res.data.total ?? items.length;
+          setHistoryItems(items);
+          setHistoryTotalItems(total);
+          setHistoryTotalPages(
+            Math.max(1, res.data.totalPages || Math.ceil(total / 10) || 1)
+          );
+        } else {
+          void notifyError(res.message || 'Không thể tải lịch sử đối chiếu.');
+        }
+      } catch {
+        void notifyError('Lỗi kết nối khi tải lịch sử đối chiếu.');
+      } finally {
+        setIsLoadingHistory(false);
+      }
+    },
+    [historyPage, historyStatusFilter, historyStatementFilter]
+  );
 
   const fetchDebtsData = useCallback(async () => {
     setIsLoadingDebts(true);
     try {
-      const [listRes, summaryRes] = await Promise.all([
-        getReceivables({ page: 1, limit: 50 }),
+      const [listRes, summaryRes] = await Promise.allSettled([
+        getReceivables({
+          page: debtPage,
+          limit: DEBT_PAGE_LIMIT,
+          status: debtTab === 'ALL' ? undefined : debtTab,
+          search: debtSearch.trim() || undefined,
+        }),
         getReceivableSummary(),
       ]);
-      if (summaryRes.success && summaryRes.data) {
-        setReceivableSummary(summaryRes.data);
+      if (summaryRes.status === 'fulfilled' && summaryRes.value.success && summaryRes.value.data) {
+        setReceivableSummary(summaryRes.value.data);
       }
-      if (listRes.success && listRes.data) {
-        setDebts((listRes.data.items || []).map(mapReceivableToDebt));
+      if (listRes.status === 'fulfilled' && listRes.value.success && listRes.value.data) {
+        setDebts((listRes.value.data.items || []).map(mapReceivableToDebt));
+        setDebtTotalItems(listRes.value.data.total ?? 0);
+        setDebtTotalPages(Math.max(1, listRes.value.data.totalPages || 1));
       } else {
         setDebts([]);
+        setDebtTotalItems(0);
+        setDebtTotalPages(1);
+        const errorMessage =
+          listRes.status === 'fulfilled' && listRes.value.message
+            ? listRes.value.message
+            : 'Không thể tải danh sách công nợ từ máy chủ.';
+        setApiNotice({ type: 'error', message: errorMessage });
       }
     } catch {
       setDebts([]);
+      setDebtTotalItems(0);
+      setDebtTotalPages(1);
+      setApiNotice({ type: 'error', message: 'Không thể tải danh sách công nợ từ máy chủ.' });
     } finally {
       setIsLoadingDebts(false);
     }
-  }, []);
+  }, [debtPage, debtTab, debtSearch]);
 
   useEffect(() => {
-    if (mainTab === 'debt') void fetchDebtsData();
-    if (mainTab === 'expenses') void fetchExpensesData();
-    if (mainTab === 'bank') void fetchBankData();
-    if (mainTab === 'reconcile') void fetchReconcileData();
-  }, [mainTab, fetchDebtsData, fetchExpensesData, fetchBankData, fetchReconcileData]);
+    if (mainTab !== 'debt') return;
+    const delay = debtSearch.trim() ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      void fetchDebtsData();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [mainTab, fetchDebtsData, debtSearch]);
 
-  // ================= 6. Unified Cashflow Ledger Computation =================
-  const { unifiedLedgerEntries, ledgerSummary } = useMemo(() => {
-    const matchedSalesInvoiceIds = new Set<number>();
-    const matchedExpenseIds = new Set<number>();
-    apiReconcileItems.forEach((rec) => {
-      if ((rec.matchStatus || rec.status) !== 'CONFIRMED') return;
-      if (rec.salesInvoiceId) matchedSalesInvoiceIds.add(Number(rec.salesInvoiceId));
-      if (rec.expenseId) matchedExpenseIds.add(Number(rec.expenseId));
-    });
-
-    const entries: UnifiedLedgerEntry[] = [];
-
-    receivableItems.forEach((item) => {
-      const labelCode = item.contract?.contractCode || item.invoiceNumber;
-      const customerName = item.customer?.customerName || `Khách hàng #${item.id}`;
-      const isSalesMatched = matchedSalesInvoiceIds.has(item.id);
-      const validPayments = (item.payments || []).filter(
-        (p) => p.status !== 'CANCELLED' && p.status !== 'REJECTED'
-      );
-
-      if (validPayments.length > 0) {
-        validPayments.forEach((p) => {
-          const channel: CashChannel = p.paymentMethod === 'CASH' ? 'CASH' : 'BANK';
-          entries.push({
-            key: `REC-${item.id}-PAY-${p.id}`,
-            source: 'RECEIVABLE',
-            numericId: p.id,
-            direction: 'INCOME',
-            title: `Thu nợ ${labelCode}`,
-            description: [customerName, p.note].filter(Boolean).join(' · '),
-            dateIso: p.paymentDate || item.invoiceDate || '',
-            dateDisplay: formatVnDate(p.paymentDate || item.invoiceDate),
-            channel,
-            amount: Number(p.amount) || 0,
-            reconcileStatus:
-              channel === 'CASH' ? 'NOT_NEEDED' : isSalesMatched ? 'MATCHED' : 'PENDING',
-          });
-        });
-      } else if (Number(item.paidAmount) > 0) {
-        entries.push({
-          key: `REC-${item.id}-SUM`,
-          source: 'RECEIVABLE',
-          numericId: item.id,
-          direction: 'INCOME',
-          title: `Thu nợ ${labelCode}`,
-          description: customerName,
-          dateIso: item.invoiceDate || '',
-          dateDisplay: formatVnDate(item.invoiceDate),
-          channel: 'BANK',
-          amount: Number(item.paidAmount) || 0,
-          reconcileStatus: isSalesMatched ? 'MATCHED' : 'PENDING',
-        });
-      }
-    });
-
-    expenses.forEach((exp) => {
-      if (exp.status === 'CANCELLED') return;
-      const channel: CashChannel = ledgerExtras.expenseChannels[String(exp.id)] || 'BANK';
-      const isMatched = matchedExpenseIds.has(exp.id);
-      entries.push({
-        key: `EXP-${exp.id}`,
-        source: 'EXPENSE',
-        numericId: exp.id,
-        direction: 'EXPENSE',
-        title: `Chi phí #${exp.id} (${exp.category})`,
-        description: exp.description || exp.category,
-        dateIso: exp.expenseDate || exp.createdAt || '',
-        dateDisplay: formatVnDate(exp.expenseDate || exp.createdAt),
-        channel,
-        amount: Number(exp.amount) || 0,
-        reconcileStatus: channel === 'CASH' ? 'NOT_NEEDED' : isMatched ? 'MATCHED' : 'PENDING',
-        expenseStatus: exp.status,
+  const fetchCashflowData = useCallback(async () => {
+    setIsLoadingCashflow(true);
+    try {
+      const res = await getCashflowLedger({
+        page: ledgerPage,
+        limit: 10,
+        filter: ledgerFilter,
       });
-    });
-
-    ledgerExtras.miscIncomes.forEach(() => {
-      // Đã bỏ chức năng ghi nhận Thu khác; chỉ tổng hợp khoản thu thật từ Công nợ
-    });
-
-    entries.sort((a, b) => {
-      const ta = new Date(a.dateIso).getTime() || 0;
-      const tb = new Date(b.dateIso).getTime() || 0;
-      if (tb !== ta) return tb - ta;
-      return b.key.localeCompare(a.key);
-    });
-
-    const summary: LedgerSummary = {
-      totalIn: 0,
-      totalOut: 0,
-      bankNet: 0,
-      cashNet: 0,
-    };
-
-    entries.forEach((entry) => {
-      if (entry.direction === 'INCOME') {
-        summary.totalIn += entry.amount;
-        if (entry.channel === 'BANK') summary.bankNet += entry.amount;
-        else summary.cashNet += entry.amount;
+      if (res.success && res.data) {
+        const mapped: UnifiedLedgerEntry[] = (res.data.items || []).map((item) => ({
+          key: item.key,
+          source: item.source,
+          numericId: item.numericId,
+          direction: item.direction,
+          title: item.title,
+          description: item.description,
+          dateIso: item.dateIso,
+          dateDisplay: formatVnDate(item.dateIso),
+          channel: item.channel,
+          amount: Number(item.amount) || 0,
+          matchedAmount: item.matchedAmount != null ? Number(item.matchedAmount) : undefined,
+          reconcileStatus: item.reconcileStatus,
+          expenseStatus: item.expenseStatus,
+          paymentStatus: item.paymentStatus,
+        }));
+        setCashflowEntries(mapped);
+        setLedgerTotalItems(res.data.total ?? 0);
+        setLedgerTotalPages(Math.max(1, res.data.totalPages || 1));
+        if (res.data.summary) {
+          setCashflowSummary(res.data.summary);
+        }
       } else {
-        summary.totalOut += entry.amount;
-        if (entry.channel === 'BANK') summary.bankNet -= entry.amount;
-        else summary.cashNet -= entry.amount;
+        setApiNotice({
+          type: 'error',
+          message: res.message || 'Không thể tải Sổ Thu–Chi từ máy chủ.',
+        });
       }
-    });
+    } catch {
+      setApiNotice({
+        type: 'error',
+        message: 'Lỗi kết nối khi tải Sổ Thu–Chi từ máy chủ.',
+      });
+    } finally {
+      setIsLoadingCashflow(false);
+    }
+  }, [ledgerPage, ledgerFilter]);
 
-    return { unifiedLedgerEntries: entries, ledgerSummary: summary };
-  }, [receivableItems, expenses, apiReconcileItems, ledgerExtras]);
+  useEffect(() => {
+    if (mainTab === 'debt' || mainTab === 'reconcile') return;
+    const timer = window.setTimeout(() => {
+      if (mainTab === 'expenses') void fetchExpensesData();
+      if (mainTab === 'bank') void fetchBankData();
+      if (mainTab === 'cashflow') void fetchCashflowData();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [mainTab, fetchExpensesData, fetchBankData, fetchCashflowData]);
 
-  const filteredLedgerEntries = useMemo(() => {
-    return unifiedLedgerEntries.filter((entry) => {
-      if (ledgerFilter === 'bank') return entry.channel === 'BANK';
-      if (ledgerFilter === 'cash') return entry.channel === 'CASH';
-      if (ledgerFilter === 'pending') return entry.reconcileStatus === 'PENDING';
-      return true;
-    });
-  }, [unifiedLedgerEntries, ledgerFilter]);
+  useEffect(() => {
+    if (mainTab !== 'reconcile') return;
+    const delay = reconcileSearch.trim() ? 250 : 0;
+    const timer = window.setTimeout(() => {
+      void fetchReconcileData();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [mainTab, fetchReconcileData, reconcileSearch]);
+
+  useEffect(() => {
+    if (!isHistoryModalOpen) return;
+    void fetchReconcileHistoryModal(historyPage, historyStatusFilter, historyStatementFilter);
+  }, [isHistoryModalOpen, historyPage, historyStatusFilter, historyStatementFilter, fetchReconcileHistoryModal]);
+
+  // ================= 6. Bank Reconciliation Summary =================
+  const bankReconcileSummary = useMemo(() => {
+    const totalTx = bankKpiCounts.totalTx;
+    const reconciledTx = bankKpiCounts.reconciledTx;
+    return {
+      totalTx,
+      reconciledTx,
+      pendingTx: Math.max(0, totalTx - reconciledTx),
+    };
+  }, [bankKpiCounts]);
 
   // ================= 7. Action Handlers: Công nợ =================
-  const buildDefaultEmailDraft = (debt: DebtRecord): DebtDraftFormState => {
-    const tenant = getActiveTenantInfo();
-    const primaryBank = bankAccounts[0];
-    const bankLine = primaryBank
-      ? `${primaryBank.accountNumber} - ${primaryBank.bankName}`
-      : 'Tài khoản ngân hàng doanh nghiệp';
+  const detailRecord = useMemo(
+    () => (detailItem ? mapReceivableToDebt(detailItem) : null),
+    [detailItem]
+  );
 
-    return {
-      recipient: debt.recipientEmail || 'ketoan@doitac.example',
-      subject: `[${tenant.shortCompanyLabel}] Nhắc thanh toán công nợ hợp đồng ${debt.contractCode}`,
-      content: `Kính gửi: Ban Giám đốc & Phòng Kế toán ${debt.companyName},
+  const loadReceivableDetailData = useCallback(async (invoiceId: number) => {
+    setIsLoadingDetail(true);
+    try {
+      const detailRes = await getReceivableDetail(invoiceId);
+      if (detailRes.success && detailRes.data) {
+        setDetailItem(detailRes.data);
+        if (Array.isArray(detailRes.data.reminderHistory)) {
+          setReminderHistory(detailRes.data.reminderHistory);
+        } else {
+          const historyRes = await getReminderHistory(invoiceId);
+          setReminderHistory(
+            historyRes.success && Array.isArray(historyRes.data) ? historyRes.data : []
+          );
+        }
+      } else {
+        setApiNotice({
+          type: 'error',
+          message: detailRes.message || 'Không thể tải chi tiết công nợ.',
+        });
+        setReminderHistory([]);
+      }
+    } catch {
+      setApiNotice({ type: 'error', message: 'Lỗi kết nối khi tải chi tiết công nợ.' });
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  }, []);
 
-Lời đầu tiên, ${tenant.companyName} xin gửi lời chào trân trọng đến Quý công ty.
-Theo hợp đồng/hóa đơn ${debt.contractCode} (${debt.contractName}), số tiền công nợ còn lại là ${formatVND(debt.remainingDebt)} đã quá hạn thanh toán${debt.overdueDays ? ` ${debt.overdueDays} ngày` : ''}.
-
-Kính đề nghị Quý công ty sắp xếp thanh toán vào tài khoản:
-• Tên TK: ${tenant.companyName.toUpperCase()}
-• Số TK: ${bankLine}
-• Nội dung CK: ${debt.contractCode} thanh toan cong no
-
-Trân trọng cảm ơn sự hợp tác của Quý công ty!
-Đại diện ${tenant.shortCompanyLabel} - ${tenant.representative}`,
-    };
+  const handleOpenDebtDetail = (debt: DebtRecord) => {
+    if (!debt.salesInvoiceId) return;
+    setDetailInvoiceId(debt.salesInvoiceId);
+    setDetailItem(null);
+    setReminderHistory([]);
+    setIsDetailOpen(true);
+    void loadReceivableDetailData(debt.salesInvoiceId);
   };
 
-  const handleOpenEmailModal = async (debt: DebtRecord) => {
+  const handleCloseDebtDetail = () => {
+    setIsDetailOpen(false);
+    setDetailInvoiceId(null);
+    setDetailItem(null);
+    setReminderHistory([]);
+  };
+
+  const applyApprovalToDraft = (
+    approval: ApprovalRequestItem,
+    fallbackRecipient: string
+  ) => {
+    const log = approval.emailLogs?.[0];
+    setEmailDraft({
+      approvalId: approval.id,
+      recipient: log?.recipient || fallbackRecipient,
+      subject: log?.subject || approval.title || '',
+      content: log?.content || approval.content || '',
+      errorMessage: undefined,
+    });
+  };
+
+  const handleOpenEmailModal = async (
+    debt: DebtRecord,
+    existingApproval?: ApprovalRequestItem
+  ) => {
+    if (!debt.salesInvoiceId) return;
     setSelectedDebt(debt);
-    const baseDraft = buildDefaultEmailDraft(debt);
-    setEmailDraft(baseDraft);
+    setEmailDraft({
+      recipient: debt.recipientEmail || '',
+      subject: '',
+      content: '',
+      errorMessage: undefined,
+    });
     setShowEmailModal(true);
 
-    if (!debt.salesInvoiceId) return;
+    if (existingApproval) {
+      applyApprovalToDraft(existingApproval, debt.recipientEmail || '');
+      return;
+    }
 
     setIsCreatingDraft(true);
     try {
@@ -598,21 +768,27 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         ? existingRes.data?.items?.find((a) => a.referenceId === debt.salesInvoiceId)
         : undefined;
 
-      const approval = existing
-        ? existing
-        : (await createReminderDraft(debt.salesInvoiceId)).data;
+      if (existing) {
+        applyApprovalToDraft(existing, debt.recipientEmail || '');
+        return;
+      }
 
-      if (approval) {
-        const log = approval.emailLogs?.[0];
-        setEmailDraft({
-          approvalId: approval.id,
-          recipient: log?.recipient || baseDraft.recipient,
-          subject: log?.subject || approval.title || baseDraft.subject,
-          content: log?.content || approval.content || baseDraft.content,
-        });
+      const draftRes = await createReminderDraft(debt.salesInvoiceId);
+      if (draftRes.success && draftRes.data) {
+        applyApprovalToDraft(draftRes.data, debt.recipientEmail || '');
+        void fetchDebtsData();
+        refreshSidebarBadges();
+      } else {
+        setEmailDraft((prev) => ({
+          ...prev,
+          errorMessage: draftRes.message || 'Không thể tạo bản nháp email nhắc nợ.',
+        }));
       }
     } catch {
-      // Giữ bản nháp mặc định nếu backend AI/approval lỗi
+      setEmailDraft((prev) => ({
+        ...prev,
+        errorMessage: 'Lỗi kết nối khi tạo bản nháp email nhắc nợ.',
+      }));
     } finally {
       setIsCreatingDraft(false);
     }
@@ -620,78 +796,69 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
 
   const handleOpenPaymentModal = (debt: DebtRecord) => {
     setSelectedDebt(debt);
+    const firstOpen = (debt.installmentProgress || []).find(
+      (item) => item.status !== 'PAID' && item.remainingAmount > 0
+    );
+    const suggestedAmount = firstOpen
+      ? Math.min(firstOpen.remainingAmount, debt.remainingDebt)
+      : debt.remainingDebt;
     setPaymentForm({
-      amount: String(debt.remainingDebt > 0 ? debt.remainingDebt : ''),
+      amount: String(suggestedAmount > 0 ? suggestedAmount : ''),
+      paymentDate: getTodayVnIso(),
       paymentMethod: 'BANK_TRANSFER',
       transactionReference: '',
-      note: `Thu tiền công nợ ${debt.contractCode}`,
+      note: firstOpen
+        ? `[Đợt ${firstOpen.installment}] Thu tiền Đợt ${firstOpen.installment} hóa đơn ${debt.invoiceNumber}`
+        : `Thu tiền công nợ ${debt.invoiceNumber}`,
+      installment: firstOpen?.installment,
     });
     setShowPaymentModal(true);
-  };
-
-  const handleSendEmail = async () => {
-    if (!selectedDebt) return;
-    if (!emailDraft.approvalId) {
-      setApiNotice({
-        type: 'success',
-        message: `Đã ghi nhận mô phỏng gửi email nhắc nợ tới ${selectedDebt.companyName}.`,
-      });
-      setShowEmailModal(false);
-      return;
-    }
-
-    setIsSendingEmail(true);
-    try {
-      const res = await approveReminder(emailDraft.approvalId, {
-        recipient: emailDraft.recipient.trim(),
-        subject: emailDraft.subject.trim(),
-        content: emailDraft.content.trim(),
-      });
-      if (res.success) {
-        setApiNotice({
-          type: 'success',
-          message:
-            res.data?.message ||
-            `Đã phê duyệt và gửi email nhắc nợ thành công tới ${emailDraft.recipient}!`,
-        });
-        setShowEmailModal(false);
-        void fetchDebtsData();
-      } else {
-        setApiNotice({
-          type: 'error',
-          message: res.message || 'Gửi email nhắc nợ thất bại!',
-        });
-      }
-    } catch {
-      setApiNotice({
-        type: 'error',
-        message: 'Lỗi kết nối máy chủ khi phê duyệt email nhắc nợ.',
-      });
-    } finally {
-      setIsSendingEmail(false);
-    }
   };
 
   const handleSubmitDebtPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDebt?.salesInvoiceId || !paymentForm.amount) return;
 
+    const amount = Number(paymentForm.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setApiNotice({ type: 'error', message: 'Số tiền thanh toán phải lớn hơn 0.' });
+      return;
+    }
+
+    const txRef = paymentForm.transactionReference.trim();
+    if (txRef && (txRef.length < 3 || !TRANSACTION_REF_REGEX.test(txRef))) {
+      setApiNotice({
+        type: 'error',
+        message: 'Mã giao dịch tối thiểu 3 ký tự, chỉ gồm chữ không dấu, số và -, _, /.',
+      });
+      return;
+    }
+
     setIsSubmittingPayment(true);
     try {
       const res = await recordReceivablePayment({
         salesInvoiceId: selectedDebt.salesInvoiceId,
-        amount: Number(paymentForm.amount),
+        amount,
+        paymentDate: paymentForm.paymentDate || undefined,
         paymentMethod: paymentForm.paymentMethod,
-        transactionReference: paymentForm.transactionReference.trim() || undefined,
+        transactionReference: txRef || undefined,
         note: paymentForm.note.trim() || undefined,
+        ...(paymentForm.installment ? { installment: paymentForm.installment } : {}),
       });
       if (res.success) {
+        const isPendingBank = paymentForm.paymentMethod === 'BANK_TRANSFER';
         setApiNotice({
           type: 'success',
-          message: `Đã ghi nhận thu ${formatVND(Number(paymentForm.amount))} cho ${selectedDebt.companyName}!`,
+          message: isPendingBank
+            ? `Đã ghi nhận khoản chuyển khoản ${formatVND(amount)} chờ sao kê đối chiếu (chưa trừ nợ).`
+            : `Đã ghi nhận thu ${formatVND(amount)} cho ${selectedDebt.companyName}.`,
         });
         setShowPaymentModal(false);
         void fetchDebtsData();
+        refreshSidebarBadges();
+        if (isDetailOpen && detailInvoiceId === selectedDebt.salesInvoiceId) {
+          void loadReceivableDetailData(selectedDebt.salesInvoiceId);
+        }
       } else {
         setApiNotice({
           type: 'error',
@@ -708,36 +875,89 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     }
   };
 
+  const handleDeletePendingPayment = async (paymentId: number) => {
+    const ok = await confirmAction({
+      title: 'Hủy chờ sao kê?',
+      text: 'Bạn có chắc muốn hủy khoản chờ sao kê này không?',
+      confirmText: 'Hủy chờ sao kê',
+      isDanger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await deletePendingReceivablePayment(paymentId);
+      if (res.success) {
+        setApiNotice({
+          type: 'success',
+          message: res.message || 'Đã hủy khoản chuyển khoản chờ sao kê.',
+        });
+        void fetchDebtsData();
+        if (isDetailOpen && detailInvoiceId) {
+          void loadReceivableDetailData(detailInvoiceId);
+        }
+      } else {
+        void notifyError(res.message || 'Không thể hủy khoản chuyển khoản chờ sao kê.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi hủy khoản chuyển khoản chờ sao kê.');
+    }
+  };
+
   // ================= 8. Action Handlers: Chi khác & Đối chiếu =================
   const handleOpenMiscCashModal = () => {
     setLinkedBankTxId(null);
     setLinkedBankTxLabel(null);
+    setLinkedBankTxAmount(null);
     setMiscForm(buildDefaultMiscForm());
     setIsMiscModalOpen(true);
   };
 
   const handleOpenCompensatingEntry = (tx: BankTransactionItem) => {
-    const { isMoneyIn, amount } = getTxAmountInfo(tx);
+    const { isMoneyIn } = getBankTransactionAmountSummary(tx);
     if (isMoneyIn) return;
+    if (tx.duplicateStatus === 'DUPLICATE') {
+      void notifyError('Giao dịch sao kê bị cảnh báo trùng lặp, không thể tạo khoản chi bù.');
+      return;
+    }
+    const remainingAmount = getBankTransactionRemainingAmount(tx);
+    if (remainingAmount <= 0) {
+      void notifyError('Giao dịch sao kê này đã được đối chiếu hết số tiền.');
+      return;
+    }
     setLinkedBankTxId(tx.id);
-    setLinkedBankTxLabel(`${tx.description || `GD #${tx.id}`} (-${formatVND(amount)})`);
+    setLinkedBankTxAmount(remainingAmount);
+    setLinkedBankTxLabel(
+      `${tx.description || 'Giao dịch ngân hàng'} (còn lại -${formatVND(remainingAmount)})`
+    );
     setMiscForm({
-      channel: 'BANK',
       category: EXPENSE_CATEGORIES[0],
       description: tx.description || '',
-      amount: amount > 0 ? String(amount) : '',
+      amount: String(remainingAmount),
       date: tx.transactionDate ? tx.transactionDate.slice(0, 10) : getTodayVnIso(),
       expenseStatus: 'PAID',
+      file: null,
     });
     setIsMiscModalOpen(true);
   };
 
   const handleSubmitMiscForm = async (e: React.FormEvent) => {
     e.preventDefault();
-    const numericAmount = Number(miscForm.amount);
+    const numericAmount =
+      linkedBankTxId && linkedBankTxAmount != null
+        ? linkedBankTxAmount
+        : Number(miscForm.amount);
     const trimmedDesc = miscForm.description.trim();
     if (!numericAmount || numericAmount <= 0) {
       void notifyError('Vui lòng nhập số tiền lớn hơn 0.');
+      return;
+    }
+    if (
+      linkedBankTxId &&
+      linkedBankTxAmount != null &&
+      Math.abs(Number(miscForm.amount) - linkedBankTxAmount) > 0.005
+    ) {
+      void notifyError(
+        `Khoản chi bù bắt buộc bằng đúng số dư còn lại của giao dịch sao kê (${formatVND(linkedBankTxAmount)}).`
+      );
       return;
     }
     if (!trimmedDesc) {
@@ -747,35 +967,74 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
 
     setIsSubmittingMisc(true);
     try {
+      let documentId: number | undefined;
+      if (miscForm.file) {
+        const uploadRes = await uploadDocument({
+          file: miscForm.file,
+          documentName: miscForm.file.name,
+          documentType: 'OTHER',
+        });
+        if (!uploadRes.success || !uploadRes.data?.id) {
+          void notifyError(uploadRes.message || 'Tải lên tài liệu đính kèm thất bại.');
+          return;
+        }
+        documentId = uploadRes.data.id;
+      }
+
       const res = await createExpense({
         category: miscForm.category,
         description: trimmedDesc,
         amount: numericAmount,
         expenseDate: miscForm.date || getTodayVnIso(),
-        status: miscForm.expenseStatus,
+        status: linkedBankTxId ? 'PAID' : miscForm.expenseStatus,
+        ...(documentId ? { documentId } : {}),
       });
       if (res.success && res.data) {
-        const nextExtras: CashLedgerExtrasState = {
-          ...ledgerExtras,
-          expenseChannels: {
-            ...ledgerExtras.expenseChannels,
-            [String(res.data.id)]: miscForm.channel,
-          },
-          linkedBankTxLabels: linkedBankTxId
-            ? {
-                ...ledgerExtras.linkedBankTxLabels,
-                [String(linkedBankTxId)]: `Chi phí #${res.data.id}`,
-              }
-            : ledgerExtras.linkedBankTxLabels,
-        };
-        saveCashLedgerExtras(nextExtras);
-        setLedgerExtras(nextExtras);
+        let linkedInDb = false;
+        if (linkedBankTxId) {
+          try {
+            const confirmRes = await confirmReconciliation({
+              transactionId: linkedBankTxId,
+              expenseId: res.data.id,
+              matchedAmount: numericAmount,
+              notes: `Tạo phiếu Chi bù: ${trimmedDesc}`,
+            });
+            linkedInDb = Boolean(confirmRes.success);
+            if (!confirmRes.success) {
+              // Hoàn tác khoản chi vừa tạo để không để lại phiếu chi mồ côi
+              await deleteExpense(res.data.id).catch(() => undefined);
+              void notifyError(
+                confirmRes.message ||
+                  'Không thể tự đối chiếu với sao kê, đã hủy tạo khoản chi bù.'
+              );
+              return;
+            }
+          } catch {
+            await deleteExpense(res.data.id).catch(() => undefined);
+            void notifyError(
+              'Lỗi kết nối khi tự đối chiếu với sao kê, đã hủy tạo khoản chi bù.'
+            );
+            return;
+          }
+        }
+
         setIsMiscModalOpen(false);
         setLinkedBankTxId(null);
         setLinkedBankTxLabel(null);
+        setLinkedBankTxAmount(null);
         setMiscForm(buildDefaultMiscForm());
-        void notifySuccess(`Đã ghi nhận khoản chi (${formatVND(numericAmount)}) vào Sổ Thu–Chi.`);
-        await fetchReconcileData();
+        void notifySuccess(
+          linkedInDb
+            ? `Đã tạo phiếu Chi bù (${formatVND(numericAmount)}) và tự đối chiếu sao kê.`
+            : `Đã ghi nhận khoản chi (${formatVND(numericAmount)}) vào Sổ Thu–Chi.`
+        );
+        if (mainTab === 'cashflow') await fetchCashflowData();
+        else {
+          await fetchReconcileData();
+          if (autoMatchScanActive && linkedInDb) {
+            await handleRunAutoMatch({ silent: true });
+          }
+        }
       } else {
         void notifyError(res.message || 'Ghi nhận khoản chi thất bại.');
       }
@@ -790,8 +1049,9 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     try {
       const res = await updateExpense(id, { status: 'PAID' });
       if (res.success) {
-        void notifySuccess(`Đã cập nhật trạng thái Đã thanh toán cho Chi phí #${id}.`);
-        await fetchReconcileData();
+        void notifySuccess('Đã cập nhật trạng thái Đã thanh toán cho khoản chi.');
+        if (mainTab === 'cashflow') await fetchCashflowData();
+        else await fetchReconcileData();
       } else {
         void notifyError(res.message || 'Không thể cập nhật trạng thái chi phí.');
       }
@@ -800,53 +1060,135 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     }
   };
 
-  const handleRunAutoMatch = async () => {
-    setIsAutoMatching(true);
+  const handleRunAutoMatch = async (opts?: { silent?: boolean }) => {
+    const silent = Boolean(opts?.silent);
+    if (!silent) setIsAutoMatching(true);
     try {
-      const res = await getAutoMatch();
+      const statementId =
+        reconcileStatementFilter === 'ALL' ? undefined : Number(reconcileStatementFilter);
+      const res = await getAutoMatch({
+        statementId,
+        includeUnmatched: true,
+      });
       if (res.success) {
         const normalized = normalizeAutoMatchSuggestions(res.data);
         setAutoMatchSuggestions(normalized);
-        const withSuggestions = normalized.filter((item) => item.suggestions.length > 0).length;
-        if (withSuggestions > 0) {
-          void notifySuccess(`Tìm thấy ${withSuggestions} giao dịch sao kê có đề xuất khớp tự động.`);
-        } else {
-          void notifyInfo('Chưa tìm thấy đề xuất khớp mới cho các dòng sao kê hiện tại.');
+        setAutoMatchScanActive(true);
+        if (!silent) {
+          const withSuggestions = normalized.filter(
+            (item) => item.matchStatus === 'MATCHED_SUGGESTION' && item.suggestions.length > 0
+          ).length;
+          const unmatchedCount = normalized.length - withSuggestions;
+          if (normalized.length === 0) {
+            void notifyInfo('Không có giao dịch chờ đối chiếu nào cần quét gợi ý.');
+          } else {
+            void notifySuccess(
+              `Đã quét ${normalized.length} giao dịch: ${withSuggestions} có gợi ý khớp, ${unmatchedCount} chưa tìm thấy chứng từ.`
+            );
+          }
         }
-      } else {
-        void notifyError(res.message || 'Không thể chạy khớp tự động.');
+      } else if (!silent) {
+        void notifyError(res.message || 'Không thể chạy gợi ý đối chiếu.');
       }
     } catch {
-      void notifyError('Lỗi kết nối khi chạy đối chiếu tự động.');
+      if (!silent) {
+        void notifyError('Lỗi kết nối khi chạy gợi ý đối chiếu.');
+      }
     } finally {
-      setIsAutoMatching(false);
+      if (!silent) setIsAutoMatching(false);
+    }
+  };
+
+  const handleOpenSuggestMatch = async (
+    tx: BankTransactionItem,
+    excludeSuggestion?: AutoMatchSuggestion['suggestions'][number]
+  ) => {
+    setSuggestTargetTx(tx);
+    setSuggestItems([]);
+    setIsSuggestModalOpen(true);
+    setIsLoadingSuggest(true);
+    try {
+      const res = await getSuggestMatch(tx.id);
+      if (res.success && res.data) {
+        const normalized = normalizeAutoMatchSuggestions([res.data]);
+        const allItems = normalized[0]?.suggestions || [];
+        const filteredItems = excludeSuggestion
+          ? allItems.filter((item) => !isSameMatchSuggestion(item, excludeSuggestion))
+          : allItems;
+        setSuggestItems(filteredItems);
+      } else {
+        void notifyError(res.message || 'Không thể tải danh sách gợi ý đối chiếu.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi tải gợi ý đối chiếu.');
+    } finally {
+      setIsLoadingSuggest(false);
+    }
+  };
+
+  const handleOpenTransactionDetail = async (tx: BankTransactionItem) => {
+    setSelectedTxDetail(tx);
+    setIsTxDetailOpen(true);
+    setIsLoadingTxDetail(true);
+    try {
+      const res = await getBankTransactionById(tx.id);
+      if (res.success && res.data) {
+        setSelectedTxDetail(res.data);
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi tải chi tiết giao dịch.');
+    } finally {
+      setIsLoadingTxDetail(false);
+    }
+  };
+
+  const handleOpenStatementDetail = async (stmt: BankStatementItem) => {
+    setSelectedStmtDetail(stmt);
+    setIsStmtDetailOpen(true);
+    setIsLoadingStmtDetail(true);
+    try {
+      const res = await getBankStatementById(stmt.id);
+      if (res.success && res.data) {
+        setSelectedStmtDetail(res.data);
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi tải chi tiết đợt sao kê.');
+    } finally {
+      setIsLoadingStmtDetail(false);
     }
   };
 
   const handleConfirmAutoMatch = async (
     transactionId: number,
-    suggestion: AutoMatchSuggestion['suggestions'][number]
+    suggestion: AutoMatchSuggestion['suggestions'][number],
+    overrideAmount?: number,
+    isManual = false,
+    overrideInstallment?: number | null
   ) => {
     try {
+      const matchedAmount = Number(
+        overrideAmount ?? suggestion.suggestedAmount ?? suggestion.amount
+      );
       const payload: ConfirmReconciliationPayload = {
         transactionId,
-        matchedAmount: Number(suggestion.suggestedAmount ?? suggestion.amount),
-        notes: `Đối chiếu tự động: ${suggestion.description}`,
+        matchedAmount,
+        notes: `${isManual ? 'Đối chiếu thủ công' : 'Đối chiếu tự động'}: ${suggestion.description}`,
+        ...buildReconciliationTargetPayload(suggestion, true, overrideInstallment),
       };
-      if (suggestion.type === 'SALES_INVOICE' && suggestion.document?.id) {
-        payload.salesInvoiceId = Number(suggestion.document.id);
-      } else if (suggestion.type === 'PURCHASE_INVOICE' && suggestion.document?.id) {
-        payload.purchaseInvoiceId = Number(suggestion.document.id);
-      } else if (suggestion.type === 'EXPENSE' && suggestion.document?.id) {
-        payload.expenseId = Number(suggestion.document.id);
-      } else if (suggestion.documentId) {
-        payload.salesInvoiceId = suggestion.documentId;
-      }
 
       const res = await confirmReconciliation(payload);
       if (res.success) {
         setApiNotice({ type: 'success', message: 'Đã xác nhận đối chiếu và gạch nợ thành công!' });
+        setIsSuggestModalOpen(false);
+        setSuggestTargetTx(null);
         await fetchReconcileData();
+        if (autoMatchScanActive) {
+          await handleRunAutoMatch({ silent: true });
+        } else {
+          setAutoMatchSuggestions((prev) =>
+            prev.filter((item) => item.transactionId !== transactionId)
+          );
+        }
       } else {
         setApiNotice({ type: 'error', message: res.message || 'Xác nhận đối chiếu thất bại' });
       }
@@ -855,7 +1197,10 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     }
   };
 
-  const handleRejectAutoMatch = async (transactionId: number) => {
+  const handleRejectAutoMatch = async (
+    transactionId: number,
+    suggestion?: AutoMatchSuggestion['suggestions'][number]
+  ) => {
     const reason = await promptInput({
       title: 'Từ chối đề xuất đối chiếu?',
       inputLabel: 'Nhập lý do từ chối (tùy chọn)',
@@ -865,13 +1210,37 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     if (reason === null) return;
 
     try {
-      const res = await rejectReconciliation({
+      const payload = {
         transactionId,
         notes: reason.trim() || undefined,
-      });
+        ...buildReconciliationTargetPayload(suggestion, false),
+      };
+
+      const res = await rejectReconciliation(payload);
       if (res.success) {
         setApiNotice({ type: 'success', message: res.message || 'Đã từ chối đề xuất đối chiếu!' });
+        if (suggestTargetTx?.id === transactionId && suggestion) {
+          setSuggestItems((prev) => prev.filter((s) => !isSameMatchSuggestion(s, suggestion)));
+        }
         await fetchReconcileData();
+        if (autoMatchScanActive) {
+          await handleRunAutoMatch({ silent: true });
+        } else {
+          setAutoMatchSuggestions((prev) =>
+            prev
+              .map((item) => {
+                if (item.transactionId !== transactionId) return item;
+                if (!suggestion) return { ...item, suggestions: [] };
+                return {
+                  ...item,
+                  suggestions: item.suggestions.filter(
+                    (s) => !isSameMatchSuggestion(s, suggestion)
+                  ),
+                };
+              })
+              .filter((item) => item.suggestions.length > 0)
+          );
+        }
       } else {
         setApiNotice({ type: 'error', message: res.message || 'Từ chối đề xuất thất bại' });
       }
@@ -880,19 +1249,42 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     }
   };
 
-  const handleRollbackReconciliation = async (id: number) => {
+  const handleRollbackReconciliation = async (id: number, isRejected = false) => {
     const ok = await confirmAction({
-      title: 'Hủy kết quả đối chiếu?',
-      text: 'Bạn có chắc chắn muốn hoàn tác kết quả đối chiếu giao dịch này?',
-      confirmText: 'Hủy đối chiếu',
+      title: isRejected ? 'Hoàn tác từ chối?' : 'Hủy kết quả đối chiếu?',
+      text: isRejected
+        ? 'Bản ghi từ chối này sẽ bị xóa để đề xuất đối chiếu có thể xuất hiện lại khi quét.'
+        : 'Bạn có chắc chắn muốn hoàn tác kết quả đối chiếu giao dịch này?',
+      confirmText: isRejected ? 'Hoàn tác' : 'Hủy đối chiếu',
       isDanger: true,
     });
     if (!ok) return;
     try {
       const res = await deleteReconciliation(id);
       if (res.success) {
-        setApiNotice({ type: 'success', message: 'Đã hủy kết quả đối chiếu thành công!' });
+        setApiNotice({
+          type: 'success',
+          message: isRejected
+            ? 'Đã hoàn tác từ chối thành công!'
+            : 'Đã hủy kết quả đối chiếu thành công!',
+        });
         await fetchReconcileData();
+        if (autoMatchScanActive) {
+          await handleRunAutoMatch({ silent: true });
+        }
+        if (isHistoryModalOpen) {
+          await fetchReconcileHistoryModal(
+            historyPage,
+            historyStatusFilter,
+            historyStatementFilter
+          );
+        }
+        if (isTxDetailOpen && selectedTxDetail) {
+          const detailRes = await getBankTransactionById(selectedTxDetail.id);
+          if (detailRes.success && detailRes.data) {
+            setSelectedTxDetail(detailRes.data);
+          }
+        }
       } else {
         setApiNotice({ type: 'error', message: res.message || 'Hủy đối chiếu thất bại' });
       }
@@ -1057,6 +1449,43 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     }
   };
 
+  const handleOpenExpenseDetail = async (id: number) => {
+    const localMatch = expenses.find((item) => item.id === id) || null;
+    setSelectedExpenseDetail(localMatch);
+    setIsExpenseDetailOpen(true);
+    setIsLoadingExpenseDetail(true);
+    try {
+      const res = await getExpenseById(id);
+      if (res.success && res.data) {
+        setSelectedExpenseDetail(res.data);
+      } else if (!localMatch) {
+        void notifyError(res.message || 'Không thể tải chi tiết khoản chi.');
+      }
+    } catch {
+      if (!localMatch) {
+        void notifyError('Lỗi kết nối khi tải chi tiết khoản chi.');
+      }
+    } finally {
+      setIsLoadingExpenseDetail(false);
+    }
+  };
+
+  const handleDownloadExpenseDocument = async (doc: ExpenseDocumentInfo) => {
+    setDownloadingExpenseDocId(doc.id);
+    try {
+      const res = await downloadDocument(doc.id, doc.documentName || `tai-lieu-${doc.id}`);
+      if (res.success) {
+        void notifySuccess(`Đã tải xuống tệp ${res.data?.filename || doc.documentName}`);
+      } else {
+        void notifyError(res.message || 'Không thể tải xuống tài liệu.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi tải xuống tài liệu.');
+    } finally {
+      setDownloadingExpenseDocId(null);
+    }
+  };
+
   // ================= 10. Action Handlers: Chi phí & Sao kê =================
   const handleCreateExpenseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1066,12 +1495,27 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     }
     setIsSubmittingExpense(true);
     try {
+      let documentId: number | undefined;
+      if (expenseFile) {
+        const uploadRes = await uploadDocument({
+          file: expenseFile,
+          documentName: expenseFile.name,
+          documentType: 'OTHER',
+        });
+        if (!uploadRes.success || !uploadRes.data?.id) {
+          void notifyError(uploadRes.message || 'Tải lên tài liệu đính kèm thất bại.');
+          return;
+        }
+        documentId = uploadRes.data.id;
+      }
+
       const res = await createExpense({
         category: expenseForm.category,
         description: expenseForm.description,
         amount: Number(expenseForm.amount),
         expenseDate: expenseForm.expenseDate,
         status: expenseForm.status,
+        ...(documentId ? { documentId } : {}),
       });
       if (res.success) {
         setApiNotice({
@@ -1079,6 +1523,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           message: `Ghi nhận khoản chi "${expenseForm.description || expenseForm.category}" thành công!`,
         });
         setIsExpenseModalOpen(false);
+        setExpenseFile(null);
         setExpenseForm({
           category: 'Chi phí dịch vụ mua ngoài (TK 6427)',
           description: '',
@@ -1086,7 +1531,8 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           expenseDate: getTodayVnIso(),
           status: 'PAID',
         });
-        if (mainTab === 'reconcile') await fetchReconcileData();
+        if (mainTab === 'cashflow') await fetchCashflowData();
+        else if (mainTab === 'reconcile') await fetchReconcileData();
         else await fetchExpensesData();
       } else {
         void notifyError(res.message || 'Ghi nhận chi phí thất bại');
@@ -1109,16 +1555,9 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
     try {
       const res = await deleteExpense(id);
       if (res.success) {
-        const nextChannels = { ...ledgerExtras.expenseChannels };
-        delete nextChannels[String(id)];
-        const nextExtras: CashLedgerExtrasState = {
-          ...ledgerExtras,
-          expenseChannels: nextChannels,
-        };
-        saveCashLedgerExtras(nextExtras);
-        setLedgerExtras(nextExtras);
-        setApiNotice({ type: 'success', message: `Đã xóa khoản chi phí #${id}` });
-        if (mainTab === 'reconcile') await fetchReconcileData();
+        setApiNotice({ type: 'success', message: 'Đã xóa khoản chi phí.' });
+        if (mainTab === 'cashflow') await fetchCashflowData();
+        else if (mainTab === 'reconcile') await fetchReconcileData();
         else await fetchExpensesData();
       } else {
         void notifyError(res.message || 'Xóa chi phí thất bại');
@@ -1148,7 +1587,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
         });
         setShowUploadModal(false);
         setUploadFile(null);
-        if (mainTab === 'reconcile') await fetchReconcileData();
+        if (mainTab === 'cashflow' || mainTab === 'reconcile') await fetchReconcileData();
         else await fetchBankData();
       } else {
         setApiNotice({ type: 'error', message: res.message || 'Tải lên sao kê thất bại' });
@@ -1172,7 +1611,12 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
       const res = await deleteBankStatement(id);
       if (res.success) {
         setApiNotice({ type: 'success', message: 'Đã xóa đợt sao kê!' });
-        if (mainTab === 'reconcile') await fetchReconcileData();
+        if (reconcileStatementFilter === String(id)) {
+          setReconcileStatementFilter('ALL');
+        }
+        setAutoMatchSuggestions([]);
+        setAutoMatchScanActive(false);
+        if (mainTab === 'cashflow' || mainTab === 'reconcile') await fetchReconcileData();
         else await fetchBankData();
       } else {
         setApiNotice({ type: 'error', message: res.message || 'Xóa sao kê thất bại' });
@@ -1192,14 +1636,17 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
             ? isLoadingExpenses
             : mainTab === 'bank'
               ? isLoadingBank
-              : mainTab === 'reconcile'
-                ? isLoadingReconcile
-                : isLoadingDebts
+              : mainTab === 'cashflow'
+                ? isLoadingCashflow
+                : mainTab === 'reconcile'
+                  ? isLoadingReconcile
+                  : isLoadingDebts
         }
         expenseStats={expenseStats}
         expensesCount={expenses.length}
         receivableSummary={receivableSummary}
-        ledgerSummary={ledgerSummary}
+        ledgerSummary={cashflowSummary}
+        bankReconcileSummary={bankReconcileSummary}
         onOpenCreateExpense={() => setIsExpenseModalOpen(true)}
         onOpenCreateBankAccount={handleOpenCreateBankAccount}
         onOpenUploadModal={() => setShowUploadModal(true)}
@@ -1212,57 +1659,120 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
 
       {mainTab === 'debt' && (
         <DebtTab
-          debts={filteredDebts}
-          allCount={debts.length}
-          overdueCount={overdueDebtsCount}
-          inTermCount={inTermDebtsCount}
+          debts={debts}
+          totalItems={debtTotalItems}
+          page={debtPage}
+          totalPages={debtTotalPages}
           isLoading={isLoadingDebts}
           summary={receivableSummary}
           debtTab={debtTab}
-          onChangeDebtTab={setDebtTab}
-          onRefresh={fetchDebtsData}
+          search={debtSearch}
+          onChangeSearch={(value) => {
+            setDebtSearch(value);
+            setDebtPage(1);
+          }}
+          onChangeDebtTab={(tab) => {
+            setDebtTab(tab);
+            setDebtPage(1);
+          }}
+          onChangePage={setDebtPage}
+          onRefresh={() => void fetchDebtsData()}
+          detailItem={detailItem}
+          detailRecord={detailRecord}
+          reminderHistory={reminderHistory}
+          isLoadingDetail={isLoadingDetail}
+          isDetailOpen={isDetailOpen}
+          onOpenDetail={handleOpenDebtDetail}
+          onCloseDetail={handleCloseDebtDetail}
           selectedDebt={selectedDebt}
           showEmailModal={showEmailModal}
           isCreatingDraft={isCreatingDraft}
-          isSendingEmail={isSendingEmail}
           emailDraft={emailDraft}
-          onChangeEmailDraft={setEmailDraft}
-          onOpenEmailModal={handleOpenEmailModal}
+          onOpenEmailModal={(debt, existingApproval) =>
+            void handleOpenEmailModal(debt, existingApproval)
+          }
+          onRetryDraft={() => {
+            if (selectedDebt) void handleOpenEmailModal(selectedDebt);
+          }}
           onCloseEmailModal={() => setShowEmailModal(false)}
-          onSendEmail={handleSendEmail}
           showPaymentModal={showPaymentModal}
           isSubmittingPayment={isSubmittingPayment}
           paymentForm={paymentForm}
           onChangePaymentForm={setPaymentForm}
           onOpenPaymentModal={handleOpenPaymentModal}
           onClosePaymentModal={() => setShowPaymentModal(false)}
-          onSubmitPayment={handleSubmitDebtPayment}
+          onSubmitPayment={(e) => void handleSubmitDebtPayment(e)}
+          onDeletePendingPayment={(paymentId) => void handleDeletePendingPayment(paymentId)}
           formatVND={formatVND}
         />
       )}
 
-      {mainTab === 'reconcile' && (
+      {(mainTab === 'cashflow' || mainTab === 'reconcile') && (
         <CashflowLedgerTab
-          entries={filteredLedgerEntries}
+          mode={mainTab === 'cashflow' ? 'cashflow' : 'reconcile'}
+          entries={cashflowEntries}
           filter={ledgerFilter}
-          onChangeFilter={setLedgerFilter}
-          isLoading={isLoadingReconcile}
+          onChangeFilter={(nextFilter) => {
+            setLedgerFilter(nextFilter);
+            setLedgerPage(1);
+          }}
+          page={ledgerPage}
+          totalItems={ledgerTotalItems}
+          totalPages={ledgerTotalPages}
+          onChangePage={setLedgerPage}
+          isLoading={mainTab === 'cashflow' ? isLoadingCashflow : isLoadingReconcile}
           isAutoMatching={isAutoMatching}
           bankAccounts={bankAccounts}
           bankTransactions={transactions}
           bankStatements={bankStatements}
           autoMatchSuggestions={autoMatchSuggestions}
-          apiReconcileItems={apiReconcileItems}
-          linkedBankTxLabels={ledgerExtras.linkedBankTxLabels}
           onRunAutoMatch={() => void handleRunAutoMatch()}
-          onConfirmAutoMatch={(txId, suggestion) => void handleConfirmAutoMatch(txId, suggestion)}
-          onRejectAutoMatch={(txId) => void handleRejectAutoMatch(txId)}
+          onConfirmAutoMatch={(txId, suggestion, overrideAmount, isManual) =>
+            void handleConfirmAutoMatch(txId, suggestion, overrideAmount, isManual)
+          }
+          onRejectAutoMatch={(txId, suggestion) =>
+            void handleRejectAutoMatch(txId, suggestion)
+          }
           onRollbackReconciliation={(id) => void handleRollbackReconciliation(id)}
+          onOpenExpenseDetail={(id) => void handleOpenExpenseDetail(id)}
           onDeleteExpense={(id) => void handleDeleteExpense(id)}
           onMarkExpensePaid={(id) => void handleMarkExpensePaid(id)}
+          onOpenStatementDetail={(stmt) => void handleOpenStatementDetail(stmt)}
           onDeleteStatement={(id) => void handleDeleteStatement(id)}
+          onOpenTransactionDetail={(tx) => void handleOpenTransactionDetail(tx)}
+          onOpenSuggestMatch={(tx, excludeSug) => void handleOpenSuggestMatch(tx, excludeSug)}
           onOpenCompensatingEntry={handleOpenCompensatingEntry}
-          onGoToDebt={onNavigate ? () => onNavigate('debt-reminders') : undefined}
+          onOpenReconcileHistory={() => {
+            setHistoryStatementFilter(reconcileStatementFilter);
+            setHistoryPage(1);
+            setIsHistoryModalOpen(true);
+          }}
+          reconcileStatusFilter={reconcileStatusFilter}
+          reconcileTypeFilter={reconcileTypeFilter}
+          reconcileStatementFilter={reconcileStatementFilter}
+          reconcileSearch={reconcileSearch}
+          reconcilePage={reconcilePage}
+          reconcileTotalItems={reconcileTotalItems}
+          reconcileTotalPages={reconcileTotalPages}
+          onChangeReconcileStatusFilter={(status) => {
+            setReconcileStatusFilter(status);
+            setReconcilePage(1);
+          }}
+          onChangeReconcileTypeFilter={(type) => {
+            setReconcileTypeFilter(type);
+            setReconcilePage(1);
+          }}
+          onChangeReconcileStatementFilter={(stmtId) => {
+            setReconcileStatementFilter(stmtId);
+            setReconcilePage(1);
+            setAutoMatchSuggestions([]);
+            setAutoMatchScanActive(false);
+          }}
+          onChangeReconcileSearch={(val) => {
+            setReconcileSearch(val);
+            setReconcilePage(1);
+          }}
+          onChangeReconcilePage={setReconcilePage}
           isMiscModalOpen={isMiscModalOpen}
           linkedBankTxLabel={linkedBankTxLabel}
           miscForm={miscForm}
@@ -1272,6 +1782,7 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
             setIsMiscModalOpen(false);
             setLinkedBankTxId(null);
             setLinkedBankTxLabel(null);
+            setLinkedBankTxAmount(null);
           }}
           onSubmitMiscForm={(e) => void handleSubmitMiscForm(e)}
           showUploadModal={showUploadModal}
@@ -1292,11 +1803,17 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           expenses={expenses}
           isLoading={isLoadingExpenses}
           onRefresh={fetchExpensesData}
+          onViewExpense={(id) => void handleOpenExpenseDetail(id)}
           onDeleteExpense={handleDeleteExpense}
           isModalOpen={isExpenseModalOpen}
-          onCloseModal={() => setIsExpenseModalOpen(false)}
+          onCloseModal={() => {
+            setIsExpenseModalOpen(false);
+            setExpenseFile(null);
+          }}
           expenseForm={expenseForm}
           onChangeExpenseForm={setExpenseForm}
+          selectedFile={expenseFile}
+          onChangeSelectedFile={setExpenseFile}
           onSubmitExpense={handleCreateExpenseSubmit}
           isSubmitting={isSubmittingExpense}
           formatVND={formatVND}
@@ -1334,6 +1851,88 @@ Trân trọng cảm ơn sự hợp tác của Quý công ty!
           formatVND={formatVND}
         />
       )}
+
+      <ExpenseDetailModal
+        isOpen={isExpenseDetailOpen}
+        isLoading={isLoadingExpenseDetail}
+        expense={selectedExpenseDetail}
+        downloadingDocId={downloadingExpenseDocId}
+        onClose={() => {
+          setIsExpenseDetailOpen(false);
+          setSelectedExpenseDetail(null);
+        }}
+        onDownloadDocument={(doc) => void handleDownloadExpenseDocument(doc)}
+        formatVND={formatVND}
+      />
+
+      <SuggestMatchModal
+        key={suggestTargetTx?.id ?? 'suggest-closed'}
+        isOpen={isSuggestModalOpen}
+        isLoading={isLoadingSuggest}
+        transaction={suggestTargetTx}
+        suggestions={suggestItems}
+        onClose={() => {
+          setIsSuggestModalOpen(false);
+          setSuggestTargetTx(null);
+        }}
+        onConfirm={(txId, sug, amount, installment) =>
+          void handleConfirmAutoMatch(txId, sug, amount, true, installment)
+        }
+        onReject={(txId, sug) => void handleRejectAutoMatch(txId, sug)}
+        onOpenCompensatingEntry={handleOpenCompensatingEntry}
+        formatVND={formatVND}
+      />
+
+      <BankTransactionDetailModal
+        isOpen={isTxDetailOpen}
+        isLoading={isLoadingTxDetail}
+        transaction={selectedTxDetail}
+        onClose={() => {
+          setIsTxDetailOpen(false);
+          setSelectedTxDetail(null);
+        }}
+        onRollbackReconciliation={(id, isRejected) =>
+          void handleRollbackReconciliation(id, isRejected)
+        }
+        formatVND={formatVND}
+      />
+
+      <BankStatementDetailModal
+        isOpen={isStmtDetailOpen}
+        isLoading={isLoadingStmtDetail}
+        statement={selectedStmtDetail}
+        bankAccounts={bankAccounts}
+        onClose={() => {
+          setIsStmtDetailOpen(false);
+          setSelectedStmtDetail(null);
+        }}
+      />
+
+      <ReconciliationHistoryModal
+        isOpen={isHistoryModalOpen}
+        isLoading={isLoadingHistory}
+        items={historyItems}
+        bankStatements={bankStatements}
+        statementFilter={historyStatementFilter}
+        statusFilter={historyStatusFilter}
+        page={historyPage}
+        totalItems={historyTotalItems}
+        totalPages={historyTotalPages}
+        onChangeStatementFilter={(stmtId) => {
+          setHistoryStatementFilter(stmtId);
+          setHistoryPage(1);
+        }}
+        onChangeStatusFilter={(status) => {
+          setHistoryStatusFilter(status);
+          setHistoryPage(1);
+        }}
+        onChangePage={setHistoryPage}
+        onRollbackReconciliation={(id, isRejected) =>
+          void handleRollbackReconciliation(id, isRejected)
+        }
+        onClose={() => setIsHistoryModalOpen(false)}
+        formatVND={formatVND}
+      />
     </div>
   );
 };

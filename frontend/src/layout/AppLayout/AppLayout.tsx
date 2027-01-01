@@ -1,7 +1,6 @@
 // src/layout/AppLayout/AppLayout.tsx
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Sidebar } from '../Sidebar/Sidebar';
-import { Header } from '../Header/Header';
 import { MobileTopBar } from '../../components/mobile/MobileTopBar/MobileTopBar';
 import { MobileBottomNav } from '../../components/mobile/MobileBottomNav/MobileBottomNav';
 import { VALID_TABS } from '../../routes/routeConfig';
@@ -25,6 +24,7 @@ import { notifyTenantUpdated } from '../../utils/tenantContext';
 import { OpcAssistantWidget, Toast } from '../../components/common';
 import { useToast } from '../../hooks';
 import { notifyError, notifySuccess } from '../../utils/notify';
+import { SIDEBAR_BADGES_REFRESH_EVENT } from '../../utils/sidebarEvents';
 import './AppLayout.css';
 
 // Ánh xạ loại thông báo sang màn hình đích tương ứng
@@ -208,6 +208,17 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
     };
   }, [activeTab]);
 
+  useEffect(() => {
+    const handleRefreshBadges = () => {
+      void loadSidebarBadges();
+      void loadNotifications();
+    };
+    window.addEventListener(SIDEBAR_BADGES_REFRESH_EVENT, handleRefreshBadges);
+    return () => {
+      window.removeEventListener(SIDEBAR_BADGES_REFRESH_EVENT, handleRefreshBadges);
+    };
+  }, [loadSidebarBadges, loadNotifications]);
+
   const handleSyncNotifications = async () => {
     setNotifSyncing(true);
     try {
@@ -301,9 +312,17 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
         onOpenProfile={() => setActiveTab('profile')}
         onLogout={onLogout}
         badgeCounts={badgeCounts}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        notifLoading={notifLoading}
+        notifSyncing={notifSyncing}
+        onSyncNotifications={handleSyncNotifications}
+        onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+        onMarkNotificationRead={handleMarkNotificationRead}
+        onDeleteNotification={handleDeleteNotification}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="app-layout-main-col flex-1 flex flex-col min-w-0">
         <div className="md:hidden">
           <MobileTopBar
             onOpenProfile={() => setActiveTab('profile')}
@@ -321,23 +340,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           />
         </div>
 
-        {activeTab !== 'profile' && (
-          <Header
-            onUploadInvoiceClick={() => setActiveTab('invoices')}
-            onNavigate={setActiveTab}
-            onReloadPage={handleReloadPage}
-            isPageReloading={isPageReloading}
-            notifications={notifications}
-            unreadCount={unreadCount}
-            notifLoading={notifLoading}
-            notifSyncing={notifSyncing}
-            onSyncNotifications={handleSyncNotifications}
-            onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-            onMarkNotificationRead={handleMarkNotificationRead}
-            onDeleteNotification={handleDeleteNotification}
-          />
-        )}
-
         <main ref={mainRef} className="app-main-content flex-1 overflow-y-auto">
           <div key={`${activeTab}-${pageRefreshKey}`} className="app-main-inner">
             {children({ activeTab, setActiveTab })}
@@ -348,6 +350,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, onLogout }) => {
           <MobileBottomNav
             activeTab={activeTab}
             setActiveTab={setActiveTab}
+            onOpenProfile={() => setActiveTab('profile')}
+            onLogout={onLogout}
             badgeCounts={badgeCounts}
             onUploadInvoice={handleQuickUploadInvoice}
             isUploadingInvoice={isQuickUploading}

@@ -252,6 +252,8 @@ model Quotation {
   totalAmount    Decimal   @map("total_amount") @db.Decimal(15, 2)
   status         String    @default("DRAFT") @db.VarChar(30)
   note           String?   @db.Text
+  paymentTerms   Json?     @map("payment_terms")
+  paymentOptions Json?     @map("payment_options")
 
   // Quan hệ
   company  Company?        @relation(fields: [companyId], references: [id])
@@ -327,6 +329,7 @@ model Contract {
   startDate         DateTime? @map("start_date") @db.Date
   endDate           DateTime? @map("end_date") @db.Date
   contractContent   String?   @map("contract_content") @db.Text
+  paymentTerms      Json?     @map("payment_terms")
   status            String    @default("DRAFT") @db.VarChar(30)
   createdAt         DateTime  @default(now()) @map("created_at")
   documentId        Int?      @map("document_id")

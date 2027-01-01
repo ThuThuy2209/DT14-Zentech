@@ -4,9 +4,11 @@ import type {
   EmailSyncStatusType,
 } from '../../services/emailService';
 
+export type EmailsMainTab = 'inbox' | 'sent-logs';
 export type EmailCategoryFilter = 'ALL' | EmailCategoryType;
 export type EmailSyncStatusFilter = 'ALL' | EmailSyncStatusType;
 export type EmailAttachmentFilter = 'ALL' | 'WITH' | 'WITHOUT';
+export type EmailSendStatusFilter = 'ALL' | 'SENT' | 'PENDING' | 'FAILED';
 
 export interface EmailFiltersState {
   emailAccountId: string;
@@ -25,6 +27,9 @@ export interface EmailAccountFormState {
   imapHost: string;
   imapPort: string;
   imapSecure: boolean;
+  smtpHost: string;
+  smtpPort: string;
+  smtpSecure: boolean;
 }
 
 export interface EmailSyncFormState {

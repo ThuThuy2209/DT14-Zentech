@@ -52,6 +52,7 @@ export interface UpdatePurchaseInvoicePayload {
   sellerTaxCode?: string;
   buyerTaxCode?: string;
   invoiceDate?: string;
+  dueDate?: string;
   subtotal?: number;
   taxAmount?: number;
   totalAmount?: number;

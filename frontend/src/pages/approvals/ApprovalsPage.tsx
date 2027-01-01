@@ -2,20 +2,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   approveRequest,
-  getApprovalEmailLogs,
   getApprovals,
   rejectRequest,
   sendApprovalEmail,
   updateApproval,
-  type ApprovalEmailLogItem,
   type ApprovalRequestItem,
 } from '../../services/approvalService';
+import { exportTaxDeclarationExcel } from '../../services/taxService';
+import type { TaxPreviewTab } from '../../components/web/tax-calendar/TaxDeclarationPreviewModal';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import type {
-  ApprovalsMainTab,
   ApprovalStatusFilter,
   ApprovalTypeFilter,
-  EmailSendStatusFilter,
+  EditApprovalForm,
   SendApprovalEmailForm,
 } from './approvals.types';
 import { ApprovalsContent } from '../../components/web/approvals/ApprovalsContent';
@@ -25,9 +25,6 @@ interface ApprovalsPageProps {
 }
 
 export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
-  const [mainTab, setMainTab] = useState<ApprovalsMainTab>('requests');
-
-  // Tab 1: Yêu cầu phê duyệt
   const [approvals, setApprovals] = useState<ApprovalRequestItem[]>([]);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [totalApprovals, setTotalApprovals] = useState<number>(0);
@@ -39,12 +36,16 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
   const [typeFilter, setTypeFilter] = useState<ApprovalTypeFilter>('ALL');
 
   const [processingId, setProcessingId] = useState<number | null>(null);
+  const [sendingId, setSendingId] = useState<number | null>(null);
   const [detailTarget, setDetailTarget] = useState<ApprovalRequestItem | null>(null);
+  const [taxDetailTab, setTaxDetailTab] = useState<TaxPreviewTab>('indicators');
 
   const [editTarget, setEditTarget] = useState<ApprovalRequestItem | null>(null);
-  const [editForm, setEditForm] = useState<{ title: string; content: string }>({
+  const [editForm, setEditForm] = useState<EditApprovalForm>({
     title: '',
     content: '',
+    recipient: '',
+    subject: '',
   });
   const [isUpdatingApproval, setIsUpdatingApproval] = useState<boolean>(false);
 
@@ -53,24 +54,8 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
   const [isRejecting, setIsRejecting] = useState<boolean>(false);
 
   const [emailTarget, setEmailTarget] = useState<ApprovalRequestItem | null>(null);
-  const [emailForm, setEmailForm] = useState<SendApprovalEmailForm>({
-    recipient: '',
-    subject: '',
-    content: '',
-  });
+  const [emailForm, setEmailForm] = useState<SendApprovalEmailForm>({ recipient: '' });
   const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
-
-  // Tab 2: Nhật ký gửi Email
-  const [emailLogs, setEmailLogs] = useState<ApprovalEmailLogItem[]>([]);
-  const [totalEmailLogs, setTotalEmailLogs] = useState<number>(0);
-  const [emailLogPage, setEmailLogPage] = useState<number>(1);
-  const [emailLogTotalPages, setEmailLogTotalPages] = useState<number>(1);
-  const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(false);
-  const [logSearch, setLogSearch] = useState<string>('');
-  const [sendStatusFilter, setSendStatusFilter] = useState<EmailSendStatusFilter>('ALL');
-  const [fromDate, setFromDate] = useState<string>('');
-  const [toDate, setToDate] = useState<string>('');
-  const [selectedLog, setSelectedLog] = useState<ApprovalEmailLogItem | null>(null);
 
   const fetchApprovals = useCallback(async () => {
     setIsLoadingApprovals(true);
@@ -87,7 +72,7 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
         setApprovals(res.data.items || []);
         setPendingCount(res.data.pendingCount || 0);
         setTotalApprovals(res.data.total || 0);
-        setApprovalTotalPages(res.data.totalPages || 1);
+        setApprovalTotalPages(Math.max(1, res.data.totalPages || 1));
       } else {
         void notifyError(res.message || 'Không thể tải danh sách yêu cầu phê duyệt');
       }
@@ -98,45 +83,19 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
     }
   }, [approvalPage, statusFilter, typeFilter, approvalSearch]);
 
-  const fetchEmailLogs = useCallback(async () => {
-    setIsLoadingLogs(true);
-    try {
-      const res = await getApprovalEmailLogs({
-        page: emailLogPage,
-        limit: 15,
-        sendStatus: sendStatusFilter === 'ALL' ? undefined : sendStatusFilter,
-        search: logSearch.trim() || undefined,
-        fromDate: fromDate || undefined,
-        toDate: toDate || undefined,
-      });
-
-      if (res.success && res.data) {
-        setEmailLogs(res.data.items || []);
-        setTotalEmailLogs(res.data.total || 0);
-        setEmailLogTotalPages(res.data.totalPages || 1);
-      } else {
-        void notifyError(res.message || 'Không thể tải nhật ký gửi email');
-      }
-    } catch {
-      void notifyError('Không thể kết nối tới máy chủ để tải nhật ký email.');
-    } finally {
-      setIsLoadingLogs(false);
-    }
-  }, [emailLogPage, sendStatusFilter, logSearch, fromDate, toDate]);
-
   useEffect(() => {
-    if (mainTab === 'requests') {
+    const delay = approvalSearch.trim() ? 250 : 0;
+    const timer = window.setTimeout(() => {
       void fetchApprovals();
-    } else {
-      void fetchEmailLogs();
-    }
-  }, [mainTab, fetchApprovals, fetchEmailLogs]);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [fetchApprovals, approvalSearch]);
 
   const handleApprove = async (item: ApprovalRequestItem) => {
     const ok = await confirmAction({
       title: 'Phê duyệt yêu cầu này?',
-      text: `Xác nhận phê duyệt "${item.title}".`,
-      confirmText: 'Phê duyệt',
+      text: item.title,
+      confirmText: 'Duyệt',
     });
     if (!ok) return;
 
@@ -144,7 +103,8 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
     try {
       const res = await approveRequest(item.id);
       if (res.success) {
-        void notifySuccess(res.message || `Đã phê duyệt yêu cầu "${item.title}"`);
+        void notifySuccess(res.message || 'Đã phê duyệt yêu cầu.');
+        refreshSidebarBadges();
         await fetchApprovals();
       } else {
         void notifyError(res.message || 'Không thể phê duyệt yêu cầu này');
@@ -156,11 +116,39 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
     }
   };
 
+  const handleOpenDetail = (item: ApprovalRequestItem) => {
+    setTaxDetailTab('indicators');
+    setDetailTarget(item);
+  };
+
+  const handleExportTaxExcel = async (id?: number) => {
+    const targetId = id || detailTarget?.id;
+    if (!targetId) return;
+    try {
+      const blob = await exportTaxDeclarationExcel(targetId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ToKhai_GTGT_${targetId}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      void notifySuccess(`Đã xuất tờ khai ToKhai_GTGT_${targetId}.xlsx!`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Xuất file Excel thất bại';
+      void notifyError(message);
+    }
+  };
+
   const handleOpenEditApproval = (item: ApprovalRequestItem) => {
+    const latestLog = item.emailLogs?.[0];
     setEditTarget(item);
     setEditForm({
       title: item.title || '',
-      content: item.content || '',
+      content: latestLog?.content || item.content || '',
+      recipient: latestLog?.recipient || '',
+      subject: latestLog?.subject || '',
     });
   };
 
@@ -172,21 +160,35 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
       return;
     }
 
+    const latestLog = editTarget.emailLogs?.[0];
+    const hasEmailFields =
+      editTarget.approvalType === 'DEBT_REMINDER' || (editTarget.emailLogs?.length ?? 0) > 0;
+    const nextRecipient = editForm.recipient.trim();
+    const nextSubject = editForm.subject.trim();
+
+    if (hasEmailFields && !latestLog && nextSubject && !nextRecipient) {
+      void notifyError('Vui lòng nhập email người nhận khi đặt tiêu đề email.');
+      return;
+    }
+
     setIsUpdatingApproval(true);
     try {
       const res = await updateApproval(editTarget.id, {
         title: editForm.title.trim(),
         content: editForm.content.trim() || undefined,
+        ...(hasEmailFields && nextRecipient ? { recipient: nextRecipient } : {}),
+        ...(hasEmailFields && nextSubject ? { subject: nextSubject } : {}),
       });
       if (res.success) {
         setEditTarget(null);
-        void notifySuccess(res.message || 'Đã cập nhật bản nháp phê duyệt!');
+        void notifySuccess(res.message || 'Đã cập nhật bản nháp.');
+        refreshSidebarBadges();
         await fetchApprovals();
       } else {
-        void notifyError(res.message || 'Không thể cập nhật yêu cầu phê duyệt.');
+        void notifyError(res.message || 'Không thể cập nhật bản nháp.');
       }
     } catch {
-      void notifyError('Lỗi kết nối khi cập nhật yêu cầu phê duyệt.');
+      void notifyError('Lỗi kết nối khi cập nhật bản nháp.');
     } finally {
       setIsUpdatingApproval(false);
     }
@@ -209,8 +211,9 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
     try {
       const res = await rejectRequest(rejectTarget.id, rejectionReason.trim());
       if (res.success) {
-        void notifySuccess(res.message || `Đã từ chối yêu cầu "${rejectTarget.title}"`);
+        void notifySuccess(res.message || 'Đã từ chối yêu cầu.');
         setRejectTarget(null);
+        refreshSidebarBadges();
         await fetchApprovals();
       } else {
         void notifyError(res.message || 'Không thể từ chối yêu cầu');
@@ -222,38 +225,57 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
     }
   };
 
-  const handleOpenSendEmail = (item: ApprovalRequestItem) => {
-    setEmailTarget(item);
-    setEmailForm({
-      recipient: '',
-      subject: item.title || '',
-      content: item.content || '',
+  const handleSendEmailClick = async (item: ApprovalRequestItem) => {
+    const savedRecipient = item.emailLogs?.[0]?.recipient?.trim();
+    if (!savedRecipient) {
+      // Bản ghi chưa có EmailLog gắn sẵn -> chỉ hỏi đúng 1 ô email người nhận
+      setEmailTarget(item);
+      setEmailForm({ recipient: '' });
+      return;
+    }
+
+    const savedSubject = item.emailLogs?.[0]?.subject?.trim() || item.title;
+    const ok = await confirmAction({
+      title: 'Gửi email đã duyệt?',
+      text: `Người nhận: ${savedRecipient}\nTiêu đề: ${savedSubject}`,
+      confirmText: 'Gửi email',
     });
+    if (!ok) return;
+
+    setSendingId(item.id);
+    try {
+      const res = await sendApprovalEmail(item.id, {});
+      if (res.success) {
+        void notifySuccess(res.message || `Đã gửi email tới ${savedRecipient}.`);
+        await fetchApprovals();
+      } else {
+        void notifyError(res.message || 'Không thể gửi email.');
+      }
+    } catch {
+      void notifyError('Lỗi kết nối khi gửi email.');
+    } finally {
+      setSendingId(null);
+    }
   };
 
   const handleSubmitSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailTarget) return;
-    if (!emailForm.recipient.trim()) {
+    const recipient = emailForm.recipient.trim();
+    if (!recipient) {
       void notifyError('Vui lòng nhập email người nhận.');
       return;
     }
 
     setIsSendingEmail(true);
     try {
-      const res = await sendApprovalEmail(emailTarget.id, {
-        recipient: emailForm.recipient.trim(),
-        subject: emailForm.subject.trim() || undefined,
-        content: emailForm.content.trim() || undefined,
-      });
+      const res = await sendApprovalEmail(emailTarget.id, { recipient });
       if (res.success) {
-        void notifySuccess(
-          res.message || `Đã gửi email thông báo tới ${emailForm.recipient.trim()}`
-        );
+        void notifySuccess(res.message || `Đã gửi email tới ${recipient}.`);
         setEmailTarget(null);
         await fetchApprovals();
       } else {
-        void notifyError(res.message || 'Không thể gửi email từ yêu cầu phê duyệt này');
+        void notifyError(res.message || 'Không thể gửi email.');
       }
     } catch {
       void notifyError('Lỗi kết nối khi gửi email.');
@@ -264,8 +286,6 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
 
   return (
     <ApprovalsContent
-      mainTab={mainTab}
-      onChangeMainTab={setMainTab}
       approvals={approvals}
       pendingCount={pendingCount}
       totalApprovals={totalApprovals}
@@ -292,9 +312,14 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
         void fetchApprovals();
       }}
       processingId={processingId}
+      sendingId={sendingId}
       onApprove={(item) => void handleApprove(item)}
+      onSendEmailClick={(item) => void handleSendEmailClick(item)}
       detailTarget={detailTarget}
-      onOpenDetail={setDetailTarget}
+      taxDetailTab={taxDetailTab}
+      onChangeTaxDetailTab={setTaxDetailTab}
+      onExportTaxExcel={(id) => void handleExportTaxExcel(id)}
+      onOpenDetail={handleOpenDetail}
       onCloseDetail={() => setDetailTarget(null)}
       editTarget={editTarget}
       editForm={editForm}
@@ -313,42 +338,9 @@ export const ApprovalsPage: React.FC<ApprovalsPageProps> = () => {
       emailTarget={emailTarget}
       emailForm={emailForm}
       isSendingEmail={isSendingEmail}
-      onOpenSendEmail={handleOpenSendEmail}
       onCloseSendEmail={() => setEmailTarget(null)}
       onChangeEmailForm={setEmailForm}
       onSubmitSendEmail={handleSubmitSendEmail}
-      emailLogs={emailLogs}
-      totalEmailLogs={totalEmailLogs}
-      emailLogPage={emailLogPage}
-      emailLogTotalPages={emailLogTotalPages}
-      isLoadingLogs={isLoadingLogs}
-      logSearch={logSearch}
-      onChangeLogSearch={(v) => {
-        setLogSearch(v);
-        setEmailLogPage(1);
-      }}
-      sendStatusFilter={sendStatusFilter}
-      onChangeSendStatusFilter={(v) => {
-        setSendStatusFilter(v);
-        setEmailLogPage(1);
-      }}
-      fromDate={fromDate}
-      toDate={toDate}
-      onChangeFromDate={(v) => {
-        setFromDate(v);
-        setEmailLogPage(1);
-      }}
-      onChangeToDate={(v) => {
-        setToDate(v);
-        setEmailLogPage(1);
-      }}
-      onChangeEmailLogPage={setEmailLogPage}
-      onRefreshLogs={() => {
-        void fetchEmailLogs();
-      }}
-      selectedLog={selectedLog}
-      onSelectLog={setSelectedLog}
-      onCloseLogDetail={() => setSelectedLog(null)}
     />
   );
 };

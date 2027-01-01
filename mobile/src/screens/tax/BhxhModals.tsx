@@ -42,50 +42,22 @@ export interface InsuranceHistoryItem {
 export const DEFAULT_INSURANCE_CONFIG: InsuranceConfig = {
   deadlineDay: 20,
   remindDaysBefore: 3,
-  baseSalary: 6000000,
-  employeesCount: 1,
-  unitCode: 'TZ0192A',
-  agencyName: 'Bảo hiểm Xã hội TP. Hồ Chí Minh',
-  bankAccount: '0071000998877 - Vietcombank CN TP.HCM',
+  baseSalary: 0,
+  employeesCount: 0,
+  unitCode: '',
+  agencyName: '',
+  bankAccount: '',
   isPaid: false,
   paidDate: '',
-  autoRemindEnabled: true,
-  notifyEmail: true,
+  autoRemindEnabled: false,
+  notifyEmail: false,
 };
 
-export const DEFAULT_INSURANCE_HISTORY: InsuranceHistoryItem[] = [
-  {
-    id: 'BH-10',
-    period: 'Tháng 10/2026',
-    amount: '1.920.000 đ',
-    payDate: '19/10/2026 10:15',
-    bankRef: 'FT2629391024',
-    status: 'Cơ quan BHXH đã ghi nhận',
-    agency: 'BHXH TP.HCM',
-  },
-  {
-    id: 'BH-09',
-    period: 'Tháng 09/2026',
-    amount: '1.920.000 đ',
-    payDate: '20/09/2026 09:30',
-    bankRef: 'FT2626490192',
-    status: 'Cơ quan BHXH đã ghi nhận',
-    agency: 'BHXH TP.HCM',
-  },
-  {
-    id: 'BH-08',
-    period: 'Tháng 08/2026',
-    amount: '1.920.000 đ',
-    payDate: '18/08/2026 14:05',
-    bankRef: 'FT2623110293',
-    status: 'Cơ quan BHXH đã ghi nhận',
-    agency: 'BHXH TP.HCM',
-  },
-];
+export const DEFAULT_INSURANCE_HISTORY: InsuranceHistoryItem[] = [];
 
 export const calcInsuranceAmounts = (cfg: InsuranceConfig) => {
   const base = Math.max(0, Number(cfg.baseSalary) || 0);
-  const count = Math.max(1, Number(cfg.employeesCount) || 1);
+  const count = Math.max(0, Number(cfg.employeesCount) || 0);
   return {
     total: Math.round(base * 0.32 * count),
     employer: Math.round(base * 0.215 * count),

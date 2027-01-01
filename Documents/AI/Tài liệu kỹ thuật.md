@@ -29,7 +29,7 @@ Tất cả API trả về từ AI Service cho Backend NestJS đều bọc trong 
 * **Endpoint:** `POST /api/v1/ai/invoices/extract-ocr`
 
 * **Content-Type:** `multipart/form-data`
-  * `file` *(bắt buộc)*: Tệp hóa đơn (`.pdf`, `.png`, `.jpg`, `.jpeg`).
+  * `file` *(bắt buộc)*: Tệp hóa đơn (`.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`).
   * `company_id` *(tùy chọn, multi-tenant)*: ID doanh nghiệp đang thao tác để tách bộ kiểm tra trùng lặp.
   * `company_tax_id` *(tùy chọn, multi-tenant)*: Mã số thuế doanh nghiệp người mua để đối chiếu.
   * `company_name` *(tùy chọn, multi-tenant)*: Tên doanh nghiệp người mua để đối chiếu ngữ cảnh.
@@ -112,6 +112,51 @@ Tất cả API trả về từ AI Service cho Backend NestJS đều bọc trong 
 * **Input Body (JSON):** `company_name` *(tùy chọn, multi-tenant)*, `period`, `total_revenue`, `total_expense`, `net_cashflow`, `overdue_receivables`, `upcoming_obligations`.
 
 * **Output (`data`):** `period`, `executive_summary`, `key_metrics` (`WeeklyKeyMetrics`: `total_revenue`, `total_expense`, `net_cashflow`, `profit_margin`, `overdue_count`, `overdue_total_amount`), `risks_and_alerts`, `action_recommendations`, `disclaimer` (`FR-107`), `audit_explanation` (`BR-AI-07` / `BR-AI-10`).
+
+### 3.5. Output Endpoint: AI Agent Lập bản nháp & Giải trình Tờ khai Thuế GTGT 01/GTGT (`BR-AI-08`, `FR-137` → `FR-141`)
+
+* **Endpoint:** `POST /api/v1/ai/agent/tax-declaration-draft`
+
+* **Input Body (JSON từ Backend truyền sang):** `company` (`{ name, taxCode, address, representative }`), `period_name`, `start_date`, `end_date`, `item22_previous_deduction`, `sales_invoices[]`, `purchase_invoices[]`.
+
+* **Xử lý:** Python Tool (`_compute_tax_declaration_01gtgt`) phân loại hóa đơn mua vào hợp lệ / bị loại trừ (`DUPLICATE`, `MISMATCHED`, `REJECTED`, `ocrStatus != COMPLETED`), tính chính xác toàn bộ 28 chỉ tiêu `[21]` → `[43]` Mẫu `01/GTGT` (Thông tư 80/2021/TT-BTC) gồm cả phân bổ tỷ lệ khấu trừ `[25]`; sau đó Gemini (hoặc fallback) viết giải trình bản nháp & cảnh báo từng hóa đơn lỗi, giữ trạng thái `DRAFT`.
+
+```json
+{
+  "success": true,
+  "message": "Tạo bản nháp giải trình tờ khai thuế GTGT thành công",
+  "data": {
+    "action_type": "DRAFT_TAX_DECLARATION",
+    "status": "DRAFT",
+    "periodName": "Quý 4/2026",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-31",
+    "company": {
+      "name": "Công ty TNHH MTV Lan Creative Studio",
+      "tax_code": "0319002002",
+      "address": "142 Điện Biên Phủ, Quận 3, TP.HCM",
+      "representative": "Nguyễn Thị Lan"
+    },
+    "indicators": {
+      "item21_noTransactions": false,
+      "item22_previousVatDeduction": 1000000,
+      "item23_inputPreTaxAmount": 30000000,
+      "item25_deductibleInputTax": 3000000,
+      "item32_tenPercentRevenue": 50000000,
+      "item33_tenPercentTax": 5000000,
+      "item36_taxDifference": 2000000,
+      "item40_taxPayable": 1000000,
+      "item43_taxCarriedForward": 0
+    },
+    "input_invoices_summary": { "total_invoices_count": 3, "valid_invoices_count": 1, "invalid_invoices_count": 2, "valid_invoices": [], "invalid_invoices": [] },
+    "output_invoices_summary": { "total_invoices_count": 1, "total_amount": 55000000, "sales_invoices": [] },
+    "executive_explanation": "Bản nháp Tờ khai 01/GTGT Quý 4/2026...",
+    "warnings": ["Hóa đơn 000002 (...) bị loại trừ: Hóa đơn trùng lặp..."],
+    "disclaimer": "Lưu ý (FR-107): Bản nháp tờ khai 01/GTGT và lời giải trình do AI hỗ trợ tổng hợp ở trạng thái DRAFT, cần chủ doanh nghiệp kiểm tra và phê duyệt trước khi nộp.",
+    "audit_explanation": "AI Agent Tool tính Mẫu 01/GTGT (BR-48)..."
+  }
+}
+```
 
 ## 🔄 4. LUỒNG PHỐI HỢP NHAU VẬN HÀNH (END-TO-END FLOW)
 

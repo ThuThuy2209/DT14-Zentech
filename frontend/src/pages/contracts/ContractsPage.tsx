@@ -21,7 +21,15 @@ import { getCustomers, type CustomerItem } from '../../services/customerService'
 import { getBankAccounts, type BankAccountItem } from '../../services/financeService';
 import { getQuoteById, type QuotationItem } from '../../services/quoteService';
 import { getTodayVnIso } from '../../utils/dateVn';
+import {
+  buildDefaultPaymentSchedule,
+  fromApiPaymentTerms,
+  resolveQuotePaymentSchedule,
+  sumPaymentPercentages,
+  toApiPaymentTerms,
+} from '../../utils/paymentSchedule';
 import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
+import { refreshSidebarBadges } from '../../utils/sidebarEvents';
 import {
   buildSoftwareContractTemplateContent,
   SOFTWARE_CONTRACT_TEMPLATE_DESC,
@@ -57,6 +65,7 @@ const createInitialContractForm = (): ContractCreateFormState => ({
   startDate: getTodayVnIso(),
   endDate: '',
   contractContent: '',
+  paymentSchedule: buildDefaultPaymentSchedule(1),
 });
 
 const INITIAL_TEMPLATE_FORM: ContractTemplateFormState = {
@@ -113,6 +122,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
     startDate: '',
     endDate: '',
     contractContent: '',
+    paymentSchedule: buildDefaultPaymentSchedule(1),
   });
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [editEditorResetSignal, setEditEditorResetSignal] = useState(0);
@@ -291,6 +301,13 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       void notifyError('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.');
       return;
     }
+    const createScheduleTotal = sumPaymentPercentages(createForm.paymentSchedule.items);
+    if (Math.abs(createScheduleTotal - 100) >= 0.01) {
+      void notifyError(
+        `Tổng tỷ lệ các đợt thanh toán đang là ${createScheduleTotal}%. Vui lòng điều chỉnh đủ 100%.`
+      );
+      return;
+    }
 
     setIsSubmittingCreate(true);
     try {
@@ -309,6 +326,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
           stripHtmlToPreviewText(createForm.contractContent, 999999).length >= 10
             ? createForm.contractContent.trim()
             : undefined,
+        paymentTerms: toApiPaymentTerms(createForm.paymentSchedule),
       });
 
       if (res.success && res.data) {
@@ -318,6 +336,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
         );
         setIsCreateContractOpen(false);
         setPage(1);
+        refreshSidebarBadges();
         await fetchContracts();
         void handleOpenSigners(created);
       } else {
@@ -444,6 +463,10 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       startDate: target.startDate ? target.startDate.slice(0, 10) : '',
       endDate: target.endDate ? target.endDate.slice(0, 10) : '',
       contractContent: target.contractContent || '',
+      paymentSchedule:
+        fromApiPaymentTerms(target.paymentTerms) ||
+        (target.quotation ? resolveQuotePaymentSchedule(target.quotation) : null) ||
+        buildDefaultPaymentSchedule(1),
     });
     setEditEditorResetSignal((n) => n + 1);
   };
@@ -460,6 +483,13 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       void notifyError('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.');
       return;
     }
+    const editScheduleTotal = sumPaymentPercentages(editForm.paymentSchedule.items);
+    if (Math.abs(editScheduleTotal - 100) >= 0.01) {
+      void notifyError(
+        `Tổng tỷ lệ các đợt thanh toán đang là ${editScheduleTotal}%. Vui lòng điều chỉnh đủ 100%.`
+      );
+      return;
+    }
 
     setIsSubmittingEdit(true);
     try {
@@ -472,6 +502,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
           stripHtmlToPreviewText(editForm.contractContent, 999999).length >= 10
             ? editForm.contractContent.trim()
             : undefined,
+        paymentTerms: toApiPaymentTerms(editForm.paymentSchedule),
       });
 
       if (res.success) {
@@ -504,6 +535,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       const res = await deleteContract(contract.id);
       if (res.success) {
         void notifySuccess(res.message || 'Đã xóa hợp đồng!');
+        refreshSidebarBadges();
         await fetchContracts();
       } else {
         void notifyError(res.message || 'Không thể xóa hợp đồng.');
@@ -586,6 +618,7 @@ export const ContractsPage: React.FC<ContractsPageProps> = ({ onNavigate }) => {
       if (res.success) {
         void notifySuccess(res.message || 'Ký số hợp đồng qua cổng Sandbox thành công!');
         setSignersContract((prev) => (prev ? { ...prev, status: 'SIGNED' } : null));
+        refreshSidebarBadges();
         await Promise.all([
           fetchSignersForContract(signersContract.id),
           fetchContracts(),

@@ -3,9 +3,15 @@
 .cp-shell {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 80px);
+  height: calc(100dvh - 150px);
   background-color: #f8fafc;
   color: #1e293b;
+}
+
+@media (min-width: 768px) {
+  .cp-shell {
+    height: calc(100vh - 56px);
+  }
 }
 
 .cp-header {

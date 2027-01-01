@@ -191,12 +191,6 @@ export const InvoiceDocument: React.FC<InvoiceDocumentProps> = ({
         </div>
         <div className="inv-doc-serial">
           <p>
-            Mẫu số: <span className="inv-doc-serial-val">01GTKT</span>
-          </p>
-          <p>
-            Ký hiệu: <span className="inv-doc-serial-val">—</span>
-          </p>
-          <p>
             Số: <span className="inv-doc-serial-num">{inv.invoiceNumber || '—'}</span>
           </p>
         </div>

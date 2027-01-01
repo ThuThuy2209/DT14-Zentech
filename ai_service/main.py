@@ -1,7 +1,9 @@
 """Điểm khởi chạy chính của phân hệ AI Service (FastAPI) - DT14 OPC SmartOffice."""
 
+from contextlib import asynccontextmanager
 import logging
 import sys
+import threading
 from pathlib import Path
 
 logging.basicConfig(
@@ -20,6 +22,28 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.api.v1.invoice import router as invoice_router
 from app.api.v1.agent import router as agent_router
+from app.services.ocr_service import get_ocr_engine
+
+logger = logging.getLogger("opc_ai_service")
+
+
+def _warmup_ocr_engine() -> None:
+    """Nạp sẵn PaddleOCR ở nền để request ảnh đầu tiên không bị chờ tải model."""
+    try:
+        get_ocr_engine()
+        logger.info("PaddleOCR warmup completed.")
+    except Exception as exc:
+        logger.warning("PaddleOCR warmup skipped or failed: %s", exc)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    threading.Thread(
+        target=_warmup_ocr_engine,
+        name="paddleocr-warmup",
+        daemon=True,
+    ).start()
+    yield
 
 tags_metadata = [
     {
@@ -41,6 +65,7 @@ app = FastAPI(
     version="1.0.0",
     description="Phân hệ AI Service quản trị hóa đơn và trợ lý thông minh - DT14 OPC SmartOffice",
     openapi_tags=tags_metadata,
+    lifespan=lifespan,
 )
 
 # Cấu hình CORS cho phép Frontend (3000), Swagger UI (5000), Backend (8080) và các nguồn hợp lệ từ biến môi trường

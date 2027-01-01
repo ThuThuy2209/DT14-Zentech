@@ -81,6 +81,15 @@ export interface SalesInvoiceItem {
   totalAmount: number;
 }
 
+export interface TaxDeclarationAiSummary {
+  source: 'AI_AGENT';
+  executiveExplanation: string;
+  warnings: string[];
+  disclaimer?: string;
+  auditExplanation?: string;
+  aiInteractionId?: number;
+}
+
 export interface TaxDeclarationCalculationResult {
   periodName: string;
   startDate: string;
@@ -104,6 +113,8 @@ export interface TaxDeclarationCalculationResult {
     totalAmount: number;
     salesInvoices: SalesInvoiceItem[];
   };
+  aiSummary?: TaxDeclarationAiSummary;
+  aiInteractionId?: number;
 }
 
 export interface TaxDeclarationSummary {
@@ -135,6 +146,7 @@ export interface GenerateTaxDeclarationResult {
   id: number;
   title: string;
   status: TaxDeclarationStatus;
+  aiInteractionId?: number;
   calculation: TaxDeclarationCalculationResult;
 }
 

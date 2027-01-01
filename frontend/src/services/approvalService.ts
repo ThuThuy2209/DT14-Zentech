@@ -17,6 +17,7 @@ export interface ApprovalEmailLogItem {
   content?: string | null;
   sendStatus?: 'PENDING' | 'SENT' | 'FAILED' | string;
   sentAt?: string | null;
+  errorMessage?: string | null;
   createdAt?: string;
   approvalRequest?: {
     id: number;
@@ -52,6 +53,12 @@ export interface ApprovalRequestItem {
   content?: string | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
   rejectionReason?: string | null;
+  reviewedAt?: string | null;
+  reviewer?: {
+    id: number;
+    fullName?: string | null;
+    email?: string | null;
+  } | null;
   createdAt: string;
   updatedAt?: string;
   emailLogs?: ApprovalEmailLogItem[];
@@ -90,7 +97,7 @@ export async function getApprovalById(id: number): Promise<ApiResponse<ApprovalR
 
 export async function updateApproval(
   id: number,
-  payload: { title?: string; content?: string }
+  payload: { title?: string; content?: string; recipient?: string; subject?: string }
 ): Promise<ApiResponse<ApprovalRequestItem>> {
   return patch<ApprovalRequestItem>(`/approvals/${id}`, payload);
 }

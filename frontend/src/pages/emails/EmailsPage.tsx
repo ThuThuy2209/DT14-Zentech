@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  getApprovalEmailLogs,
+  type ApprovalEmailLogItem,
+} from '../../services/approvalService';
+import {
   connectEmailAccount,
   deleteEmailAccount,
   disconnectEmailAccount,
@@ -22,6 +26,8 @@ import { confirmAction, notifyError, notifySuccess } from '../../utils/notify';
 import type {
   EmailAccountFormState,
   EmailFiltersState,
+  EmailSendStatusFilter,
+  EmailsMainTab,
   EmailSyncFormState,
 } from './emails.types';
 import { EmailsContent } from '../../components/web/emails/EmailsContent';
@@ -47,6 +53,9 @@ const EMPTY_ACCOUNT_FORM: EmailAccountFormState = {
   imapHost: 'imap.gmail.com',
   imapPort: '993',
   imapSecure: true,
+  smtpHost: 'smtp.gmail.com',
+  smtpPort: '587',
+  smtpSecure: false,
 };
 
 const INITIAL_SYNC_FORM: EmailSyncFormState = {
@@ -56,6 +65,8 @@ const INITIAL_SYNC_FORM: EmailSyncFormState = {
 };
 
 export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
+  const [mainTab, setMainTab] = useState<EmailsMainTab>('inbox');
+
   const [accounts, setAccounts] = useState<EmailAccountItem[]>([]);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState<boolean>(false);
 
@@ -87,6 +98,44 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
   const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null);
   const [savingDocAttachmentId, setSavingDocAttachmentId] = useState<number | null>(null);
   const [importingInvoiceAttachmentId, setImportingInvoiceAttachmentId] = useState<number | null>(null);
+
+  // Nhật ký gửi Email (chuyển từ Trung tâm phê duyệt sang)
+  const [emailLogs, setEmailLogs] = useState<ApprovalEmailLogItem[]>([]);
+  const [totalEmailLogs, setTotalEmailLogs] = useState<number>(0);
+  const [emailLogPage, setEmailLogPage] = useState<number>(1);
+  const [emailLogTotalPages, setEmailLogTotalPages] = useState<number>(1);
+  const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(false);
+  const [logSearch, setLogSearch] = useState<string>('');
+  const [sendStatusFilter, setSendStatusFilter] = useState<EmailSendStatusFilter>('ALL');
+  const [logFromDate, setLogFromDate] = useState<string>('');
+  const [logToDate, setLogToDate] = useState<string>('');
+  const [selectedLog, setSelectedLog] = useState<ApprovalEmailLogItem | null>(null);
+
+  const fetchEmailLogs = useCallback(async () => {
+    setIsLoadingLogs(true);
+    try {
+      const res = await getApprovalEmailLogs({
+        page: emailLogPage,
+        limit: 15,
+        sendStatus: sendStatusFilter === 'ALL' ? undefined : sendStatusFilter,
+        search: logSearch.trim() || undefined,
+        fromDate: logFromDate || undefined,
+        toDate: logToDate || undefined,
+      });
+
+      if (res.success && res.data) {
+        setEmailLogs(res.data.items || []);
+        setTotalEmailLogs(res.data.total || 0);
+        setEmailLogTotalPages(Math.max(1, res.data.totalPages || 1));
+      } else {
+        void notifyError(res.message || 'Không thể tải nhật ký gửi email.');
+      }
+    } catch {
+      void notifyError('Không thể kết nối máy chủ khi tải nhật ký gửi email.');
+    } finally {
+      setIsLoadingLogs(false);
+    }
+  }, [emailLogPage, sendStatusFilter, logSearch, logFromDate, logToDate]);
 
   const fetchAccounts = useCallback(async () => {
     setIsLoadingAccounts(true);
@@ -156,12 +205,22 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
   }, []);
 
   useEffect(() => {
-    void fetchAccounts();
+    const timer = window.setTimeout(() => {
+      void fetchAccounts();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchAccounts]);
 
   useEffect(() => {
-    void fetchMessages();
+    const timer = window.setTimeout(() => {
+      void fetchMessages();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchMessages]);
+
+  useEffect(() => {
+    void fetchEmailLogs();
+  }, [fetchEmailLogs]);
 
   const handleOpenConnectNew = () => {
     setEditingAccount(null);
@@ -183,26 +242,51 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
           ? 'imap.gmail.com'
           : provider === 'OUTLOOK'
             ? 'outlook.office365.com'
-            : '',
-      imapPort: '993',
-      imapSecure: true,
+            : acc.imapHost || '',
+      imapPort:
+        provider === 'CUSTOM' && acc.imapPort != null ? String(acc.imapPort) : '993',
+      imapSecure: acc.imapSecure ?? true,
+      smtpHost:
+        provider === 'GMAIL'
+          ? 'smtp.gmail.com'
+          : provider === 'OUTLOOK'
+            ? 'smtp.office365.com'
+            : acc.smtpHost || '',
+      smtpPort:
+        provider === 'CUSTOM' && acc.smtpPort != null ? String(acc.smtpPort) : '587',
+      smtpSecure: acc.smtpSecure ?? false,
     });
     setIsAccountModalOpen(true);
   };
 
   const handleSubmitAccount = async (e: React.FormEvent) => {
     e.preventDefault();
+    const emailAddress = accountForm.emailAddress.trim();
+    const password = accountForm.password.trim();
+
+    if (!emailAddress) {
+      void notifyError('Vui lòng nhập địa chỉ email doanh nghiệp.');
+      return;
+    }
+    if (!password) {
+      void notifyError('Vui lòng nhập mật khẩu ứng dụng (App Password).');
+      return;
+    }
     if (accountForm.provider === 'CUSTOM' && !accountForm.imapHost.trim()) {
       void notifyError('Vui lòng nhập máy chủ IMAP (Host) cho nhà cung cấp Custom.');
+      return;
+    }
+    if (accountForm.provider === 'CUSTOM' && !accountForm.smtpHost.trim()) {
+      void notifyError('Vui lòng nhập máy chủ SMTP (Host) cho nhà cung cấp Custom.');
       return;
     }
 
     setIsSavingAccount(true);
     try {
       const payload = {
-        emailAddress: accountForm.emailAddress.trim() || undefined,
+        emailAddress,
         provider: accountForm.provider,
-        password: accountForm.password.trim() || undefined,
+        password,
         imapHost:
           accountForm.provider === 'CUSTOM'
             ? accountForm.imapHost.trim() || undefined
@@ -213,6 +297,16 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
             : undefined,
         imapSecure:
           accountForm.provider === 'CUSTOM' ? accountForm.imapSecure : undefined,
+        smtpHost:
+          accountForm.provider === 'CUSTOM'
+            ? accountForm.smtpHost.trim() || undefined
+            : undefined,
+        smtpPort:
+          accountForm.provider === 'CUSTOM' && accountForm.smtpPort
+            ? Number(accountForm.smtpPort)
+            : undefined,
+        smtpSecure:
+          accountForm.provider === 'CUSTOM' ? accountForm.smtpSecure : undefined,
       };
 
       const res = await connectEmailAccount(payload);
@@ -222,7 +316,7 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
         } else {
           void notifyError(
             res.message ||
-              `Đã lưu cấu hình nhưng kiểm tra IMAP thất bại: ${res.data.errorMessage || ''}`
+              'Cấu hình chưa đúng hoặc kết nối thất bại, vui lòng kiểm tra lại.'
           );
         }
         setIsAccountModalOpen(false);
@@ -429,6 +523,8 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
   return (
     <EmailsContent
       onNavigate={onNavigate}
+      mainTab={mainTab}
+      onChangeMainTab={setMainTab}
       accounts={accounts}
       isLoadingAccounts={isLoadingAccounts}
       messages={messages}
@@ -443,6 +539,7 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
       onRefreshAll={() => {
         void fetchAccounts();
         void fetchMessages();
+        void fetchEmailLogs();
       }}
       selectedMessageId={selectedMessageId}
       detailMessage={detailMessage}
@@ -466,6 +563,35 @@ export const EmailsPage: React.FC<EmailsPageProps> = ({ onNavigate }) => {
       onDownloadAttachment={(id, name) => void handleDownloadAttachment(id, name)}
       onSaveAttachmentAsDocument={(id) => void handleSaveAttachmentAsDocument(id)}
       onImportAttachmentAsInvoice={(id) => void handleImportAttachmentAsInvoice(id)}
+      emailLogs={emailLogs}
+      totalEmailLogs={totalEmailLogs}
+      emailLogPage={emailLogPage}
+      emailLogTotalPages={emailLogTotalPages}
+      isLoadingLogs={isLoadingLogs}
+      logSearch={logSearch}
+      onChangeLogSearch={(v) => {
+        setLogSearch(v);
+        setEmailLogPage(1);
+      }}
+      sendStatusFilter={sendStatusFilter}
+      onChangeSendStatusFilter={(v) => {
+        setSendStatusFilter(v);
+        setEmailLogPage(1);
+      }}
+      logFromDate={logFromDate}
+      logToDate={logToDate}
+      onChangeLogFromDate={(v) => {
+        setLogFromDate(v);
+        setEmailLogPage(1);
+      }}
+      onChangeLogToDate={(v) => {
+        setLogToDate(v);
+        setEmailLogPage(1);
+      }}
+      onChangeEmailLogPage={setEmailLogPage}
+      selectedLog={selectedLog}
+      onSelectLog={setSelectedLog}
+      onCloseLogDetail={() => setSelectedLog(null)}
       modalProps={{
         isAccountModalOpen,
         editingAccount,

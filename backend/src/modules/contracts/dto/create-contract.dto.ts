@@ -1,4 +1,5 @@
 import {
+  IsArray,
   IsDateString,
   IsIn,
   IsInt,
@@ -10,8 +11,11 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { PaymentTermDto } from '../../../common/dto/payment-term.dto.js';
 import {
   REGEX_TITLE_TEXT,
   REGEX_UNICODE_CODE,
@@ -102,4 +106,23 @@ export class CreateContractDto {
     },
   )
   status?: string = 'DRAFT';
+
+  @ApiPropertyOptional({
+    example: 2,
+    description: 'Phương án thanh toán khách hàng chọn từ báo giá (khi tạo hợp đồng từ báo giá)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'selectedPaymentOption phải là số nguyên' })
+  selectedPaymentOption?: number;
+
+  @ApiPropertyOptional({
+    type: () => [PaymentTermDto],
+    description: 'Danh sách các đợt thanh toán (tổng phần trăm = 100%)',
+  })
+  @IsOptional()
+  @IsArray({ message: 'paymentTerms phải là một danh sách' })
+  @ValidateNested({ each: true })
+  @Type(() => PaymentTermDto)
+  paymentTerms?: PaymentTermDto[];
 }

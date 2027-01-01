@@ -120,7 +120,8 @@ export const DashboardScreen: React.FC = () => {
 
   const invoiceAlertsCount =
     (overview?.invoices.duplicatePurchaseCount || 0) +
-    (overview?.invoices.mismatchedBuyerTaxCount || 0);
+    (overview?.invoices.mismatchedBuyerTaxCount || 0) +
+    (overview?.invoices.ocrFailedPurchaseCount || 0);
 
   const revenueVal = overview?.financial.totalRevenue ?? 0;
   const collectedVal = overview?.financial.totalCollected ?? 0;
@@ -289,46 +290,7 @@ export const DashboardScreen: React.FC = () => {
           </View>
         )}
 
-        {/* 4 thẻ KPI chính (2x2) */}
-        <Text style={styles.sectionTitle}>Chỉ số hôm nay</Text>
-        <View style={styles.kpiGrid}>
-          {showSkeleton
-            ? Array.from({ length: 4 }).map((_, idx) => (
-                <AppCard key={`sk-${idx}`} style={styles.kpiCard}>
-                  <SkeletonBox width={34} height={34} borderRadius={RADIUS.md} />
-                  <SkeletonBox width="70%" height={12} style={{ marginTop: 10 }} />
-                  <SkeletonBox width="85%" height={20} style={{ marginTop: 6 }} />
-                  <SkeletonBox width="60%" height={11} style={{ marginTop: 6 }} />
-                </AppCard>
-              ))
-            : kpiCards.map((kpi) => (
-                <TouchableOpacity
-                  key={kpi.key}
-                  activeOpacity={0.82}
-                  onPress={kpi.onPress}
-                  style={styles.kpiTouch}
-                >
-                  <AppCard
-                    style={[styles.kpiCard, { borderTopWidth: 3, borderTopColor: kpi.accent }]}
-                  >
-                    <View style={[styles.kpiIconBox, { backgroundColor: kpi.bg }]}>
-                      <Ionicons name={kpi.icon} size={18} color={kpi.accent} />
-                    </View>
-                    <Text style={styles.kpiLabel} numberOfLines={1}>
-                      {kpi.label}
-                    </Text>
-                    <Text style={styles.kpiValue} numberOfLines={1}>
-                      {kpi.value}
-                    </Text>
-                    <Text style={styles.kpiSub} numberOfLines={1}>
-                      {kpi.sub}
-                    </Text>
-                  </AppCard>
-                </TouchableOpacity>
-              ))}
-        </View>
-
-        {/* BIỂU ĐỒ THỐNG KÊ TỔNG QUAN */}
+        {/* BIỂU ĐỒ THỐNG KÊ TỔNG QUAN (đưa lên trên cùng đồng bộ web) */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>Biểu đồ tài chính</Text>
           <TouchableOpacity activeOpacity={0.75} onPress={() => navigation.navigate('Reports')}>
@@ -379,6 +341,45 @@ export const DashboardScreen: React.FC = () => {
           </>
         )}
 
+        {/* 4 thẻ KPI chính (2x2) ở dưới biểu đồ */}
+        <Text style={styles.sectionTitle}>Chỉ số hôm nay</Text>
+        <View style={styles.kpiGrid}>
+          {showSkeleton
+            ? Array.from({ length: 4 }).map((_, idx) => (
+                <AppCard key={`sk-${idx}`} style={styles.kpiCard}>
+                  <SkeletonBox width={34} height={34} borderRadius={RADIUS.md} />
+                  <SkeletonBox width="70%" height={12} style={{ marginTop: 10 }} />
+                  <SkeletonBox width="85%" height={20} style={{ marginTop: 6 }} />
+                  <SkeletonBox width="60%" height={11} style={{ marginTop: 6 }} />
+                </AppCard>
+              ))
+            : kpiCards.map((kpi) => (
+                <TouchableOpacity
+                  key={kpi.key}
+                  activeOpacity={0.82}
+                  onPress={kpi.onPress}
+                  style={styles.kpiTouch}
+                >
+                  <AppCard
+                    style={[styles.kpiCard, { borderTopWidth: 3, borderTopColor: kpi.accent }]}
+                  >
+                    <View style={[styles.kpiIconBox, { backgroundColor: kpi.bg }]}>
+                      <Ionicons name={kpi.icon} size={18} color={kpi.accent} />
+                    </View>
+                    <Text style={styles.kpiLabel} numberOfLines={1}>
+                      {kpi.label}
+                    </Text>
+                    <Text style={styles.kpiValue} numberOfLines={1}>
+                      {kpi.value}
+                    </Text>
+                    <Text style={styles.kpiSub} numberOfLines={1}>
+                      {kpi.sub}
+                    </Text>
+                  </AppCard>
+                </TouchableOpacity>
+              ))}
+        </View>
+
         {/* Tóm tắt tài chính & nghĩa vụ pháp lý */}
         <AppCard style={styles.summaryCard}>
           <View style={styles.cardTitleRow}>
@@ -426,39 +427,6 @@ export const DashboardScreen: React.FC = () => {
               </View>
             </View>
           )}
-        </AppCard>
-
-        {/* Chỉ số năng suất OPC */}
-        <AppCard style={styles.opcCard}>
-          <View style={styles.opcHead}>
-            <Text style={styles.opcLabel}>CHỈ SỐ NĂNG SUẤT OPC</Text>
-            <StatusBadge label="Hiệu quả vận hành" tone="success" />
-          </View>
-          <View>
-            <Text style={styles.opcSub}>Thời gian tiết kiệm nhờ tự động hóa</Text>
-            <View style={styles.opcNumRow}>
-              <Text style={styles.opcBig}>2.8</Text>
-              <Text style={styles.opcUnit}>Ngày</Text>
-              <Text style={styles.opcSub}>tiết kiệm / tháng</Text>
-            </View>
-          </View>
-          <View style={styles.opcProgressWrap}>
-            <View style={styles.opcProgressRow}>
-              <Text style={styles.opcProgressLabel}>Làm thủ tục hành chính</Text>
-              <Text style={styles.opcProgressPct}>Giảm 88%</Text>
-            </View>
-            <View style={styles.opcProgressTrack}>
-              <View style={styles.opcProgressFill} />
-            </View>
-            <View style={styles.opcProgressMeta}>
-              <Text style={styles.opcMetaText}>Trước đây: 3.5 ngày</Text>
-              <Text style={styles.opcMetaText}>Hiện tại: 4.5 giờ / tháng</Text>
-            </View>
-          </View>
-          <View style={styles.opcFoot}>
-            <Ionicons name="checkmark-circle" size={14} color={COLORS.primary} />
-            <Text style={styles.opcFootText}>Đạt chuẩn quy trình vận hành OPC SmartOffice</Text>
-          </View>
         </AppCard>
 
         {/* Truy cập nhanh */}
@@ -564,7 +532,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  greeting: { fontSize: FONT_SIZE.lg, fontWeight: '800', color: COLORS.textPrimary },
+  greeting: {
+    fontSize: FONT_SIZE.lg,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    textTransform: 'uppercase',
+  },
   companyName: { fontSize: FONT_SIZE.sm, color: COLORS.textSecondary, marginTop: 2 },
   metaRow: {
     flexDirection: 'row',

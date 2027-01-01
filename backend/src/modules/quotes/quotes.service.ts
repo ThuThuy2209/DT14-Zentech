@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   Injectable,
@@ -22,15 +23,39 @@ import {
   getPrimaryCompanyInfo,
 } from '../../common/utils/company-info.util.js';
 import {
+  fillContractPaymentTermDates,
+  formatPaymentTermsSummary,
+  normalizeAndValidatePaymentOptions,
+  normalizeAndValidatePaymentTerms,
+  resolveSelectedPaymentTermsFromQuote,
+  type NormalizedPaymentOption,
+  type NormalizedPaymentTerm,
+} from '../../common/utils/payment-terms.util.js';
+import type { ConvertQuoteToContractDto } from './dto/convert-quote-to-contract.dto.js';
+import {
   ContractStatus,
   EmailSendStatus,
   QuoteStatus,
   RecordStatus,
 } from '../../common/constants/status.constant.js';
+import { SmtpMailerService } from '../mailer/smtp-mailer.service.js';
+import {
+  EmailAccountNotConnectedException,
+  OutboundSmtpResolverService,
+} from '../mailer/outbound-smtp.resolver.service.js';
+import type { QuoteEmailInput } from './quote-email.util.js';
+import {
+  buildQuotePlainText,
+  renderQuoteEmailHtml,
+} from './quote-email.util.js';
 
 @Injectable()
 export class QuotesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly smtpMailerService: SmtpMailerService,
+    private readonly outboundSmtpResolver: OutboundSmtpResolverService,
+  ) {}
 
   /**
    * FR-29: LẤY DANH MỤC DỊCH VỤ MẪU ĐỂ CHỌN KHI LẬP BÁO GIÁ
@@ -51,7 +76,9 @@ export class QuotesService {
   ) {
     if (!companyId) return;
     const serviceIds = [
-      ...new Set(items.map((item) => item.serviceId).filter(Boolean) as number[]),
+      ...new Set(
+        items.map((item) => item.serviceId).filter(Boolean) as number[],
+      ),
     ];
     if (serviceIds.length === 0) return;
 
@@ -162,7 +189,11 @@ export class QuotesService {
   /**
    * FR-28, FR-30, FR-31 & BR-06, BR-07: TẠO MỚI BÁO GIÁ KÈM CHI TIẾT VÀ TÍNH TỔNG TIỀN
    */
-  async create(createQuoteDto: CreateQuoteDto, userId?: number, companyId?: number) {
+  async create(
+    createQuoteDto: CreateQuoteDto,
+    userId?: number,
+    companyId?: number,
+  ) {
     // 0. Kiểm tra tính hợp lệ ngày tạo & ngày hết hạn, và chiết khấu
     const { createdDate, validUntil } = this.resolveAndValidateQuoteDates(
       createQuoteDto.createdDate,
@@ -170,6 +201,14 @@ export class QuotesService {
     );
     const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
       this.calculateQuoteFinancials(createQuoteDto.items);
+    const paymentTerms = normalizeAndValidatePaymentTerms(
+      createQuoteDto.paymentTerms,
+      totalAmount,
+    );
+    const paymentOptions = normalizeAndValidatePaymentOptions(
+      createQuoteDto.paymentOptions,
+      totalAmount,
+    );
 
     // a. Kiểm tra khách hàng & dịch vụ thuộc đúng doanh nghiệp đang đăng nhập
     const customer = companyId
@@ -237,6 +276,12 @@ export class QuotesService {
           totalAmount,
           status: createQuoteDto.status ?? QuoteStatus.DRAFT,
           note: createQuoteDto.note?.trim() || null,
+          ...(paymentTerms !== undefined
+            ? { paymentTerms: paymentTerms as unknown as any }
+            : {}),
+          ...(paymentOptions !== undefined
+            ? { paymentOptions: paymentOptions as unknown as any }
+            : {}),
           items: {
             create: itemsData,
           },
@@ -297,7 +342,11 @@ export class QuotesService {
       const keyword = query.search.trim();
       where.OR = [
         { quotationCode: { contains: keyword, mode: 'insensitive' } },
-        { customer: { customerName: { contains: keyword, mode: 'insensitive' } } },
+        {
+          customer: {
+            customerName: { contains: keyword, mode: 'insensitive' },
+          },
+        },
         { note: { contains: keyword, mode: 'insensitive' } },
       ];
     }
@@ -413,10 +462,16 @@ export class QuotesService {
       );
     }
 
-    if (updateQuoteDto.customerId && updateQuoteDto.customerId !== quote.customerId) {
+    if (
+      updateQuoteDto.customerId &&
+      updateQuoteDto.customerId !== quote.customerId
+    ) {
       const customer = resolvedCompanyId
         ? await this.prisma.customer.findFirst({
-            where: { id: updateQuoteDto.customerId, companyId: resolvedCompanyId },
+            where: {
+              id: updateQuoteDto.customerId,
+              companyId: resolvedCompanyId,
+            },
           })
         : await this.prisma.customer.findUnique({
             where: { id: updateQuoteDto.customerId },
@@ -457,6 +512,31 @@ export class QuotesService {
     if (updateQuoteDto.items && updateQuoteDto.items.length > 0) {
       const { itemsData, subtotal, totalDiscount, totalTax, totalAmount } =
         this.calculateQuoteFinancials(updateQuoteDto.items);
+      const nextPaymentTerms =
+        updateQuoteDto.paymentTerms !== undefined
+          ? normalizeAndValidatePaymentTerms(
+              updateQuoteDto.paymentTerms,
+              totalAmount,
+            )
+          : Array.isArray(quote.paymentTerms)
+            ? normalizeAndValidatePaymentTerms(
+                quote.paymentTerms as unknown as NormalizedPaymentTerm[],
+                totalAmount,
+              )
+            : undefined;
+
+      const nextPaymentOptions =
+        updateQuoteDto.paymentOptions !== undefined
+          ? normalizeAndValidatePaymentOptions(
+              updateQuoteDto.paymentOptions,
+              totalAmount,
+            )
+          : Array.isArray(quote.paymentOptions)
+            ? normalizeAndValidatePaymentOptions(
+                quote.paymentOptions as unknown as NormalizedPaymentOption[],
+                totalAmount,
+              )
+            : undefined;
 
       return this.prisma.$transaction(async (tx) => {
         await tx.quotationItem.deleteMany({
@@ -466,7 +546,9 @@ export class QuotesService {
         const updated = await tx.quotation.update({
           where: { id },
           data: {
-            ...(updateQuoteDto.customerId && { customerId: updateQuoteDto.customerId }),
+            ...(updateQuoteDto.customerId && {
+              customerId: updateQuoteDto.customerId,
+            }),
             ...(updateQuoteDto.createdDate && {
               createdDate: validatedDates?.createdDate,
             }),
@@ -475,6 +557,12 @@ export class QuotesService {
             }),
             ...(updateQuoteDto.note !== undefined && {
               note: updateQuoteDto.note?.trim() || null,
+            }),
+            ...(nextPaymentTerms !== undefined && {
+              paymentTerms: nextPaymentTerms as unknown as any,
+            }),
+            ...(nextPaymentOptions !== undefined && {
+              paymentOptions: nextPaymentOptions as unknown as any,
             }),
             ...(updateQuoteDto.status && { status: updateQuoteDto.status }),
             subtotal,
@@ -510,10 +598,28 @@ export class QuotesService {
     }
 
     // Cập nhật thông tin chung nếu không đổi items
+    const nextGeneralPaymentTerms =
+      updateQuoteDto.paymentTerms !== undefined
+        ? normalizeAndValidatePaymentTerms(
+            updateQuoteDto.paymentTerms,
+            Number(quote.totalAmount),
+          )
+        : undefined;
+
+    const nextGeneralPaymentOptions =
+      updateQuoteDto.paymentOptions !== undefined
+        ? normalizeAndValidatePaymentOptions(
+            updateQuoteDto.paymentOptions,
+            Number(quote.totalAmount),
+          )
+        : undefined;
+
     const updated = await this.prisma.quotation.update({
       where: { id },
       data: {
-        ...(updateQuoteDto.customerId && { customerId: updateQuoteDto.customerId }),
+        ...(updateQuoteDto.customerId && {
+          customerId: updateQuoteDto.customerId,
+        }),
         ...(updateQuoteDto.createdDate && {
           createdDate: validatedDates?.createdDate,
         }),
@@ -522,6 +628,12 @@ export class QuotesService {
         }),
         ...(updateQuoteDto.note !== undefined && {
           note: updateQuoteDto.note?.trim() || null,
+        }),
+        ...(nextGeneralPaymentTerms !== undefined && {
+          paymentTerms: nextGeneralPaymentTerms as unknown as any,
+        }),
+        ...(nextGeneralPaymentOptions !== undefined && {
+          paymentOptions: nextGeneralPaymentOptions as unknown as any,
         }),
         ...(updateQuoteDto.status && { status: updateQuoteDto.status }),
       },
@@ -589,71 +701,131 @@ export class QuotesService {
   }
 
   /**
-   * FR-34: GỬI BÁO GIÁ CHO KHÁCH HÀNG QUA EMAIL
+   * FR-34: GỬI BÁO GIÁ CHO KHÁCH HÀNG QUA EMAIL (gửi thật qua SMTP, khớp mẫu QuoteDocumentPreview)
    */
   async sendQuote(id: number, userId?: number, companyId?: number) {
     const quote = await this.findOne(id, companyId);
     const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
-    if (!quote.customer.email) {
+    const recipient = quote.customer.email?.trim();
+    if (!recipient) {
       throw new BadRequestException(
         `Khách hàng "${quote.customer.customerName}" chưa có địa chỉ email, vui lòng bổ sung email trước khi gửi!`,
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      // Chuyển trạng thái sang SENT nếu đang là DRAFT
-      let updatedStatus = quote.status;
-      if (quote.status === QuoteStatus.DRAFT) {
-        updatedStatus = QuoteStatus.SENT;
-        await tx.quotation.update({
-          where: { id },
-          data: { status: QuoteStatus.SENT },
-        });
-      }
+    const company = await getPrimaryCompanyInfo(this.prisma, resolvedCompanyId);
 
-      // Ghi nhận vào email_logs
-      const company = await getPrimaryCompanyInfo(
-        this.prisma,
-        resolvedCompanyId,
-      );
-      const emailContent = `Kính gửi ${quote.customer.contactPerson || quote.customer.customerName},\n\n${company.companyName} trân trọng gửi đến Quý khách bảng báo giá dịch vụ số ${quote.quotationCode}.\nTổng giá trị thanh toán: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.\nThời hạn hiệu lực: ${quote.validUntil ? formatVnDate(quote.validUntil, 'vn') : 'Không giới hạn'}.\n\nTrân trọng!`;
+    const subject = `[${company.companyName}] Báo giá dịch vụ ${quote.quotationCode}`;
+    const text = buildQuotePlainText(
+      quote as unknown as QuoteEmailInput,
+      company,
+    );
+    const html = renderQuoteEmailHtml(
+      quote as unknown as QuoteEmailInput,
+      company,
+    );
+    const nextStatus =
+      quote.status === QuoteStatus.DRAFT ? QuoteStatus.SENT : quote.status;
 
-      await tx.emailLog.create({
-        data: {
-          recipient: quote.customer.email as string,
-          subject: `[${company.companyName}] Báo giá dịch vụ ${quote.quotationCode}`,
-          content: emailContent,
-          sentAt: new Date(),
-          sendStatus: EmailSendStatus.SENT,
-        },
+    try {
+      // Phân giải cấu hình SMTP từ tài khoản email đã kết nối của doanh nghiệp
+      const smtp =
+        await this.outboundSmtpResolver.resolveOutboundSmtp(resolvedCompanyId);
+
+      // Gửi email thực tế qua nodemailer
+      const sendResult = await this.smtpMailerService.sendMail({
+        to: recipient,
+        subject,
+        text,
+        html,
+        companyName: company.companyName,
+        smtp,
       });
 
-      // FR-37: Lưu nhật ký gửi email
-      await tx.activityLog.create({
-        data: {
-          companyId: resolvedCompanyId ?? null,
-          userId: userId || null,
-          action: 'SEND_QUOTATION_EMAIL',
-          entityType: 'QUOTATION',
-          entityId: id,
-          description: `Đã gửi email báo giá ${quote.quotationCode} đến ${quote.customer.email}`,
-        },
+      const sentAt = new Date();
+
+      await this.prisma.$transaction(async (tx) => {
+        // Chuyển trạng thái sang SENT nếu đang là DRAFT
+        if (quote.status === QuoteStatus.DRAFT) {
+          await tx.quotation.update({
+            where: { id },
+            data: { status: QuoteStatus.SENT },
+          });
+        }
+
+        // Ghi nhận vào email_logs
+        await tx.emailLog.create({
+          data: {
+            companyId: resolvedCompanyId ?? null,
+            recipient,
+            subject,
+            content: text,
+            sentAt,
+            sendStatus: EmailSendStatus.SENT,
+          },
+        });
+
+        // FR-37: Lưu nhật ký gửi email
+        await tx.activityLog.create({
+          data: {
+            companyId: resolvedCompanyId ?? null,
+            userId: userId || null,
+            action: 'SEND_QUOTATION_EMAIL',
+            entityType: 'QUOTATION',
+            entityId: id,
+            description: `Đã gửi email báo giá ${quote.quotationCode} đến ${recipient}`,
+          },
+        });
       });
 
       return {
         quotationCode: quote.quotationCode,
-        recipient: quote.customer.email,
-        status: updatedStatus,
-        sentAt: new Date(),
+        recipient,
+        status: nextStatus,
+        sentAt,
+        messageId: sendResult.messageId,
       };
-    });
+    } catch (error) {
+      if (error instanceof EmailAccountNotConnectedException) {
+        throw error;
+      }
+
+      // Ghi nhận trạng thái gửi thất bại để dễ theo dõi
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : 'Lỗi không xác định khi gửi email qua SMTP';
+
+      await this.prisma.$transaction(async (tx) => {
+        await tx.emailLog.create({
+          data: {
+            companyId: resolvedCompanyId ?? null,
+            recipient,
+            subject,
+            content: text,
+            sentAt: new Date(),
+            sendStatus: EmailSendStatus.FAILED,
+            errorMessage,
+          },
+        });
+      });
+
+      throw new BadGatewayException(
+        'Gửi email báo giá thất bại, vui lòng kiểm tra lại cấu hình email hoặc kết nối mạng!',
+      );
+    }
   }
 
   /**
    * FR-36 & BR-08, BR-09: CHUYỂN BÁO GIÁ THÀNH HỢP ĐỒNG
    */
-  async convertToContract(id: number, userId?: number, companyId?: number) {
+  async convertToContract(
+    id: number,
+    userId?: number,
+    companyId?: number,
+    options?: ConvertQuoteToContractDto,
+  ) {
     const quote = await this.findOne(id, companyId);
     const resolvedCompanyId = companyId ?? quote.companyId ?? undefined;
 
@@ -685,10 +857,28 @@ export class QuotesService {
       existingContracts.map((c) => c.contractCode),
     );
 
-    const company = await getPrimaryCompanyInfo(
-      this.prisma,
-      resolvedCompanyId,
+    const company = await getPrimaryCompanyInfo(this.prisma, resolvedCompanyId);
+
+    const contractStartDate = options?.startDate
+      ? toVnDate(options.startDate)
+      : getTodayVnDate();
+    const rawInheritedTerms =
+      options?.paymentTerms !== undefined
+        ? normalizeAndValidatePaymentTerms(
+            options.paymentTerms,
+            Number(quote.totalAmount),
+          )
+        : resolveSelectedPaymentTermsFromQuote(
+            quote,
+            Number(quote.totalAmount),
+            options?.selectedPaymentOption,
+          );
+    const inheritedPaymentTerms = fillContractPaymentTermDates(
+      rawInheritedTerms,
+      contractStartDate,
+      null,
     );
+    const termsSummary = formatPaymentTermsSummary(inheritedPaymentTerms);
 
     return this.prisma.$transaction(async (tx) => {
       // Tạo bản ghi hợp đồng
@@ -700,9 +890,12 @@ export class QuotesService {
           customerId: quote.customerId,
           contractName: `Hợp đồng dịch vụ theo báo giá ${quote.quotationCode}`,
           contractValue: quote.totalAmount,
-          startDate: getTodayVnDate(),
+          startDate: contractStartDate,
           status: ContractStatus.DRAFT,
-          contractContent: `Hợp đồng cung cấp dịch vụ được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${formatVnDate(quote.createdDate, 'vn')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.`,
+          ...(inheritedPaymentTerms !== undefined
+            ? { paymentTerms: inheritedPaymentTerms as unknown as any }
+            : {}),
+          contractContent: `Hợp đồng cung cấp dịch vụ được xác lập dựa trên thỏa thuận Báo giá ${quote.quotationCode} ngày ${formatVnDate(quote.createdDate, 'vn')}. Tổng giá trị hợp đồng: ${Number(quote.totalAmount).toLocaleString('vi-VN')} VNĐ.${termsSummary ? `\n\nTiến độ thanh toán theo đợt:\n${termsSummary}` : ''}`,
         },
       });
 

@@ -1,6 +1,31 @@
 // src/pages/invoices/invoices.types.ts
 export type InvoiceViewMode = 'purchase' | 'sales';
 export type InvoiceTabKey = 'ALL' | 'NEEDS_REVIEW' | 'VALID' | 'REJECTED';
+export type PurchaseDisplayMode = 'list' | 'split';
+
+export type BatchOcrItemStatus = 'PENDING' | 'PROCESSING' | 'DONE' | 'ERROR';
+
+export interface BatchOcrItem {
+  key: string;
+  fileName: string;
+  fileSize?: number | null;
+  status: BatchOcrItemStatus;
+  errorMessage?: string;
+}
+
+export interface BatchOcrState {
+  source: 'upload' | 'email';
+  isRunning: boolean;
+  currentIndex: number;
+  items: BatchOcrItem[];
+}
+
+export interface PendingEmailAttachment {
+  id: number;
+  emailId: number;
+  fileName: string;
+  fileSize?: number | null;
+}
 
 export interface SalesInvoiceFormState {
   customerId: string;

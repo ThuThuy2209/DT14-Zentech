@@ -1,5 +1,5 @@
 // src/services/legalService.ts
-import { get, patch, post, type ApiResponse } from '../utils/request';
+import { del, get, patch, post, type ApiResponse } from '../utils/request';
 
 export interface LegalObligationTypeItem {
   id: number | string;
@@ -89,4 +89,16 @@ export async function completeLegalObligationPeriod(
     `/legal-obligations/periods/${periodId}/complete`,
     note ? { note } : {}
   );
+}
+
+export async function deleteLegalObligation(
+  id: number
+): Promise<ApiResponse<{ id: number }>> {
+  return del<{ id: number }>(`/legal-obligations/${id}`);
+}
+
+export async function deleteLegalObligationPeriod(
+  periodId: number
+): Promise<ApiResponse<{ id: number }>> {
+  return del<{ id: number }>(`/legal-obligations/periods/${periodId}`);
 }

@@ -213,7 +213,7 @@ export const buildContractItemsTableHtml = (
           item.service?.serviceName ||
           item.description ||
           item.serviceName ||
-          `Hạng mục #${idx + 1}`;
+          `Hạng mục ${idx + 1}`;
         const desc =
           item.description &&
           item.service?.serviceName &&
@@ -321,7 +321,7 @@ const buildPlainItemsSummary = (
   const quoteItems = quotation?.items || [];
   if (quoteItems.length > 0 && quotation) {
     const lines = quoteItems.map((it, idx) => {
-      const name = it.service?.serviceName || it.description || `Hạng mục #${idx + 1}`;
+      const name = it.service?.serviceName || it.description || `Hạng mục ${idx + 1}`;
       const unit = it.service?.unit || 'Gói';
       const qty = formatNumber(Number(it.quantity) || 0);
       const total = formatNumber(resolveLineTotal(it));
