@@ -719,6 +719,47 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
             interaction_type="DEBT_REMINDER_ADVISORY",
         )
 
+    # 1b. Câu hỏi tổng hợp chi phí / thu chi / doanh thu từ dữ liệu thật (FR-103, BUG-13)
+    elif (
+        any(k in q for k in ["tổng hợp chi phí", "chi tiêu", "thu chi", "doanh thu", "chi phí"])
+        and not any(a in q for a in ["thông tư 133", "tài khoản", "định khoản", "hạch toán"])
+    ):
+        fs = ctx.get("financial_summary") if isinstance(ctx.get("financial_summary"), dict) else None
+        if not fs:
+            return ChatResponseData(
+                reply=f"Hiện hệ thống chưa nhận được dữ liệu tổng hợp thu chi của {company_label} để thống kê. {rep_label} vui lòng kiểm tra trực tiếp tại mục Báo cáo / Chi phí.",
+                source_reference="Dữ liệu sổ sách thu chi của doanh nghiệp hiện tại (FR-103).",
+                disclaimer="Lưu ý (FR-107): Kết quả chỉ mang tính chất tham khảo, cần đối chiếu trực tiếp trên sổ sách hệ thống trước khi sử dụng.",
+                interaction_type="FINANCIAL_SUMMARY_ADVISORY",
+            )
+
+        def _fmt_vnd_int(val) -> str:
+            return f"{float(val or 0):,.0f}".replace(",", ".")
+
+        total_rev = float(fs.get("total_revenue") or 0)
+        total_col = float(fs.get("total_collected") or 0)
+        purchase_cost = float(fs.get("total_purchase_cost") or 0)
+        operating_exp = float(fs.get("total_operating_expense") or 0)
+        total_cost = purchase_cost + operating_exp
+        outstanding = float(fs.get("total_outstanding_receivables") or 0)
+        overdue = float(fs.get("total_overdue_receivables") or 0)
+
+        reply = (
+            f"Tổng hợp tình hình chi phí và thu chi hiện tại của **{company_label}** như sau:\n\n"
+            f"• **Tổng chi phí ghi nhận:** {_fmt_vnd_int(total_cost)} VNĐ\n"
+            f"  - Chi phí hóa đơn mua vào hợp lệ: {_fmt_vnd_int(purchase_cost)} VNĐ\n"
+            f"  - Chi phí vận hành / thủ công: {_fmt_vnd_int(operating_exp)} VNĐ\n"
+            f"• **Tổng doanh thu:** {_fmt_vnd_int(total_rev)} VNĐ (đã thu: {_fmt_vnd_int(total_col)} VNĐ)\n"
+            f"• **Công nợ phải thu còn lại:** {_fmt_vnd_int(outstanding)} VNĐ (quá hạn: {_fmt_vnd_int(overdue)} VNĐ)\n\n"
+            f"Chi tiết từng khoản chi có thể xem tại mục **Chi phí** và **Sổ thu/chi**."
+        )
+        return ChatResponseData(
+            reply=reply,
+            source_reference="Dữ liệu tổng hợp hóa đơn mua vào hợp lệ, sổ chi phí và công nợ của doanh nghiệp (FR-103).",
+            disclaimer="Lưu ý (FR-107): Kết quả do AI tổng hợp chỉ mang tính chất tham khảo, cần chủ doanh nghiệp đối chiếu chứng từ gốc trước khi sử dụng.",
+            interaction_type="FINANCIAL_SUMMARY_ADVISORY",
+        )
+
     # 2. Câu hỏi về Thuế, Bảo hiểm xã hội đến hạn
     elif any(k in q for k in ["bảo hiểm", "bhxh", "thuế đến hạn", "đến hạn", "nghĩa vụ thuế", "nộp thuế", "đóng thuế"]):
         reply = (
