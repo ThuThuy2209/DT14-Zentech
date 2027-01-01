@@ -750,13 +750,34 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
         amt = f"{float(item.get('amount') or 0):,.0f}".replace(",", ".")
         days = int(item.get("overdue_days") or 0)
 
+        installment_detail = ""
+        raw_insts = item.get("installments")
+        if raw_insts and isinstance(raw_insts, list):
+            inst_lines = []
+            for idx_i, inst in enumerate(raw_insts[:5], start=1):
+                if not isinstance(inst, dict):
+                    continue
+                i_label = (inst.get("label") or "").strip() or f"Đợt {idx_i}"
+                i_due = (inst.get("due_date") or "").strip()
+                i_rem = f"{float(inst.get('remaining_amount') or 0):,.0f}".replace(",", ".")
+                i_days = int(inst.get("overdue_days") or 0)
+                i_meta = [f"{i_rem} VNĐ"]
+                if i_due:
+                    i_meta.append(f"hạn {i_due}")
+                if i_days > 0:
+                    i_meta.append(f"quá hạn {i_days} ngày")
+                inst_lines.append(f"  - {i_label}: {', '.join(i_meta)}")
+            if inst_lines:
+                installment_detail = "\n• **Chi tiết đợt thanh toán quá hạn:**\n" + "\n".join(inst_lines)
+
         reply = (
             f"Qua kiểm tra sổ kế toán hiện tại của {company_label}, hệ thống ghi nhận "
             f"đang có **{len(debt_info)} khoản công nợ quá hạn** cần xử lý (nổi bật):\n\n"
             f"• **Khách hàng:** {c_name}\n"
             f"• **Số hóa đơn:** #{inv_no}\n"
             f"• **Số tiền nợ còn lại:** {amt} VNĐ\n"
-            f"• **Số ngày đã quá hạn:** {days} ngày.\n\n"
+            f"• **Số ngày đã quá hạn:** {days} ngày."
+            f"{installment_detail}\n\n"
             f"👉 **Đề xuất từ AI Agent:** {rep_label} có muốn tạo **Bản nháp Email nhắc nợ** "
             f"cho hóa đơn #{inv_no} này để kiểm tra và bấm duyệt gửi đi không?"
         )
@@ -768,8 +789,32 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
             interaction_type="DEBT_REMINDER_ADVISORY",
         )
 
-    # 1a. Câu hỏi số hóa đơn mua vào cần duyệt lại / rà soát (FR-103)
+    # 1a. Câu hỏi hóa đơn mua vào cần duyệt lại / rà soát (FR-103)
     elif any(k in q for k in ["duyệt lại", "rà soát", "cần kiểm tra", "hóa đơn lỗi", "cần duyệt"]):
+        review_list = ctx.get("needs_review_invoices")
+        if review_list and isinstance(review_list, list):
+            lines = []
+            for inv in review_list[:10]:
+                if not isinstance(inv, dict):
+                    continue
+                r_no = inv.get("invoice_no") or "Chưa có số HĐ"
+                r_sup = inv.get("supplier_name") or "NCC chưa rõ"
+                r_amt = f"{float(inv.get('total_amount') or 0):,.0f}".replace(",", ".")
+                r_reason = (inv.get("reason") or "").strip() or "Cần kiểm tra đối chiếu"
+                lines.append(f"• **HĐ #{r_no}** ({r_sup}) — {r_amt} VNĐ: {r_reason}")
+            if lines:
+                reply = (
+                    f"Hiện {company_label} đang có **{len(review_list)} hóa đơn mua vào** cần kiểm tra / duyệt lại:\n\n"
+                    + "\n".join(lines)
+                    + f"\n\n{rep_label} vui lòng mở mục **Hóa đơn** (bộ lọc Cần duyệt) để xử lý."
+                )
+                return ChatResponseData(
+                    reply=reply,
+                    source_reference="Danh sách hóa đơn mua vào cần rà soát (needs_review_invoices).",
+                    disclaimer="Lưu ý (FR-107): Kết quả chỉ mang tính chất tham khảo, cần đối chiếu chứng từ gốc trên hệ thống.",
+                    interaction_type="INVOICE_REVIEW_ADVISORY",
+                )
+
         fs = ctx.get("financial_summary") if isinstance(ctx.get("financial_summary"), dict) else None
         if not fs or fs.get("needs_review_purchase_invoices_count") is None:
             return ChatResponseData(
@@ -796,6 +841,72 @@ def get_mock_chat_response(query: str, business_context: Optional[dict] = None) 
             source_reference="Dữ liệu trạng thái rà soát hóa đơn mua vào (needs_review_purchase_invoices_count).",
             disclaimer="Lưu ý (FR-107): Kết quả chỉ mang tính chất tham khảo, cần kiểm tra trực tiếp trên hệ thống.",
             interaction_type="INVOICE_REVIEW_ADVISORY",
+        )
+
+    # 1a2. Câu hỏi số dư tài khoản ngân hàng (FR-103)
+    elif any(k in q for k in ["số dư", "tài khoản ngân hàng", "tiền trong tài khoản", "sao kê"]):
+        bank = ctx.get("bank_summary") if isinstance(ctx.get("bank_summary"), dict) else None
+        if not bank:
+            return ChatResponseData(
+                reply=(
+                    f"Hiện hệ thống chưa nhận được dữ liệu số dư tài khoản ngân hàng của {company_label}. "
+                    f"{rep_label} vui lòng kiểm tra trực tiếp tại mục **Ngân hàng & Quỹ**."
+                ),
+                source_reference="Dữ liệu tài khoản ngân hàng của doanh nghiệp hiện tại (FR-103).",
+                disclaimer="Lưu ý (FR-107): Kết quả chỉ mang tính chất tham khảo, cần đối chiếu sao kê ngân hàng thực tế.",
+                interaction_type="BANK_SUMMARY_ADVISORY",
+            )
+        total_bal = f"{float(bank.get('total_balance') or 0):,.0f}".replace(",", ".")
+        accounts = bank.get("accounts") if isinstance(bank.get("accounts"), list) else []
+        acc_lines = []
+        for acc in accounts[:5]:
+            if not isinstance(acc, dict):
+                continue
+            b_name = acc.get("bank_name") or "Ngân hàng"
+            b_mask = acc.get("account_number_masked") or ""
+            b_bal = f"{float(acc.get('balance') or 0):,.0f}".replace(",", ".")
+            label = f"{b_name} ({b_mask})" if b_mask else b_name
+            acc_lines.append(f"• {label}: **{b_bal} VNĐ**")
+        detail = ("\n" + "\n".join(acc_lines)) if acc_lines else ""
+        reply = (
+            f"Tổng số dư tài khoản ngân hàng hiện tại của **{company_label}**: **{total_bal} VNĐ**."
+            f"{detail}\n\nChi tiết giao dịch có thể xem tại mục **Ngân hàng & Quỹ**."
+        )
+        return ChatResponseData(
+            reply=reply,
+            source_reference="Dữ liệu tổng hợp số dư tài khoản ngân hàng (bank_summary).",
+            disclaimer="Lưu ý (FR-107): Số dư hiển thị theo dữ liệu đồng bộ gần nhất, cần đối chiếu sao kê ngân hàng thực tế.",
+            interaction_type="BANK_SUMMARY_ADVISORY",
+        )
+
+    # 1a3. Câu hỏi số thuế GTGT dự kiến phải nộp / tờ khai thuế nháp gần nhất (FR-103)
+    elif any(k in q for k in ["phải nộp bao nhiêu", "dự kiến nộp", "tờ khai thuế quý", "tờ khai gần nhất", "khấu trừ chuyển kỳ"]):
+        tax_decl = ctx.get("latest_tax_declaration") if isinstance(ctx.get("latest_tax_declaration"), dict) else None
+        if not tax_decl:
+            return ChatResponseData(
+                reply=(
+                    f"Hiện hệ thống chưa nhận được dữ liệu bản nháp tờ khai thuế GTGT của {company_label}. "
+                    f"{rep_label} vui lòng mở mục **Tờ khai thuế** để kiểm tra hoặc tạo bản nháp mới."
+                ),
+                source_reference="Dữ liệu bản nháp tờ khai thuế 01/GTGT (FR-103).",
+                disclaimer="Lưu ý (FR-107): Số liệu thuế chỉ mang tính chất tham khảo, cần rà soát kỹ trước khi nộp cơ quan thuế.",
+                interaction_type="TAX_DECLARATION_ADVISORY",
+            )
+        p_name = tax_decl.get("period_name") or "kỳ gần nhất"
+        t_status = tax_decl.get("status") or "DRAFT"
+        payable = f"{float(tax_decl.get('item40_tax_payable') or 0):,.0f}".replace(",", ".")
+        carried = f"{float(tax_decl.get('item43_tax_carried_forward') or 0):,.0f}".replace(",", ".")
+        reply = (
+            f"Thông tin tờ khai thuế GTGT (**{p_name}**, trạng thái: **{t_status}**) của **{company_label}**:\n\n"
+            f"• **Thuế GTGT dự kiến phải nộp (chỉ tiêu [40]):** {payable} VNĐ\n"
+            f"• **Thuế GTGT còn được khấu trừ chuyển kỳ sau (chỉ tiêu [43]):** {carried} VNĐ\n\n"
+            f"{rep_label} vui lòng mở mục **Tờ khai thuế** để đối chiếu đầy đủ 28 chỉ tiêu trước khi duyệt."
+        )
+        return ChatResponseData(
+            reply=reply,
+            source_reference="Dữ liệu bản nháp tờ khai thuế GTGT mẫu 01/GTGT (latest_tax_declaration).",
+            disclaimer="Lưu ý (FR-107): Số liệu bản nháp chỉ mang tính chất tham khảo, tuân thủ nguyên tắc Human-in-the-Loop.",
+            interaction_type="TAX_DECLARATION_ADVISORY",
         )
 
     # 1b. Câu hỏi lãi / lỗ tạm tính & biên lợi nhuận từ dữ liệu thật (FR-103)
@@ -1077,6 +1188,7 @@ def chat_with_assistant(request: ChatRequest) -> ChatResponseData:
              + KHÔNG viết cả nội dung bức email dài vào khung chat `reply`. Chỉ trả lời ngắn gọn: *"Em đã khởi tạo bản nháp email nhắc nợ cho hóa đơn <mã hóa đơn> (khách hàng <tên khách hàng>) tại mục **Công nợ & Nhắc nợ**. Anh vui lòng mở mục **Công nợ & Nhắc nợ** hoặc **Phê duyệt** để xem chi tiết và bấm duyệt gửi đi."*
        - Với mọi câu hỏi khác (không phải yêu cầu tạo email nhắc nợ), luôn đặt `suggested_action = null` và `target_invoice_no = null`.
        - Khi chủ doanh nghiệp hỏi về thuế, bảo hiểm: Nêu rõ hạn nộp và căn cứ quy định.
+       - Khi dữ liệu nội bộ có các trường chi tiết (`needs_review_invoices`, `overdue_invoices[].installments`, `bank_summary`, `latest_tax_declaration`), ưu tiên trích xuất chính xác từ đó (không tự bịa số liệu nếu trường rỗng hoặc chưa được gửi sang).
     2. Căn cứ pháp lý (source_reference): Luôn trích dẫn rõ điều khoản, thông tư hoặc nghị định liên quan (FR-106).
     3. Cảnh báo (disclaimer): Nhắc nhở người dùng nội dung mang tính chất tham khảo trước khi áp dụng chính thức (FR-107).
 
