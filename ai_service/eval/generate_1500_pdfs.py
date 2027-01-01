@@ -77,20 +77,57 @@ def to_ascii(text: str) -> str:
     return no_marks.replace("đ", "d").replace("Đ", "D")
 
 
+def _fmt_vnd(value: float) -> str:
+    return f"{value:,.0f}".replace(",", ".")
+
+
+def _register_vn_fonts() -> tuple[str, str]:
+    """Đăng ký font TrueType tiếng Việt (Arial trên Windows) cho reportlab."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    reg_name, bold_name = "ArialVN", "ArialVN-Bold"
+    if reg_name not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(reg_name, "C:/Windows/Fonts/arial.ttf"))
+    if bold_name not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(bold_name, "C:/Windows/Fonts/arialbd.ttf"))
+    return reg_name, bold_name
+
+
 def create_invoice_pdf(data: dict, out_path: pathlib.Path) -> None:
-    """Tạo file PDF hóa đơn chuẩn 1.4 thuần Python, tương thích 100% với pdfplumber."""
+    """Tạo file PDF hóa đơn GTGT dạng bảng biểu tiếng Việt có dấu (vector, đọc tốt bằng pdfplumber)."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    font_reg, font_bold = _register_vn_fonts()
+
     inv_no = data["Số hóa đơn"]
     ky_hieu = data["Ký hiệu hóa đơn"]
-    inv_date = data["Ngày lập"]
-    seller_name = to_ascii(data["Tên bên bán"])
-    seller_tax = data["MST bên bán (giả lập)"]
-    seller_addr = to_ascii(data["Địa chỉ bên bán (giả lập)"])
-    buyer_name = to_ascii(data["Tên bên mua"])
-    buyer_tax = data["MST bên mua"]
-    buyer_addr = to_ascii(data["Địa chỉ bên mua"])
+    raw_date = data["Ngày lập"]  # YYYY-MM-DD
+    parts = raw_date.split("-")
+    display_date = f"{parts[2]}/{parts[1]}/{parts[0]}" if len(parts) == 3 else raw_date
 
-    item_name = to_ascii(data["Tên hàng hóa/dịch vụ"])
-    dvt = to_ascii(data["ĐVT"])
+    seller_name = data["Tên bên bán"]
+    seller_tax = data["MST bên bán (giả lập)"]
+    seller_addr = data["Địa chỉ bên bán (giả lập)"]
+    sup_idx = int(seller_tax[-2:]) if seller_tax[-2:].isdigit() else 1
+    seller_phone = f"028 3500 {sup_idx:04d} (giả lập)"
+    seller_email = f"muahang{sup_idx:02d}@company.example (giả lập)"
+    seller_rep = "Nguyễn Văn An (giả lập) – Giám đốc"
+    seller_bank = f"1900{seller_tax[-6:]} – BIDV (giả lập)"
+
+    buyer_name = data["Tên bên mua"]
+    buyer_tax = data["MST bên mua"]
+    buyer_addr = data["Địa chỉ bên mua"]
+    comp_id_num = int(data["company_id"])
+    buyer_phone = f"028 3512 {2000 + comp_id_num:04d} (giả lập)"
+    buyer_email = f"ketoan@company{comp_id_num:02d}.example"
+
+    item_name = data["Tên hàng hóa/dịch vụ"]
+    dvt = data["ĐVT"]
     sl = data["Số lượng"]
     don_gia = float(data["Đơn giá (VNĐ)"])
     subtotal = float(data["Tiền trước thuế (VNĐ)"])
@@ -98,66 +135,193 @@ def create_invoice_pdf(data: dict, out_path: pathlib.Path) -> None:
     vat = float(data["Tiền thuế (VNĐ)"])
     total = float(data["Tổng thanh toán (VNĐ)"])
 
-    lines = [
-        "HOA DON GIA TRI GIA TANG",
-        "(HOA DON MUA VAO - DU LIEU MO PHONG)",
-        f"Mau so: 01GTKT Ky hieu: {ky_hieu} So hoa don: {inv_no} Ngay: {inv_date}",
-        "-" * 85,
-        f"DON VI BAN HANG (NGUOI BAN): {seller_name}",
-        f"Ma so thue ben ban: {seller_tax}",
-        f"Dia chi: {seller_addr}",
-        "-" * 85,
-        f"DON VI MUA HANG (NGUOI MUA): {buyer_name}",
-        f"Ma so thue ben mua: {buyer_tax}",
-        f"Dia chi: {buyer_addr}",
-        "-" * 85,
-        "STT | TEN HANG HOA, DICH VU | DVT | SL | DON GIA | THANH TIEN",
-        f"1 | {item_name} | {dvt} | {sl} | {don_gia:,.0f} | {subtotal:,.0f} VND",
-        "-" * 85,
-        f"Cong tien hang (chua thue): {subtotal:,.0f} VND",
-        f"Tien thue GTGT ({thue_suat}): {vat:,.0f} VND",
-        f"TONG CONG TIEN THANH TOAN: {total:,.0f} VND",
-        "Han thanh toan: 30 ngay ke tu ngay lap hoa don",
-        "NGUOI MUA HANG               NGUOI BAN HANG",
-        "(Ky, ghi ro ho ten)          (Ky, ghi ro ho ten)",
+    doc = SimpleDocTemplate(
+        str(out_path),
+        pagesize=A4,
+        leftMargin=14 * mm,
+        rightMargin=14 * mm,
+        topMargin=16 * mm,
+        bottomMargin=16 * mm,
+    )
+    content_w = A4[0] - 28 * mm  # ~182mm
+
+    blue_dark = colors.HexColor("#1F4E79")
+    red_dark = colors.HexColor("#9C0006")
+    header_bg = colors.HexColor("#DCE6F1")
+    total_bg = colors.HexColor("#E2EFDA")
+    grid_color = colors.HexColor("#333333")
+
+    title_style = ParagraphStyle(
+        "TitleVN", fontName=font_bold, fontSize=16, leading=20, alignment=1, textColor=blue_dark
+    )
+    sub_style = ParagraphStyle(
+        "SubVN", fontName=font_bold, fontSize=9.5, leading=13, alignment=1, textColor=red_dark
+    )
+    cell_style = ParagraphStyle("CellVN", fontName=font_reg, fontSize=9, leading=11.5)
+    cell_bold = ParagraphStyle("CellBoldVN", fontName=font_bold, fontSize=9, leading=11.5)
+    note_style = ParagraphStyle("NoteVN", fontName=font_reg, fontSize=8.5, leading=12)
+
+    story = [
+        Paragraph("HÓA ĐƠN GIÁ TRỊ GIA TĂNG", title_style),
+        Spacer(1, 2 * mm),
+        Paragraph("(HÓA ĐƠN MUA VÀO – DỮ LIỆU MÔ PHỎNG)", sub_style),
+        Spacer(1, 5 * mm),
     ]
 
-    stream_content = "BT\n/F1 9 Tf\n40 800 Td\n15 TL\n"
-    for line in lines:
-        clean = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-        stream_content += f"({clean}) '\n"
-    stream_content += "ET"
-    stream_bytes = stream_content.encode("latin1", errors="replace")
-
-    pdf = bytearray()
-    pdf.extend(b"%PDF-1.4\n")
-    offsets = []
-
-    def add_obj(obj_str: str) -> None:
-        offsets.append(len(pdf))
-        pdf.extend(obj_str.encode("latin1"))
-
-    add_obj("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
-    add_obj("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
-    add_obj(
-        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
+    # Bảng 1: Mẫu số, Ký hiệu, Số hóa đơn, Ngày lập
+    meta_table = Table(
+        [
+            [Paragraph("Mẫu số: 01GTKT", cell_bold), Paragraph(f"Ký hiệu: {ky_hieu}", cell_bold)],
+            [Paragraph(f"Số hóa đơn: {inv_no}", cell_bold), Paragraph(f"Ngày lập: {display_date}", cell_bold)],
+        ],
+        colWidths=[content_w * 0.5, content_w * 0.5],
     )
-    add_obj(f"4 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n")
-    pdf.extend(stream_bytes)
-    pdf.extend(b"\nendstream\nendobj\n")
-    add_obj("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
-
-    xref_offset = len(pdf)
-    pdf.extend(f"xref\n0 {len(offsets)+1}\n0000000000 65535 f \n".encode("latin1"))
-    for off in offsets:
-        pdf.extend(f"{off:010d} 00000 n \n".encode("latin1"))
-
-    pdf.extend(
-        f"trailer\n<< /Size {len(offsets)+1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n".encode("latin1")
+    meta_table.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.7, grid_color),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
     )
+    story.extend([meta_table, Spacer(1, 5 * mm)])
 
-    with open(out_path, "wb") as f:
-        f.write(pdf)
+    # Bảng 2: Thông tin người bán & người mua
+    party_rows = [
+        [Paragraph("NGƯỜI BÁN", cell_bold), Paragraph(seller_name, cell_style)],
+        [Paragraph("Mã số thuế người bán", cell_bold), Paragraph(seller_tax, cell_style)],
+        [Paragraph("Địa chỉ người bán", cell_bold), Paragraph(seller_addr, cell_style)],
+        [Paragraph("Điện thoại người bán", cell_bold), Paragraph(seller_phone, cell_style)],
+        [Paragraph("Email người bán", cell_bold), Paragraph(seller_email, cell_style)],
+        [Paragraph("Người đại diện", cell_bold), Paragraph(seller_rep, cell_style)],
+        [Paragraph("Tài khoản ngân hàng", cell_bold), Paragraph(seller_bank, cell_style)],
+        [Paragraph("NGƯỜI MUA", cell_bold), Paragraph(buyer_name, cell_style)],
+        [Paragraph("Mã số thuế người mua", cell_bold), Paragraph(buyer_tax, cell_style)],
+        [Paragraph("Địa chỉ người mua", cell_bold), Paragraph(buyer_addr, cell_style)],
+        [Paragraph("Điện thoại người mua", cell_bold), Paragraph(buyer_phone, cell_style)],
+        [Paragraph("Email người mua", cell_bold), Paragraph(buyer_email, cell_style)],
+    ]
+    party_table = Table(party_rows, colWidths=[content_w * 0.42, content_w * 0.58])
+    party_table.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.6, grid_color),
+                ("BACKGROUND", (0, 0), (-1, 0), header_bg),
+                ("BACKGROUND", (0, 7), (-1, 7), header_bg),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.2),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]
+        )
+    )
+    story.extend([party_table, Spacer(1, 5 * mm)])
+
+    # Bảng 3: Hàng hóa dịch vụ & Tổng cộng
+    col_w = [
+        content_w * 0.06,  # STT
+        content_w * 0.34,  # Tên hàng hóa
+        content_w * 0.09,  # ĐVT
+        content_w * 0.07,  # SL
+        content_w * 0.15,  # Đơn giá
+        content_w * 0.17,  # Thành tiền
+        content_w * 0.12,  # Thuế suất
+    ]
+    items_rows = [
+        [
+            Paragraph("STT", cell_bold),
+            Paragraph("Tên hàng hóa, dịch vụ", cell_bold),
+            Paragraph("ĐVT", cell_bold),
+            Paragraph("SL", cell_bold),
+            Paragraph("Đơn giá", cell_bold),
+            Paragraph("Thành tiền", cell_bold),
+            Paragraph("Thuế suất", cell_bold),
+        ],
+        [
+            Paragraph("1", cell_style),
+            Paragraph(item_name, cell_style),
+            Paragraph(dvt, cell_style),
+            Paragraph(str(sl), cell_style),
+            Paragraph(_fmt_vnd(don_gia), cell_style),
+            Paragraph(_fmt_vnd(subtotal), cell_style),
+            Paragraph(thue_suat, cell_style),
+        ],
+        [
+            Paragraph("Cộng tiền hàng (trước thuế)", cell_style),
+            "", "", "",
+            Paragraph(f"{_fmt_vnd(subtotal)} VNĐ", cell_style),
+            "", "",
+        ],
+        [
+            Paragraph(f"Thuế GTGT ({thue_suat})", cell_style),
+            "", "", "",
+            Paragraph(f"{_fmt_vnd(vat)} VNĐ", cell_style),
+            "", "",
+        ],
+        [
+            Paragraph("Tổng thanh toán", cell_bold),
+            "", "", "",
+            Paragraph(f"{_fmt_vnd(total)} VNĐ", cell_bold),
+            "", "",
+        ],
+        [
+            Paragraph("Hạn thanh toán (quy ước)", cell_style),
+            "", "", "",
+            Paragraph("30 ngày kể từ ngày lập hóa đơn", cell_style),
+            "", "",
+        ],
+    ]
+    items_table = Table(items_rows, colWidths=col_w)
+    items_table.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.6, grid_color),
+                ("BACKGROUND", (0, 0), (-1, 0), header_bg),
+                ("BACKGROUND", (0, 4), (-1, 4), total_bg),
+                ("SPAN", (0, 2), (3, 2)),
+                ("SPAN", (4, 2), (6, 2)),
+                ("SPAN", (0, 3), (3, 3)),
+                ("SPAN", (4, 3), (6, 3)),
+                ("SPAN", (0, 4), (3, 4)),
+                ("SPAN", (4, 4), (6, 4)),
+                ("SPAN", (0, 5), (3, 5)),
+                ("SPAN", (4, 5), (6, 5)),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ]
+        )
+    )
+    story.extend([items_table, Spacer(1, 5 * mm)])
+
+    story.append(Paragraph(f"<b>Ghi chú kiểm thử:</b> Thông tin giả lập theo danh sách nguồn.", note_style))
+    story.append(Spacer(1, 5 * mm))
+
+    sig_table = Table(
+        [
+            [Paragraph("NGƯỜI MUA", cell_bold), Paragraph("NGƯỜI BÁN", cell_bold)],
+            [Paragraph("(Ký, ghi rõ họ tên)", cell_bold), Paragraph("(Ký, ghi rõ họ tên)", cell_bold)],
+        ],
+        colWidths=[content_w * 0.5, content_w * 0.5],
+    )
+    sig_table.setStyle(
+        TableStyle(
+            [
+                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 1),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+            ]
+        )
+    )
+    story.append(sig_table)
+    doc.build(story)
 
 
 def main() -> None:
