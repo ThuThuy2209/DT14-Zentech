@@ -191,6 +191,17 @@
   font-size: 12.5px;
 }
 
+.opc-chat-disclaimer {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #fde68a;
+  background-color: #fffbeb;
+  color: #92400e;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
 .opc-chat-time {
   margin-top: 3px;
   padding: 0 2px;

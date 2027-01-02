@@ -163,7 +163,7 @@ export const CopilotPage: React.FC<CopilotPageProps> = ({ onNavigate }) => {
           );
         }
         if (expRes.status === 'fulfilled' && expRes.value.success && expRes.value.data) {
-          next.totalExpenses = Number(expRes.value.data.totalAmount) || 0;
+          next.totalExpenses = Number(expRes.value.data.totalSpent) || 0;
         }
         if (recSumRes.status === 'fulfilled' && recSumRes.value.success && recSumRes.value.data) {
           next.totalOverdueDebt = Number(

@@ -134,11 +134,20 @@ export interface ExpenseListResponse {
   totalPages: number;
 }
 
-export interface ExpenseStatistics {
+export interface ExpenseCategoryStat {
+  category: string;
   totalAmount: number;
-  paidAmount: number;
-  unpaidAmount: number;
-  categoryBreakdown?: { category: string; amount: number; count?: number }[];
+  count?: number;
+  percentage?: number;
+}
+
+export interface ExpenseStatistics {
+  year?: number;
+  totalSpent: number;
+  totalTransactions: number;
+  categories?: ExpenseCategoryStat[];
+  paidAmount?: number;
+  unpaidAmount?: number;
 }
 
 export interface CreateExpensePayload {

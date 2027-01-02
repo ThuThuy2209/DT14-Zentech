@@ -109,7 +109,7 @@ export const MobileDashboardView: React.FC<MobileDashboardViewProps> = ({
   const purchaseCount = overviewReport?.invoices.purchaseCount ?? needsReviewInvoices.length;
 
   const displayRevenue = overviewReport?.financial.totalRevenue ?? totalRevenue;
-  const displayExpense = overviewReport?.financial.totalExpense ?? expenseStats?.totalAmount ?? 0;
+  const displayExpense = overviewReport?.financial.totalExpense ?? expenseStats?.totalSpent ?? 0;
   const displayOutstanding =
     overviewReport?.receivables.totalOutstanding ?? totalOverdueDebt;
   const displayOverdueDebt = overviewReport?.receivables.totalOverdue ?? totalOverdueDebt;

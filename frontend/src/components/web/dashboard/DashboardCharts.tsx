@@ -66,7 +66,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
   const collectedVal = overviewReport ? overviewReport.financial.totalCollected : 0;
   const expenseVal = overviewReport
     ? overviewReport.financial.totalExpense
-    : expenseStats?.totalAmount || 0;
+    : expenseStats?.totalSpent || 0;
   const profitVal = overviewReport
     ? overviewReport.financial.estimatedProfit
     : revenueVal - expenseVal;
@@ -86,13 +86,14 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
 
   const hasFinancialData = financialBars.some((item) => item.value !== 0);
 
-  const totalExp = expenseStats?.totalAmount || 0;
-  const categoryItems = (expenseStats?.categoryBreakdown || []).filter((c) => c.amount > 0);
+  const totalExp = expenseStats?.totalSpent || 0;
+  const categoryItems = (expenseStats?.categories || []).filter((c) => Number(c.totalAmount) > 0);
   const expensePieData = categoryItems.map((cat, idx) => {
-    const pct = totalExp > 0 ? Math.round((cat.amount / totalExp) * 100) : 0;
+    const val = Number(cat.totalAmount) || 0;
+    const pct = totalExp > 0 ? Math.round((val / totalExp) * 100) : 0;
     return {
       name: cat.category,
-      value: cat.amount,
+      value: val,
       pct,
       percentText: `${pct}%`,
       color: CHART_PALETTE[idx % CHART_PALETTE.length],

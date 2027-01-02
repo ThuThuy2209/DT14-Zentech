@@ -220,7 +220,7 @@ export const FinanceHeader: React.FC<FinanceHeaderProps> = ({
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
             <p className="text-xs font-semibold text-zinc-500">Tổng chi phí ghi sổ</p>
             <p className="text-2xl font-extrabold text-zinc-900 mt-1.5">
-              {isLoading && !expenseStats ? <Skeleton width="62%" height={26} /> : formatVND(expenseStats?.totalAmount || 0)}
+              {isLoading && !expenseStats ? <Skeleton width="62%" height={26} /> : formatVND(expenseStats?.totalSpent || 0)}
             </p>
           </div>
           <div className="finance-kpi-card bg-white p-4 rounded-lg border border-zinc-200 shadow-xs">
