@@ -84,10 +84,27 @@ const APPLICABILITY_UI: Record<string, { label: string; badgeClass: string }> = 
 };
 
 const FREQUENCY_LABEL: Record<string, string> = {
+  DAILY: 'Hàng ngày',
+  WEEKLY: 'Hàng tuần',
   MONTHLY: 'Hàng tháng',
   QUARTERLY: 'Hàng quý',
+  SEMI_ANNUAL: '6 tháng/lần',
+  SEMI_ANNUALLY: '6 tháng/lần',
+  BIANNUAL: '6 tháng/lần',
+  BIANNUALLY: '6 tháng/lần',
   YEARLY: 'Hàng năm',
+  ANNUAL: 'Hàng năm',
+  ANNUALLY: 'Hàng năm',
+  PERIODIC: 'Định kỳ',
+  EVERY_SECOND: 'Định kỳ 2 kỳ/lần',
+  ONE_TIME: 'Một lần',
   EVENT_BASED: 'Theo sự kiện',
+};
+
+const getFrequencyLabel = (value?: string | null): string => {
+  if (!value) return '';
+  const key = value.trim().toUpperCase();
+  return FREQUENCY_LABEL[key] || value;
 };
 
 const isSafeHttpUrl = (url?: string | null): boolean => {
@@ -296,7 +313,7 @@ export const LegalObligationsSection: React.FC<LegalObligationsSectionProps> = (
                       {ob.obligationType?.typeName && <span>{ob.obligationType.typeName}</span>}
                       {ob.frequencyType && (
                         <span>
-                          • {FREQUENCY_LABEL[ob.frequencyType] || ob.frequencyType}
+                          • {getFrequencyLabel(ob.frequencyType)}
                         </span>
                       )}
                       <span>• {obPeriods.length} kỳ thực hiện</span>

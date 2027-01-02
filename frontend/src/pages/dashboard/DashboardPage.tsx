@@ -61,6 +61,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     `Tháng này (Tháng ${currentMonth}/${currentYear})`
   );
   const [selectedDay, setSelectedDay] = useState<number>(currentDay);
+  const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
+  const anchorYear = anchorDate.getFullYear();
 
   const daysInMonth = Array.from(
     { length: getDaysInMonth(viewYear, viewMonth) },
@@ -70,7 +72,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
   const [activeReportTab, setActiveReportTab] = useState<ReportTabKey>('OVERVIEW');
   const [periodPreset, setPeriodPreset] = useState<DashboardPeriodPreset>('quarter');
-  const periodRange = useMemo(() => getPeriodDateRange(periodPreset), [periodPreset]);
+  const periodRange = useMemo(
+    () => getPeriodDateRange(periodPreset, anchorDate),
+    [periodPreset, anchorDate]
+  );
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isTabLoading, setIsTabLoading] = useState<boolean>(false);
@@ -125,10 +130,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       ] = await Promise.allSettled([
         getBankAccounts(),
         getPurchaseInvoices({ tab: 'NEEDS_REVIEW', page: 1, limit: 10 }),
-        getExpenseStatistics(currentYear),
+        getExpenseStatistics(anchorYear),
         getContracts({ page: 1, limit: 50 }),
         getCustomers({ page: 1, limit: 10 }),
-        getLegalObligationPeriods({ year: currentYear }),
+        getLegalObligationPeriods({ year: anchorYear }),
         getReceivableSummary(),
         getApprovals({ status: 'PENDING', page: 1, limit: 5 }),
         getCompany(),
@@ -187,7 +192,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     } catch {
       // Giữ nguyên số liệu cache gần nhất nếu có API nền tạm thời lỗi
     }
-  }, [currentYear]);
+  }, [anchorYear]);
 
   const fetchOverviewReport = useCallback(async () => {
     setIsLoading(true);
@@ -310,6 +315,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
     }
   };
 
+  const handleSelectCalendarDay = (day: number) => {
+    setSelectedDay(day);
+    setAnchorDate(new Date(viewYear, viewMonth - 1, day));
+  };
+
+  const handleChangePeriodPreset = (nextPreset: DashboardPeriodPreset) => {
+    setPeriodPreset(nextPreset);
+    setSelectedPeriod(getPeriodDateRange(nextPreset, anchorDate).label);
+  };
+
   const handleChangeMonth = (delta: -1 | 1) => {
     const next = stepMonth(viewYear, viewMonth, delta);
     setViewYear(next.year);
@@ -364,7 +379,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       activeReportTab={activeReportTab}
       onChangeReportTab={setActiveReportTab}
       periodPreset={periodPreset}
-      onChangePeriodPreset={setPeriodPreset}
+      onChangePeriodPreset={handleChangePeriodPreset}
       periodLabel={periodRange.label}
       isLoading={isLoading}
       isTabLoading={isTabLoading}
@@ -386,7 +401,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       onPrevMonth={() => handleChangeMonth(-1)}
       onNextMonth={() => handleChangeMonth(1)}
       selectedDay={selectedDay}
-      onSelectDay={setSelectedDay}
+      onSelectDay={handleSelectCalendarDay}
       daysInMonth={daysInMonth}
       leadingEmptyDays={leadingEmptyDays}
       totalRevenue={totalRevenue}

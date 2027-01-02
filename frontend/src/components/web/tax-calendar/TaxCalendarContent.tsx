@@ -110,10 +110,27 @@ const PERIOD_CAL_STATUS_UI: Record<
 };
 
 const FREQUENCY_LABEL: Record<string, string> = {
+  DAILY: 'Hàng ngày',
+  WEEKLY: 'Hàng tuần',
   MONTHLY: 'Hàng tháng',
   QUARTERLY: 'Hàng quý',
+  SEMI_ANNUAL: '6 tháng/lần',
+  SEMI_ANNUALLY: '6 tháng/lần',
+  BIANNUAL: '6 tháng/lần',
+  BIANNUALLY: '6 tháng/lần',
   YEARLY: 'Hàng năm',
+  ANNUAL: 'Hàng năm',
+  ANNUALLY: 'Hàng năm',
+  PERIODIC: 'Định kỳ',
+  EVERY_SECOND: 'Định kỳ 2 kỳ/lần',
+  ONE_TIME: 'Một lần',
   EVENT_BASED: 'Theo sự kiện',
+};
+
+const getFrequencyLabel = (value?: string | null): string => {
+  if (!value) return '';
+  const key = value.trim().toUpperCase();
+  return FREQUENCY_LABEL[key] || value;
 };
 
 const APPLICABILITY_LABEL: Record<string, string> = {
@@ -748,7 +765,7 @@ export const TaxCalendarContent: React.FC<TaxCalendarContentProps> = ({
                         <span>
                           {viewingPeriod.obligation.obligationType?.typeName || 'Chưa phân loại'}
                           {viewingPeriod.obligation.frequencyType
-                            ? ` • ${FREQUENCY_LABEL[viewingPeriod.obligation.frequencyType] || viewingPeriod.obligation.frequencyType}`
+                            ? ` • ${getFrequencyLabel(viewingPeriod.obligation.frequencyType)}`
                             : ''}
                         </span>
                       </div>

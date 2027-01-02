@@ -147,10 +147,13 @@ export type DashboardPeriodPreset = 'week' | 'month' | 'quarter' | 'year';
  * Trả về khoảng ngày YYYY-MM-DD và nhãn hiển thị theo kỳ (Tuần/Tháng/Quý/Năm) giờ Việt Nam.
  */
 export const getPeriodDateRange = (
-  preset: DashboardPeriodPreset
+  preset: DashboardPeriodPreset,
+  anchorDate?: Date
 ): { fromDate: string; toDate: string; label: string } => {
   const todayIso = getTodayVnIso();
-  const [y, m, d] = todayIso.split('-').map(Number);
+  const anchorIso = anchorDate ? getTodayVnIso(anchorDate) : todayIso;
+  const isCurrentAnchor = anchorIso === todayIso;
+  const [y, m, d] = anchorIso.split('-').map(Number);
 
   const fmt = (year: number, month: number, day: number) =>
     `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -164,10 +167,11 @@ export const getPeriodDateRange = (
     start.setUTCDate(dt.getUTCDate() - dayOfWeek);
     const end = new Date(start);
     end.setUTCDate(start.getUTCDate() + 6);
+    const prefix = isCurrentAnchor ? 'Tuần này' : 'Tuần';
     return {
       fromDate: fmt(start.getUTCFullYear(), start.getUTCMonth() + 1, start.getUTCDate()),
       toDate: fmt(end.getUTCFullYear(), end.getUTCMonth() + 1, end.getUTCDate()),
-      label: `Tuần này (${fmtShort(start)} - ${fmtShort(end)})`,
+      label: `${prefix} (${fmtShort(start)} - ${fmtShort(end)})`,
     };
   }
 

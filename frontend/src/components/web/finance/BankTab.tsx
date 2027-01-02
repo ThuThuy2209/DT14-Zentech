@@ -219,35 +219,49 @@ export const BankTab: React.FC<BankTabProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  transactions.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="py-3.5 px-4 font-mono text-slate-500 whitespace-nowrap">
-                        {formatVnDate(tx.transactionDate)}
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-900">{tx.description}</td>
-                      <td
-                        className={`py-3.5 px-4 text-right font-extrabold whitespace-nowrap ${
-                          tx.type === 'CREDIT' ? 'text-emerald-600' : 'text-slate-900'
-                        }`}
-                      >
-                        {tx.type === 'CREDIT' ? `+${formatVND(tx.amount)}` : `-${formatVND(tx.amount)}`}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span
-                          className={`inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold ${
-                            tx.type === 'CREDIT' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                  transactions.map((tx) => {
+                    const credit = Number(tx.creditAmount ?? 0);
+                    const debit = Number(tx.debitAmount ?? 0);
+                    const hasSplit = credit > 0 || debit > 0;
+                    const isCredit = hasSplit
+                      ? credit >= debit
+                      : String(tx.type || '').toUpperCase() === 'CREDIT';
+                    const txAmount = hasSplit
+                      ? isCredit
+                        ? credit
+                        : debit
+                      : Math.abs(Number(tx.amount ?? 0));
+
+                    return (
+                      <tr key={tx.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-mono text-slate-500 whitespace-nowrap">
+                          {formatVnDate(tx.transactionDate)}
+                        </td>
+                        <td className="py-3.5 px-4 font-medium text-slate-900">{tx.description}</td>
+                        <td
+                          className={`py-3.5 px-4 text-right font-extrabold whitespace-nowrap ${
+                            isCredit ? 'text-emerald-600' : 'text-slate-900'
                           }`}
                         >
-                          {tx.type === 'CREDIT' ? 'Tiền vào' : 'Tiền ra'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                          {tx.reconciliationStatus === 'RECONCILED' ? '✓ Đã gạch nợ' : 'Chờ đối soát'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
+                          {isCredit ? `+${formatVND(txAmount)}` : `-${formatVND(txAmount)}`}
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span
+                            className={`inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold ${
+                              isCredit ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {isCredit ? 'Tiền vào' : 'Tiền ra'}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center">
+                          <span className="inline-flex items-center justify-center whitespace-nowrap px-2 py-0.5 rounded text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                            {tx.reconciliationStatus === 'RECONCILED' ? '✓ Đã gạch nợ' : 'Chờ đối soát'}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -282,8 +296,9 @@ export const BankTab: React.FC<BankTabProps> = ({
                     <div>
                       <p className="font-bold text-slate-800">{stmt.fileName}</p>
                       <p className="text-[11px] text-slate-500">
-                        {resolveStatementAccountLabel(stmt, bankAccounts)} • {stmt.totalTransactions}{' '}
-                        giao dịch • {formatVnDateTime(stmt.uploadedAt)}
+                        {resolveStatementAccountLabel(stmt, bankAccounts)} •{' '}
+                        {stmt._count?.transactions ?? stmt.totalTransactions ?? 0} giao dịch •{' '}
+                        {formatVnDateTime(stmt.importedAt || stmt.uploadedAt)}
                       </p>
                     </div>
                   </div>

@@ -125,7 +125,7 @@ export const DashboardScreen: React.FC = () => {
 
   const revenueVal = overview?.financial.totalRevenue ?? 0;
   const collectedVal = overview?.financial.totalCollected ?? 0;
-  const expenseVal = overview?.financial.totalExpense ?? expenseStats?.totalAmount ?? 0;
+  const expenseVal = overview?.financial.totalExpense ?? expenseStats?.totalSpent ?? 0;
   const profitVal = overview?.financial.estimatedProfit ?? revenueVal - expenseVal;
   const debtVal = overview?.receivables.totalOutstanding ?? 0;
 
@@ -141,11 +141,11 @@ export const DashboardScreen: React.FC = () => {
     { label: 'Công nợ', value: debtVal, color: '#BE123C' },
   ];
 
-  const expenseSlices = (expenseStats?.categoryBreakdown || [])
-    .filter((c) => Number(c.amount) > 0)
+  const expenseSlices = (expenseStats?.categories || [])
+    .filter((c) => Number(c.totalAmount) > 0)
     .map((cat, idx) => ({
       name: cat.category,
-      value: Number(cat.amount) || 0,
+      value: Number(cat.totalAmount) || 0,
       color: CHART_PALETTE[idx % CHART_PALETTE.length]!,
     }));
 
@@ -329,7 +329,7 @@ export const DashboardScreen: React.FC = () => {
             <DonutChartCard
               title={`Cơ cấu chi phí ${currentYear}`}
               subtitle="Tỷ trọng theo danh mục"
-              badgeLabel={formatCompactVND(expenseStats?.totalAmount ?? 0)}
+              badgeLabel={formatCompactVND(expenseStats?.totalSpent ?? 0)}
               centerLabel="Tổng chi"
               slices={expenseSlices}
               emptyMessage={`Chưa có chi phí năm ${currentYear}.`}

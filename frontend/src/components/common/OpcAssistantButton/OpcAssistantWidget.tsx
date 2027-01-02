@@ -285,6 +285,9 @@ export const OpcAssistantWidget: React.FC<OpcAssistantWidgetProps> = ({
             >
               {msg.text}
             </div>
+            {msg.sender === 'ai' && msg.disclaimer && (
+              <div className="opc-chat-disclaimer">{msg.disclaimer}</div>
+            )}
             <span className="opc-chat-time">{msg.time}</span>
           </div>
         ))}
